@@ -1,7 +1,17 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 param([Parameter(Mandatory)][string]$PluginDirectory)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, System.Windows.Forms
+Add-Type -Namespace LceTests -Name NativeWindow -MemberDefinition @'
+[DllImport("user32.dll")]
+public static extern IntPtr GetWindow(IntPtr window, uint command);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+public static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int capacity);
+[DllImport("user32.dll")]
+public static extern IntPtr GetDlgItem(IntPtr dialog, int controlId);
+[DllImport("user32.dll")]
+public static extern bool PostMessage(IntPtr window, uint message, IntPtr first, IntPtr second);
+'@
 $directory = (Resolve-Path -LiteralPath $PluginDirectory).ProviderPath
 [xml]$descriptor = Get-Content -LiteralPath (Join-Path $directory 'LibraryComponentEditor.rndesc') -Raw
 if ($descriptor.RengaPlugin.PluginType -ne 'Net' -or $descriptor.RengaPlugin.RequiredAPIVersion -ne '2.51') {
@@ -18,6 +28,126 @@ function Get-Editors {
 }
 function Assert($condition, [string]$message) {
     if (-not $condition) { throw $message }
+}
+
+function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
+    $result = @{ Error = $null }
+    # The dispatcher runs this callback inside ShowDialog's nested message loop.
+    $inspect = [Action]{
+        $dialog = [Windows.PresentationSource]::CurrentSources | ForEach-Object { $_.RootVisual } |
+            Where-Object { $_ -and $_.GetType().FullName -eq 'LibraryComponentEditor.NewStyleTemplateWindow' }
+        try {
+            Assert ($dialog -and $dialog.Owner -eq $editor) 'The new style dialog must belong to the editor.'
+            & $check $dialog
+        } catch {
+            $result.Error = $_
+        } finally {
+            if ($dialog -and $dialog.IsVisible) { $dialog.Close() }
+        }
+    }
+    $pending = $editor.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, $inspect)
+    $editor.FindName('NewStyleButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($result.Error) { throw $result.Error }
+    Assert ($pending.Status -eq 'Completed') 'The toolbar button did not open the dialog.'
+}
+
+function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
+    $owner = [Windows.Interop.WindowInteropHelper]::new($dialog).Handle
+    $result = @{ Deadline = $null; Caption = ''; TimedOut = $false }
+    $timer = [Windows.Threading.DispatcherTimer]::new()
+    $timer.Interval = [TimeSpan]::FromMilliseconds(100)
+    $timer.add_Tick({
+        $popup = [LceTests.NativeWindow]::GetWindow($owner, 6) # GW_ENABLEDPOPUP
+        if ($popup -eq [IntPtr]::Zero -or $popup -eq $owner) { return }
+        if ($result.Deadline) {
+            if ([DateTime]::UtcNow -ge $result.Deadline) {
+                $result.TimedOut = $true
+                [void][LceTests.NativeWindow]::PostMessage($popup, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) # WM_CLOSE
+            }
+            return
+        }
+        $caption = [Text.StringBuilder]::new(100)
+        if ([LceTests.NativeWindow]::GetWindowText($popup, $caption, $caption.Capacity) -eq 0) { return }
+        $result.Caption = $caption.ToString()
+        $button = [LceTests.NativeWindow]::GetDlgItem($popup, $command)
+        if ([LceTests.NativeWindow]::PostMessage($popup, 0x0111, [IntPtr]$command, $button)) { # WM_COMMAND
+            $result.Deadline = [DateTime]::UtcNow.AddSeconds(5)
+        }
+    })
+    try {
+        $timer.Start()
+        $selectedFolder = & $openPicker $owner
+    } finally {
+        $timer.Stop()
+    }
+    Assert ($result.Caption -eq 'Выбор папки' -and -not $result.TimedOut) 'The owned Windows folder picker did not complete.'
+    return $selectedFolder
+}
+
+function Test-NewStyleTemplate($editor) {
+    $button = $editor.FindName('NewStyleButton')
+    Assert ($button.IsVisible -and $button.Content.Source.PixelWidth -gt 0) 'Missing toolbar icon.'
+    Assert ($button.ToolTip -eq 'Создать новый шаблон стиля') 'Unexpected command tooltip.'
+    $temp = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
+    $json = Join-Path $temp 'parameters.json'
+    $lua = Join-Path $temp 'sctipt.lua'
+    $name = 'Насос "А\Б"'
+    try {
+        Invoke-NewStyleDialog $editor {
+            param($dialog)
+            Assert ($dialog.Title -eq 'Создание нового шаблона стиля') 'Unexpected dialog title.'
+            Assert ($dialog.WindowStyle -eq 'SingleBorderWindow' -and $dialog.ResizeMode -eq 'CanResize') 'Missing native dialog controls.'
+            $dialog.UpdateLayout()
+            $browse = $dialog.FindName('BrowseButton')
+            $create = $dialog.FindName('CreateButton')
+            Assert ($browse.Content -eq '…' -and $browse.ActualWidth -lt $create.ActualWidth) 'Expected a compact ellipsis button.'
+            Assert ([Windows.Automation.AutomationProperties]::GetName($browse) -eq 'Выбрать папку') 'Missing accessible name for the folder button.'
+            Assert (-not $create.IsEnabled) 'Create enabled on opening.'
+            $dialog.FindName('StyleNameInput').Text = $name
+            Assert (-not $create.IsEnabled) 'Create enabled without a folder.'
+            $folder = $dialog.FindName('FolderInput')
+            $clickBrowse = { $browse.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)) }
+            Invoke-FolderPicker $dialog 2 $clickBrowse # IDCANCEL
+            Assert (-not $folder.Text -and -not $create.IsEnabled) 'Cancel selected a folder.'
+            $choose = $module.GetType('LibraryComponentEditor.FolderPicker', $true).GetMethod('Show')
+            $selected = Invoke-FolderPicker $dialog 1 { # IDOK
+                param($owner)
+                $choose.Invoke($null, @($owner, $temp))
+            }
+            Assert ($selected -eq $temp) "The native selection returned '$selected' instead of '$temp'."
+            $folder.Text = $selected
+            Invoke-FolderPicker $dialog 2 $clickBrowse # IDCANCEL
+            Assert ($folder.Text -eq $temp) 'Cancel removed the existing folder selection.'
+            Assert (-not $dialog.FindName('ErrorText').Text) 'The folder picker reported an error.'
+            Assert ($create.IsEnabled) 'Create disabled with valid inputs.'
+            $dialog.Close()
+        }
+        Assert ([IO.Directory]::GetFileSystemEntries($temp).Length -eq 0) 'Closing the dialog created files.'
+
+        Invoke-NewStyleDialog $editor {
+            param($dialog)
+            $create = $dialog.FindName('CreateButton')
+            $dialog.FindName('FolderInput').Text = $temp
+            $dialog.FindName('StyleNameInput').Text = '   '
+            Assert (-not $create.IsEnabled) 'Create enabled without a name.'
+            $dialog.FindName('StyleNameInput').Text = "  $name  "
+            foreach ($existing in $lua, $json) {
+                [IO.File]::WriteAllText($existing, 'existing contents')
+                $create.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+                Assert ($dialog.IsVisible -and $dialog.FindName('ErrorText').Text) 'Conflict did not keep the dialog open with an error.'
+                Assert ([IO.File]::ReadAllText($existing) -eq 'existing contents') 'Existing file was overwritten.'
+                Assert ([IO.Directory]::GetFileSystemEntries($temp).Length -eq 1) 'A failed attempt left partial files.'
+                [IO.File]::Delete($existing)
+            }
+            $create.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+            Assert ($dialog.DialogResult -eq $true) 'Creation did not complete the dialog.'
+        }
+        $parameters = [IO.File]::ReadAllText($json) | ConvertFrom-Json
+        Assert ($parameters.metadata.defaultName -ceq $name) 'The JSON did not preserve the style name.'
+        Assert ([IO.File]::Exists($lua) -and [IO.Directory]::GetFileSystemEntries($temp).Length -eq 2) 'Expected both template files in the chosen folder.'
+    } finally {
+        [IO.Directory]::Delete($temp, $true)
+    }
 }
 
 # Exercise the WPF lifecycle from a host window without loading Renga or creating a project.
@@ -52,6 +182,7 @@ try {
         $open.Invoke($first, @($handle))
         Assert ($editor.WindowState -eq $state -and @(Get-Editors).Count -eq 1) 'Repeat activation lost the original window state.'
     }
+    Test-NewStyleTemplate $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'
     $editor.Close()

@@ -44,7 +44,23 @@
 
         <DockPanel Grid.Column="2">
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource PaneCaption}" Text="3D-вид" />
-            <Border x:Name="WorkSurface" Style="{StaticResource PaneSurface}" />
+            <Border x:Name="WorkSurface" Style="{StaticResource PaneSurface}">
+                <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0" Padding="2"
+                        Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
+                        BorderBrush="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}"
+                        BorderThickness="1" CornerRadius="2">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="NewStyleButton" Width="30" Height="28" Padding="2,0"
+                                Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                                ToolTip="Создать новый шаблон стиля"
+                                AutomationProperties.Name="Создать новый шаблон стиля"
+                                Click="OpenNewStyleDialog">
+                            <Image Width="24" Height="24"
+                                   Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Border>
         </DockPanel>
 
         <DockPanel Grid.Column="2" Grid.Row="2">
