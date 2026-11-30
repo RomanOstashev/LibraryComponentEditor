@@ -32,7 +32,7 @@ namespace LibraryComponentEditor
                 if (selectedFolder != null)
                     FolderInput.Text = selectedFolder;
             }
-            catch (COMException error)
+            catch (Exception error) when (error is COMException || error is IOException || error is UnauthorizedAccessException)
             {
                 ErrorText.Text = "Не удалось открыть диалог выбора папки. " + error.Message;
             }

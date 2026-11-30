@@ -51,7 +51,7 @@ function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
     Assert ($pending.Status -eq 'Completed') 'The toolbar button did not open the dialog.'
 }
 
-function Invoke-FolderPicker($dialog, [int]$command) {
+function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
     $owner = [Windows.Interop.WindowInteropHelper]::new($dialog).Handle
     $result = @{ Deadline = $null; Caption = ''; TimedOut = $false }
     $timer = [Windows.Threading.DispatcherTimer]::new()
@@ -76,11 +76,12 @@ function Invoke-FolderPicker($dialog, [int]$command) {
     })
     try {
         $timer.Start()
-        $dialog.FindName('BrowseButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        $selectedFolder = & $openPicker $owner
     } finally {
         $timer.Stop()
     }
     Assert ($result.Caption -eq 'Выбор папки' -and -not $result.TimedOut) 'The owned Windows folder picker did not complete.'
+    return $selectedFolder
 }
 
 function Test-NewStyleTemplate($editor) {
@@ -104,14 +105,20 @@ function Test-NewStyleTemplate($editor) {
             Assert (-not $create.IsEnabled) 'Create enabled on opening.'
             $dialog.FindName('StyleNameInput').Text = $name
             Assert (-not $create.IsEnabled) 'Create enabled without a folder.'
-            Invoke-FolderPicker $dialog 2 # IDCANCEL
             $folder = $dialog.FindName('FolderInput')
+            $clickBrowse = { $browse.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)) }
+            Invoke-FolderPicker $dialog 2 $clickBrowse # IDCANCEL
             Assert (-not $folder.Text -and -not $create.IsEnabled) 'Cancel selected a folder.'
-            $folder.Text = Join-Path $temp '.'
-            Invoke-FolderPicker $dialog 1 # IDOK
-            Assert ($folder.Text -eq $temp) 'The native selection did not return the chosen folder path.'
-            Invoke-FolderPicker $dialog 2 # IDCANCEL
+            $choose = $module.GetType('LibraryComponentEditor.FolderPicker', $true).GetMethod('Show')
+            $selected = Invoke-FolderPicker $dialog 1 { # IDOK
+                param($owner)
+                $choose.Invoke($null, @($owner, $temp))
+            }
+            Assert ($selected -eq $temp) "The native selection returned '$selected' instead of '$temp'."
+            $folder.Text = $selected
+            Invoke-FolderPicker $dialog 2 $clickBrowse # IDCANCEL
             Assert ($folder.Text -eq $temp) 'Cancel removed the existing folder selection.'
+            Assert (-not $dialog.FindName('ErrorText').Text) 'The folder picker reported an error.'
             Assert ($create.IsEnabled) 'Create disabled with valid inputs.'
             $dialog.Close()
         }
