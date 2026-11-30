@@ -21,5 +21,7 @@
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
     <None Update="LibraryComponentEditor.rndesc" CopyToOutputDirectory="PreserveNewest" />
+    <None Remove="Resources\Icons\**\*.png" />
+    <Resource Include="Resources\Icons\**\*.png" />
   </ItemGroup>
 </Project>

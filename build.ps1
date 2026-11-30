@@ -32,5 +32,6 @@ foreach ($file in 'LibraryComponentEditor.dll', 'LibraryComponentEditor.rndesc',
 dotnet build "$PSScriptRoot/tools/Setup/Setup.csproj" -c Release
 if ($LASTEXITCODE -ne 0) { throw "Setup build failed ($LASTEXITCODE)." }
 Copy-Item -LiteralPath "$PSScriptRoot/tools/Setup/bin/Release/net48/Setup.exe" -Destination $package -Force
-Copy-Item -LiteralPath "$PSScriptRoot/LICENSE", "$PSScriptRoot/third-party/Renga.WPF.Styles.LICENSE.txt" -Destination $package -Force
+Copy-Item -LiteralPath "$PSScriptRoot/LICENSE", "$PSScriptRoot/third-party/Renga.WPF.Styles.LICENSE.txt",
+    "$PSScriptRoot/third-party/Renga.Icons.LICENSE.txt" -Destination $package -Force
 Write-Output "Preview package: $package"
