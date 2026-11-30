@@ -18,6 +18,12 @@ namespace LibraryComponentEditor
             InitializeComponent();
         }
 
+        private void OpenNewStyleDialog(object sender, RoutedEventArgs args)
+        {
+            var dialog = new NewStyleTemplateWindow { Owner = this };
+            dialog.ShowDialog();
+        }
+
         internal void ShowOnHostMonitor(IntPtr hostWindow)
         {
             var area = Screen.FromHandle(hostWindow).WorkingArea;
