@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 param([Parameter(Mandatory)][string]$PluginDirectory)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, System.Windows.Forms
@@ -18,6 +18,76 @@ function Get-Editors {
 }
 function Assert($condition, [string]$message) {
     if (-not $condition) { throw $message }
+}
+
+function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
+    $result = @{ Error = $null }
+    # The dispatcher runs this callback inside ShowDialog's nested message loop.
+    $inspect = [Action]{
+        $dialog = [Windows.PresentationSource]::CurrentSources | ForEach-Object { $_.RootVisual } |
+            Where-Object { $_ -and $_.GetType().FullName -eq 'LibraryComponentEditor.NewStyleTemplateWindow' }
+        try {
+            Assert ($dialog -and $dialog.Owner -eq $editor) 'The new style dialog must belong to the editor.'
+            & $check $dialog
+        } catch {
+            $result.Error = $_
+        } finally {
+            if ($dialog -and $dialog.IsVisible) { $dialog.Close() }
+        }
+    }
+    $pending = $editor.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, $inspect)
+    $editor.FindName('NewStyleButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($result.Error) { throw $result.Error }
+    Assert ($pending.Status -eq 'Completed') 'The toolbar button did not open the dialog.'
+}
+
+function Test-NewStyleTemplate($editor) {
+    $button = $editor.FindName('NewStyleButton')
+    Assert ($button.IsVisible -and $button.Content.Source.PixelWidth -gt 0) 'Missing toolbar icon.'
+    Assert ($button.ToolTip -eq 'Создать новый шаблон стиля') 'Unexpected command tooltip.'
+    $temp = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
+    $json = Join-Path $temp 'parameters.json'
+    $lua = Join-Path $temp 'sctipt.lua'
+    $name = 'Насос "А\Б"'
+    try {
+        Invoke-NewStyleDialog $editor {
+            param($dialog)
+            Assert ($dialog.Title -eq 'Создание нового шаблона стиля') 'Unexpected dialog title.'
+            Assert ($dialog.WindowStyle -eq 'SingleBorderWindow' -and $dialog.ResizeMode -eq 'CanResize') 'Missing native dialog controls.'
+            $create = $dialog.FindName('CreateButton')
+            Assert (-not $create.IsEnabled) 'Create enabled on opening.'
+            $dialog.FindName('StyleNameInput').Text = $name
+            Assert (-not $create.IsEnabled) 'Create enabled without a folder.'
+            $dialog.FindName('FolderInput').Text = $temp
+            Assert ($create.IsEnabled) 'Create disabled with valid inputs.'
+            $dialog.Close()
+        }
+        Assert ([IO.Directory]::GetFileSystemEntries($temp).Length -eq 0) 'Closing the dialog created files.'
+
+        Invoke-NewStyleDialog $editor {
+            param($dialog)
+            $create = $dialog.FindName('CreateButton')
+            $dialog.FindName('FolderInput').Text = $temp
+            $dialog.FindName('StyleNameInput').Text = '   '
+            Assert (-not $create.IsEnabled) 'Create enabled without a name.'
+            $dialog.FindName('StyleNameInput').Text = "  $name  "
+            foreach ($existing in $lua, $json) {
+                [IO.File]::WriteAllText($existing, 'existing contents')
+                $create.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+                Assert ($dialog.IsVisible -and $dialog.FindName('ErrorText').Text) 'Conflict did not keep the dialog open with an error.'
+                Assert ([IO.File]::ReadAllText($existing) -eq 'existing contents') 'Existing file was overwritten.'
+                Assert ([IO.Directory]::GetFileSystemEntries($temp).Length -eq 1) 'A failed attempt left partial files.'
+                [IO.File]::Delete($existing)
+            }
+            $create.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+            Assert ($dialog.DialogResult -eq $true) 'Creation did not complete the dialog.'
+        }
+        $parameters = [IO.File]::ReadAllText($json) | ConvertFrom-Json
+        Assert ($parameters.metadata.defaultName -ceq $name) 'The JSON did not preserve the style name.'
+        Assert ([IO.File]::Exists($lua) -and [IO.Directory]::GetFileSystemEntries($temp).Length -eq 2) 'Expected both template files in the chosen folder.'
+    } finally {
+        [IO.Directory]::Delete($temp, $true)
+    }
 }
 
 # Exercise the WPF lifecycle from a host window without loading Renga or creating a project.
@@ -52,6 +122,7 @@ try {
         $open.Invoke($first, @($handle))
         Assert ($editor.WindowState -eq $state -and @(Get-Editors).Count -eq 1) 'Repeat activation lost the original window state.'
     }
+    Test-NewStyleTemplate $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'
     $editor.Close()

@@ -1,7 +1,8 @@
 using System;
 using System.IO;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Text;
-using System.Web.Script.Serialization;
 
 namespace LibraryComponentEditor
 {
@@ -9,13 +10,6 @@ namespace LibraryComponentEditor
     {
         public static void Create(string folder, string name)
         {
-            var template = new
-            {
-                metadata = new { defaultName = name, description = "", version = "1.0.0", author = "" },
-                styleParameters = Array.Empty<object>(),
-                ports = Array.Empty<object>()
-            };
-            var json = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(template));
             string parametersPath = Path.Combine(folder, "parameters.json");
             string scriptPath = Path.Combine(folder, "sctipt.lua");
 
@@ -26,8 +20,12 @@ namespace LibraryComponentEditor
             {
                 using (parameters)
                 {
-                    parameters.Write(json, 0, json.Length);
-                    parameters.Flush();
+                    var template = new TemplateParameters { Metadata = new StyleMetadata { DefaultName = name } };
+                    using (var writer = JsonReaderWriterFactory.CreateJsonWriter(parameters, Encoding.UTF8,
+                        ownsStream: false, indent: true))
+                    {
+                        new DataContractJsonSerializer(typeof(TemplateParameters)).WriteObject(writer, template);
+                    }
                     using (OpenNew(scriptPath))
                     {
                         createdScript = true;
@@ -53,6 +51,23 @@ namespace LibraryComponentEditor
             {
                 throw new IOException($"Имя «{Path.GetFileName(path)}» уже занято. Выберите другую папку.", error);
             }
+        }
+
+        [DataContract]
+        private sealed class TemplateParameters
+        {
+            [DataMember(Name = "metadata", Order = 0)] public StyleMetadata Metadata;
+            [DataMember(Name = "styleParameters", Order = 1)] public object[] StyleParameters = Array.Empty<object>();
+            [DataMember(Name = "ports", Order = 2)] public object[] Ports = Array.Empty<object>();
+        }
+
+        [DataContract]
+        private sealed class StyleMetadata
+        {
+            [DataMember(Name = "defaultName", Order = 0)] public string DefaultName;
+            [DataMember(Name = "description", Order = 1)] public string Description = "";
+            [DataMember(Name = "version", Order = 2)] public string Version = "1.0.0";
+            [DataMember(Name = "author", Order = 3)] public string Author = "";
         }
     }
 }
