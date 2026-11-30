@@ -2,6 +2,16 @@
 param([Parameter(Mandatory)][string]$PluginDirectory)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, System.Windows.Forms
+Add-Type -Namespace LceTests -Name NativeWindow -MemberDefinition @'
+[DllImport("user32.dll")]
+public static extern IntPtr GetWindow(IntPtr window, uint command);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+public static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int capacity);
+[DllImport("user32.dll")]
+public static extern IntPtr GetDlgItem(IntPtr dialog, int controlId);
+[DllImport("user32.dll")]
+public static extern bool PostMessage(IntPtr window, uint message, IntPtr first, IntPtr second);
+'@
 $directory = (Resolve-Path -LiteralPath $PluginDirectory).ProviderPath
 [xml]$descriptor = Get-Content -LiteralPath (Join-Path $directory 'LibraryComponentEditor.rndesc') -Raw
 if ($descriptor.RengaPlugin.PluginType -ne 'Net' -or $descriptor.RengaPlugin.RequiredAPIVersion -ne '2.51') {
@@ -41,6 +51,38 @@ function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
     Assert ($pending.Status -eq 'Completed') 'The toolbar button did not open the dialog.'
 }
 
+function Invoke-FolderPicker($dialog, [int]$command) {
+    $owner = [Windows.Interop.WindowInteropHelper]::new($dialog).Handle
+    $result = @{ Deadline = $null; Caption = ''; TimedOut = $false }
+    $timer = [Windows.Threading.DispatcherTimer]::new()
+    $timer.Interval = [TimeSpan]::FromMilliseconds(100)
+    $timer.add_Tick({
+        $popup = [LceTests.NativeWindow]::GetWindow($owner, 6) # GW_ENABLEDPOPUP
+        if ($popup -eq [IntPtr]::Zero -or $popup -eq $owner) { return }
+        if ($result.Deadline) {
+            if ([DateTime]::UtcNow -ge $result.Deadline) {
+                $result.TimedOut = $true
+                [void][LceTests.NativeWindow]::PostMessage($popup, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) # WM_CLOSE
+            }
+            return
+        }
+        $caption = [Text.StringBuilder]::new(100)
+        if ([LceTests.NativeWindow]::GetWindowText($popup, $caption, $caption.Capacity) -eq 0) { return }
+        $result.Caption = $caption.ToString()
+        $button = [LceTests.NativeWindow]::GetDlgItem($popup, $command)
+        if ([LceTests.NativeWindow]::PostMessage($popup, 0x0111, [IntPtr]$command, $button)) { # WM_COMMAND
+            $result.Deadline = [DateTime]::UtcNow.AddSeconds(5)
+        }
+    })
+    try {
+        $timer.Start()
+        $dialog.FindName('BrowseButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    } finally {
+        $timer.Stop()
+    }
+    Assert ($result.Caption -eq 'Выбор папки' -and -not $result.TimedOut) 'The owned Windows folder picker did not complete.'
+}
+
 function Test-NewStyleTemplate($editor) {
     $button = $editor.FindName('NewStyleButton')
     Assert ($button.IsVisible -and $button.Content.Source.PixelWidth -gt 0) 'Missing toolbar icon.'
@@ -54,11 +96,22 @@ function Test-NewStyleTemplate($editor) {
             param($dialog)
             Assert ($dialog.Title -eq 'Создание нового шаблона стиля') 'Unexpected dialog title.'
             Assert ($dialog.WindowStyle -eq 'SingleBorderWindow' -and $dialog.ResizeMode -eq 'CanResize') 'Missing native dialog controls.'
+            $dialog.UpdateLayout()
+            $browse = $dialog.FindName('BrowseButton')
             $create = $dialog.FindName('CreateButton')
+            Assert ($browse.Content -eq '…' -and $browse.ActualWidth -lt $create.ActualWidth) 'Expected a compact ellipsis button.'
+            Assert ([Windows.Automation.AutomationProperties]::GetName($browse) -eq 'Выбрать папку') 'Missing accessible name for the folder button.'
             Assert (-not $create.IsEnabled) 'Create enabled on opening.'
             $dialog.FindName('StyleNameInput').Text = $name
             Assert (-not $create.IsEnabled) 'Create enabled without a folder.'
-            $dialog.FindName('FolderInput').Text = $temp
+            Invoke-FolderPicker $dialog 2 # IDCANCEL
+            $folder = $dialog.FindName('FolderInput')
+            Assert (-not $folder.Text -and -not $create.IsEnabled) 'Cancel selected a folder.'
+            $folder.Text = Join-Path $temp '.'
+            Invoke-FolderPicker $dialog 1 # IDOK
+            Assert ($folder.Text -eq $temp) 'The native selection did not return the chosen folder path.'
+            Invoke-FolderPicker $dialog 2 # IDCANCEL
+            Assert ($folder.Text -eq $temp) 'Cancel removed the existing folder selection.'
             Assert ($create.IsEnabled) 'Create disabled with valid inputs.'
             $dialog.Close()
         }

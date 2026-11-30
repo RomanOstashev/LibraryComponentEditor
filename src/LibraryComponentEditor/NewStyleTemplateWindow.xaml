@@ -38,8 +38,29 @@
         <TextBox x:Name="FolderInput" Grid.Row="1" Grid.Column="1" Margin="0,8,6,0" Padding="4,0"
                  IsReadOnly="True" AutomationProperties.LabeledBy="{Binding ElementName=FolderLabel}"
                  ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-        <Button x:Name="BrowseButton" Grid.Row="1" Grid.Column="2" Margin="0,8,0,0"
-                Content="Выбрать путь" Click="BrowseFolder" />
+        <Button x:Name="BrowseButton" Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Width="28" Height="24"
+                Content="…" ToolTip="Выбрать папку" AutomationProperties.Name="Выбрать папку" Click="BrowseFolder">
+            <Button.Template>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="3">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ButtonBorder" Property="Background"
+                                    Value="{DynamicResource Renga.WPF.Styles.Brush.HoveredButtonBackground}" />
+                            <Setter TargetName="ButtonBorder" Property="BorderBrush"
+                                    Value="{DynamicResource Renga.WPF.Styles.Brush.HoveredControlBorder}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="ButtonBorder" Property="Background"
+                                    Value="{DynamicResource Renga.WPF.Styles.Brush.PressedButtonBackground}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Button.Template>
+        </Button>
 
         <ScrollViewer Grid.Row="2" Grid.ColumnSpan="3" Margin="0,6" VerticalScrollBarVisibility="Auto"
                       Focusable="False">

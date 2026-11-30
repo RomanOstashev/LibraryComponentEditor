@@ -1,14 +1,14 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using Forms = System.Windows.Forms;
 
 namespace LibraryComponentEditor
 {
-    public partial class NewStyleTemplateWindow : Window, Forms.IWin32Window
+    public partial class NewStyleTemplateWindow : Window
     {
         public NewStyleTemplateWindow()
         {
@@ -16,8 +16,6 @@ namespace LibraryComponentEditor
             StyleNameInput.TextChanged += InputsChanged;
             FolderInput.TextChanged += InputsChanged;
         }
-
-        IntPtr Forms.IWin32Window.Handle => new WindowInteropHelper(this).Handle;
 
         private void InputsChanged(object sender, TextChangedEventArgs args)
         {
@@ -28,12 +26,15 @@ namespace LibraryComponentEditor
 
         private void BrowseFolder(object sender, RoutedEventArgs args)
         {
-            using (var picker = new Forms.FolderBrowserDialog())
+            try
             {
-                picker.Description = "Выберите папку для файлов шаблона стиля";
-                picker.SelectedPath = FolderInput.Text;
-                if (picker.ShowDialog(this) == Forms.DialogResult.OK)
-                    FolderInput.Text = picker.SelectedPath;
+                string selectedFolder = FolderPicker.Show(new WindowInteropHelper(this).Handle, FolderInput.Text);
+                if (selectedFolder != null)
+                    FolderInput.Text = selectedFolder;
+            }
+            catch (COMException error)
+            {
+                ErrorText.Text = "Не удалось открыть диалог выбора папки. " + error.Message;
             }
         }
 
