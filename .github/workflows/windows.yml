@@ -25,6 +25,8 @@ jobs:
           New-Item -ItemType File -Path (Join-Path $root 'Renga.exe') | Out-Null
           $setup = Start-Process -FilePath artifacts/LibraryComponentEditor/Setup.exe -ArgumentList ('--install "{0}"' -f $root) -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "Setup failed ($($setup.ExitCode))." }
+      - name: Verify installed WPF icon resources and license
+        run: .\tools\Test-IconResources.ps1 -PluginDirectory "$env:RUNNER_TEMP\Renga\Plugins\LibraryComponentEditor"
       - name: Load the installed plugin in a fresh process and test its window
         run: .\tools\Test-EditorWindow.ps1 -PluginDirectory "$env:RUNNER_TEMP\Renga\Plugins\LibraryComponentEditor"
       - name: Upload preview files
