@@ -92,7 +92,7 @@
                 </Setter>
             </Style>
             <Style x:Key="MultilineMetadataInput" TargetType="TextBox" BasedOn="{StaticResource Renga.WPF.Style.TextBox}">
-                <Setter Property="Padding" Value="3,3,2,2" />
+                <Setter Property="Padding" Value="0,3,2,2" />
                 <Setter Property="VerticalContentAlignment" Value="Top" />
                 <Setter Property="Template">
                     <Setter.Value>

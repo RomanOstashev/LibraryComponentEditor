@@ -197,6 +197,10 @@ function Test-NewStyleTemplate($editor) {
         $editor.UpdateLayout()
         $firstLine = $description.GetRectFromCharacterIndex(0)
         Assert (-not $firstLine.IsEmpty -and $firstLine.Top -ge 0 -and $firstLine.Top -lt 12) 'The description starts below its top edge.'
+        foreach ($field in 'MetadataNameInput', 'MetadataVersionInput', 'MetadataAuthorInput') {
+            $firstCharacter = $editor.FindName($field).GetRectFromCharacterIndex(0)
+            Assert (-not $firstCharacter.IsEmpty -and [Math]::Abs($firstLine.Left - $firstCharacter.Left) -lt 0.1) "The description caret does not align with $field."
+        }
         $description.Text = ((1..20 | ForEach-Object { "Строка $_" }) -join "`r`n")
         $editor.UpdateLayout()
         $scrollHost = $description.Template.FindName('PART_ContentHost', $description)
