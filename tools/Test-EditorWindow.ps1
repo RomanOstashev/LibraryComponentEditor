@@ -297,10 +297,9 @@ function Assert-PaneTabs($editor) {
     foreach ($splitter in $treeSplitter, $inspectorSplitter, $sourcesSplitter) {
         Assert ($splitter.Background.Color.A -eq 0 -and -not $splitter.ShowsPreview) 'A splitter paints a highlight or drag preview.'
     }
-    Assert ($treeSplitter.Cursor -and $inspectorSplitter.Cursor -eq $treeSplitter.Cursor -and
-        $treeSplitter.Cursor -ne [Windows.Input.Cursors]::SizeWE -and
-        $sourcesSplitter.Cursor -and $sourcesSplitter.Cursor -ne [Windows.Input.Cursors]::SizeNS -and
-        $sourcesSplitter.Cursor -ne $treeSplitter.Cursor) 'The splitters are missing their direction-specific cursors.'
+    Assert ($treeSplitter.Cursor -eq [Windows.Input.Cursors]::SizeWE -and
+        $inspectorSplitter.Cursor -eq [Windows.Input.Cursors]::SizeWE -and
+        $sourcesSplitter.Cursor -eq [Windows.Input.Cursors]::SizeNS) 'The splitters do not use the standard resize cursors.'
     Assert ($construction.Items.Count -eq 1 -and $construction.Items[0].Header -eq 'Дерево построений' -and
         $work.Items.Count -eq 1 -and $work.Items[0].Header -eq '3D-вид') 'The top panes do not use single tabs.'
     $origin = [Windows.Point]::new(0, 0)

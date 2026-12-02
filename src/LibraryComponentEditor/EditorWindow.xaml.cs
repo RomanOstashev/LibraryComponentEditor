@@ -7,7 +7,6 @@ using System.Windows.Controls;
 using System.Windows.Forms;
 using System.Windows.Interop;
 using System.Xml;
-using Microsoft.Win32.SafeHandles;
 
 namespace LibraryComponentEditor
 {
@@ -15,20 +14,12 @@ namespace LibraryComponentEditor
     {
         private const uint NoZOrder = 0x0004;
         private const uint NoActivate = 0x0010;
-        private static readonly System.Windows.Input.Cursor VerticalSplitterCursor =
-            CursorInteropHelper.Create(new SharedCursorHandle(Cursors.VSplit.Handle));
-        private static readonly System.Windows.Input.Cursor HorizontalSplitterCursor =
-            CursorInteropHelper.Create(new SharedCursorHandle(Cursors.HSplit.Handle));
-
         private WindowState _stateBeforeMinimize = WindowState.Normal;
         private string _parametersPath;
 
         public EditorWindow()
         {
             InitializeComponent();
-            ConstructionSplitter.Cursor = VerticalSplitterCursor;
-            InspectorSplitter.Cursor = VerticalSplitterCursor;
-            SourcesSplitter.Cursor = HorizontalSplitterCursor;
         }
 
         private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
@@ -116,15 +107,5 @@ namespace LibraryComponentEditor
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y,
             int width, int height, uint flags);
-
-        private sealed class SharedCursorHandle : SafeHandleZeroOrMinusOneIsInvalid
-        {
-            public SharedCursorHandle(IntPtr handle) : base(ownsHandle: false)
-            {
-                SetHandle(handle);
-            }
-
-            protected override bool ReleaseHandle() => true;
-        }
     }
 }
