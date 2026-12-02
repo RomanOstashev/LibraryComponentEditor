@@ -11,6 +11,10 @@ public static extern int GetWindowText(IntPtr window, System.Text.StringBuilder 
 public static extern IntPtr GetDlgItem(IntPtr dialog, int controlId);
 [DllImport("user32.dll")]
 public static extern bool PostMessage(IntPtr window, uint message, IntPtr first, IntPtr second);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr first, IntPtr second);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+public static extern int GetWindowLong(IntPtr window, int index);
 '@
 $directory = (Resolve-Path -LiteralPath $PluginDirectory).ProviderPath
 [xml]$descriptor = Get-Content -LiteralPath (Join-Path $directory 'LibraryComponentEditor.rndesc') -Raw
@@ -28,6 +32,21 @@ function Get-Editors {
 }
 function Assert($condition, [string]$message) {
     if (-not $condition) { throw $message }
+}
+
+function Test-TransparentCorner($bitmap) {
+    $converted = [Windows.Media.Imaging.FormatConvertedBitmap]::new(
+        $bitmap, [Windows.Media.PixelFormats]::Bgra32, $null, 0)
+    $pixel = [byte[]]::new(4)
+    $converted.CopyPixels([Windows.Int32Rect]::new(0, 0, 1, 1), $pixel, 4, 0)
+    return $pixel[3] -eq 0
+}
+
+function Assert-LceLogo($window) {
+    $logo = $window.Icon
+    Assert ($logo -and $logo.ToString() -like '*/LceLogo.png' -and
+        $logo.PixelWidth -eq 22 -and $logo.PixelHeight -eq 24) "Missing LCE logo on $($window.Title)."
+    Assert (Test-TransparentCorner $logo) "Opaque logo background on $($window.Title)."
 }
 
 function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
@@ -53,7 +72,7 @@ function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
 
 function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
     $owner = [Windows.Interop.WindowInteropHelper]::new($dialog).Handle
-    $result = @{ Deadline = $null; Caption = ''; TimedOut = $false }
+    $result = @{ Deadline = $null; Caption = ''; TimedOut = $false; HasIcon = $false; TransparentCorner = $false }
     $timer = [Windows.Threading.DispatcherTimer]::new()
     $timer.Interval = [TimeSpan]::FromMilliseconds(100)
     $timer.add_Tick({
@@ -69,9 +88,16 @@ function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
         $caption = [Text.StringBuilder]::new(100)
         if ([LceTests.NativeWindow]::GetWindowText($popup, $caption, $caption.Capacity) -eq 0) { return }
         $result.Caption = $caption.ToString()
+        $icon = [LceTests.NativeWindow]::SendMessage($popup, 0x007F, [IntPtr]::Zero, [IntPtr]::Zero) # WM_GETICON, ICON_SMALL
+        $result.HasIcon = $icon -ne [IntPtr]::Zero -and ([LceTests.NativeWindow]::GetWindowLong($popup, -20) -band 1) -eq 0
         $button = [LceTests.NativeWindow]::GetDlgItem($popup, $command)
         if ([LceTests.NativeWindow]::PostMessage($popup, 0x0111, [IntPtr]$command, $button)) { # WM_COMMAND
             $result.Deadline = [DateTime]::UtcNow.AddSeconds(5)
+        }
+        if ($result.HasIcon) {
+            $bitmap = [Windows.Interop.Imaging]::CreateBitmapSourceFromHIcon(
+                $icon, [Windows.Int32Rect]::Empty, [Windows.Media.Imaging.BitmapSizeOptions]::FromEmptyOptions())
+            $result.TransparentCorner = Test-TransparentCorner $bitmap
         }
     })
     try {
@@ -81,6 +107,8 @@ function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
         $timer.Stop()
     }
     Assert ($result.Caption -eq 'Выбор папки' -and -not $result.TimedOut) 'The owned Windows folder picker did not complete.'
+    Assert $result.HasIcon 'The Windows folder picker did not display a custom title bar icon.'
+    Assert $result.TransparentCorner 'The Windows folder picker icon has an opaque background.'
     return $selectedFolder
 }
 
@@ -96,6 +124,7 @@ function Test-NewStyleTemplate($editor) {
         Invoke-NewStyleDialog $editor {
             param($dialog)
             Assert ($dialog.Title -eq 'Создание нового шаблона стиля') 'Unexpected dialog title.'
+            Assert-LceLogo $dialog
             Assert ($dialog.WindowStyle -eq 'SingleBorderWindow' -and $dialog.ResizeMode -eq 'CanResize') 'Missing native dialog controls.'
             $dialog.UpdateLayout()
             $browse = $dialog.FindName('BrowseButton')
@@ -160,6 +189,7 @@ try {
     $open.Invoke($first, @($handle))
     $editor = Get-Editors
     Assert ($editor.Title -eq 'Library Component Editor' -and $editor.WindowState -eq 'Maximized') 'Unexpected startup state.'
+    Assert-LceLogo $editor
     Assert ($editor.WindowStyle -eq 'SingleBorderWindow' -and $editor.ResizeMode -eq 'CanResize') 'Missing native window controls.'
     $interop = [Windows.Interop.WindowInteropHelper]::new($editor)
     Assert ($interop.Owner -eq [IntPtr]::Zero -and $hostWindow.IsEnabled) 'The editor must be independent of the host.'

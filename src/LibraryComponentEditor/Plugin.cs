@@ -1,5 +1,4 @@
 using System;
-using System.Drawing;
 using System.IO;
 using System.Reflection;
 using Renga;
@@ -21,7 +20,7 @@ namespace LibraryComponentEditor
             var action = ui.CreateAction();
             action.DisplayName = "Library Component Editor";
             action.ToolTip = "Открыть Library Component Editor";
-            action.Icon = CreateApplicationIcon(ui);
+            action.Icon = CreatePluginIcon(ui);
 
             var panel = ui.CreateUIPanelExtension();
             panel.AddToolButton(action);
@@ -39,13 +38,13 @@ namespace LibraryComponentEditor
             }
         }
 
-        private static IImage CreateApplicationIcon(IUI ui)
+        private static IImage CreatePluginIcon(IUI ui)
         {
             var icon = ui.CreateImage();
-            using (var bitmap = SystemIcons.Application.ToBitmap())
+            using (var logo = PluginLogo.Open())
             using (var stream = new MemoryStream())
             {
-                bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+                logo.CopyTo(stream);
                 icon.LoadFromData(stream.ToArray(), Renga.ImageFormat.ImageFormat_PNG);
             }
             return icon;
