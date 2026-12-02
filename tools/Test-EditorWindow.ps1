@@ -324,11 +324,56 @@ function Assert-PaneTabs($editor) {
     $inspector.SelectedIndex = 0
     Move-PaneSplitter $editor 'InspectorSplitter' 1000 0
     $headers = $inspector.Template.FindName('TabHeaders', $inspector)
-    $minimum = [Math]::Ceiling($headers.ActualWidth) + $inspector.BorderThickness.Left + $inspector.BorderThickness.Right
-    Assert ([Math]::Abs($inspector.ActualWidth - $minimum) -le 1) 'The inspector minimum does not match the combined tab widths.'
+    $parametersView = $editor.FindName('ParameterLists')
+    $minimumContentWidth = [Math]::Max([Math]::Ceiling($headers.ActualWidth), $parametersView.MinWidth)
+    $minimum = $minimumContentWidth + $inspector.BorderThickness.Left + $inspector.BorderThickness.Right
+    Assert ([Math]::Abs($inspector.ActualWidth - $minimum) -le 1) 'The inspector minimum does not fit its tabs and action rows.'
     foreach ($tab in $inspector.Items) {
         Assert ($tab.TranslatePoint($origin, $editor).Y -eq $top) 'The tabs wrapped at the minimum inspector width.'
     }
+}
+
+function Test-ParametersTab($editor) {
+    $inspector = $editor.FindName('InspectorTabs')
+    $inspector.SelectedIndex = 1
+    $editor.UpdateLayout()
+    $view = $editor.FindName('ParameterLists')
+    $groupList = $view.FindName('GroupList')
+    $parameterList = $view.FindName('ParameterList')
+    $groupActions = $view.FindName('GroupActions')
+    $parameterActions = $view.FindName('ParameterActionsBar')
+    foreach ($toolbar in $groupActions, $parameterActions) {
+        $row = $toolbar.Template.FindName('ActionRow', $toolbar)
+        $icons = @('Add.png', 'Copy.png', 'Edit.png', 'Delete.png')
+        Assert ($row.IsVisible -and $row.Orientation -eq 'Horizontal' -and $row.Children.Count -eq $icons.Length) 'The action row is incomplete.'
+        for ($index = 0; $index -lt $icons.Length; $index++) {
+            $button = $row.Children[$index]
+            Assert ($button.IsVisible -and -not $button.IsEnabled -and
+                $button.Content.Source.ToString().EndsWith('/ModelFilter/' + $icons[$index])) 'Unexpected icon or state for a parameter action.'
+        }
+    }
+
+    foreach ($list in $groupList, $parameterList) {
+        Assert ($list.IsVisible -and $list.Items.Count -eq 0) 'The parameter lists must start empty.'
+        $names = $list.ItemsSource.SourceCollection
+        $names.Add('Якорь')
+        $names.Add('Базовый')
+        $names.Add('Альфа')
+        Assert (($list.Items -join '|') -ceq 'Альфа|Базовый|Якорь') 'New names are not displayed in alphabetical order.'
+        $names.Clear()
+    }
+    Assert ($groupList.ActualWidth -ge $groupActions.ActualWidth -and
+        $parameterList.ActualWidth -ge $parameterActions.ActualWidth) 'The narrow inspector clips its action buttons.'
+
+    Move-PaneSplitter $editor 'InspectorSplitter' -24 0
+    $width = $groupList.ActualWidth
+    Move-PaneSplitter $view 'ParameterColumnsSplitter' 1000 0
+    Assert ($groupList.ActualWidth -gt $width -and
+        [Math]::Abs($parameterList.ActualWidth - $parameterActions.ActualWidth) -le 1) 'The right column did not stop at its action row.'
+    Move-PaneSplitter $view 'ParameterColumnsSplitter' -1000 0
+    Assert ([Math]::Abs($groupList.ActualWidth - $groupActions.ActualWidth) -le 1 -and
+        $parameterList.ActualWidth -gt $parameterActions.ActualWidth) 'The left column did not stop at its action row.'
+    $inspector.SelectedIndex = 0
 }
 
 # Exercise the WPF lifecycle from a host window without loading Renga or creating a project.
@@ -368,6 +413,7 @@ try {
     Assert-PaneResize $editor 'InspectorSplitter' 'ParametersPane' 'ActualWidth' -12 0
     Assert-PaneResize $editor 'SourcesSplitter' 'SourcesPane' 'ActualHeight' 0 -12
     Assert-PaneTabs $editor
+    Test-ParametersTab $editor
     Test-NewStyleTemplate $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'

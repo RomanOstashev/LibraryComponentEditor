@@ -28,7 +28,8 @@ namespace LibraryComponentEditor
                 return;
 
             Thickness border = InspectorTabs.BorderThickness;
-            InspectorColumn.MinWidth = Math.Ceiling(args.NewSize.Width) + border.Left + border.Right;
+            double contentWidth = Math.Max(Math.Ceiling(args.NewSize.Width), ParameterLists.MinWidth);
+            InspectorColumn.MinWidth = contentWidth + border.Left + border.Right;
         }
 
         private void OpenNewStyleDialog(object sender, RoutedEventArgs args)
