@@ -171,7 +171,8 @@
         <Border x:Name="ParametersPane" Grid.Column="4" Grid.RowSpan="3" Style="{StaticResource PaneSurface}" BorderThickness="0">
             <TabControl x:Name="InspectorTabs" Style="{StaticResource PaneTabs}">
                 <TabItem x:Name="MetadataTab" Header="Метаданные">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="9">
                             <TextBlock x:Name="MetadataStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
                                 <TextBlock.Style>

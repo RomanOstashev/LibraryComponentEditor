@@ -335,9 +335,12 @@ function Assert-PaneTabs($editor) {
 
 function Test-ParametersTab($editor) {
     $inspector = $editor.FindName('InspectorTabs')
+    $metadataBackground = $editor.FindName('MetadataTab').Content.Background
     $inspector.SelectedIndex = 1
     $editor.UpdateLayout()
     $view = $editor.FindName('ParameterLists')
+    Assert ($metadataBackground -and $metadataBackground.Color -eq $view.Background.Color -and
+        $metadataBackground.Color -eq $editor.Background.Color) 'The inspector tabs do not share the window background.'
     $groupList = $view.FindName('GroupList')
     $parameterList = $view.FindName('ParameterList')
     $groupActions = $view.FindName('GroupActions')
