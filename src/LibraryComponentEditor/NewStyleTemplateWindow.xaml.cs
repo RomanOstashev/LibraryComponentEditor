@@ -10,6 +10,9 @@ namespace LibraryComponentEditor
 {
     public partial class NewStyleTemplateWindow : Window
     {
+        internal string CreatedParametersPath { get; private set; }
+        internal StyleMetadata CreatedMetadata { get; private set; }
+
         public NewStyleTemplateWindow()
         {
             InitializeComponent();
@@ -40,15 +43,17 @@ namespace LibraryComponentEditor
 
         private void CreateTemplate(object sender, RoutedEventArgs args)
         {
+            var metadata = new StyleMetadata { DefaultName = StyleNameInput.Text.Trim() };
             try
             {
-                StyleTemplateFiles.Create(FolderInput.Text, StyleNameInput.Text.Trim());
+                CreatedParametersPath = StyleTemplateFiles.Create(FolderInput.Text, metadata);
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
                 ErrorText.Text = "Не удалось создать шаблон. " + error.Message;
                 return;
             }
+            CreatedMetadata = metadata;
             DialogResult = true;
         }
 
