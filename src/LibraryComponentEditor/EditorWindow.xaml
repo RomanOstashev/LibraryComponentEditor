@@ -21,21 +21,52 @@
                 <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
                 <Setter Property="BorderThickness" Value="1" />
             </Style>
+            <Style x:Key="PaneSplitter" TargetType="GridSplitter">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="VerticalAlignment" Value="Stretch" />
+                <Setter Property="ResizeBehavior" Value="PreviousAndNext" />
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="InspectorTab" TargetType="TabItem">
+                <Setter Property="Padding" Value="8,4" />
+                <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabItem">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="0,0,1,1" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter ContentSource="Header" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="IsSelected" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
         </ResourceDictionary>
     </Window.Resources>
 
     <Grid Margin="11">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" MinWidth="140" MaxWidth="260" />
+            <ColumnDefinition Width="*" MinWidth="140" />
             <ColumnDefinition Width="9" />
-            <ColumnDefinition Width="3*" />
+            <ColumnDefinition Width="3*" MinWidth="190" />
             <ColumnDefinition Width="9" />
-            <ColumnDefinition Width="1.1*" MinWidth="150" MaxWidth="280" />
+            <ColumnDefinition Width="1.1*" MinWidth="218" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition Height="3*" />
+            <RowDefinition Height="3*" MinHeight="150" />
             <RowDefinition Height="9" />
-            <RowDefinition Height="*" MaxHeight="200" />
+            <RowDefinition Height="*" MinHeight="90" />
         </Grid.RowDefinitions>
 
         <DockPanel Grid.RowSpan="3">
@@ -69,9 +100,41 @@
             <Border x:Name="SourcesPane" Style="{StaticResource PaneSurface}" />
         </DockPanel>
 
-        <DockPanel Grid.Column="4" Grid.RowSpan="3">
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource PaneCaption}" Text="Параметры" />
-            <Border x:Name="ParametersPane" Style="{StaticResource PaneSurface}" />
-        </DockPanel>
+        <Border x:Name="ParametersPane" Grid.Column="4" Grid.RowSpan="3" Style="{StaticResource PaneSurface}">
+            <TabControl x:Name="InspectorTabs" ItemContainerStyle="{StaticResource InspectorTab}" BorderThickness="0"
+                        Background="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}">
+                <TabItem x:Name="MetadataTab" Header="Метаданные">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="9">
+                            <TextBlock x:Name="MetadataStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                       Text="Создайте шаблон стиля, чтобы заполнить метаданные." />
+                            <StackPanel x:Name="MetadataFields" IsEnabled="False">
+                                <Label Target="{Binding ElementName=MetadataNameInput}" Content="Наименование" Padding="0,5,0,3" />
+                                <TextBox x:Name="MetadataNameInput" TextChanged="MetadataChanged" />
+                                <Label Target="{Binding ElementName=MetadataDescriptionInput}" Content="Описание" Padding="0,8,0,3" />
+                                <TextBox x:Name="MetadataDescriptionInput" TextChanged="MetadataChanged" Height="64"
+                                         TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
+                                <Label Target="{Binding ElementName=MetadataVersionInput}" Content="Версия" Padding="0,8,0,3" />
+                                <TextBox x:Name="MetadataVersionInput" TextChanged="MetadataChanged" />
+                                <Label Target="{Binding ElementName=MetadataAuthorInput}" Content="Автор" Padding="0,8,0,3" />
+                                <TextBox x:Name="MetadataAuthorInput" TextChanged="MetadataChanged" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Параметры" />
+                <TabItem Header="Порты" />
+            </TabControl>
+        </Border>
+
+        <GridSplitter x:Name="ConstructionSplitter" Grid.Column="1" Grid.RowSpan="3"
+                      Style="{StaticResource PaneSplitter}" ResizeDirection="Columns"
+                      AutomationProperties.Name="Изменить ширину дерева построений" />
+        <GridSplitter x:Name="InspectorSplitter" Grid.Column="3" Grid.RowSpan="3"
+                      Style="{StaticResource PaneSplitter}" ResizeDirection="Columns"
+                      AutomationProperties.Name="Изменить ширину панели вкладок" />
+        <GridSplitter x:Name="SourcesSplitter" Grid.Column="2" Grid.Row="1"
+                      Style="{StaticResource PaneSplitter}" ResizeDirection="Rows"
+                      AutomationProperties.Name="Изменить высоту 3D-вида и исходников" />
     </Grid>
 </Window>

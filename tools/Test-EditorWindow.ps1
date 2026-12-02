@@ -116,6 +116,16 @@ function Test-NewStyleTemplate($editor) {
     $button = $editor.FindName('NewStyleButton')
     Assert ($button.IsVisible -and $button.Content.Source.PixelWidth -gt 0) 'Missing toolbar icon.'
     Assert ($button.ToolTip -eq 'Создать новый шаблон стиля') 'Unexpected command tooltip.'
+    $tabs = $editor.FindName('InspectorTabs')
+    Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Метаданные|Параметры|Порты') 'Unexpected inspector tabs.'
+    Assert (-not $editor.FindName('MetadataFields').IsEnabled) 'Metadata editing enabled without a template.'
+    foreach ($index in 1, 2) {
+        $tabs.SelectedIndex = $index
+        $editor.UpdateLayout()
+        foreach ($pane in 'ConstructionPane', 'WorkSurface', 'SourcesPane') {
+            Assert $editor.FindName($pane).IsVisible "Switching tabs hid $pane."
+        }
+    }
     $temp = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
     $json = Join-Path $temp 'parameters.json'
     $lua = Join-Path $temp 'sctipt.lua'
@@ -174,9 +184,77 @@ function Test-NewStyleTemplate($editor) {
         $parameters = [IO.File]::ReadAllText($json) | ConvertFrom-Json
         Assert ($parameters.metadata.defaultName -ceq $name) 'The JSON did not preserve the style name.'
         Assert ([IO.File]::Exists($lua) -and [IO.Directory]::GetFileSystemEntries($temp).Length -eq 2) 'Expected both template files in the chosen folder.'
+        Assert ($tabs.SelectedIndex -eq 0 -and $editor.FindName('MetadataFields').IsEnabled) 'The new template did not activate metadata editing.'
+        Assert ($editor.FindName('MetadataNameInput').Text -ceq $name) 'The metadata form did not show the created name.'
+        Assert ($editor.FindName('MetadataDescriptionInput').Text -eq '') 'The initial description is not empty.'
+        Assert ($editor.FindName('MetadataVersionInput').Text -eq '1.0.0' -and $parameters.metadata.version -eq '1.0.0') 'Unexpected default version.'
+        Assert ($editor.FindName('MetadataAuthorInput').Text -eq [Environment]::UserName -and
+            $parameters.metadata.author -eq [Environment]::UserName) 'Unexpected default author.'
+
+        $parameters.styleParameters = @([pscustomobject]@{ name = 'Length'; default = 1.25 })
+        $parameters.ports = @([pscustomobject]@{ name = 'In'; required = $true })
+        $parameters.metadata | Add-Member -NotePropertyName 'custom field' -NotePropertyValue 'keep me'
+        [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
+        [IO.File]::WriteAllText($lua, '-- retained')
+
+        $edits = [ordered]@{
+            MetadataNameInput = @('defaultName', 'Новый насос')
+            MetadataDescriptionInput = @('description', "Строка 1`r`nСтрока 2")
+            MetadataVersionInput = @('version', '2.1.0')
+            MetadataAuthorInput = @('author', 'Иванов')
+        }
+        foreach ($field in $edits.Keys) {
+            $key, $value = $edits[$field]
+            $fieldControl = $editor.FindName($field)
+            $fieldControl.Text = $value
+            $updated = [IO.File]::ReadAllText($json) | ConvertFrom-Json
+            Assert ($updated.metadata.$key -ceq $fieldControl.Text) "The $key change was not saved immediately."
+        }
+        Assert ($updated.styleParameters[0].default -eq 1.25 -and $updated.ports[0].required -eq $true -and
+            $updated.metadata.'custom field' -eq 'keep me') 'Updating metadata changed unrelated JSON.'
+        Assert ([IO.File]::ReadAllText($lua) -eq '-- retained') 'Updating metadata changed the Lua file.'
+
+        $before = [IO.File]::ReadAllText($json)
+        $locked = [IO.File]::Open($json, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+        try {
+            $editor.FindName('MetadataNameInput').Text = 'Сохранить после снятия блокировки'
+            Assert ($editor.FindName('MetadataStatus').Text -and [IO.File]::ReadAllText($json) -ceq $before) 'The failed save did not preserve the original file or report an error.'
+        } finally {
+            $locked.Dispose()
+        }
+        $editor.FindName('MetadataVersionInput').Text = '2.2.0'
+        $updated = [IO.File]::ReadAllText($json) | ConvertFrom-Json
+        Assert ($updated.metadata.defaultName -eq $editor.FindName('MetadataNameInput').Text -and
+            $updated.metadata.version -eq '2.2.0' -and -not $editor.FindName('MetadataStatus').Text) 'A subsequent edit did not retry the pending metadata.'
+        Assert ([IO.Directory]::GetFileSystemEntries($temp).Length -eq 2) 'A metadata save left a temporary file.'
+
+        $next = [IO.Directory]::CreateDirectory((Join-Path $temp 'next')).FullName
+        $before = [IO.File]::ReadAllText($json)
+        Invoke-NewStyleDialog $editor {
+            param($dialog)
+            $dialog.FindName('StyleNameInput').Text = 'Другой шаблон'
+            $dialog.FindName('FolderInput').Text = $next
+            $dialog.FindName('CreateButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+            Assert ($dialog.DialogResult -eq $true) 'The next template did not complete creation.'
+        }
+        $editor.FindName('MetadataAuthorInput').Text = 'Автор второго шаблона'
+        $nextJson = [IO.File]::ReadAllText((Join-Path $next 'parameters.json')) | ConvertFrom-Json
+        Assert ($nextJson.metadata.defaultName -eq 'Другой шаблон' -and $nextJson.metadata.author -eq 'Автор второго шаблона' -and
+            [IO.File]::ReadAllText($json) -ceq $before) 'Changing the active template did not isolate metadata edits.'
     } finally {
         [IO.Directory]::Delete($temp, $true)
     }
+}
+
+function Assert-PaneResize($editor, $splitterName, $paneName, $dimension, [double]$dx, [double]$dy) {
+    $pane = $editor.FindName($paneName)
+    $splitter = $editor.FindName($splitterName)
+    $before = $pane.$dimension
+    $splitter.RaiseEvent([Windows.Controls.Primitives.DragStartedEventArgs]::new(0, 0))
+    $splitter.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new($dx, $dy))
+    $splitter.RaiseEvent([Windows.Controls.Primitives.DragCompletedEventArgs]::new($dx, $dy, $false))
+    $editor.UpdateLayout()
+    Assert ($pane.$dimension -gt $before) "$splitterName did not increase the size of $paneName."
 }
 
 # Exercise the WPF lifecycle from a host window without loading Renga or creating a project.
@@ -212,6 +290,9 @@ try {
         $open.Invoke($first, @($handle))
         Assert ($editor.WindowState -eq $state -and @(Get-Editors).Count -eq 1) 'Repeat activation lost the original window state.'
     }
+    Assert-PaneResize $editor 'ConstructionSplitter' 'ConstructionPane' 'ActualWidth' 12 0
+    Assert-PaneResize $editor 'InspectorSplitter' 'ParametersPane' 'ActualWidth' -12 0
+    Assert-PaneResize $editor 'SourcesSplitter' 'SourcesPane' 'ActualHeight' 0 -12
     Test-NewStyleTemplate $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'
