@@ -283,6 +283,12 @@ function Assert-PaneTabs($editor) {
     foreach ($paneTabs in $construction, $work, $inspector) {
         $strip = $paneTabs.Template.FindName('TabStripBackground', $paneTabs)
         Assert ($strip -and $strip.Background.Color -eq $editor.Background.Color) 'The unused tab strip does not match the window background.'
+        $outerSurface = [Windows.Media.VisualTreeHelper]::GetChild($paneTabs, 0)
+        Assert ($outerSurface -isnot [Windows.Controls.Border] -and
+            $strip.BorderThickness.Top -eq 0 -and $strip.BorderThickness.Right -eq 0) 'The unused tab strip is outlined.'
+        $contentBorder = $paneTabs.Template.FindName('PaneContentBorder', $paneTabs)
+        Assert ($contentBorder.BorderThickness.Left -eq 1 -and $contentBorder.BorderThickness.Right -eq 1 -and
+            $contentBorder.BorderThickness.Bottom -eq 1) 'The pane content lost its border.'
     }
 
     $treeSplitter = $editor.FindName('ConstructionSplitter')
