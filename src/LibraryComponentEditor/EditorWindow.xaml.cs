@@ -22,6 +22,15 @@ namespace LibraryComponentEditor
             InitializeComponent();
         }
 
+        private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
+        {
+            if (((FrameworkElement)sender).TemplatedParent != InspectorTabs)
+                return;
+
+            Thickness border = InspectorTabs.BorderThickness;
+            InspectorColumn.MinWidth = Math.Ceiling(args.NewSize.Width) + border.Left + border.Right;
+        }
+
         private void OpenNewStyleDialog(object sender, RoutedEventArgs args)
         {
             var dialog = new NewStyleTemplateWindow { Owner = this };

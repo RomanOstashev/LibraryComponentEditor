@@ -119,6 +119,7 @@ function Test-NewStyleTemplate($editor) {
     $tabs = $editor.FindName('InspectorTabs')
     Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Метаданные|Параметры|Порты') 'Unexpected inspector tabs.'
     Assert (-not $editor.FindName('MetadataFields').IsEnabled) 'Metadata editing enabled without a template.'
+    Assert ($editor.FindName('MetadataStatus').Visibility -eq 'Collapsed') 'The blank form still renders a status message.'
     foreach ($index in 1, 2) {
         $tabs.SelectedIndex = $index
         $editor.UpdateLayout()
@@ -191,6 +192,20 @@ function Test-NewStyleTemplate($editor) {
         Assert ($editor.FindName('MetadataAuthorInput').Text -eq [Environment]::UserName -and
             $parameters.metadata.author -eq [Environment]::UserName) 'Unexpected default author.'
 
+        $description = $editor.FindName('MetadataDescriptionInput')
+        $description.Text = 'Первая строка'
+        $editor.UpdateLayout()
+        $firstLine = $description.GetRectFromCharacterIndex(0)
+        Assert (-not $firstLine.IsEmpty -and $firstLine.Top -ge 0 -and $firstLine.Top -lt 12) 'The description starts below its top edge.'
+        $description.Text = ((1..20 | ForEach-Object { "Строка $_" }) -join "`r`n")
+        $editor.UpdateLayout()
+        $scrollHost = $description.Template.FindName('PART_ContentHost', $description)
+        $bar = $scrollHost.Template.FindName('PART_VerticalScrollBar', $scrollHost)
+        Assert ($bar.IsVisible -and $bar.Template.FindName('ScrollRail', $bar)) 'The description does not use the shared scrollbar style.'
+        $scrollHost.ScrollToBottom()
+        $editor.UpdateLayout()
+        Assert ($scrollHost.VerticalOffset -gt 0) 'The description cannot scroll to its last line.'
+
         $parameters.styleParameters = @([pscustomobject]@{ name = 'Length'; default = 1.25 })
         $parameters.ports = @([pscustomobject]@{ name = 'In'; required = $true })
         $parameters.metadata | Add-Member -NotePropertyName 'custom field' -NotePropertyValue 'keep me'
@@ -246,15 +261,50 @@ function Test-NewStyleTemplate($editor) {
     }
 }
 
-function Assert-PaneResize($editor, $splitterName, $paneName, $dimension, [double]$dx, [double]$dy) {
-    $pane = $editor.FindName($paneName)
+function Move-PaneSplitter($editor, $splitterName, [double]$dx, [double]$dy) {
     $splitter = $editor.FindName($splitterName)
-    $before = $pane.$dimension
     $splitter.RaiseEvent([Windows.Controls.Primitives.DragStartedEventArgs]::new(0, 0))
     $splitter.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new($dx, $dy))
     $splitter.RaiseEvent([Windows.Controls.Primitives.DragCompletedEventArgs]::new($dx, $dy, $false))
     $editor.UpdateLayout()
+}
+
+function Assert-PaneResize($editor, $splitterName, $paneName, $dimension, [double]$dx, [double]$dy) {
+    $pane = $editor.FindName($paneName)
+    $before = $pane.$dimension
+    Move-PaneSplitter $editor $splitterName $dx $dy
     Assert ($pane.$dimension -gt $before) "$splitterName did not increase the size of $paneName."
+}
+
+function Assert-PaneTabs($editor) {
+    $construction = $editor.FindName('ConstructionTabs')
+    $work = $editor.FindName('WorkTabs')
+    $inspector = $editor.FindName('InspectorTabs')
+    Assert ($construction.Items.Count -eq 1 -and $construction.Items[0].Header -eq 'Дерево построений' -and
+        $work.Items.Count -eq 1 -and $work.Items[0].Header -eq '3D-вид') 'The top panes do not use single tabs.'
+    $origin = [Windows.Point]::new(0, 0)
+    $top = $inspector.Items[0].TranslatePoint($origin, $editor).Y
+    foreach ($tab in $construction.Items[0], $work.Items[0]) {
+        Assert ($tab.TranslatePoint($origin, $editor).Y -eq $top -and
+            $tab.ActualHeight -eq $inspector.Items[0].ActualHeight) 'The upper tab headers do not line up.'
+    }
+
+    foreach ($index in 0..2) {
+        $inspector.SelectedIndex = $index
+        $editor.UpdateLayout()
+        foreach ($tab in $inspector.Items) {
+            $edge = $tab.Template.FindName('TabEdge', $tab)
+            Assert ($edge.BorderThickness.Bottom -eq [int](-not $tab.IsSelected)) 'The active tab retained its bottom line.'
+        }
+    }
+    $inspector.SelectedIndex = 0
+    Move-PaneSplitter $editor 'InspectorSplitter' 1000 0
+    $headers = $inspector.Template.FindName('TabHeaders', $inspector)
+    $minimum = [Math]::Ceiling($headers.ActualWidth) + $inspector.BorderThickness.Left + $inspector.BorderThickness.Right
+    Assert ([Math]::Abs($inspector.ActualWidth - $minimum) -le 1) 'The inspector minimum does not match the combined tab widths.'
+    foreach ($tab in $inspector.Items) {
+        Assert ($tab.TranslatePoint($origin, $editor).Y -eq $top) 'The tabs wrapped at the minimum inspector width.'
+    }
 }
 
 # Exercise the WPF lifecycle from a host window without loading Renga or creating a project.
@@ -293,6 +343,7 @@ try {
     Assert-PaneResize $editor 'ConstructionSplitter' 'ConstructionPane' 'ActualWidth' 12 0
     Assert-PaneResize $editor 'InspectorSplitter' 'ParametersPane' 'ActualWidth' -12 0
     Assert-PaneResize $editor 'SourcesSplitter' 'SourcesPane' 'ActualHeight' 0 -12
+    Assert-PaneTabs $editor
     Test-NewStyleTemplate $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'
