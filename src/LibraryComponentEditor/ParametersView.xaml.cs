@@ -10,11 +10,9 @@ namespace LibraryComponentEditor
     public partial class ParametersView : UserControl
     {
         public const double ActionButtonWidth = 30;
-        public const double MinimumColumnWidth = 4 * ActionButtonWidth;
         public static readonly Thickness PanePadding = new Thickness(8);
-        public static readonly GridLength SplitterWidth = new GridLength(9);
         public static readonly double MinimumPaneWidth =
-            2 * MinimumColumnWidth + SplitterWidth.Value + PanePadding.Left + PanePadding.Right;
+            4 * ActionButtonWidth + PanePadding.Left + PanePadding.Right;
 
         public ParametersView()
         {

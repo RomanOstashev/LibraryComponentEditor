@@ -368,14 +368,22 @@ function Test-ParametersTab($editor) {
     Assert ($groupList.ActualWidth -ge $groupActions.ActualWidth -and
         $parameterList.ActualWidth -ge $parameterActions.ActualWidth) 'The narrow inspector clips its action buttons.'
 
-    Move-PaneSplitter $editor 'InspectorSplitter' -24 0
-    $width = $groupList.ActualWidth
-    Move-PaneSplitter $view 'ParameterColumnsSplitter' 1000 0
-    Assert ($groupList.ActualWidth -gt $width -and
-        [Math]::Abs($parameterList.ActualWidth - $parameterActions.ActualWidth) -le 1) 'The right column did not stop at its action row.'
-    Move-PaneSplitter $view 'ParameterColumnsSplitter' -1000 0
-    Assert ([Math]::Abs($groupList.ActualWidth - $groupActions.ActualWidth) -le 1 -and
-        $parameterList.ActualWidth -gt $parameterActions.ActualWidth) 'The left column did not stop at its action row.'
+    $origin = [Windows.Point]::new(0, 0)
+    $groupsTop = $groupActions.TranslatePoint($origin, $view)
+    $parametersTop = $parameterActions.TranslatePoint($origin, $view)
+    Assert ($groupsTop.X -eq $parametersTop.X -and $groupsTop.Y -lt $parametersTop.Y -and
+        $groupList.ActualWidth -eq $parameterList.ActualWidth -and $groupList.ActualHeight -lt $parameterList.ActualHeight) 'The parameter lists are not stacked with space for more parameters.'
+
+    $splitter = $view.FindName('ParameterListsSplitter')
+    Assert ($splitter.Cursor -eq [Windows.Input.Cursors]::SizeNS) 'The parameter splitter does not indicate vertical resizing.'
+    $groupsHeight = $groupList.ActualHeight
+    $parametersHeight = $parameterList.ActualHeight
+    Move-PaneSplitter $view 'ParameterListsSplitter' 0 1000
+    Assert ($groupList.ActualHeight -gt $groupsHeight -and $parameterList.ActualHeight -lt $parametersHeight -and
+        $parameterList.ActualHeight -gt 0) 'Dragging down did not expand the groups and keep the parameter list visible.'
+    Move-PaneSplitter $view 'ParameterListsSplitter' 0 -1000
+    Assert ($parameterList.ActualHeight -gt $parametersHeight -and $groupList.ActualHeight -lt $groupsHeight -and
+        $groupList.ActualHeight -gt 0) 'Dragging up did not expand the parameters and keep the group list visible.'
     $inspector.SelectedIndex = 0
 }
 

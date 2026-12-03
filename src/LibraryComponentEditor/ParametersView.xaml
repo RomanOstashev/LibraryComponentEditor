@@ -31,11 +31,11 @@
     </UserControl.Resources>
 
     <Grid Margin="{x:Static local:ParametersView.PanePadding}">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" MinWidth="{x:Static local:ParametersView.MinimumColumnWidth}" />
-            <ColumnDefinition Width="{x:Static local:ParametersView.SplitterWidth}" />
-            <ColumnDefinition Width="*" MinWidth="{x:Static local:ParametersView.MinimumColumnWidth}" />
-        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" MinHeight="90" />
+            <RowDefinition Height="9" />
+            <RowDefinition Height="2*" MinHeight="90" />
+        </Grid.RowDefinitions>
 
         <DockPanel>
             <TextBlock DockPanel.Dock="Top" Text="Группы параметров" TextTrimming="CharacterEllipsis" />
@@ -44,10 +44,10 @@
             <ListBox x:Name="GroupList" AutomationProperties.Name="Группы параметров" />
         </DockPanel>
 
-        <GridSplitter x:Name="ParameterColumnsSplitter" Grid.Column="1" Style="{DynamicResource PaneSplitter}"
-                      ResizeDirection="Columns" AutomationProperties.Name="Изменить ширину списков параметров" />
+        <GridSplitter x:Name="ParameterListsSplitter" Grid.Row="1" Style="{DynamicResource PaneSplitter}"
+                      ResizeDirection="Rows" AutomationProperties.Name="Изменить высоту списков параметров" />
 
-        <DockPanel Grid.Column="2">
+        <DockPanel Grid.Row="2">
             <TextBlock DockPanel.Dock="Top" Text="Параметры" TextTrimming="CharacterEllipsis" />
             <Control x:Name="ParameterActionsBar" DockPanel.Dock="Top" HorizontalAlignment="Left"
                      Margin="0,3,0,4" IsEnabled="False" Focusable="False" Template="{StaticResource ParameterActions}" />
