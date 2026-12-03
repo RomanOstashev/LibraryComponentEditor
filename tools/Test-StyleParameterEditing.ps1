@@ -57,12 +57,12 @@ function Test-StyleParameterEditing($editor, [string]$json) {
         Assert ($d.Title -ceq 'Группа параметров' -and -not $d.FindName('SaveButton').IsEnabled -and
             -not $d.FindName('ParameterFields').IsVisible) 'The group dialog did not open empty.'
         $d.FindName('NameInput').Text = 'General'
-        $d.FindName('TextInput').Text = 'Общие'
+        $d.FindName('DisplayNameInput').Text = 'Общие'
         Invoke-ParameterButton $d.FindName('SaveButton')
     }
     Invoke-EntryDialog $editor $g[0] {
         param($d)
-        $d.FindName('TextInput').Text = 'Габариты'
+        $d.FindName('DisplayNameInput').Text = 'Габариты'
         foreach ($invalid in 'Общие', 'general') {
             $d.FindName('NameInput').Text = $invalid
             Assert (-not $d.FindName('SaveButton').IsEnabled -and $d.FindName('NameOutline').BorderBrush.Color -eq
@@ -85,7 +85,7 @@ function Test-StyleParameterEditing($editor, [string]$json) {
             $types = $d.FindName('TypeInput')
             Assert ($d.Title -ceq 'Параметр' -and $types.Items.Count -eq 9 -and -not $save.IsEnabled) 'Expected nine parameter types.'
             $d.FindName('NameInput').Text = $kind + 'Value'
-            $d.FindName('TextInput').Text = $cases[$kind]
+            $d.FindName('DisplayNameInput').Text = $cases[$kind]
             $types.SelectedValue = $kind
             $d.UpdateLayout()
             $default = $d.FindName('DefaultInput')
@@ -162,13 +162,22 @@ function Test-StyleParameterEditing($editor, [string]$json) {
         }
     }
     Assert (($parameters.Items.Text -join '|') -ceq 'Длина|Доля|Материал|Подпись|Система|Угол|Флаг|Форма|Целое') 'Parameter names are not sorted in Russian.'
+    $doc = & $read
+    $existing = ($doc.styleParameters | Where-Object name -ceq Dimensions).params
+    $shape = $existing | Where-Object type -ceq UserEnum
+    $shape.items[0] | Add-Member -NotePropertyName 'custom field' -NotePropertyValue 'keep'
+    $core = $existing | Where-Object type -ceq CoreEnum
+    $core.psobject.Properties.Remove('coreEnumType')
+    $core | Add-Member -NotePropertyName 'CoreEnumType' -NotePropertyValue 'PipeThreadSize'
+    [IO.File]::WriteAllText($json, ($doc | ConvertTo-Json -Depth 12))
+
     $groups.SelectedItem = $groups.Items | Where-Object Name -ceq General
     Assert ($parameters.Items.Count -eq 0) 'Switching groups retained parameters of the previous group.'
     $before = [IO.File]::ReadAllText($json)
     Invoke-EntryDialog $editor $p[0] {
         param($d)
         $d.FindName('NameInput').Text = 'LengthValue'
-        $d.FindName('TextInput').Text = 'Повтор'
+        $d.FindName('DisplayNameInput').Text = 'Повтор'
         $d.FindName('TypeInput').SelectedValue = 'String'
         $d.FindName('DefaultInput').Text = 'x'
         Assert (-not $d.FindName('SaveButton').IsEnabled -and $d.FindName('NameOutline').BorderBrush.Color -eq
@@ -204,11 +213,11 @@ function Test-StyleParameterEditing($editor, [string]$json) {
 
     Invoke-EntryDialog $editor $g[2] {
         param($d)
-        Assert ($d.FindName('NameInput').Text -ceq 'Dimensions (2)' -and $d.FindName('TextInput').Text -ceq 'Габариты') 'Group edit was not prefilled.'
+        Assert ($d.FindName('NameInput').Text -ceq 'Dimensions (2)' -and $d.FindName('DisplayNameInput').Text -ceq 'Габариты') 'Group edit was not prefilled.'
         $d.FindName('NameInput').Text = 'General'
         Assert (-not $d.FindName('SaveButton').IsEnabled) 'Group edit accepted another group name.'
         $d.FindName('NameInput').Text = 'Spare'
-        $d.FindName('TextInput').Text = 'Запас'
+        $d.FindName('DisplayNameInput').Text = 'Запас'
         Invoke-ParameterButton $d.FindName('SaveButton')
     }
     $before = [IO.File]::ReadAllText($json)
@@ -224,10 +233,34 @@ function Test-StyleParameterEditing($editor, [string]$json) {
     Assert ($doc.styleParameters.Count -eq 2 -and ($doc.styleParameters | Where-Object name -ceq Dimensions).params.Count -eq 11 -and
         $doc.ports[0].required -and $doc.'extra key'[0] -ceq 'keep') 'Deleting a group damaged another group, port or extension field.'
 
+    $groups.SelectedItem = $groups.Items | Where-Object Name -ceq Dimensions
+    $parameters.SelectedItem = $parameters.Items | Where-Object Name -ceq UserEnumValue
+    Invoke-EntryDialog $editor $p[2] {
+        param($d)
+        $items = $d.FindName('EnumItems')
+        Assert ($items.Items.Count -eq 2 -and $d.FindName('DefaultChoice').SelectedValue -ceq 'Round') 'UserEnum edit lost the default.'
+        $d.UpdateLayout()
+        $cell = $items.ItemContainerGenerator.ContainerFromIndex(1)
+        Invoke-ParameterButton $cell.ContentTemplate.FindName('RemoveOptionButton', $cell)
+        Invoke-ParameterButton $d.FindName('SaveButton')
+    }
+    $parameters.SelectedItem = $parameters.Items | Where-Object Name -ceq CoreEnumValue
+    Invoke-EntryDialog $editor $p[2] {
+        param($d)
+        Assert ($d.FindName('CoreInput').SelectedItem -ceq 'PipeThreadSize' -and
+            $d.FindName('DefaultChoice').SelectedValue -ceq 'D0_50') 'A pre-existing CoreEnum did not round-trip.'
+        Invoke-ParameterButton $d.FindName('SaveButton')
+    }
+    $existing = ((& $read).styleParameters | Where-Object name -ceq Dimensions).params
+    $shape = $existing | Where-Object type -ceq UserEnum
+    $core = $existing | Where-Object type -ceq CoreEnum
+    Assert ($shape.items.Count -eq 1 -and $shape.items[0].'custom field' -ceq 'keep' -and
+        ($core.psobject.Properties.Name -ccontains 'coreEnumType') -and ($core.psobject.Properties.Name -cnotcontains 'CoreEnumType')) 'Editing existing enums damaged their data.'
+
     $before = [IO.File]::ReadAllText($json)
     Invoke-EntryDialog $editor $g[2] {
         param($d)
-        $d.FindName('TextInput').Text = 'Повторная запись'
+        $d.FindName('DisplayNameInput').Text = 'Повторная запись'
         $lock = [IO.File]::Open($json, 'Open', 'Read', 'Read')
         try {
             Invoke-ParameterButton $d.FindName('SaveButton')

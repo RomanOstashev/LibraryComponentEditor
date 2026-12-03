@@ -55,8 +55,8 @@
                     </Grid>
                 </DockPanel>
                 <DockPanel Style="{StaticResource FieldRow}">
-                    <Label Style="{StaticResource FieldLabel}" Content="Наименование" Target="{Binding ElementName=TextInput}" />
-                    <TextBox x:Name="TextInput" AutomationProperties.Name="Наименование" />
+                    <Label Style="{StaticResource FieldLabel}" Content="Наименование" Target="{Binding ElementName=DisplayNameInput}" />
+                    <TextBox x:Name="DisplayNameInput" AutomationProperties.Name="Наименование" />
                 </DockPanel>
                 <StackPanel x:Name="ParameterFields">
                     <DockPanel Style="{StaticResource FieldRow}">
@@ -106,7 +106,7 @@
                                             </Border.Style>
                                         </Border>
                                         <TextBox x:Name="OptionText" Grid.Column="1" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Наименование варианта" />
-                                        <Button Grid.Column="2" Width="26" MinWidth="0" Padding="1" ToolTip="Удалить вариант"
+                                        <Button x:Name="RemoveOptionButton" Grid.Column="2" Width="26" MinWidth="0" Padding="1" ToolTip="Удалить вариант"
                                                 AutomationProperties.Name="Удалить вариант" Click="RemoveOption">
                                             <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
                                         </Button>

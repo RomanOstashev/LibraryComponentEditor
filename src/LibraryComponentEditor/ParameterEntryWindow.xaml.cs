@@ -36,7 +36,7 @@ namespace LibraryComponentEditor
             ParameterFields.Visibility = Visible(!group);
             var json = original?.Json;
             NameInput.Text = original?.Name ?? "";
-            TextInput.Text = original?.Text ?? "";
+            DisplayNameInput.Text = original?.Text ?? "";
 
             CoreInput.ItemsSource = ParameterValues.CoreEnums.Keys;
             EnumItems.ItemsSource = _options;
@@ -52,7 +52,7 @@ namespace LibraryComponentEditor
             MinInput.Text = (string)json?.Element("min") ?? "";
             MaxInput.Text = (string)json?.Element("max") ?? "";
 
-            foreach (var input in new[] { NameInput, TextInput, IdInput, DefaultInput, MinInput, MaxInput })
+            foreach (var input in new[] { NameInput, DisplayNameInput, IdInput, DefaultInput, MinInput, MaxInput })
                 input.TextChanged += (sender, args) => ValidateInputs();
             TypeInput.SelectionChanged += (sender, args) => { ConfigureFields(); ValidateInputs(); };
             CoreInput.SelectionChanged += (sender, args) => { ConfigureChoices(); ValidateInputs(); };
@@ -127,7 +127,7 @@ namespace LibraryComponentEditor
                 error = "Начните имя с латинской буквы. Затем можно использовать латинские буквы, цифры и подчёркивание.";
             else if (duplicate)
                 error = "Такое имя уже используется в этом шаблоне.";
-            else if (name.Length == 0 || string.IsNullOrWhiteSpace(TextInput.Text))
+            else if (name.Length == 0 || string.IsNullOrWhiteSpace(DisplayNameInput.Text))
                 error = "";
             if (!_group)
             {
@@ -188,7 +188,7 @@ namespace LibraryComponentEditor
         {
             var item = _original == null ? new XElement("item", new XAttribute("type", "object")) : new XElement(_original.Json);
             SetField(item, "name", NameInput.Text);
-            SetField(item, "text", TextInput.Text.Trim());
+            SetField(item, "text", DisplayNameInput.Text.Trim());
             if (_group)
             {
                 if (item.Element("params") == null)
