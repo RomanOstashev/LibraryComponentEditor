@@ -49,14 +49,14 @@ function Assert-LceLogo($window) {
     Assert (Test-TransparentCorner $logo) "Opaque logo background on $($window.Title)."
 }
 
-function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
+function Invoke-EditorDialog($editor, $button, [string]$type, [scriptblock]$check) {
     $result = @{ Error = $null }
     # The dispatcher runs this callback inside ShowDialog's nested message loop.
     $inspect = [Action]{
         $dialog = [Windows.PresentationSource]::CurrentSources | ForEach-Object { $_.RootVisual } |
-            Where-Object { $_ -and $_.GetType().FullName -eq 'LibraryComponentEditor.NewStyleTemplateWindow' }
+            Where-Object { $_ -and $_.GetType().FullName -eq $type }
         try {
-            Assert ($dialog -and $dialog.Owner -eq $editor) 'The new style dialog must belong to the editor.'
+            Assert ($dialog -and $dialog.Owner -eq $editor) "The $type dialog must belong to the editor."
             & $check $dialog
         } catch {
             $result.Error = $_
@@ -65,10 +65,16 @@ function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
         }
     }
     $pending = $editor.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, $inspect)
-    $editor.FindName('NewStyleButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     if ($result.Error) { throw $result.Error }
     Assert ($pending.Status -eq 'Completed') 'The toolbar button did not open the dialog.'
 }
+
+function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
+    Invoke-EditorDialog $editor $editor.FindName('NewStyleButton') 'LibraryComponentEditor.NewStyleTemplateWindow' $check
+}
+
+. "$PSScriptRoot/Test-StyleParameterEditing.ps1"
 
 function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
     $owner = [Windows.Interop.WindowInteropHelper]::new($dialog).Handle
@@ -210,6 +216,7 @@ function Test-NewStyleTemplate($editor) {
         $editor.UpdateLayout()
         Assert ($scrollHost.VerticalOffset -gt 0) 'The description cannot scroll to its last line.'
 
+        Test-StyleParameterEditing $editor $json
         $parameters.styleParameters = @([pscustomobject]@{ name = 'Length'; default = 1.25 })
         $parameters.ports = @([pscustomobject]@{ name = 'In'; required = $true })
         $parameters.metadata | Add-Member -NotePropertyName 'custom field' -NotePropertyValue 'keep me'
@@ -257,6 +264,9 @@ function Test-NewStyleTemplate($editor) {
             Assert ($dialog.DialogResult -eq $true) 'The next template did not complete creation.'
         }
         $editor.FindName('MetadataAuthorInput').Text = 'Автор второго шаблона'
+        $lists = $editor.FindName('ParameterLists')
+        Assert ($lists.FindName('GroupList').Items.Count -eq 0 -and $lists.FindName('ParameterList').Items.Count -eq 0 -and
+            -not $lists.FindName('ParameterActionsBar').IsEnabled) 'The next template retained the previous groups or parameters.'
         $nextJson = [IO.File]::ReadAllText((Join-Path $next 'parameters.json')) | ConvertFrom-Json
         Assert ($nextJson.metadata.defaultName -eq 'Другой шаблон' -and $nextJson.metadata.author -eq 'Автор второго шаблона' -and
             [IO.File]::ReadAllText($json) -ceq $before) 'Changing the active template did not isolate metadata edits.'
@@ -358,12 +368,6 @@ function Test-ParametersTab($editor) {
 
     foreach ($list in $groupList, $parameterList) {
         Assert ($list.IsVisible -and $list.Items.Count -eq 0) 'The parameter lists must start empty.'
-        $names = $list.ItemsSource.SourceCollection
-        $names.Add('Якорь')
-        $names.Add('Базовый')
-        $names.Add('Альфа')
-        Assert (($list.Items -join '|') -ceq 'Альфа|Базовый|Якорь') 'New names are not displayed in alphabetical order.'
-        $names.Clear()
     }
     Assert ($groupList.ActualWidth -ge $groupActions.ActualWidth -and
         $parameterList.ActualWidth -ge $parameterActions.ActualWidth) 'The narrow inspector clips its action buttons.'

@@ -1,0 +1,151 @@
+<Window x:Class="LibraryComponentEditor.ParameterEntryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Language="ru-RU" Width="520" MinWidth="420" SizeToContent="Height"
+        Style="{DynamicResource Renga.WPF.Style.DialogWindow}" WindowStartupLocation="CenterOwner"
+        Icon="/LibraryComponentEditor;component/Resources/Icons/LceLogo.png"
+        UseLayoutRounding="True" FocusManager.FocusedElement="{Binding ElementName=NameInput}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/Renga.WPF.Styles;component/Themes/Renga.Implicit.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="FieldLabel" TargetType="Label">
+                <Setter Property="Width" Value="172" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Padding" Value="0,0,8,0" />
+            </Style>
+            <Style x:Key="FieldRow" TargetType="DockPanel">
+                <Setter Property="Margin" Value="0,0,0,6" />
+            </Style>
+            <Style x:Key="Unit" TargetType="TextBlock">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="Margin" Value="0,0,6,0" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <TextBlock x:Name="ErrorText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Margin" Value="0,0,0,6" />
+                        <Style.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <Button x:Name="SaveButton" Content="Сохранить" IsEnabled="False" IsDefault="True" Click="Save" />
+                <Button Content="Отмена" IsCancel="True" Margin="6,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <DockPanel Style="{StaticResource FieldRow}">
+                    <Label Style="{StaticResource FieldLabel}" Content="Имя" Target="{Binding ElementName=NameInput}" />
+                    <Border x:Name="NameOutline" BorderThickness="1" BorderBrush="Transparent">
+                        <TextBox x:Name="NameInput" AutomationProperties.Name="Имя" />
+                    </Border>
+                </DockPanel>
+                <DockPanel Style="{StaticResource FieldRow}">
+                    <Label Style="{StaticResource FieldLabel}" Content="Наименование" Target="{Binding ElementName=TextInput}" />
+                    <TextBox x:Name="TextInput" AutomationProperties.Name="Наименование" />
+                </DockPanel>
+                <StackPanel x:Name="ParameterFields">
+                    <DockPanel Style="{StaticResource FieldRow}">
+                        <Label Style="{StaticResource FieldLabel}" Content="Тип параметра" Target="{Binding ElementName=TypeInput}" />
+                        <ComboBox x:Name="TypeInput" SelectedValuePath="Tag" AutomationProperties.Name="Тип параметра">
+                            <ComboBoxItem Tag="Integer" Content="Целое число" />
+                            <ComboBoxItem Tag="Real" Content="Действительное число" />
+                            <ComboBoxItem Tag="String" Content="Строка" />
+                            <ComboBoxItem Tag="CoreEnum" Content="Перечисление Style Template API" />
+                            <ComboBoxItem Tag="UserEnum" Content="Пользовательское перечисление" />
+                            <ComboBoxItem Tag="Length" Content="Длина в миллиметрах" />
+                            <ComboBoxItem Tag="Angle" Content="Угол в десятичных градусах" />
+                            <ComboBoxItem Tag="Id" Content="Идентификатор" />
+                            <ComboBoxItem Tag="Boolean" Content="Булевый" />
+                        </ComboBox>
+                    </DockPanel>
+                    <DockPanel x:Name="CoreRow" Style="{StaticResource FieldRow}">
+                        <Label Style="{StaticResource FieldLabel}" Content="Системное перечисление" Target="{Binding ElementName=CoreInput}" />
+                        <ComboBox x:Name="CoreInput" AutomationProperties.Name="Системное перечисление" />
+                    </DockPanel>
+                    <StackPanel x:Name="ItemsRow" Margin="0,0,0,6">
+                        <TextBlock Text="Перечисление" Margin="0,0,0,4" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="30" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Имя" /><TextBlock Grid.Column="1" Text="Наименование" />
+                        </Grid>
+                        <ItemsControl x:Name="EnumItems">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="30" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border x:Name="KeyOutline" BorderThickness="1" Margin="0,0,4,0">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="BorderBrush" Value="Transparent" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding DuplicateKey}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="Firebrick" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBox x:Name="OptionKey" Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Имя варианта" />
+                                        </Border>
+                                        <TextBox x:Name="OptionText" Grid.Column="1" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Наименование варианта" />
+                                        <Button Grid.Column="2" Width="26" MinWidth="0" Padding="1" ToolTip="Удалить вариант"
+                                                AutomationProperties.Name="Удалить вариант" Click="RemoveOption">
+                                            <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button x:Name="AddOptionButton" Content="Добавить вариант" HorizontalAlignment="Left" Margin="0,4,0,0" Click="AddOption" />
+                    </StackPanel>
+                    <DockPanel x:Name="DefaultRow" Style="{StaticResource FieldRow}">
+                        <CheckBox x:Name="UseDefault" Width="172" VerticalAlignment="Center" IsChecked="True"
+                                  Content="Значение по умолчанию" ToolTip="Записать значение по умолчанию в шаблон" />
+                        <Grid IsEnabled="{Binding IsChecked, ElementName=UseDefault}">
+                            <TextBox x:Name="DefaultInput" AutomationProperties.Name="Значение по умолчанию" />
+                            <ComboBox x:Name="DefaultChoice" DisplayMemberPath="Text" SelectedValuePath="Key"
+                                      AutomationProperties.Name="Значение по умолчанию" />
+                        </Grid>
+                    </DockPanel>
+                    <DockPanel x:Name="IdRow" Style="{StaticResource FieldRow}">
+                        <Label Style="{StaticResource FieldLabel}" Content="Идентификатор" Target="{Binding ElementName=IdInput}" />
+                        <TextBox x:Name="IdInput" AutomationProperties.Name="Идентификатор" />
+                    </DockPanel>
+                    <StackPanel x:Name="RangeRows">
+                        <DockPanel Style="{StaticResource FieldRow}">
+                            <Label Style="{StaticResource FieldLabel}" Content="Минимальное значение" Target="{Binding ElementName=MinInput}" />
+                            <Grid>
+                                <TextBox x:Name="MinInput" Padding="4,0,24,0" AutomationProperties.Name="Минимальное значение" />
+                                <TextBlock x:Name="MinUnit" Style="{StaticResource Unit}" />
+                            </Grid>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FieldRow}">
+                            <Label Style="{StaticResource FieldLabel}" Content="Максимальное значение" Target="{Binding ElementName=MaxInput}" />
+                            <Grid>
+                                <TextBox x:Name="MaxInput" Padding="4,0,24,0" AutomationProperties.Name="Максимальное значение" />
+                                <TextBlock x:Name="MaxUnit" Style="{StaticResource Unit}" Text="{Binding Text, ElementName=MinUnit}" />
+                            </Grid>
+                        </DockPanel>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
