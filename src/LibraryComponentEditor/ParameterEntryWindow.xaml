@@ -49,9 +49,10 @@
             <StackPanel>
                 <DockPanel Style="{StaticResource FieldRow}">
                     <Label Style="{StaticResource FieldLabel}" Content="Имя" Target="{Binding ElementName=NameInput}" />
-                    <Border x:Name="NameOutline" BorderThickness="1" BorderBrush="Transparent">
+                    <Grid>
                         <TextBox x:Name="NameInput" AutomationProperties.Name="Имя" />
-                    </Border>
+                        <Border x:Name="NameOutline" BorderThickness="1" BorderBrush="Transparent" IsHitTestVisible="False" />
+                    </Grid>
                 </DockPanel>
                 <DockPanel Style="{StaticResource FieldRow}">
                     <Label Style="{StaticResource FieldLabel}" Content="Наименование" Target="{Binding ElementName=TextInput}" />
@@ -91,7 +92,8 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="30" />
                                         </Grid.ColumnDefinitions>
-                                        <Border x:Name="KeyOutline" BorderThickness="1" Margin="0,0,4,0">
+                                        <TextBox x:Name="OptionKey" Margin="0,0,4,0" Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Имя варианта" />
+                                        <Border x:Name="KeyOutline" BorderThickness="1" Margin="0,0,4,0" IsHitTestVisible="False">
                                             <Border.Style>
                                                 <Style TargetType="Border">
                                                     <Setter Property="BorderBrush" Value="Transparent" />
@@ -102,7 +104,6 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </Border.Style>
-                                            <TextBox x:Name="OptionKey" Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Имя варианта" />
                                         </Border>
                                         <TextBox x:Name="OptionText" Grid.Column="1" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Наименование варианта" />
                                         <Button Grid.Column="2" Width="26" MinWidth="0" Padding="1" ToolTip="Удалить вариант"

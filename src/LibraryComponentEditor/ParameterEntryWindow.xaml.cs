@@ -19,7 +19,7 @@ namespace LibraryComponentEditor
         private readonly Action<XElement> _save;
         private readonly ObservableCollection<EnumOption> _options = new ObservableCollection<EnumOption>();
 
-        private string TypeId => (string)TypeInput.SelectedValue;
+        private string TypeId => (TypeInput.SelectedItem as ComboBoxItem)?.Tag as string;
         private bool HasDefault => TypeId != "Id" && UseDefault.IsChecked == true;
         private bool ChoiceDefault => TypeId == "CoreEnum" || TypeId == "UserEnum" || TypeId == "Boolean";
         private string DefaultValue => ChoiceDefault ? (DefaultChoice.SelectedItem as EnumOption)?.Key?.Trim() : DefaultInput.Text;

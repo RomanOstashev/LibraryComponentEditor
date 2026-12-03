@@ -87,12 +87,16 @@ function Test-StyleParameterEditing($editor, [string]$json) {
             $d.FindName('NameInput').Text = $kind + 'Value'
             $d.FindName('TextInput').Text = $cases[$kind]
             $types.SelectedValue = $kind
+            $d.UpdateLayout()
             $default = $d.FindName('DefaultInput')
             $choice = $d.FindName('DefaultChoice')
             $numeric = $kind -in 'Integer', 'Real', 'Length', 'Angle'
-            Assert ($d.FindName('RangeRows').IsVisible -eq $numeric -and $d.FindName('CoreRow').IsVisible -eq ($kind -eq 'CoreEnum') -and
-                $d.FindName('ItemsRow').IsVisible -eq ($kind -eq 'UserEnum') -and $d.FindName('DefaultRow').IsVisible -eq ($kind -ne 'Id') -and
-                $d.FindName('IdRow').IsVisible -eq ($kind -eq 'Id')) "Wrong fields for $kind."
+            $expected = @{ RangeRows = $numeric; CoreRow = $kind -eq 'CoreEnum'; ItemsRow = $kind -eq 'UserEnum'
+                DefaultRow = $kind -ne 'Id'; IdRow = $kind -eq 'Id' }
+            foreach ($row in $expected.Keys) {
+                $field = $d.FindName($row)
+                Assert ($field.IsVisible -eq $expected[$row]) "$kind, $row is $($field.Visibility), selected type is $($types.SelectedValue)."
+            }
             if ($numeric) {
                 $d.FindName('MinInput').Text = '0'
                 $d.FindName('MaxInput').Text = '5'
