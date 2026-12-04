@@ -8,17 +8,8 @@
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="pack://application:,,,/Renga.WPF.Styles;component/Themes/Renga.Implicit.xaml" />
-                <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/ScrollBar.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/EntryForm.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <Style x:Key="FieldLabel" TargetType="Label">
-                <Setter Property="Width" Value="172" />
-                <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="Padding" Value="0,0,8,0" />
-            </Style>
-            <Style x:Key="FieldRow" TargetType="DockPanel">
-                <Setter Property="Margin" Value="0,0,0,6" />
-            </Style>
             <Style x:Key="Unit" TargetType="TextBlock">
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="HorizontalAlignment" Value="Right" />
@@ -46,24 +37,6 @@
                     </Setter.Value>
                 </Setter>
                 <Setter Property="Padding" Value="0,0,25,0" />
-            </Style>
-            <Style x:Key="FieldOutline" TargetType="Border">
-                <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="BorderBrush" Value="Transparent" />
-                <Setter Property="IsHitTestVisible" Value="False" />
-            </Style>
-            <Style x:Key="EnumAction" TargetType="Button" BasedOn="{StaticResource {x:Static ToolBar.ButtonStyleKey}}">
-                <Setter Property="Width" Value="26" />
-                <Setter Property="Height" Value="24" />
-                <Setter Property="Padding" Value="0" />
-                <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
-            </Style>
-            <Style x:Key="SaveAction" TargetType="Button" BasedOn="{StaticResource Renga.WPF.Style.Button}">
-                <Style.Triggers>
-                    <Trigger Property="IsEnabled" Value="False">
-                        <Setter Property="Foreground" Value="{DynamicResource Renga.WPF.Styles.Brush.DisabledForeground}" />
-                    </Trigger>
-                </Style.Triggers>
             </Style>
         </ResourceDictionary>
     </Window.Resources>

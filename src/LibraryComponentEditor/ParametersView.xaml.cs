@@ -11,17 +11,16 @@ namespace LibraryComponentEditor
 {
     public partial class ParametersView : UserControl
     {
-        public const double ActionButtonWidth = 30;
         public static readonly Thickness PanePadding = new Thickness(8);
         public static readonly double MinimumPaneWidth =
-            4 * ActionButtonWidth + PanePadding.Left + PanePadding.Right;
+            4 * EntryActions.ButtonWidth + PanePadding.Left + PanePadding.Right;
         private static readonly StringComparer DisplayOrder =
             StringComparer.Create(CultureInfo.GetCultureInfo("ru-RU"), false);
 
         private string _path;
-        private ParameterCatalog _catalog;
-        private ParameterEntry SelectedGroup => (ParameterEntry)GroupList.SelectedItem;
-        private ParameterEntry SelectedParameter => (ParameterEntry)ParameterList.SelectedItem;
+        private StyleEntryCatalog _catalog;
+        private StyleEntry SelectedGroup => (StyleEntry)GroupList.SelectedItem;
+        private StyleEntry SelectedParameter => (StyleEntry)ParameterList.SelectedItem;
 
         public ParametersView()
         {
@@ -33,19 +32,19 @@ namespace LibraryComponentEditor
             _path = path;
             GroupActions.IsEnabled = false;
             GroupList.ItemsSource = null;
-            TryAction(() => ShowCatalog(new ParameterCatalog(StyleTemplateFiles.ReadDocument(path)), null, null));
+            TryAction(() => ShowCatalog(new StyleEntryCatalog(StyleTemplateFiles.ReadDocument(path)), null, null));
         }
 
-        private void ShowCatalog(ParameterCatalog catalog, string groupName, string parameterName)
+        private void ShowCatalog(StyleEntryCatalog catalog, string groupName, string parameterName)
         {
             _catalog = catalog;
             GroupActions.IsEnabled = true;
-            SelectEntries(GroupList, catalog.Groups, groupName);
-            SelectEntries(ParameterList, ParameterCatalog.Parameters(SelectedGroup), parameterName);
+            SelectEntries(GroupList, catalog.RootEntries, groupName);
+            SelectEntries(ParameterList, StyleEntryCatalog.Parameters(SelectedGroup), parameterName);
             ParameterActionsBar.IsEnabled = SelectedGroup != null;
         }
 
-        private static void SelectEntries(ListBox list, IEnumerable<ParameterEntry> entries, string selectedName)
+        internal static void SelectEntries(ListBox list, IEnumerable<StyleEntry> entries, string selectedName)
         {
             var sorted = entries.OrderBy(entry => entry.Text, DisplayOrder).ThenBy(entry => entry.Name,
                 StringComparer.Ordinal).ToList();
@@ -57,11 +56,11 @@ namespace LibraryComponentEditor
 
         private void GroupSelected(object sender, SelectionChangedEventArgs args)
         {
-            SelectEntries(ParameterList, ParameterCatalog.Parameters(SelectedGroup), null);
+            SelectEntries(ParameterList, StyleEntryCatalog.Parameters(SelectedGroup), null);
             ParameterActionsBar.IsEnabled = SelectedGroup != null;
         }
 
-        private bool EditsGroups(object sender) => ((Button)sender).TemplatedParent == GroupActions;
+        private bool EditsGroups(object sender) => sender == GroupActions;
 
         private void AddEntry(object sender, RoutedEventArgs args) => OpenEntry(EditsGroups(sender), false);
 
@@ -105,22 +104,22 @@ namespace LibraryComponentEditor
             }));
         }
 
-        private void Change(ParameterEntry parent, Func<ParameterCatalog, ParameterEntry> action)
+        private void Change(StyleEntry parent, Func<StyleEntryCatalog, StyleEntry> action)
         {
-            ParameterCatalog catalog = null;
-            ParameterEntry changed = null;
+            StyleEntryCatalog catalog = null;
+            StyleEntry changed = null;
             try
             {
                 StyleTemplateFiles.UpdateDocument(_path, document =>
                 {
-                    catalog = new ParameterCatalog(document);
+                    catalog = new StyleEntryCatalog(document);
                     changed = action(catalog);
                 });
             }
             catch (Exception error) when (IsFileError(error))
             {
                 // Pick up external changes before the user retries a stale edit.
-                TryAction(() => ShowCatalog(new ParameterCatalog(StyleTemplateFiles.ReadDocument(_path)),
+                TryAction(() => ShowCatalog(new StyleEntryCatalog(StyleTemplateFiles.ReadDocument(_path)),
                     SelectedGroup?.Name, SelectedParameter?.Name));
                 throw;
             }

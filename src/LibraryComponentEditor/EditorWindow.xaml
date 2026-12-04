@@ -203,7 +203,9 @@
                 <TabItem Header="Параметры">
                     <local:ParametersView x:Name="ParameterLists" />
                 </TabItem>
-                <TabItem Header="Порты" />
+                <TabItem Header="Порты">
+                    <local:PortsView x:Name="Ports" />
+                </TabItem>
             </TabControl>
         </Border>
 

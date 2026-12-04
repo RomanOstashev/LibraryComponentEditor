@@ -8,37 +8,39 @@ using System.Xml.Linq;
 
 namespace LibraryComponentEditor
 {
-    internal sealed class ParameterEntry
+    internal sealed class StyleEntry
     {
-        internal ParameterEntry(XElement json) { Json = json; }
+        internal StyleEntry(XElement json) { Json = json; }
 
         internal XElement Json { get; }
         public string Name => (string)Json.Element("name");
         public string Text => (string)Json.Element("text");
     }
 
-    internal sealed class ParameterCatalog
+    internal sealed class StyleEntryCatalog
     {
-        private readonly XElement _groups;
+        private readonly XElement _root;
+        private readonly bool _ports;
         private const string Identifier = @"[A-Za-z][A-Za-z0-9_]*";
         private const string CopyNumber = @"\([1-9][0-9]*\)";
 
-        internal ParameterCatalog(XElement document)
+        internal StyleEntryCatalog(XElement document, bool ports = false)
         {
-            _groups = GetArray(document, "styleParameters");
+            _ports = ports;
+            _root = GetArray(document, ports ? "ports" : "styleParameters");
         }
 
-        internal IEnumerable<ParameterEntry> Groups => Entries(_groups);
+        internal IEnumerable<StyleEntry> RootEntries => Entries(_root);
 
-        internal static IEnumerable<ParameterEntry> Parameters(ParameterEntry group)
+        internal static IEnumerable<StyleEntry> Parameters(StyleEntry group)
         {
             return Entries(group?.Json.Element("params"));
         }
 
-        private static IEnumerable<ParameterEntry> Entries(XElement array)
+        private static IEnumerable<StyleEntry> Entries(XElement array)
         {
-            return array == null ? Enumerable.Empty<ParameterEntry>()
-                : array.Elements("item").Select(item => new ParameterEntry(item));
+            return array == null ? Enumerable.Empty<StyleEntry>()
+                : array.Elements("item").Select(item => new StyleEntry(item));
         }
 
         internal static bool IsValidName(string name)
@@ -51,19 +53,19 @@ namespace LibraryComponentEditor
             return name != null && Regex.IsMatch(name, @"\A" + Identifier + @"\z");
         }
 
-        internal HashSet<string> UsedNames(bool groups, ParameterEntry except = null)
+        internal HashSet<string> UsedNames(bool root, StyleEntry except = null)
         {
-            var entries = groups ? Groups : Groups.SelectMany(Parameters);
+            var entries = root ? RootEntries : RootEntries.SelectMany(Parameters);
             return new HashSet<string>(entries.Where(entry => entry.Json != except?.Json)
                 .Select(entry => entry.Name), StringComparer.Ordinal);
         }
 
-        // A null parent addresses the groups array. Otherwise the command addresses that group's params.
-        internal ParameterEntry Save(ParameterEntry parent, ParameterEntry original, XElement draft)
+        // A null parent addresses the top-level array. Otherwise the command addresses the group's params.
+        internal StyleEntry Save(StyleEntry parent, StyleEntry original, XElement draft)
         {
             var array = ArrayFor(parent);
             var current = original == null ? null : FindUnchanged(array, original);
-            var entry = new ParameterEntry(draft);
+            var entry = new StyleEntry(draft);
             if (!IsValidName(entry.Name) || UsedNames(parent == null, current).Contains(entry.Name))
                 throw new IOException("Имя недопустимо или уже используется в этом шаблоне.");
             if (current == null)
@@ -73,12 +75,12 @@ namespace LibraryComponentEditor
             return entry;
         }
 
-        internal ParameterEntry Duplicate(ParameterEntry parent, ParameterEntry original)
+        internal StyleEntry Duplicate(StyleEntry parent, StyleEntry original)
         {
             var array = ArrayFor(parent);
-            var copy = new ParameterEntry(new XElement(FindUnchanged(array, original).Json));
+            var copy = new StyleEntry(new XElement(FindUnchanged(array, original).Json));
             AssignCopyName(copy, UsedNames(parent == null));
-            if (parent == null)
+            if (parent == null && !_ports)
             {
                 var parameterNames = UsedNames(false);
                 foreach (var child in Parameters(copy))
@@ -88,12 +90,12 @@ namespace LibraryComponentEditor
             return copy;
         }
 
-        internal void Delete(ParameterEntry parent, ParameterEntry original)
+        internal void Delete(StyleEntry parent, StyleEntry original)
         {
             FindUnchanged(ArrayFor(parent), original).Json.Remove();
         }
 
-        private static void AssignCopyName(ParameterEntry entry, HashSet<string> used)
+        private static void AssignCopyName(StyleEntry entry, HashSet<string> used)
         {
             if (string.IsNullOrEmpty(entry.Name))
                 throw new IOException("В parameters.json найдена запись без имени.");
@@ -117,11 +119,11 @@ namespace LibraryComponentEditor
             }
         }
 
-        private XElement ArrayFor(ParameterEntry parent)
+        private XElement ArrayFor(StyleEntry parent)
         {
             if (parent == null)
-                return _groups;
-            var group = Groups.FirstOrDefault(entry => entry.Name == parent.Name);
+                return _root;
+            var group = RootEntries.FirstOrDefault(entry => entry.Name == parent.Name);
             if (group == null)
                 throw new IOException("Выбранная группа была переименована или удалена.");
             return GetArray(group.Json, "params");
@@ -140,7 +142,7 @@ namespace LibraryComponentEditor
             return array;
         }
 
-        private static ParameterEntry FindUnchanged(XElement array, ParameterEntry original)
+        private static StyleEntry FindUnchanged(XElement array, StyleEntry original)
         {
             var current = Entries(array).FirstOrDefault(entry => entry.Name == original.Name);
             if (current == null || !SameJson(current.Json, original.Json))

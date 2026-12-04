@@ -75,6 +75,7 @@ function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
 }
 
 . "$PSScriptRoot/Test-StyleParameterEditing.ps1"
+. "$PSScriptRoot/Test-StylePortEditing.ps1"
 
 function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
     $owner = [Windows.Interop.WindowInteropHelper]::new($dialog).Handle
@@ -217,6 +218,7 @@ function Test-NewStyleTemplate($editor) {
         Assert ($scrollHost.VerticalOffset -gt 0) 'The description cannot scroll to its last line.'
 
         Test-StyleParameterEditing $editor $json
+        Test-StylePortEditing $editor $json
         $parameters.styleParameters = @([pscustomobject]@{ name = 'Length'; default = 1.25 })
         $parameters.ports = @([pscustomobject]@{ name = 'In'; required = $true })
         $parameters.metadata | Add-Member -NotePropertyName 'custom field' -NotePropertyValue 'keep me'
@@ -267,6 +269,7 @@ function Test-NewStyleTemplate($editor) {
         $lists = $editor.FindName('ParameterLists')
         Assert ($lists.FindName('GroupList').Items.Count -eq 0 -and $lists.FindName('ParameterList').Items.Count -eq 0 -and
             -not $lists.FindName('ParameterActionsBar').IsEnabled) 'The next template retained the previous groups or parameters.'
+        Assert ($editor.FindName('Ports').FindName('PortList').Items.Count -eq 0) 'The next template retained the previous ports.'
         $nextJson = [IO.File]::ReadAllText((Join-Path $next 'parameters.json')) | ConvertFrom-Json
         Assert ($nextJson.metadata.defaultName -eq 'Другой шаблон' -and $nextJson.metadata.author -eq 'Автор второго шаблона' -and
             [IO.File]::ReadAllText($json) -ceq $before) 'Changing the active template did not isolate metadata edits.'

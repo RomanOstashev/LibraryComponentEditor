@@ -1,0 +1,101 @@
+<Window x:Class="LibraryComponentEditor.PortWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:LibraryComponentEditor"
+        Title="Порт" Language="ru-RU" Width="520" SizeToContent="Height" ResizeMode="NoResize"
+        Style="{DynamicResource Renga.WPF.Style.DialogWindow}" WindowStartupLocation="CenterOwner"
+        Icon="/LibraryComponentEditor;component/Resources/Icons/LceLogo.png"
+        UseLayoutRounding="True" FocusManager.FocusedElement="{Binding ElementName=NameInput}">
+    <Window.Resources>
+        <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/EntryForm.xaml" />
+    </Window.Resources>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <TextBlock x:Name="ErrorText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Margin" Value="0,0,0,6" />
+                        <Style.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="SaveButton" Style="{StaticResource SaveAction}" Content="Сохранить"
+                        IsEnabled="False" IsDefault="True" Click="Save" />
+                <Button Content="Отмена" IsCancel="True" Margin="6,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <DockPanel Style="{StaticResource FieldRow}">
+                    <Label Style="{StaticResource FieldLabel}" Content="Имя" Target="{Binding ElementName=NameInput}" />
+                    <Grid>
+                        <TextBox x:Name="NameInput" AutomationProperties.Name="Имя" />
+                        <Border x:Name="NameOutline" Style="{StaticResource FieldOutline}" />
+                    </Grid>
+                </DockPanel>
+                <DockPanel Style="{StaticResource FieldRow}">
+                    <Label Style="{StaticResource FieldLabel}" Content="Наименование" Target="{Binding ElementName=DisplayNameInput}" />
+                    <TextBox x:Name="DisplayNameInput" AutomationProperties.Name="Наименование" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource FieldRow}">
+                    <Label Style="{StaticResource FieldLabel}" Content="Направление потока" Target="{Binding ElementName=FlowInput}" />
+                    <ComboBox x:Name="FlowInput" SelectedValuePath="Tag" AutomationProperties.Name="Направление потока">
+                        <ComboBoxItem Tag="Inlet" Content="Вход" />
+                        <ComboBoxItem Tag="Outlet" Content="Выход" />
+                        <ComboBoxItem Tag="InletAndOutlet" Content="Вход и Выход" />
+                    </ComboBox>
+                </DockPanel>
+                <TextBlock Text="Категории систем" Margin="0,0,0,4" />
+                <ItemsControl x:Name="CategoryRows">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="CategoryInput" Margin="0,0,4,0"
+                                          ItemsSource="{Binding CategoryOptions, RelativeSource={RelativeSource AncestorType=local:PortWindow}}"
+                                          DisplayMemberPath="Text" SelectedValuePath="Id" MaxDropDownHeight="280"
+                                          SelectedItem="{Binding Category, Mode=TwoWay}" AutomationProperties.Name="Категория системы">
+                                    <ComboBox.GroupStyle>
+                                        <GroupStyle>
+                                            <GroupStyle.HeaderTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="4,4,4,2" />
+                                                </DataTemplate>
+                                            </GroupStyle.HeaderTemplate>
+                                        </GroupStyle>
+                                    </ComboBox.GroupStyle>
+                                </ComboBox>
+                                <Border x:Name="CategoryOutline" Margin="0,0,4,0">
+                                    <Border.Style>
+                                        <Style TargetType="Border" BasedOn="{StaticResource FieldOutline}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Duplicate}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="Firebrick" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                </Border>
+                                <Button x:Name="RemoveCategoryButton" Grid.Column="1" Style="{StaticResource EnumAction}"
+                                        ToolTip="Удалить категорию" Click="RemoveCategory">
+                                    <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="AddCategoryButton" Style="{StaticResource EnumAction}" ToolTip="Добавить категорию"
+                        HorizontalAlignment="Left" Click="AddCategory">
+                    <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
+                </Button>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

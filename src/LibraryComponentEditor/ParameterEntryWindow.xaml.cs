@@ -14,7 +14,7 @@ namespace LibraryComponentEditor
     public partial class ParameterEntryWindow : Window
     {
         private readonly bool _group;
-        private readonly ParameterEntry _original;
+        private readonly StyleEntry _original;
         private readonly HashSet<string> _usedNames;
         private readonly Action<XElement> _save;
         private readonly ObservableCollection<EnumOption> _options = new ObservableCollection<EnumOption>();
@@ -23,7 +23,7 @@ namespace LibraryComponentEditor
         private bool ChoiceDefault => TypeId == "CoreEnum" || TypeId == "UserEnum" || TypeId == "Boolean";
         private string DefaultValue => ChoiceDefault ? (DefaultChoice.SelectedItem as EnumOption)?.Key?.Trim() : DefaultInput.Text;
 
-        internal ParameterEntryWindow(bool group, ParameterEntry original, HashSet<string> usedNames, Action<XElement> save)
+        internal ParameterEntryWindow(bool group, StyleEntry original, HashSet<string> usedNames, Action<XElement> save)
         {
             _group = group;
             _original = original;
@@ -133,7 +133,7 @@ namespace LibraryComponentEditor
         private void ValidateInputs()
         {
             string name = NameInput.Text;
-            bool invalidName = name.Length != 0 && !ParameterCatalog.IsValidName(name);
+            bool invalidName = name.Length != 0 && !StyleEntryCatalog.IsValidName(name);
             bool duplicate = _usedNames.Contains(name);
             MarkInvalid(NameOutline, invalidName || duplicate);
             string error = null;
@@ -187,7 +187,7 @@ namespace LibraryComponentEditor
                 bool invalidKey = false;
                 foreach (var option in _options)
                 {
-                    bool invalidIdentifier = !string.IsNullOrEmpty(option.Key) && !ParameterCatalog.IsValidIdentifier(option.Key);
+                    bool invalidIdentifier = !string.IsNullOrEmpty(option.Key) && !StyleEntryCatalog.IsValidIdentifier(option.Key);
                     invalidKey |= invalidIdentifier;
                     option.IsKeyInvalid = invalidIdentifier || duplicates.Contains(option.Key?.Trim());
                 }

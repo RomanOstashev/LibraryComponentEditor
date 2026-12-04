@@ -7,43 +7,7 @@
              Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
              MinWidth="{x:Static local:ParametersView.MinimumPaneWidth}">
     <UserControl.Resources>
-        <Style x:Key="ParameterActionButton" TargetType="Button"
-               BasedOn="{StaticResource {x:Static ToolBar.ButtonStyleKey}}">
-            <Setter Property="Width" Value="{x:Static local:ParametersView.ActionButtonWidth}" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Padding" Value="2,0" />
-            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
-            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
-        </Style>
-        <Style x:Key="SelectedEntryAction" TargetType="Button" BasedOn="{StaticResource ParameterActionButton}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Tag.SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                    <Setter Property="IsEnabled" Value="False" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding Tag.HasItems, RelativeSource={RelativeSource TemplatedParent}}" Value="False">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <ControlTemplate x:Key="ParameterActions" TargetType="Control">
-            <StackPanel x:Name="ActionRow" Orientation="Horizontal">
-                <Button Style="{StaticResource ParameterActionButton}" ToolTip="{DynamicResource AddTip}" Click="AddEntry">
-                    <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
-                </Button>
-                <Button Style="{StaticResource SelectedEntryAction}" ToolTip="{DynamicResource CopyTip}" Click="CopyEntry">
-                    <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Copy.png" />
-                </Button>
-                <Button Style="{StaticResource SelectedEntryAction}" ToolTip="{DynamicResource EditTip}" Click="EditEntry">
-                    <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Edit.png" />
-                </Button>
-                <Button Style="{StaticResource SelectedEntryAction}" ToolTip="{DynamicResource DeleteTip}" Click="DeleteEntry">
-                    <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
-                </Button>
-            </StackPanel>
-        </ControlTemplate>
-        <DataTemplate x:Key="EntryLabel">
-            <TextBlock Text="{Binding Text}" ToolTip="{Binding Name}" />
-        </DataTemplate>
+        <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/EntryLists.xaml" />
     </UserControl.Resources>
 
     <Grid Margin="{x:Static local:ParametersView.PanePadding}">
@@ -56,16 +20,17 @@
 
         <DockPanel>
             <TextBlock DockPanel.Dock="Top" Text="Группы параметров" TextTrimming="CharacterEllipsis" />
-            <Control x:Name="GroupActions" DockPanel.Dock="Top" HorizontalAlignment="Left"
+            <local:EntryActions x:Name="GroupActions" DockPanel.Dock="Top" HorizontalAlignment="Left"
                      Tag="{Binding ElementName=GroupList}" Margin="0,3,0,4" IsEnabled="False"
-                     Focusable="False" Template="{StaticResource ParameterActions}">
-                <Control.Resources>
+                     Focusable="False" Template="{StaticResource EntryActionTemplate}"
+                     AddItem="AddEntry" CopyItem="CopyEntry" EditItem="EditEntry" DeleteItem="DeleteEntry">
+                <local:EntryActions.Resources>
                     <sys:String x:Key="AddTip">Создать группу параметров</sys:String>
                     <sys:String x:Key="CopyTip">Дублировать группу параметров</sys:String>
                     <sys:String x:Key="EditTip">Редактировать группу параметров</sys:String>
                     <sys:String x:Key="DeleteTip">Удалить группу параметров</sys:String>
-                </Control.Resources>
-            </Control>
+                </local:EntryActions.Resources>
+            </local:EntryActions>
             <ListBox x:Name="GroupList" TabIndex="0" AutomationProperties.Name="Группы параметров" ItemTemplate="{StaticResource EntryLabel}"
                      SelectionChanged="GroupSelected" />
         </DockPanel>
@@ -75,16 +40,17 @@
 
         <DockPanel Grid.Row="2">
             <TextBlock DockPanel.Dock="Top" Text="Параметры" TextTrimming="CharacterEllipsis" />
-            <Control x:Name="ParameterActionsBar" DockPanel.Dock="Top" HorizontalAlignment="Left"
+            <local:EntryActions x:Name="ParameterActionsBar" DockPanel.Dock="Top" HorizontalAlignment="Left"
                      Tag="{Binding ElementName=ParameterList}" Margin="0,3,0,4" IsEnabled="False"
-                     Focusable="False" Template="{StaticResource ParameterActions}">
-                <Control.Resources>
+                     Focusable="False" Template="{StaticResource EntryActionTemplate}"
+                     AddItem="AddEntry" CopyItem="CopyEntry" EditItem="EditEntry" DeleteItem="DeleteEntry">
+                <local:EntryActions.Resources>
                     <sys:String x:Key="AddTip">Создать параметр</sys:String>
                     <sys:String x:Key="CopyTip">Дублировать параметр</sys:String>
                     <sys:String x:Key="EditTip">Редактировать параметр</sys:String>
                     <sys:String x:Key="DeleteTip">Удалить параметр</sys:String>
-                </Control.Resources>
-            </Control>
+                </local:EntryActions.Resources>
+            </local:EntryActions>
             <ListBox x:Name="ParameterList" AutomationProperties.Name="Параметры" ItemTemplate="{StaticResource EntryLabel}" />
         </DockPanel>
         <TextBlock x:Name="StatusText" Grid.Row="3" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">

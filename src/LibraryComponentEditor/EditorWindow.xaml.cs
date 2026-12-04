@@ -46,6 +46,7 @@ namespace LibraryComponentEditor
             MetadataAuthorInput.Text = metadata.Author;
             _parametersPath = dialog.CreatedParametersPath;
             ParameterLists.SetTemplate(_parametersPath);
+            Ports.SetTemplate(_parametersPath);
 
             MetadataFields.IsEnabled = true;
             MetadataStatus.Text = "";
