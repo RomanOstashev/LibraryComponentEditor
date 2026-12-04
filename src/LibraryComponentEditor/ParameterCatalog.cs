@@ -137,9 +137,26 @@ namespace LibraryComponentEditor
         private static ParameterEntry FindUnchanged(XElement array, ParameterEntry original)
         {
             var current = Entries(array).FirstOrDefault(entry => entry.Name == original.Name);
-            if (current == null || !XNode.DeepEquals(current.Json, original.Json))
+            if (current == null || !SameJson(current.Json, original.Json))
                 throw new IOException("Запись в parameters.json изменилась. Выберите её заново.");
             return current;
+        }
+
+        private static bool SameJson(XElement first, XElement second)
+        {
+            if (XNode.DeepEquals(first, second))
+                return true;
+
+            // JSON arrays and objects can round-trip with a different XML empty-element representation.
+            return XNode.DeepEquals(NormalizeEmptyElements(first), NormalizeEmptyElements(second));
+        }
+
+        private static XElement NormalizeEmptyElements(XElement element)
+        {
+            var copy = new XElement(element);
+            foreach (var empty in copy.DescendantsAndSelf().Where(node => node.IsEmpty))
+                empty.Value = "";
+            return copy;
         }
     }
 }

@@ -72,7 +72,14 @@ function Test-StyleParameterEditing($editor, [string]$json) {
         Invoke-ParameterButton $d.FindName('SaveButton')
     }
     Assert ((($groups.Items | ForEach-Object Name) -join '|') -ceq 'general|General') 'Group names should preserve and distinguish case.'
+    Invoke-EntryDialog $editor $g[2] {
+        param($d)
+        $d.FindName('DisplayNameInput').Text = 'Дополнительные параметры'
+        Invoke-ParameterButton $d.FindName('SaveButton')
+        Assert ($d.DialogResult -eq $true) "Editing an empty group failed. $($d.FindName('ErrorText').Text)"
+    }
     Invoke-DeleteConfirmation $editor $g[3] $true 'Удаление группы'
+    Assert ($groups.Items.Count -eq 1) "Deleting an empty group failed. $($view.FindName('StatusText').Text)"
     Invoke-EntryDialog $editor $g[0] {
         param($d)
         $d.FindName('NameInput').Text = 'Dimensions'
