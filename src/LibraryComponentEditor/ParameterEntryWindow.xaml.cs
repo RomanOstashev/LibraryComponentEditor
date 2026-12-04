@@ -45,7 +45,10 @@ namespace LibraryComponentEditor
             CoreInput.SelectedItem = (string)(json?.Element("coreEnumType") ?? json?.Element("CoreEnumType"));
             ConfigureFields();
             DefaultInput.Text = (string)json?.Element("default") ?? "";
-            if (json?.Element("default") != null)
+            if (TypeId == "UserEnum")
+                DefaultChoice.SelectedItem = _options.FirstOrDefault(option => option.Key == DefaultInput.Text)
+                    ?? _options.FirstOrDefault();
+            else if (json?.Element("default") != null)
                 DefaultChoice.SelectedValue = DefaultInput.Text;
             IdInput.Text = (string)json?.Element("entityTypeId") ?? "";
             MinInput.Text = (string)json?.Element("min") ?? "";
@@ -78,7 +81,10 @@ namespace LibraryComponentEditor
         private void ConfigureChoices()
         {
             if (TypeId == "UserEnum")
+            {
                 DefaultChoice.ItemsSource = _options;
+                SelectFirstOptionIfNeeded();
+            }
             else if (TypeId == "Boolean")
             {
                 DefaultChoice.ItemsSource = new[] { new EnumOption("true", "Да"), new EnumOption("false", "Нет") };
@@ -93,6 +99,7 @@ namespace LibraryComponentEditor
         private void AddOption(object sender, RoutedEventArgs args)
         {
             AddOption(new EnumOption("", ""));
+            SelectFirstOptionIfNeeded();
             ValidateInputs();
         }
 
@@ -107,7 +114,14 @@ namespace LibraryComponentEditor
             var option = (EnumOption)((Button)sender).DataContext;
             option.PropertyChanged -= OptionChanged;
             _options.Remove(option);
+            SelectFirstOptionIfNeeded();
             ValidateInputs();
+        }
+
+        private void SelectFirstOptionIfNeeded()
+        {
+            if (DefaultChoice.SelectedItem == null && _options.Count != 0)
+                DefaultChoice.SelectedItem = _options[0];
         }
 
         private void OptionChanged(object sender, PropertyChangedEventArgs args)
@@ -131,7 +145,7 @@ namespace LibraryComponentEditor
                 error = "";
             if (!_group)
             {
-                // Mark duplicate item keys even while another required field is still empty.
+                // Mark invalid item keys even while another required field is still empty.
                 string fieldError = ParameterError();
                 if (error == null || (error.Length == 0 && !string.IsNullOrEmpty(fieldError)))
                     error = fieldError;
@@ -170,8 +184,15 @@ namespace LibraryComponentEditor
                     if (!string.IsNullOrEmpty(key) && !keys.Add(key))
                         duplicates.Add(key);
                 }
+                bool invalidKey = false;
                 foreach (var option in _options)
-                    option.DuplicateKey = duplicates.Contains(option.Key?.Trim());
+                {
+                    bool invalidIdentifier = !string.IsNullOrEmpty(option.Key) && !ParameterCatalog.IsValidIdentifier(option.Key);
+                    invalidKey |= invalidIdentifier;
+                    option.IsKeyInvalid = invalidIdentifier || duplicates.Contains(option.Key?.Trim());
+                }
+                if (invalidKey)
+                    return "Начните имя варианта с латинской буквы. Затем можно использовать латинские буквы, цифры и подчёркивание.";
                 if (duplicates.Count != 0)
                     return "Имена вариантов перечисления должны быть уникальными.";
                 if (_options.Count == 0 || _options.Any(o => string.IsNullOrWhiteSpace(o.Key) || string.IsNullOrWhiteSpace(o.Text)))

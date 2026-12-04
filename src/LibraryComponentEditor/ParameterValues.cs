@@ -55,7 +55,7 @@ namespace LibraryComponentEditor
         private readonly XElement _original;
         private string _key;
         private string _text;
-        private bool _duplicateKey;
+        private bool _isKeyInvalid;
 
         internal EnumOption(string key, string text, XElement original = null)
         {
@@ -76,14 +76,14 @@ namespace LibraryComponentEditor
             set { _text = value; Notify(nameof(Text)); }
         }
 
-        public bool DuplicateKey
+        public bool IsKeyInvalid
         {
-            get => _duplicateKey;
+            get => _isKeyInvalid;
             internal set
             {
-                if (_duplicateKey == value) return;
-                _duplicateKey = value;
-                Notify(nameof(DuplicateKey));
+                if (_isKeyInvalid == value) return;
+                _isKeyInvalid = value;
+                Notify(nameof(IsKeyInvalid));
             }
         }
 

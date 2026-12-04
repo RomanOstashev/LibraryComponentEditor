@@ -9,6 +9,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="pack://application:,,,/Renga.WPF.Styles;component/Themes/Renga.Implicit.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/ScrollBar.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="FieldLabel" TargetType="Label">
                 <Setter Property="Width" Value="172" />
@@ -138,7 +139,7 @@
                                             <Border.Style>
                                                 <Style TargetType="Border" BasedOn="{StaticResource FieldOutline}">
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding DuplicateKey}" Value="True">
+                                                        <DataTrigger Binding="{Binding IsKeyInvalid}" Value="True">
                                                             <Setter Property="BorderBrush" Value="Firebrick" />
                                                         </DataTrigger>
                                                     </Style.Triggers>

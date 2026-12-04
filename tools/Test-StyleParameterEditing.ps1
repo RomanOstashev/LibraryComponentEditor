@@ -169,16 +169,42 @@ function Test-StyleParameterEditing($editor, [string]$json) {
                         $d.UpdateLayout()
                         $cell = $items.ItemContainerGenerator.ContainerFromIndex($i)
                         $keyBox = $cell.ContentTemplate.FindName('OptionKey', $cell)
-                        $keyBox.Text = 'Round'
                         $cell.ContentTemplate.FindName('OptionText', $cell).Text = @('Круг', 'Квадрат')[$i]
+                        if ($i -eq 0) {
+                            Assert ($choice.SelectedIndex -eq 0 -and -not $save.IsEnabled) 'The first option was not selected automatically.'
+                            foreach ($invalid in 'Круг', '1Round', 'Round Shape', 'Round(1)') {
+                                $keyBox.Text = $invalid
+                                Assert (-not $save.IsEnabled -and $d.FindName('ErrorText').Text -and
+                                    $cell.ContentTemplate.FindName('KeyOutline', $cell).BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick) "Invalid enum key accepted: $invalid."
+                            }
+                        }
+                        $keyBox.Text = 'Round'
                         $remove = $cell.ContentTemplate.FindName('RemoveOptionButton', $cell)
                         Assert ($remove.ToolTip -ceq 'Удалить вариант' -and $remove.Content.Source.ToString().EndsWith('/ModelFilter/Delete.png') -and
                             $remove.Content.ActualWidth -gt 0) 'Missing enum Delete image or tooltip.'
                     }
-                    $choice.SelectedIndex = 0
-                    Assert (-not $save.IsEnabled -and $items.Items[0].DuplicateKey -and $items.Items[1].DuplicateKey -and
+                    Assert ($choice.SelectedIndex -eq 0 -and $choice.SelectedItem.Key -ceq 'Round') 'Adding an option changed the automatic default.'
+                    Assert (-not $save.IsEnabled -and $items.Items[0].IsKeyInvalid -and $items.Items[1].IsKeyInvalid -and
                         $cell.ContentTemplate.FindName('KeyOutline', $cell).BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick) 'Duplicate enum keys were not marked.'
                     $keyBox.Text = 'Square'
+                    Assert (-not $items.Items[0].IsKeyInvalid -and -not $items.Items[1].IsKeyInvalid) 'Corrected enum keys are still marked as invalid.'
+                    $choice.SelectedIndex = 1
+                    Invoke-ParameterButton $add
+                    $d.UpdateLayout()
+                    $extra = $items.ItemContainerGenerator.ContainerFromIndex(2)
+                    Invoke-ParameterButton $extra.ContentTemplate.FindName('RemoveOptionButton', $extra)
+                    Assert ($choice.SelectedItem.Key -ceq 'Square') 'Adding or removing another option changed the chosen default.'
+
+                    $maxHeight = $d.MaxHeight
+                    $d.MaxHeight = 180
+                    $d.UpdateLayout()
+                    $scroll = $d.FindName('FieldsScroll')
+                    $bar = $scroll.Template.FindName('PART_VerticalScrollBar', $scroll)
+                    Assert ($bar.IsVisible -and $bar.Template.FindName('ScrollRail', $bar) -and $bar.ActualWidth -eq 12) 'The parameter dialog does not use the shared narrow scrollbar.'
+                    $scroll.ScrollToEnd()
+                    $d.UpdateLayout()
+                    Assert ($scroll.VerticalOffset -gt 0) 'The parameter dialog cannot scroll an overflowing form.'
+                    $d.MaxHeight = $maxHeight
                 }
             }
             Invoke-ParameterButton $save
@@ -198,7 +224,7 @@ function Test-StyleParameterEditing($editor, [string]$json) {
             Boolean { Assert ($saved.default -is [bool] -and -not $saved.default) 'Expected JSON false.' }
             Id { Assert ($saved.entityTypeId -eq '0abcb18f-0aaf-4509-bf89-5c5fad9d5d8b' -and 'default' -notin $saved.psobject.Properties.Name) 'Incorrect Id schema.' }
             CoreEnum { Assert ('coreEnumType' -cin $saved.psobject.Properties.Name -and $saved.coreEnumType -ceq 'PipeThreadSize' -and $saved.default -ceq 'D0_50') 'Incorrect CoreEnum schema.' }
-            UserEnum { Assert ($saved.items.Count -eq 2 -and ($saved.items.key -join '|') -ceq 'Round|Square' -and $saved.default -ceq 'Round') 'Incorrect UserEnum schema.' }
+            UserEnum { Assert ($saved.items.Count -eq 2 -and ($saved.items.key -join '|') -ceq 'Round|Square' -and $saved.default -ceq 'Square') 'Incorrect UserEnum schema.' }
             String { Assert ($saved.default -ceq 'строка') 'Incorrect String default.' }
         }
     }
@@ -285,10 +311,12 @@ function Test-StyleParameterEditing($editor, [string]$json) {
     Invoke-EntryDialog $editor $p[2] {
         param($d)
         $items = $d.FindName('EnumItems')
-        Assert ($items.Items.Count -eq 2 -and $d.FindName('DefaultChoice').SelectedValue -ceq 'Round') 'UserEnum edit lost the default.'
+        $choice = $d.FindName('DefaultChoice')
+        Assert ($items.Items.Count -eq 2 -and $choice.SelectedValue -ceq 'Square') 'UserEnum edit lost the default.'
         $d.UpdateLayout()
         $cell = $items.ItemContainerGenerator.ContainerFromIndex(1)
         Invoke-ParameterButton $cell.ContentTemplate.FindName('RemoveOptionButton', $cell)
+        Assert ($choice.SelectedItem.Key -ceq 'Round') 'Deleting the chosen default did not select the first remaining option.'
         Invoke-ParameterButton $d.FindName('SaveButton')
     }
     $parameters.SelectedItem = $parameters.Items | Where-Object Name -ceq CoreEnumValue
@@ -301,7 +329,7 @@ function Test-StyleParameterEditing($editor, [string]$json) {
     $existing = ((& $read).styleParameters | Where-Object name -ceq Dimensions).params
     $shape = $existing | Where-Object type -ceq UserEnum
     $core = $existing | Where-Object type -ceq CoreEnum
-    Assert ($shape.items.Count -eq 1 -and $shape.items[0].'custom field' -ceq 'keep' -and
+    Assert ($shape.items.Count -eq 1 -and $shape.default -ceq 'Round' -and $shape.items[0].'custom field' -ceq 'keep' -and
         ($core.psobject.Properties.Name -ccontains 'coreEnumType') -and ($core.psobject.Properties.Name -cnotcontains 'CoreEnumType')) 'Editing existing enums damaged their data.'
 
     $before = [IO.File]::ReadAllText($json)

@@ -20,6 +20,7 @@ namespace LibraryComponentEditor
     internal sealed class ParameterCatalog
     {
         private readonly XElement _groups;
+        private const string Identifier = @"[A-Za-z][A-Za-z0-9_]*";
         private const string CopyNumber = @"\([1-9][0-9]*\)";
 
         internal ParameterCatalog(XElement document)
@@ -42,7 +43,12 @@ namespace LibraryComponentEditor
 
         internal static bool IsValidName(string name)
         {
-            return name != null && Regex.IsMatch(name, @"\A[A-Za-z][A-Za-z0-9_]*(?:" + CopyNumber + @")?\z");
+            return name != null && Regex.IsMatch(name, @"\A" + Identifier + "(?:" + CopyNumber + @")?\z");
+        }
+
+        internal static bool IsValidIdentifier(string name)
+        {
+            return name != null && Regex.IsMatch(name, @"\A" + Identifier + @"\z");
         }
 
         internal HashSet<string> UsedNames(bool groups, ParameterEntry except = null)
