@@ -79,9 +79,10 @@ function Test-StyleParameterEditing($editor, [string]$json) {
         $d.FindName('DisplayNameInput').Text = 'Габариты'
         Invoke-ParameterButton $d.FindName('SaveButton')
     }
+    $editor.UpdateLayout()
     Assert (($groups.Items.Text -join '|') -ceq 'Габариты|Общие' -and $groups.SelectedItem.Name -ceq 'Dimensions' -and
         $parameters.Items.Count -eq 0 -and $p[0].IsEnabled -and -not $p[2].IsVisible -and
-        @($g | Where-Object IsVisible).Count -eq 4) 'Group ordering, selection or action visibility failed.'
+        @($g | Where-Object IsVisible).Count -eq 4) "Groups=$($groups.Items.Text -join '|') Selected=$($groups.SelectedItem.Name) GroupActions=$($g.Visibility -join '|') Parameters=$($parameters.Items.Count) ParameterActions=$($p.Visibility -join '|') AddEnabled=$($p[0].IsEnabled)"
 
     $cases = [ordered]@{
         Integer = 'Целое'; Real = 'Доля'; String = 'Подпись'; CoreEnum = 'Система'; UserEnum = 'Форма'
