@@ -61,6 +61,7 @@
                                 <ComboBox x:Name="CategoryInput" Margin="0,0,4,0"
                                           ItemsSource="{Binding CategoryOptions, RelativeSource={RelativeSource AncestorType=local:PortWindow}}"
                                           DisplayMemberPath="Text" SelectedValuePath="Id" MaxDropDownHeight="280"
+                                          IsSynchronizedWithCurrentItem="False"
                                           SelectedItem="{Binding Category, Mode=TwoWay}" AutomationProperties.Name="Категория системы">
                                     <ComboBox.GroupStyle>
                                         <GroupStyle>
