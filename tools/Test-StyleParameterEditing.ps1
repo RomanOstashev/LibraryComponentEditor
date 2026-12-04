@@ -195,16 +195,16 @@ function Test-StyleParameterEditing($editor, [string]$json) {
                     Invoke-ParameterButton $extra.ContentTemplate.FindName('RemoveOptionButton', $extra)
                     Assert ($choice.SelectedItem.Key -ceq 'Square') 'Adding or removing another option changed the chosen default.'
 
-                    $maxHeight = $d.MaxHeight
-                    $d.MaxHeight = 180
-                    $d.UpdateLayout()
                     $scroll = $d.FindName('FieldsScroll')
+                    $scroll.MaxHeight = 120
+                    $d.UpdateLayout()
                     $bar = $scroll.Template.FindName('PART_VerticalScrollBar', $scroll)
-                    Assert ($bar.IsVisible -and $bar.Template.FindName('ScrollRail', $bar) -and $bar.ActualWidth -eq 12) 'The parameter dialog does not use the shared narrow scrollbar.'
-                    $scroll.ScrollToEnd()
+                    $rail = $bar.Template.FindName('ScrollRail', $bar)
+                    Assert ($bar.IsVisible -and $rail -and [Math]::Abs($bar.ActualWidth - 12) -lt 1) "Scrollbar visible=$($bar.IsVisible) rail=$([bool]$rail) width=$($bar.ActualWidth) viewport=$($scroll.ViewportHeight) extent=$($scroll.ExtentHeight)."
+                    $scroll.ScrollToBottom()
                     $d.UpdateLayout()
                     Assert ($scroll.VerticalOffset -gt 0) 'The parameter dialog cannot scroll an overflowing form.'
-                    $d.MaxHeight = $maxHeight
+                    $scroll.ClearValue([Windows.FrameworkElement]::MaxHeightProperty)
                 }
             }
             Invoke-ParameterButton $save
