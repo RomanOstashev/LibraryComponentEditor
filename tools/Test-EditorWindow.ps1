@@ -361,7 +361,7 @@ function Test-ParametersTab($editor) {
         Assert ($row.IsVisible -and $row.Orientation -eq 'Horizontal' -and $row.Children.Count -eq $icons.Length) 'The action row is incomplete.'
         for ($index = 0; $index -lt $icons.Length; $index++) {
             $button = $row.Children[$index]
-            Assert ($button.IsVisible -and -not $button.IsEnabled -and
+            Assert ($button.IsVisible -eq ($index -eq 0) -and -not $button.IsEnabled -and
                 $button.Content.Source.ToString().EndsWith('/ModelFilter/' + $icons[$index])) 'Unexpected icon or state for a parameter action.'
         }
     }

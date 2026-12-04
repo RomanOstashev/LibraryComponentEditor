@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sys="clr-namespace:System;assembly=mscorlib"
              xmlns:local="clr-namespace:LibraryComponentEditor"
+             KeyboardNavigation.TabNavigation="Local"
              Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
              MinWidth="{x:Static local:ParametersView.MinimumPaneWidth}">
     <UserControl.Resources>
@@ -16,8 +17,11 @@
         </Style>
         <Style x:Key="SelectedEntryAction" TargetType="Button" BasedOn="{StaticResource ParameterActionButton}">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
+                <DataTrigger Binding="{Binding Tag.SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
                     <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tag.HasItems, RelativeSource={RelativeSource TemplatedParent}}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -53,7 +57,7 @@
         <DockPanel>
             <TextBlock DockPanel.Dock="Top" Text="Группы параметров" TextTrimming="CharacterEllipsis" />
             <Control x:Name="GroupActions" DockPanel.Dock="Top" HorizontalAlignment="Left"
-                     Tag="{Binding SelectedItem, ElementName=GroupList}" Margin="0,3,0,4" IsEnabled="False"
+                     Tag="{Binding ElementName=GroupList}" Margin="0,3,0,4" IsEnabled="False"
                      Focusable="False" Template="{StaticResource ParameterActions}">
                 <Control.Resources>
                     <sys:String x:Key="AddTip">Создать группу параметров</sys:String>
@@ -62,7 +66,7 @@
                     <sys:String x:Key="DeleteTip">Удалить группу параметров</sys:String>
                 </Control.Resources>
             </Control>
-            <ListBox x:Name="GroupList" AutomationProperties.Name="Группы параметров" ItemTemplate="{StaticResource EntryLabel}"
+            <ListBox x:Name="GroupList" TabIndex="0" AutomationProperties.Name="Группы параметров" ItemTemplate="{StaticResource EntryLabel}"
                      SelectionChanged="GroupSelected" />
         </DockPanel>
 
@@ -72,7 +76,7 @@
         <DockPanel Grid.Row="2">
             <TextBlock DockPanel.Dock="Top" Text="Параметры" TextTrimming="CharacterEllipsis" />
             <Control x:Name="ParameterActionsBar" DockPanel.Dock="Top" HorizontalAlignment="Left"
-                     Tag="{Binding SelectedItem, ElementName=ParameterList}" Margin="0,3,0,4" IsEnabled="False"
+                     Tag="{Binding ElementName=ParameterList}" Margin="0,3,0,4" IsEnabled="False"
                      Focusable="False" Template="{StaticResource ParameterActions}">
                 <Control.Resources>
                     <sys:String x:Key="AddTip">Создать параметр</sys:String>

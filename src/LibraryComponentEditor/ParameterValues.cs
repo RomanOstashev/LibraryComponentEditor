@@ -28,8 +28,17 @@ namespace LibraryComponentEditor
             if (type == "Integer")
                 return long.TryParse(text, NumberStyles.Integer, Invariant, out var integer)
                     ? integer.ToString(Invariant) : null;
-            return double.TryParse(text.Replace(',', '.'), NumberStyles.Float, Invariant, out var real)
-                && !double.IsNaN(real) && !double.IsInfinity(real) ? real.ToString("R", Invariant) : null;
+            if (!double.TryParse(text.Replace(',', '.'), NumberStyles.Float, Invariant, out var real)
+                || double.IsNaN(real) || double.IsInfinity(real))
+                return null;
+
+            string number = real.ToString("R", Invariant);
+            if (type == "Real" && !number.Contains("."))
+            {
+                int exponent = number.IndexOf('E');
+                return exponent < 0 ? number + ".0" : number.Insert(exponent, ".0");
+            }
+            return number;
         }
 
         internal static bool Greater(string type, string first, string second)

@@ -92,8 +92,11 @@ namespace LibraryComponentEditor
             var original = groups ? SelectedGroup : SelectedParameter;
             string message = groups ? $"Удалить группу «{original.Text}» и все её параметры?"
                 : $"Удалить параметр «{original.Text}»?";
-            if (MessageBox.Show(Window.GetWindow(this), message, groups ? "Удаление группы" : "Удаление параметра",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            var dialog = new DeleteEntryWindow(groups ? "Удаление группы" : "Удаление параметра", message)
+            {
+                Owner = Window.GetWindow(this)
+            };
+            if (dialog.ShowDialog() != true)
                 return;
             TryAction(() => Change(parent, catalog =>
             {

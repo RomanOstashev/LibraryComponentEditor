@@ -20,7 +20,6 @@ namespace LibraryComponentEditor
         private readonly ObservableCollection<EnumOption> _options = new ObservableCollection<EnumOption>();
 
         private string TypeId => (TypeInput.SelectedItem as ComboBoxItem)?.Tag as string;
-        private bool HasDefault => TypeId != "Id" && UseDefault.IsChecked == true;
         private bool ChoiceDefault => TypeId == "CoreEnum" || TypeId == "UserEnum" || TypeId == "Boolean";
         private string DefaultValue => ChoiceDefault ? (DefaultChoice.SelectedItem as EnumOption)?.Key?.Trim() : DefaultInput.Text;
 
@@ -46,8 +45,8 @@ namespace LibraryComponentEditor
             CoreInput.SelectedItem = (string)(json?.Element("coreEnumType") ?? json?.Element("CoreEnumType"));
             ConfigureFields();
             DefaultInput.Text = (string)json?.Element("default") ?? "";
-            DefaultChoice.SelectedValue = DefaultInput.Text;
-            UseDefault.IsChecked = original == null || json.Element("default") != null;
+            if (json?.Element("default") != null)
+                DefaultChoice.SelectedValue = DefaultInput.Text;
             IdInput.Text = (string)json?.Element("entityTypeId") ?? "";
             MinInput.Text = (string)json?.Element("min") ?? "";
             MaxInput.Text = (string)json?.Element("max") ?? "";
@@ -57,8 +56,6 @@ namespace LibraryComponentEditor
             TypeInput.SelectionChanged += (sender, args) => { ConfigureFields(); ValidateInputs(); };
             CoreInput.SelectionChanged += (sender, args) => { ConfigureChoices(); ValidateInputs(); };
             DefaultChoice.SelectionChanged += (sender, args) => ValidateInputs();
-            UseDefault.Checked += (sender, args) => ValidateInputs();
-            UseDefault.Unchecked += (sender, args) => ValidateInputs();
             ValidateInputs();
         }
 
@@ -83,7 +80,10 @@ namespace LibraryComponentEditor
             if (TypeId == "UserEnum")
                 DefaultChoice.ItemsSource = _options;
             else if (TypeId == "Boolean")
+            {
                 DefaultChoice.ItemsSource = new[] { new EnumOption("true", "Да"), new EnumOption("false", "Нет") };
+                DefaultChoice.SelectedValue = "false";
+            }
             else if (TypeId == "CoreEnum" && CoreInput.SelectedItem is string core)
                 DefaultChoice.ItemsSource = ParameterValues.CoreEnums[core].Select(id => new EnumOption(id, id)).ToList();
             else
@@ -121,7 +121,7 @@ namespace LibraryComponentEditor
             string name = NameInput.Text;
             bool invalidName = name.Length != 0 && !ParameterCatalog.IsValidName(name);
             bool duplicate = _usedNames.Contains(name);
-            NameOutline.BorderBrush = invalidName || duplicate ? Brushes.Firebrick : Brushes.Transparent;
+            MarkInvalid(NameOutline, invalidName || duplicate);
             string error = null;
             if (invalidName)
                 error = "Начните имя с латинской буквы. Затем можно использовать латинские буквы, цифры и подчёркивание.";
@@ -133,7 +133,8 @@ namespace LibraryComponentEditor
             {
                 // Mark duplicate item keys even while another required field is still empty.
                 string fieldError = ParameterError();
-                error = error ?? fieldError;
+                if (error == null || (error.Length == 0 && !string.IsNullOrEmpty(fieldError)))
+                    error = fieldError;
             }
             ErrorText.Text = error ?? "";
             SaveButton.IsEnabled = error == null;
@@ -142,11 +143,21 @@ namespace LibraryComponentEditor
         private string ParameterError()
         {
             string type = TypeId;
+            MarkInvalid(IdOutline, false);
+            MarkInvalid(DefaultOutline, false);
+            MarkInvalid(MinOutline, false);
+            MarkInvalid(MaxOutline, false);
             if (type == null)
                 return "";
             if (type == "Id")
-                return Guid.TryParse(IdInput.Text, out _) ? null
-                    : string.IsNullOrWhiteSpace(IdInput.Text) ? "" : "Введите идентификатор типа Renga в формате GUID.";
+            {
+                if (Guid.TryParse(IdInput.Text, out _))
+                    return null;
+                if (string.IsNullOrWhiteSpace(IdInput.Text))
+                    return "";
+                MarkInvalid(IdOutline, true);
+                return "Введите идентификатор типа Renga в формате GUID.";
+            }
             if (type == "CoreEnum" && CoreInput.SelectedItem == null)
                 return "";
             if (type == "UserEnum")
@@ -166,22 +177,35 @@ namespace LibraryComponentEditor
                 if (_options.Count == 0 || _options.Any(o => string.IsNullOrWhiteSpace(o.Key) || string.IsNullOrWhiteSpace(o.Text)))
                     return "";
             }
-            if (HasDefault && string.IsNullOrWhiteSpace(DefaultValue))
-                return "";
+            string defaultValue = DefaultValue;
+            bool missingDefault = string.IsNullOrWhiteSpace(defaultValue);
             if (!ParameterValues.IsNumeric(type))
-                return null;
+                return missingDefault ? "" : null;
 
             string min = ParameterValues.Number(type, MinInput.Text);
             string max = ParameterValues.Number(type, MaxInput.Text);
-            string value = HasDefault ? ParameterValues.Number(type, DefaultValue) : null;
-            if ((HasDefault && value == null) || (min == null && !string.IsNullOrWhiteSpace(MinInput.Text))
-                || (max == null && !string.IsNullOrWhiteSpace(MaxInput.Text)))
+            string value = ParameterValues.Number(type, defaultValue);
+            bool invalidMin = min == null && !string.IsNullOrWhiteSpace(MinInput.Text);
+            bool invalidMax = max == null && !string.IsNullOrWhiteSpace(MaxInput.Text);
+            bool invalidDefault = value == null && !missingDefault;
+            bool reversedRange = ParameterValues.Greater(type, min, max);
+            bool outsideRange = !reversedRange &&
+                (ParameterValues.Greater(type, min, value) || ParameterValues.Greater(type, value, max));
+            MarkInvalid(MinOutline, invalidMin || reversedRange);
+            MarkInvalid(MaxOutline, invalidMax || reversedRange);
+            MarkInvalid(DefaultOutline, invalidDefault || outsideRange);
+            if (invalidMin || invalidMax || invalidDefault)
                 return type == "Integer" ? "Введите целое число." : "Введите число.";
-            if (ParameterValues.Greater(type, min, max))
+            if (reversedRange)
                 return "Минимальное значение превышает максимальное.";
-            if (ParameterValues.Greater(type, min, value) || ParameterValues.Greater(type, value, max))
+            if (outsideRange)
                 return "Значение по умолчанию выходит за заданные границы.";
-            return null;
+            return missingDefault ? "" : null;
+        }
+
+        private static void MarkInvalid(Border outline, bool invalid)
+        {
+            outline.BorderBrush = invalid ? Brushes.Firebrick : Brushes.Transparent;
         }
 
         private XElement CreateEntry()
@@ -198,7 +222,7 @@ namespace LibraryComponentEditor
 
             string type = TypeId;
             bool numeric = ParameterValues.IsNumeric(type);
-            string value = HasDefault ? DefaultValue : null;
+            string value = type == "Id" ? null : DefaultValue;
             SetField(item, "type", type);
             SetField(item, "default", numeric && value != null ? ParameterValues.Number(type, value) : value,
                 numeric ? "number" : type == "Boolean" ? "boolean" : "string");

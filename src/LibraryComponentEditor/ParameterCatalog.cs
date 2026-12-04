@@ -20,8 +20,7 @@ namespace LibraryComponentEditor
     internal sealed class ParameterCatalog
     {
         private readonly XElement _groups;
-        private static readonly StringComparer NameComparer = StringComparer.OrdinalIgnoreCase;
-        private const string CopySuffix = @" \([1-9][0-9]*\)";
+        private const string CopyNumber = @"\([1-9][0-9]*\)";
 
         internal ParameterCatalog(XElement document)
         {
@@ -43,14 +42,14 @@ namespace LibraryComponentEditor
 
         internal static bool IsValidName(string name)
         {
-            return name != null && Regex.IsMatch(name, @"\A[A-Za-z][A-Za-z0-9_]*(?:" + CopySuffix + @")?\z");
+            return name != null && Regex.IsMatch(name, @"\A[A-Za-z][A-Za-z0-9_]*(?:" + CopyNumber + @")?\z");
         }
 
         internal HashSet<string> UsedNames(bool groups, ParameterEntry except = null)
         {
             var entries = groups ? Groups : Groups.SelectMany(Parameters);
             return new HashSet<string>(entries.Where(entry => entry.Json != except?.Json)
-                .Select(entry => entry.Name), NameComparer);
+                .Select(entry => entry.Name), StringComparer.Ordinal);
         }
 
         // A null parent addresses the groups array. Otherwise the command addresses that group's params.
@@ -92,13 +91,21 @@ namespace LibraryComponentEditor
         {
             if (string.IsNullOrEmpty(entry.Name))
                 throw new IOException("В parameters.json найдена запись без имени.");
-            string stem = Regex.Replace(entry.Name, CopySuffix + @"\z", "");
-            for (int n = 2; ; n++)
+            // Copies made by earlier LCE builds may have a space before their number.
+            Match previous = Regex.Match(entry.Name, @" ?(" + CopyNumber + @")\z");
+            string stem = previous.Success ? entry.Name.Substring(0, previous.Index) : entry.Name;
+            string label = entry.Text ?? "";
+            string previousLabelSuffix = " " + previous.Groups[1].Value;
+            if (previous.Success && label.EndsWith(previousLabelSuffix, StringComparison.Ordinal))
+                label = label.Substring(0, label.Length - previousLabelSuffix.Length);
+
+            for (int n = 1; ; n++)
             {
-                string candidate = stem + " (" + n.ToString(CultureInfo.InvariantCulture) + ")";
-                if (used.Add(candidate))
+                string suffix = "(" + n.ToString(CultureInfo.InvariantCulture) + ")";
+                if (used.Add(stem + suffix))
                 {
-                    StyleTemplateFiles.SetField(entry.Json, "name", candidate);
+                    StyleTemplateFiles.SetField(entry.Json, "name", stem + suffix);
+                    StyleTemplateFiles.SetField(entry.Json, "text", label + " " + suffix);
                     return;
                 }
             }
