@@ -19,7 +19,7 @@ namespace LibraryComponentEditor
 
         private void OnActionClick(object sender, RoutedEventArgs args)
         {
-            if (!(args.Source is Button button) || button.TemplatedParent != this)
+            if (!(args.OriginalSource is Button button) || button.TemplatedParent != this)
                 return;
 
             switch ((string)button.Tag)

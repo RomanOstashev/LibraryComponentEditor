@@ -67,7 +67,7 @@ function Invoke-EditorDialog($editor, $button, [string]$type, [scriptblock]$chec
     $pending = $editor.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, $inspect)
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     if ($result.Error) { throw $result.Error }
-    Assert ($pending.Status -eq 'Completed') 'The toolbar button did not open the dialog.'
+    Assert ($pending.Status -eq 'Completed') "The toolbar button did not open $type."
 }
 
 function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
