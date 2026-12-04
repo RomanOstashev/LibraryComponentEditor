@@ -28,7 +28,8 @@ namespace LibraryComponentEditor
                 return;
 
             Thickness border = InspectorTabs.BorderThickness;
-            InspectorColumn.MinWidth = Math.Ceiling(args.NewSize.Width) + border.Left + border.Right;
+            double contentWidth = Math.Max(Math.Ceiling(args.NewSize.Width), ParameterLists.MinWidth);
+            InspectorColumn.MinWidth = contentWidth + border.Left + border.Right;
         }
 
         private void OpenNewStyleDialog(object sender, RoutedEventArgs args)
@@ -44,6 +45,8 @@ namespace LibraryComponentEditor
             MetadataVersionInput.Text = metadata.Version;
             MetadataAuthorInput.Text = metadata.Author;
             _parametersPath = dialog.CreatedParametersPath;
+            ParameterLists.SetTemplate(_parametersPath);
+            Ports.SetTemplate(_parametersPath);
 
             MetadataFields.IsEnabled = true;
             MetadataStatus.Text = "";
