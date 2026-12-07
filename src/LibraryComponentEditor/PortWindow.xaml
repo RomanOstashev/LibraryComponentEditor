@@ -93,7 +93,8 @@
                                                   ItemsSource="{Binding CategoryOptions, RelativeSource={RelativeSource AncestorType=local:PortWindow}}"
                                                   DisplayMemberPath="Text" SelectedValuePath="Id" MaxDropDownHeight="280"
                                                   IsSynchronizedWithCurrentItem="False"
-                                                  SelectedItem="{Binding Category, Mode=TwoWay}" AutomationProperties.Name="Категория системы">
+                                                  SelectedItem="{Binding Category, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  AutomationProperties.Name="Категория системы">
                                             <ComboBox.ItemContainerStyle>
                                                 <Style TargetType="ComboBoxItem" BasedOn="{StaticResource Renga.WPF.Style.ComboBoxItem}">
                                                     <Setter Property="Padding" Value="16,1,4,1" />
