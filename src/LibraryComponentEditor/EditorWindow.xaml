@@ -14,7 +14,15 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EditorTheme.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryLists.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="DiscardSourceButton" TargetType="Button" BasedOn="{StaticResource EntryActionButton}">
+                <Style.Triggers>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
             <Style x:Key="PaneSurface" TargetType="Border">
                 <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
@@ -71,7 +79,11 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <Border x:Name="TabStripBackground"
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="TabStripBackground" Grid.ColumnSpan="2"
                                         Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
                                         BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,0,1" />
                                 <Border HorizontalAlignment="Left" BorderBrush="{TemplateBinding BorderBrush}"
@@ -80,7 +92,9 @@
                                                 KeyboardNavigation.TabNavigation="Once"
                                                 SizeChanged="PaneTabHeadersSizeChanged" />
                                 </Border>
-                                <Border x:Name="PaneContentBorder" Grid.Row="1" Background="{TemplateBinding Background}"
+                                <ContentPresenter Grid.Column="1" Content="{TemplateBinding Tag}" VerticalAlignment="Center" />
+                                <Border x:Name="PaneContentBorder" Grid.Row="1" Grid.ColumnSpan="2"
+                                        Background="{TemplateBinding Background}"
                                         BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1,0,1,1">
                                     <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" />
                                 </Border>
@@ -136,6 +150,20 @@
 
         <TabControl x:Name="SourcesPane" Grid.Column="2" Grid.Row="2" Style="{StaticResource PaneTabs}"
                     SelectionChanged="SourceTabChanged">
+            <TabControl.Tag>
+                <StackPanel Orientation="Horizontal"
+                            DataContext="{Binding SelectedContent, RelativeSource={RelativeSource AncestorType=TabControl}}">
+                    <Button x:Name="SourceDiscardButton" Style="{StaticResource DiscardSourceButton}"
+                            Command="{x:Static source:SourceTextEditor.DiscardChangesCommand}" CommandTarget="{Binding}"
+                            ToolTip="Отменить все изменения">
+                        <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />
+                    </Button>
+                    <Button x:Name="SourceSaveButton" Style="{StaticResource EntryActionButton}"
+                            Command="ApplicationCommands.Save" CommandTarget="{Binding}" ToolTip="Сохранить">
+                        <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/Save.png" />
+                    </Button>
+                </StackPanel>
+            </TabControl.Tag>
             <TabItem Header="Параметры">
                 <source:SourceTextEditor x:Name="ParametersSource" AutomationProperties.Name="Код parameters.json" />
             </TabItem>

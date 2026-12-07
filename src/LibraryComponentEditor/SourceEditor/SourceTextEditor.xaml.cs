@@ -10,6 +10,9 @@ namespace LibraryComponentEditor.SourceEditor
 {
     public partial class SourceTextEditor : UserControl
     {
+        public static readonly RoutedCommand DiscardChangesCommand =
+            new RoutedCommand(nameof(DiscardChangesCommand), typeof(SourceTextEditor));
+
         private string _path;
         private string _savedText;
         private string _status;
@@ -35,7 +38,6 @@ namespace LibraryComponentEditor.SourceEditor
             Code.Text = "";
             Code.SyntaxHighlighting = isLua ? SourceLanguages.LuaHighlighting : SourceLanguages.JsonHighlighting;
             Code.IsReadOnly = true;
-            ReloadButton.IsEnabled = true;
             _write = isLua ? (Action<string, string, string>)AtomicFile.ReplaceText : ParametersDocument.SaveSource;
             if (isLua && _luaDiagnostics == null)
                 _luaDiagnostics = new LuaDiagnostics();
@@ -101,7 +103,7 @@ namespace LibraryComponentEditor.SourceEditor
             CommandManager.InvalidateRequerySuggested();
         }
 
-        private void CanSave(object sender, CanExecuteRoutedEventArgs args)
+        private void CanApplyChanges(object sender, CanExecuteRoutedEventArgs args)
         {
             args.CanExecute = HasChanges;
             args.Handled = true;
@@ -130,9 +132,10 @@ namespace LibraryComponentEditor.SourceEditor
             SourceSaved?.Invoke();
         }
 
-        private void ReloadSource(object sender, RoutedEventArgs args)
+        private void DiscardChanges(object sender, ExecutedRoutedEventArgs args)
         {
-            if (!HasChanges || MessageBox.Show(Window.GetWindow(this), "Отбросить правки и перечитать файл?",
+            args.Handled = true;
+            if (HasChanges && MessageBox.Show(Window.GetWindow(this), "Отменить все несохранённые изменения?",
                 Path.GetFileName(_path), MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK)
             {
                 Reload();

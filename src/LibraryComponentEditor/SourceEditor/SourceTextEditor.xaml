@@ -2,23 +2,18 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
+             xmlns:local="clr-namespace:LibraryComponentEditor.SourceEditor"
              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
     <UserControl.Resources>
         <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/Feedback.xaml" />
     </UserControl.Resources>
     <UserControl.CommandBindings>
-        <CommandBinding Command="ApplicationCommands.Save" CanExecute="CanSave" Executed="SaveSource" />
+        <CommandBinding Command="ApplicationCommands.Save" CanExecute="CanApplyChanges" Executed="SaveSource" />
+        <CommandBinding Command="{x:Static local:SourceTextEditor.DiscardChangesCommand}"
+                        CanExecute="CanApplyChanges" Executed="DiscardChanges" />
     </UserControl.CommandBindings>
     <DockPanel>
-        <DockPanel DockPanel.Dock="Top" Margin="4,3">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button x:Name="ReloadButton" Content="Перечитать" Click="ReloadSource" Margin="0,0,4,0"
-                        ToolTip="Перечитать файл с диска" IsEnabled="False" />
-                <Button x:Name="SaveButton" Content="Сохранить" Command="ApplicationCommands.Save"
-                        ToolTip="Сохранить (Ctrl+S)" />
-            </StackPanel>
-            <TextBlock x:Name="FileLabel" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        </DockPanel>
+        <TextBlock x:Name="FileLabel" DockPanel.Dock="Top" Margin="4,3" TextTrimming="CharacterEllipsis" />
         <TextBlock x:Name="SourceStatus" DockPanel.Dock="Bottom" Margin="4,0"
                    Style="{StaticResource StatusFeedback}" />
         <avalon:TextEditor x:Name="Code" ShowLineNumbers="True" IsReadOnly="True" FontFamily="Consolas"

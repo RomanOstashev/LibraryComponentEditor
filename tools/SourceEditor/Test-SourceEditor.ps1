@@ -19,8 +19,34 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     Assert ($jsonEditor.ShowLineNumbers -and $jsonEditor.SyntaxHighlighting.Name -eq 'JSON') 'Missing JSON highlighting or line numbers.'
     Assert ($jsonEditor.Text -ceq [IO.File]::ReadAllText($json)) 'The JSON editor did not show the current file.'
 
+    $save = $editor.FindName('SourceSaveButton')
+    $discard = $editor.FindName('SourceDiscardButton')
+    Assert ($save.IsVisible -and -not $save.IsEnabled -and -not $discard.IsVisible) 'The clean source shows an active edit command.'
+    Assert ($save.ToolTip -ceq 'Сохранить' -and $save.Content.Source.PixelWidth -eq 16 -and
+        $save.Content.Source.ToString().EndsWith('/Icons/Save.png')) 'Missing the source save icon or tooltip.'
+    Assert ($discard.ToolTip -ceq 'Отменить все изменения' -and
+        $discard.Content.Source.ToString().EndsWith('/Icons/ModelFilter/Delete.png')) 'Missing the source discard icon or tooltip.'
+
     $before = $jsonEditor.Text
     $jsonEditor.Text = '{'
+    $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    $editor.UpdateLayout()
+    Assert ($save.IsEnabled -and $discard.IsVisible -and
+        $save.CommandTarget -eq $jsonView -and $discard.CommandTarget -eq $jsonView) 'Header commands did not follow JSON changes.'
+    $lastTab = $tabs.Items[1]
+    $lastTabRight = $lastTab.TranslatePoint([Windows.Point]::new($lastTab.ActualWidth, 0), $tabs).X
+    $discardLeft = $discard.TranslatePoint([Windows.Point]::new(0, 0), $tabs).X
+    $saveRight = $save.TranslatePoint([Windows.Point]::new($save.ActualWidth, 0), $tabs).X
+    $saveTop = $save.TranslatePoint([Windows.Point]::new(0, 0), $tabs).Y
+    Assert ($discardLeft -ge $lastTabRight -and [Math]::Abs($saveRight - $tabs.ActualWidth) -le 1 -and
+        $saveTop -lt $lastTab.ActualHeight) 'The source commands are not aligned to the right of the tabs.'
+    $tabs.SelectedIndex = 1
+    $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    Assert (-not $save.IsEnabled -and -not $discard.IsVisible -and
+        $save.CommandTarget -eq $luaView) 'The clean Lua tab inherited the JSON commands.'
+    $tabs.SelectedIndex = 0
+    $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    Assert ($discard.IsVisible -and $discard.CommandTarget -eq $jsonView) 'Switching tabs lost the JSON discard command.'
     Save-Source $jsonView
     Assert ($jsonView.FindName('SourceStatus').Text -and $jsonEditor.Text -ceq '{' -and
         [IO.File]::ReadAllText($json) -ceq $before) 'An invalid JSON draft replaced the original file.'
@@ -30,7 +56,9 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     $raw.styleParameters = @([pscustomobject]@{ name = 'FromCode'; text = 'Из JSON'; params = @() })
     $raw.ports = @([pscustomobject]@{ name = 'FromCodePort'; text = 'Порт из JSON' })
     $jsonEditor.Text = $raw | ConvertTo-Json -Depth 8
-    Save-Source $jsonView
+    $save.Command.Execute($save.CommandParameter, $save.CommandTarget)
+    $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    Assert (-not $discard.IsVisible) 'The discard command remained visible after saving.'
     Assert ($metadata.Text -ceq 'Из редактора кода' -and
         $editor.FindName('ParameterLists').FindName('GroupList').Items[0].Name -eq 'FromCode' -and
         $editor.FindName('Ports').FindName('PortList').Items[0].Name -eq 'FromCodePort' -and
