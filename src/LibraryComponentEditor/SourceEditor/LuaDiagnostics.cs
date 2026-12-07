@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.Remoting;
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
 
@@ -8,30 +10,40 @@ namespace LibraryComponentEditor.SourceEditor
 {
     internal sealed class LuaDiagnostics : IDisposable
     {
+        private static readonly string AssemblyPath = typeof(LuaDiagnostics).Assembly.Location;
         private AppDomain _domain;
-        private LuaParser _parser;
 
         internal string Check(string text)
         {
             try
             {
-                if (_parser == null)
-                    OpenParser();
+                if (_domain == null)
+                    _domain = OpenParserDomain();
 
-                return _parser.Check(text);
+                // Renga can load the plug-in into a different assembly context. Keep the
+                // parser instance in its own domain and marshal only the source and result.
+                _domain.CreateInstanceFrom(AssemblyPath, typeof(LuaParser).FullName, ignoreCase: false,
+                    bindingAttr: BindingFlags.Public | BindingFlags.Instance, binder: null, args: new object[] { text },
+                    culture: null, activationAttributes: null);
+                return (string)_domain.GetData(LuaParser.ResultKey);
             }
-            catch (Exception error) when (error.GetBaseException() is FileNotFoundException
-                || error.GetBaseException() is FileLoadException || error.GetBaseException() is BadImageFormatException)
+            catch (Exception error) when (IsParserUnavailable(error.GetBaseException()))
             {
+                Dispose();
                 return "Не удалось проверить синтаксис Lua. " + error.GetBaseException().Message;
             }
         }
 
-        private void OpenParser()
+        private static bool IsParserUnavailable(Exception error)
+        {
+            return error is FileNotFoundException || error is FileLoadException || error is BadImageFormatException
+                || error is InvalidCastException || error is RemotingException || error is AppDomainUnloadedException;
+        }
+
+        private static AppDomain OpenParserDomain()
         {
             // The plug-in's DLL configuration cannot control assembly binding in the Renga AppDomain.
-            string assemblyPath = typeof(LuaDiagnostics).Assembly.Location;
-            string directory = Path.GetDirectoryName(assemblyPath);
+            string directory = Path.GetDirectoryName(AssemblyPath);
             var setup = new AppDomainSetup
             {
                 ApplicationBase = directory,
@@ -39,37 +51,30 @@ namespace LibraryComponentEditor.SourceEditor
                 LoaderOptimization = LoaderOptimization.SingleDomain
             };
 
-            _domain = AppDomain.CreateDomain("LCE Lua diagnostics", null, setup);
-            try
-            {
-                _parser = (LuaParser)_domain.CreateInstanceFromAndUnwrap(assemblyPath, typeof(LuaParser).FullName);
-            }
-            catch
-            {
-                Dispose();
-                throw;
-            }
+            return AppDomain.CreateDomain("LCE Lua diagnostics", null, setup);
         }
 
         public void Dispose()
         {
-            _parser = null;
-            if (_domain != null)
-            {
-                AppDomain.Unload(_domain);
-                _domain = null;
-            }
+            var domain = _domain;
+            _domain = null;
+            if (domain != null)
+                AppDomain.Unload(domain);
         }
     }
 
-    // Only the source text and diagnostic message cross the AppDomain boundary.
-    public sealed class LuaParser : MarshalByRefObject
+    // Activated by AppDomain.CreateInstanceFrom; the object handle stays wrapped.
+    public sealed class LuaParser
     {
+        internal const string ResultKey = "LCE.LuaDiagnostic";
         private static readonly LuaParseOptions Options = new LuaParseOptions(LuaSyntaxOptions.Lua54);
 
-        public override object InitializeLifetimeService() => null;
+        public LuaParser(string text)
+        {
+            AppDomain.CurrentDomain.SetData(ResultKey, GetDiagnostic(text));
+        }
 
-        public string Check(string text)
+        private static string GetDiagnostic(string text)
         {
             var problem = LuaSyntaxTree.ParseText(text, Options).GetDiagnostics()
                 .FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
