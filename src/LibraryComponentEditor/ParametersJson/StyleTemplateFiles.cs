@@ -8,10 +8,40 @@ namespace LibraryComponentEditor.ParametersJson
 {
     internal static class StyleTemplateFiles
     {
+        private const string ScriptFileName = "script.lua";
+
+        internal static string GetScriptPath(string parametersPath)
+        {
+            string folder = Path.GetDirectoryName(parametersPath);
+            string script = Path.Combine(folder, ScriptFileName);
+            string legacy = Path.Combine(folder, "sctipt.lua");
+            return !File.Exists(script) && File.Exists(legacy) ? legacy : script;
+        }
+
+        internal static StyleMetadata ReadMetadata(string path)
+        {
+            var block = GetMetadataBlock(ParametersDocument.Read(path));
+            return new StyleMetadata
+            {
+                DefaultName = (string)block?.Element("defaultName") ?? "",
+                Description = (string)block?.Element("description") ?? "",
+                Version = (string)block?.Element("version") ?? "",
+                Author = (string)block?.Element("author") ?? ""
+            };
+        }
+
+        internal static XElement GetMetadataBlock(XElement document)
+        {
+            var block = document.Element("metadata");
+            if (block != null && (string)block.Attribute("type") != "object")
+                throw new IOException("Ожидался объект metadata в parameters.json.");
+            return block;
+        }
+
         public static string Create(string folder, StyleMetadata metadata)
         {
             string parametersPath = Path.Combine(folder, ParametersDocument.FileName);
-            string scriptPath = Path.Combine(folder, "sctipt.lua");
+            string scriptPath = Path.Combine(folder, ScriptFileName);
 
             // Keep the first file locked until both files have been created.
             var parameters = OpenNew(parametersPath);
@@ -45,15 +75,11 @@ namespace LibraryComponentEditor.ParametersJson
         {
             ParametersDocument.Update(path, document =>
             {
-                var block = document.Element("metadata");
+                var block = GetMetadataBlock(document);
                 if (block == null)
                 {
                     block = new XElement("metadata", new XAttribute("type", "object"));
                     document.AddFirst(block);
-                }
-                else if ((string)block.Attribute("type") != "object")
-                {
-                    throw new IOException("Ожидался объект metadata в parameters.json.");
                 }
 
                 ParametersDocument.SetField(block, "defaultName", metadata.DefaultName);

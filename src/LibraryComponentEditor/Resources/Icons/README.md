@@ -10,6 +10,12 @@
 
 Copyright (c) 2016 “Renga Software” LLC. Оба набора распространяются под MIT. Установщик помещает копию лицензии рядом с DLL плагина. [Текст лицензии](../../../../third-party/Renga.Icons.LICENSE.txt)
 
+## Library Component Editor
+
+| Иконка | Имя файла | Размер, пикс. | Назначение |
+| --- | --- | --- | --- |
+| ![](Save.png) | [Save.png](Save.png) | 32×32 | Сохранить исходный код |
+
 ## ModelFilter
 
 [Исходные файлы Renga Software, версия a82c93a](https://github.com/RengaSoftware/ModelFilter/tree/a82c93ae2902c3cb8ade55aeb61ecf48cc556882/ModelFilterPlugin/Resources/icons)

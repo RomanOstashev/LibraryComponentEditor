@@ -59,7 +59,7 @@ namespace LibraryComponentEditor
         private void DeletePort(object sender, RoutedEventArgs args)
         {
             var original = SelectedPort;
-            if (!DeleteEntryWindow.Confirm(this, "Удаление порта", $"Удалить порт «{original.Text}»?"))
+            if (!ConfirmationWindow.Confirm(this, "Удаление порта", $"Удалить порт «{original.Text}»?", "Удалить"))
                 return;
             StyleEntryList.TryAction(StatusText, () => Change(catalog =>
             {

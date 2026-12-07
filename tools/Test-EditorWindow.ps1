@@ -17,6 +17,9 @@ public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr firs
 public static extern int GetWindowLong(IntPtr window, int index);
 '@
 $directory = (Resolve-Path -LiteralPath $PluginDirectory).ProviderPath
+$powershell = Join-Path $PSHOME 'powershell.exe'
+& $powershell -NoProfile -File "$PSScriptRoot/SourceEditor/Test-LuaDiagnostics.ps1" -PluginDirectory $directory
+if ($LASTEXITCODE -ne 0) { throw 'Lua diagnostics failed in the separate plug-in loading test.' }
 [xml]$descriptor = Get-Content -LiteralPath (Join-Path $directory 'LibraryComponentEditor.rndesc') -Raw
 if ($descriptor.RengaPlugin.PluginType -ne 'Net' -or $descriptor.RengaPlugin.RequiredAPIVersion -ne '2.51') {
     throw 'The descriptor must identify a .NET Framework plugin for API 2.51.'
@@ -50,6 +53,10 @@ function Assert-LceLogo($window) {
 }
 
 function Invoke-EditorDialog($editor, $button, [string]$type, [scriptblock]$check) {
+    Invoke-ModalEditorAction $editor { $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)) } $type $check
+}
+
+function Invoke-ModalEditorAction($editor, [scriptblock]$action, [string]$type, [scriptblock]$check) {
     $result = @{ Error = $null }
     # The dispatcher runs this callback inside ShowDialog's nested message loop.
     $inspect = [Action]{
@@ -65,14 +72,43 @@ function Invoke-EditorDialog($editor, $button, [string]$type, [scriptblock]$chec
         }
     }
     $pending = $editor.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, $inspect)
-    $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    & $action
     if ($result.Error) { throw $result.Error }
-    Assert ($pending.Status -eq 'Completed') "The toolbar button did not open $type."
+    Assert ($pending.Status -eq 'Completed') "The editor did not open $type."
+}
+
+function Invoke-ConfirmationDialog(
+    $editor, [scriptblock]$action, [string]$title, [string]$buttonName,
+    [string]$label, [string]$message, [string]$alternateLabel
+) {
+    Invoke-ModalEditorAction $editor $action 'LibraryComponentEditor.ConfirmationWindow' {
+        param($dialog)
+        Assert-LceLogo $dialog
+        $cancel = $dialog.FindName('CancelButton')
+        $accept = $dialog.FindName('ConfirmButton')
+        $alternate = $dialog.FindName('AlternateButton')
+        $prompt = $dialog.FindName('MessageText').Text
+        Assert ($dialog.Title -ceq $title -and $dialog.Background.Color -eq $editor.Background.Color -and
+            $cancel.Content -ceq 'Отмена' -and $cancel.IsDefault -and $cancel.IsCancel -and
+            $accept.Content -ceq $label) "Incorrect LCE confirmation for $title."
+        Assert ($prompt -and (-not $message -or $prompt -ceq $message)) "Incorrect prompt for $title."
+        Assert ($alternate.IsVisible -eq [bool]$alternateLabel) "The alternate action has the wrong visibility for $title."
+        if ($alternateLabel) {
+            Assert ($alternate.Content -ceq $alternateLabel) "Incorrect alternate action for $title."
+        }
+
+        # OnClick executes the IsCancel command as well as the button's Click handler.
+        $button = $dialog.FindName($buttonName)
+        $click = $button.GetType().GetMethod('OnClick', [Reflection.BindingFlags]'Instance, NonPublic')
+        [void]$click.Invoke($button, $null)
+        Assert ($dialog.DialogResult -eq ($buttonName -ne 'CancelButton')) "Unexpected confirmation result for $title."
+    }
 }
 
 . "$PSScriptRoot/ParametersJson/Test-NewStyleTemplate.ps1"
 . "$PSScriptRoot/ParametersJson/Test-StyleParameterEditing.ps1"
 . "$PSScriptRoot/ParametersJson/Test-StylePortEditing.ps1"
+. "$PSScriptRoot/SourceEditor/Test-SourceEditor.ps1"
 
 function Move-PaneSplitter($editor, $splitterName, [double]$dx, [double]$dy) {
     $splitter = $editor.FindName($splitterName)
@@ -93,7 +129,8 @@ function Assert-PaneTabs($editor) {
     $construction = $editor.FindName('ConstructionTabs')
     $work = $editor.FindName('WorkTabs')
     $inspector = $editor.FindName('InspectorTabs')
-    foreach ($paneTabs in $construction, $work, $inspector) {
+    $sources = $editor.FindName('SourcesPane')
+    foreach ($paneTabs in $construction, $work, $inspector, $sources) {
         $strip = $paneTabs.Template.FindName('TabStripBackground', $paneTabs)
         Assert ($strip -and $strip.Background.Color -eq $editor.Background.Color) 'The unused tab strip does not match the window background.'
         $outerSurface = [Windows.Media.VisualTreeHelper]::GetChild($paneTabs, 0)
@@ -231,9 +268,14 @@ try {
     Test-NewStyleTemplate $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'
-    $editor.Close()
+    $secondEditor = Get-Editors | Where-Object { $_ -ne $editor }
+    Test-CloseWithSourceChanges $editor $true
     $open.Invoke($first, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'The closed editor did not reopen.'
+    $editor = Get-Editors | Where-Object { $_ -ne $secondEditor }
+    Test-CloseWithSourceChanges $editor $false
+    $open.Invoke($first, @($handle))
+    Assert (@(Get-Editors).Count -eq 2) 'Closing without saving prevented reopening.'
     $first.Stop()
     Assert (@(Get-Editors).Count -eq 1) 'Stopping the first instance affected the second.'
     $second.Stop()

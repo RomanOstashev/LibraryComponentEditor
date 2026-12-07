@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor.ParametersJson
 {
@@ -32,7 +33,7 @@ namespace LibraryComponentEditor.ParametersJson
             {
                 return StyleEntryCatalog.Update(path, ports, change);
             }
-            catch (Exception error) when (ParametersDocument.IsFileError(error))
+            catch (Exception error) when (FileErrors.IsExpected(error))
             {
                 // Pick up external changes before the user retries a stale edit.
                 TryAction(status, reload);
@@ -47,7 +48,7 @@ namespace LibraryComponentEditor.ParametersJson
                 action();
                 status.Text = "";
             }
-            catch (Exception error) when (ParametersDocument.IsFileError(error))
+            catch (Exception error) when (FileErrors.IsExpected(error))
             {
                 status.Text = errorPrefix + error.Message;
             }

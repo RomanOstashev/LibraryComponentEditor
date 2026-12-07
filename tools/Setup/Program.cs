@@ -97,6 +97,10 @@ internal static class Program
                 "LICENSE", "Renga.WPF.Styles.LICENSE.txt", "Renga.Icons.LICENSE.txt" })
                 File.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name), Path.Combine(staging, name));
 
+            string sourceEditor = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SourceEditor");
+            foreach (var file in Directory.GetFiles(sourceEditor))
+                File.Copy(file, Path.Combine(staging, Path.GetFileName(file)));
+
             if (Directory.Exists(target))
                 Directory.Move(target, backup);
             try { Directory.Move(staging, target); }

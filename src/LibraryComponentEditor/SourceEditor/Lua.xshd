@@ -1,0 +1,24 @@
+<SyntaxDefinition name="Lua" extensions=".lua" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+    <Color name="Comment" foreground="#007000" />
+    <Color name="String" foreground="#A31515" />
+    <Color name="Keyword" foreground="#0000AA" />
+    <Color name="Number" foreground="#007755" />
+    <RuleSet>
+        <Span color="Comment" multiline="true" begin="--\[\[" end="\]\]" />
+        <Span color="Comment" begin="--" />
+        <Span color="String" multiline="true" begin="\[\[" end="\]\]" />
+        <Span color="String" begin="&quot;" end="&quot;">
+            <RuleSet><Span begin="\\." end="" /></RuleSet>
+        </Span>
+        <Span color="String" begin="'" end="'">
+            <RuleSet><Span begin="\\." end="" /></RuleSet>
+        </Span>
+        <Keywords color="Keyword">
+            <Word>and</Word><Word>break</Word><Word>do</Word><Word>else</Word><Word>elseif</Word>
+            <Word>end</Word><Word>false</Word><Word>for</Word><Word>function</Word><Word>goto</Word>
+            <Word>if</Word><Word>in</Word><Word>local</Word><Word>nil</Word><Word>not</Word>
+            <Word>or</Word><Word>repeat</Word><Word>return</Word><Word>then</Word><Word>true</Word><Word>until</Word><Word>while</Word>
+        </Keywords>
+        <Rule color="Number">\b(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b</Rule>
+    </RuleSet>
+</SyntaxDefinition>

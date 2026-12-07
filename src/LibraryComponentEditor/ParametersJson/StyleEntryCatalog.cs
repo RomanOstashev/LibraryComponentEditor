@@ -45,6 +45,17 @@ namespace LibraryComponentEditor.ParametersJson
             return new StyleEntryCatalog(ParametersDocument.Read(path), ports);
         }
 
+        internal static void ValidateArrays(XElement document)
+        {
+            var groups = FindArray(document, "styleParameters");
+            if (groups != null)
+            {
+                foreach (var group in groups.Elements("item"))
+                    FindArray(group, "params");
+            }
+            FindArray(document, "ports");
+        }
+
         internal static (StyleEntryCatalog Catalog, StyleEntry Changed) Update(
             string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change)
         {
@@ -156,13 +167,19 @@ namespace LibraryComponentEditor.ParametersJson
 
         private static XElement GetArray(XElement owner, string key)
         {
-            var array = owner.Element(key);
+            var array = FindArray(owner, key);
             if (array == null)
             {
                 array = new XElement(key, new XAttribute("type", "array"));
                 owner.Add(array);
             }
-            if ((string)array.Attribute("type") != "array")
+            return array;
+        }
+
+        private static XElement FindArray(XElement owner, string key)
+        {
+            var array = owner.Element(key);
+            if (array != null && (string)array.Attribute("type") != "array")
                 throw new IOException($"Ожидался массив {key} в parameters.json.");
             return array;
         }

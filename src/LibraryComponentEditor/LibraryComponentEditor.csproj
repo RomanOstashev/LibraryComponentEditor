@@ -2,12 +2,19 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <UseWPF>true</UseWPF>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <PlatformTarget>x64</PlatformTarget>
     <Version>0.1.0</Version>
     <DependenciesDir>$(MSBuildThisFileDirectory)..\..\.deps</DependenciesDir>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <!-- 0.2.12 uses the same immutable collections assembly in the parser and its core library. -->
+    <PackageReference Include="Loretta.CodeAnalysis.Lua" Version="0.2.12" />
+    <None Remove="SourceEditor\*.xshd" />
+    <Resource Include="SourceEditor\*.xshd" />
+    <None Update="SourceEditor\LuaDiagnostics.config" CopyToOutputDirectory="PreserveNewest" TargetPath="LuaDiagnostics.config" />
     <Reference Include="Renga.NET.PluginUtility">
       <HintPath>$(DependenciesDir)\Renga.NET.PluginUtility.dll</HintPath>
     </Reference>

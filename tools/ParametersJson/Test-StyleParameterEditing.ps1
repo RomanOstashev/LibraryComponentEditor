@@ -33,22 +33,8 @@ function Invoke-EntryDialog($editor, $button, [scriptblock]$check) {
 }
 
 function Invoke-DeleteConfirmation($editor, $button, [bool]$confirm, [string]$title) {
-    Invoke-EditorDialog $editor $button 'LibraryComponentEditor.DeleteEntryWindow' {
-        param($dialog)
-        $cancel = $dialog.FindName('CancelButton')
-        Assert-LceLogo $dialog
-        Assert ($dialog.Title -ceq $title -and $dialog.Background.Color -eq $editor.Background.Color -and
-            $dialog.FindName('MessageText').Text -and $cancel.IsDefault -and $cancel.IsCancel) 'Incorrect WPF confirmation.'
-        if ($confirm) {
-            Invoke-ParameterButton $dialog.FindName('DeleteButton')
-            Assert ($dialog.DialogResult -eq $true) 'Delete did not confirm the dialog.'
-        } else {
-            # Run OnClick as the keyboard does so the IsCancel command also executes.
-            $click = $cancel.GetType().GetMethod('OnClick', [Reflection.BindingFlags]'Instance, NonPublic')
-            [void]$click.Invoke($cancel, $null)
-            Assert ($dialog.DialogResult -eq $false) 'Cancel did not dismiss the confirmation.'
-        }
-    }
+    $buttonName = if ($confirm) { 'ConfirmButton' } else { 'CancelButton' }
+    Invoke-ConfirmationDialog $editor { Invoke-ParameterButton $button } $title $buttonName 'Удалить'
 }
 
 function Test-StyleParameterEditing($editor, [string]$json) {

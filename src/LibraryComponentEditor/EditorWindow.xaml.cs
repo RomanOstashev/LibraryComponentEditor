@@ -2,8 +2,8 @@ using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Forms;
 using System.Windows.Interop;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
 {
@@ -12,10 +12,13 @@ namespace LibraryComponentEditor
         private const uint NoZOrder = 0x0004;
         private const uint NoActivate = 0x0010;
         private WindowState _stateBeforeMinimize = WindowState.Normal;
+        private string _parametersPath;
+        private bool _closingFromHost;
 
         public EditorWindow()
         {
             InitializeComponent();
+            SourcesPane.ParametersSaved += ReloadInspector;
         }
 
         private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
@@ -30,20 +33,59 @@ namespace LibraryComponentEditor
 
         private void OpenNewStyleDialog(object sender, RoutedEventArgs args)
         {
+            if (!SourcesPane.ConfirmTemplateChange())
+                return;
+
             var dialog = new NewStyleTemplateWindow { Owner = this };
             if (dialog.ShowDialog() != true)
                 return;
 
-            string path = dialog.CreatedParametersPath;
-            StyleMetadataEditor.SetTemplate(path, dialog.CreatedMetadata);
-            ParameterLists.SetTemplate(path);
-            Ports.SetTemplate(path);
+            _parametersPath = dialog.CreatedParametersPath;
+            ShowInspector(dialog.CreatedMetadata);
+            SourcesPane.OpenTemplate(_parametersPath);
             InspectorTabs.SelectedItem = MetadataTab;
+        }
+
+        private void ShowInspector(StyleMetadata metadata)
+        {
+            StyleMetadataEditor.SetTemplate(_parametersPath, metadata);
+            ParameterLists.SetTemplate(_parametersPath);
+            Ports.SetTemplate(_parametersPath);
+        }
+
+        private void ReloadInspector()
+        {
+            ShowInspector(StyleTemplateFiles.ReadMetadata(_parametersPath));
+        }
+
+        protected override void OnActivated(EventArgs args)
+        {
+            base.OnActivated(args);
+            SourcesPane.Refresh();
+        }
+
+        internal void CloseFromHost()
+        {
+            _closingFromHost = true;
+            Close();
+        }
+
+        protected override void OnClosing(CancelEventArgs args)
+        {
+            base.OnClosing(args);
+            if (!args.Cancel && !_closingFromHost)
+                args.Cancel = !SourcesPane.ConfirmClose();
+        }
+
+        protected override void OnClosed(EventArgs args)
+        {
+            SourcesPane.Close();
+            base.OnClosed(args);
         }
 
         internal void ShowOnHostMonitor(IntPtr hostWindow)
         {
-            var area = Screen.FromHandle(hostWindow).WorkingArea;
+            var area = System.Windows.Forms.Screen.FromHandle(hostWindow).WorkingArea;
             var handle = new WindowInteropHelper(this).EnsureHandle();
 
             // Set the restore bounds in screen pixels before maximizing the unowned window.

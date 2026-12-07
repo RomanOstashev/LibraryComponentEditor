@@ -4,6 +4,7 @@ using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor.ParametersJson
 {
@@ -12,10 +13,7 @@ namespace LibraryComponentEditor.ParametersJson
         internal const string FileName = "parameters.json";
         private static readonly object DocumentLock = new object();
 
-        internal static bool IsFileError(Exception error)
-        {
-            return error is IOException || error is UnauthorizedAccessException || error is XmlException;
-        }
+        internal static event Action<string> Saved;
 
         internal static XmlDictionaryWriter CreateWriter(Stream stream)
         {
@@ -24,8 +22,13 @@ namespace LibraryComponentEditor.ParametersJson
 
         internal static XElement Read(string path)
         {
-            XElement document;
             using (var stream = File.OpenRead(path))
+                return Read(stream);
+        }
+
+        private static XElement Read(Stream stream)
+        {
+            XElement document;
             using (var reader = JsonReaderWriterFactory.CreateJsonReader(stream, XmlDictionaryReaderQuotas.Max))
                 document = XElement.Load(reader, LoadOptions.PreserveWhitespace);
 
@@ -37,33 +40,38 @@ namespace LibraryComponentEditor.ParametersJson
         internal static T Update<T>(string path, Func<XElement, T> update)
         {
             // Multiple LCE windows can edit different sections of the same file.
+            T result;
             lock (DocumentLock)
             {
                 var document = Read(path);
-                T result = update(document);
+                result = update(document);
                 Write(path, document);
-                return result;
             }
+            Saved?.Invoke(path);
+            return result;
+        }
+
+        internal static void SaveSource(string path, string original, string text)
+        {
+            using (var source = new MemoryStream(Encoding.UTF8.GetBytes(text)))
+            {
+                var document = Read(source);
+                StyleTemplateFiles.GetMetadataBlock(document);
+                StyleEntryCatalog.ValidateArrays(document);
+            }
+
+            lock (DocumentLock)
+                AtomicFile.ReplaceText(path, original, text);
+            Saved?.Invoke(path);
         }
 
         private static void Write(string path, XElement document)
         {
-            // Write next to the destination so a failed write leaves the original intact.
-            string temporary = Path.Combine(Path.GetDirectoryName(path), $".lce-{Guid.NewGuid():N}.tmp");
-            var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            try
+            AtomicFile.Replace(path, output =>
             {
-                using (output)
                 using (var writer = CreateWriter(output))
                     document.WriteTo(writer);
-
-                File.Replace(temporary, path, null);
-            }
-            finally
-            {
-                if (File.Exists(temporary))
-                    File.Delete(temporary);
-            }
+            });
         }
 
         internal static void SetField(XElement block, string key, string value, string type = "string")
