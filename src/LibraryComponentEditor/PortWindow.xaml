@@ -104,7 +104,11 @@
                                                     <GroupStyle.HeaderTemplate>
                                                         <DataTemplate>
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="4,4,4,2" />
-
+                                                        </DataTemplate>
+                                                    </GroupStyle.HeaderTemplate>
+                                                </GroupStyle>
+                                            </ComboBox.GroupStyle>
+                                        </ComboBox>
                                         <Border x:Name="CategoryOutline">
                                             <Border.Style>
                                                 <Style TargetType="Border" BasedOn="{StaticResource FieldOutline}">
@@ -117,11 +121,6 @@
                                             </Border.Style>
                                         </Border>
                                     </Grid>
-                                </DataTemplate>
-                                                </GroupStyle.HeaderTemplate>
-                                            </GroupStyle>
-                                        </ComboBox.GroupStyle>
-                                    </ComboBox>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
