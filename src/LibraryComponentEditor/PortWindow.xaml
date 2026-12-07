@@ -50,15 +50,39 @@
                         <ComboBoxItem Tag="InletAndOutlet" Content="Вход и Выход" />
                     </ComboBox>
                 </DockPanel>
+                <CheckBox x:Name="SetRole" Content="Задать роль порта" Margin="0,0,0,6" />
+                <DockPanel>
+                    <DockPanel.Style>
+                        <Style TargetType="DockPanel" BasedOn="{StaticResource FieldRow}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsChecked, ElementName=SetRole}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DockPanel.Style>
+                    <Label Style="{StaticResource FieldLabel}" Content="Роль порта" Target="{Binding ElementName=RoleInput}" />
+                    <ComboBox x:Name="RoleInput" SelectedValuePath="Tag" AutomationProperties.Name="Роль порта">
+                        <ComboBoxItem Tag="TransitPort" Content="Транзитный порт" />
+                        <ComboBoxItem Tag="EndPort" Content="Конечный порт" />
+                    </ComboBox>
+                </DockPanel>
                 <TextBlock Text="Категории систем" Margin="0,0,0,4" />
-                <ItemsControl x:Name="CategoryRows">
-                    <ItemsControl.ItemTemplate>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <Button x:Name="AddCategoryButton" Style="{StaticResource EnumAction}" ToolTip="Добавить категорию" Click="AddCategory">
+                        <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
+                    </Button>
+                    <Button x:Name="RemoveCategoryButton" Style="{StaticResource RemoveRowAction}" Tag="{Binding ElementName=CategoryRows}"
+                            ToolTip="Удалить категорию" Click="RemoveCategory">
+                        <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
+                    </Button>
+                </StackPanel>
+                <local:EditableRowsList x:Name="CategoryRows" Style="{StaticResource EditableRows}" AutomationProperties.Name="Категории систем">
+                    <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Grid Margin="0,0,0,4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ComboBox x:Name="CategoryInput" Margin="0,0,4,0"
+                            <Grid>
+                                <ComboBox x:Name="CategoryInput"
                                           ItemsSource="{Binding CategoryOptions, RelativeSource={RelativeSource AncestorType=local:PortWindow}}"
                                           DisplayMemberPath="Text" SelectedValuePath="Id" MaxDropDownHeight="280"
                                           IsSynchronizedWithCurrentItem="False"
@@ -78,7 +102,7 @@
                                         </GroupStyle>
                                     </ComboBox.GroupStyle>
                                 </ComboBox>
-                                <Border x:Name="CategoryOutline" Margin="0,0,4,0">
+                                <Border x:Name="CategoryOutline">
                                     <Border.Style>
                                         <Style TargetType="Border" BasedOn="{StaticResource FieldOutline}">
                                             <Style.Triggers>
@@ -89,18 +113,10 @@
                                         </Style>
                                     </Border.Style>
                                 </Border>
-                                <Button x:Name="RemoveCategoryButton" Grid.Column="1" Style="{StaticResource EnumAction}"
-                                        ToolTip="Удалить категорию" Click="RemoveCategory">
-                                    <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
-                                </Button>
                             </Grid>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button x:Name="AddCategoryButton" Style="{StaticResource EnumAction}" ToolTip="Добавить категорию"
-                        HorizontalAlignment="Left" Click="AddCategory">
-                    <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
-                </Button>
+                    </ListBox.ItemTemplate>
+                </local:EditableRowsList>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

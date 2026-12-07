@@ -22,6 +22,7 @@ namespace LibraryComponentEditor
         public ICollectionView CategoryOptions { get; }
 
         private string Direction => (FlowInput.SelectedItem as ComboBoxItem)?.Tag as string;
+        private string Role => (RoleInput.SelectedItem as ComboBoxItem)?.Tag as string;
 
         internal PortWindow(StyleEntry original, HashSet<string> usedNames, Action<XElement> save)
         {
@@ -47,6 +48,9 @@ namespace LibraryComponentEditor
             if (!FlowInput.Items.OfType<ComboBoxItem>().Any(item => Equals(item.Tag, direction)))
                 FlowInput.Items.Add(new ComboBoxItem { Tag = direction, Content = direction });
             FlowInput.SelectedValue = direction;
+            string role = (string)original?.Json.Element("portRole");
+            SetRole.IsChecked = !string.IsNullOrEmpty(role);
+            RoleInput.SelectedValue = role;
 
             foreach (string id in savedCategories)
                 AddCategory(options.First(category => category.Id == id));
@@ -54,25 +58,32 @@ namespace LibraryComponentEditor
             NameInput.TextChanged += (sender, args) => ValidateInputs();
             DisplayNameInput.TextChanged += (sender, args) => ValidateInputs();
             FlowInput.SelectionChanged += (sender, args) => ValidateInputs();
+            SetRole.Checked += (sender, args) => ValidateInputs();
+            SetRole.Unchecked += (sender, args) => ValidateInputs();
+            RoleInput.SelectionChanged += (sender, args) => ValidateInputs();
             ValidateInputs();
         }
 
         private void AddCategory(object sender, RoutedEventArgs args)
         {
-            AddCategory((PortCategory)null);
+            var row = AddCategory((PortCategory)null);
+            CategoryRows.SelectedItem = row;
+            CategoryRows.ScrollIntoView(row);
             ValidateInputs();
         }
 
-        private void AddCategory(PortCategory category)
+        private PortCategoryRow AddCategory(PortCategory category)
         {
             var row = new PortCategoryRow { Category = category };
             row.PropertyChanged += CategoryChanged;
             _categories.Add(row);
+            return row;
         }
 
         private void RemoveCategory(object sender, RoutedEventArgs args)
         {
-            var row = (PortCategoryRow)((Button)sender).DataContext;
+            if (!(CategoryRows.SelectedItem is PortCategoryRow row))
+                return;
             row.PropertyChanged -= CategoryChanged;
             _categories.Remove(row);
             ValidateInputs();
@@ -107,6 +118,7 @@ namespace LibraryComponentEditor
 
             SaveButton.IsEnabled = ErrorText.Text.Length == 0 && name.Length != 0 &&
                 !string.IsNullOrWhiteSpace(DisplayNameInput.Text) && Direction != null &&
+                (SetRole.IsChecked != true || Role != null) &&
                 _categories.Count != 0 && _categories.All(row => row.Category != null);
         }
 
@@ -119,6 +131,7 @@ namespace LibraryComponentEditor
             StyleTemplateFiles.SetField(port, "name", NameInput.Text);
             StyleTemplateFiles.SetField(port, "text", DisplayNameInput.Text.Trim());
             StyleTemplateFiles.SetField(port, "flowDirection", Direction);
+            StyleTemplateFiles.SetField(port, "portRole", SetRole.IsChecked == true ? Role : null);
             port.Element("systemCategories")?.Remove();
             port.Add(new XElement("systemCategories", new XAttribute("type", "array"), _categories.Select(row =>
                 new XElement("item", new XAttribute("type", "string"), row.Category.Id))));

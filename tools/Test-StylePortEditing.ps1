@@ -1,9 +1,6 @@
 ﻿# Loaded by Test-EditorWindow.ps1 in the installed plugin's WPF host.
 function Get-CategoryControl($dialog, [int]$index, [string]$name) {
-    $dialog.UpdateLayout()
-    $rows = $dialog.FindName('CategoryRows')
-    $cell = $rows.ItemContainerGenerator.ContainerFromIndex($index)
-    Assert $cell "Missing category row $index."
+    $cell = Get-EditableRowPresenter $dialog $dialog.FindName('CategoryRows') $index
     return $cell.ContentTemplate.FindName($name, $cell)
 }
 
@@ -31,8 +28,11 @@ function Test-StylePortEditing($editor, [string]$json) {
         Assert-LceLogo $dialog
         $save = $dialog.FindName('SaveButton')
         $flow = $dialog.FindName('FlowInput')
+        $roles = $dialog.FindName('RoleInput')
+        $setRole = $dialog.FindName('SetRole')
         Assert ($dialog.Title -ceq 'Порт' -and ($flow.Items.Content -join '|') -ceq 'Вход|Выход|Вход и Выход' -and
             $flow.SelectedValue -ceq 'InletAndOutlet' -and -not $save.IsEnabled) 'The port dialog has incorrect initial values.'
+        Assert (-not $setRole.IsChecked -and -not $roles.IsVisible -and -not $dialog.FindName('RemoveCategoryButton').IsVisible) 'The port dialog exposed an optional role or unselected category action.'
 
         $name = $dialog.FindName('NameInput')
         $dialog.FindName('DisplayNameInput').Text = 'Холодная вода'
@@ -54,12 +54,20 @@ function Test-StylePortEditing($editor, [string]$json) {
         $outline = Get-CategoryControl $dialog 1 'CategoryOutline'
         Assert ($outline.BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick -and -not $save.IsEnabled) 'A duplicate category was accepted.'
         (Get-CategoryControl $dialog 1 'CategoryInput').SelectedValue = 'Ventilation'
+        $setRole.IsChecked = $true
+        $dialog.UpdateLayout()
+        Assert ($roles.IsVisible -and ($roles.Items.Tag -join '|') -ceq 'TransitPort|EndPort' -and
+            -not $save.IsEnabled) 'Enabling a port role did not require a valid role.'
+        $roles.SelectedValue = 'TransitPort'
+        Assert $save.IsEnabled 'A valid role did not allow saving.'
+        $setRole.IsChecked = $false
         Invoke-ParameterButton $save
         Assert ($dialog.DialogResult -eq $true) 'Port creation did not save.'
     }
     $doc = & $read
     Assert ($doc.ports.Count -eq 1 -and $doc.ports[0].name -ceq 'ColdWater' -and $doc.ports[0].flowDirection -ceq 'InletAndOutlet' -and
-        ($doc.ports[0].systemCategories -join '|') -ceq 'DomesticColdWater|Ventilation|PowerCircuit') 'The port JSON does not contain the selected IDs or default direction.'
+        ($doc.ports[0].systemCategories -join '|') -ceq 'DomesticColdWater|Ventilation|PowerCircuit' -and
+        'portRole' -notin $doc.ports[0].PSObject.Properties.Name) 'The port JSON does not contain the selected IDs, default direction or optional fields.'
     $doc.ports[0] | Add-Member -NotePropertyName portRole -NotePropertyValue EndPort
     $doc.ports[0].systemCategories += 'FutureSystem'
     [IO.File]::WriteAllText($json, ($doc | ConvertTo-Json -Depth 20))
@@ -69,6 +77,8 @@ function Test-StylePortEditing($editor, [string]$json) {
         $save = $dialog.FindName('SaveButton')
         $dialog.FindName('DisplayNameInput').Text = 'Вентиляция'
         $dialog.FindName('FlowInput').SelectedValue = 'Inlet'
+        $dialog.FindName('SetRole').IsChecked = $true
+        $dialog.FindName('RoleInput').SelectedValue = 'TransitPort'
         Invoke-ParameterButton $dialog.FindName('AddCategoryButton')
         (Get-CategoryControl $dialog 0 'CategoryInput').SelectedValue = 'Exhaust'
         $dialog.FindName('NameInput').Text = 'ColdWater'
@@ -87,7 +97,11 @@ function Test-StylePortEditing($editor, [string]$json) {
         $save = $dialog.FindName('SaveButton')
         Assert ($dialog.FindName('FlowInput').SelectedValue -ceq 'InletAndOutlet' -and
             (Get-CategoryControl $dialog 3 'CategoryInput').SelectedValue -ceq 'FutureSystem') 'Editing failed to load existing port categories or flow direction.'
-        Invoke-ParameterButton (Get-CategoryControl $dialog 2 'RemoveCategoryButton')
+        Assert ($dialog.FindName('SetRole').IsChecked -and $dialog.FindName('RoleInput').SelectedValue -ceq 'EndPort') 'Editing did not restore the saved role.'
+        $dialog.FindName('CategoryRows').SelectedIndex = 2
+        $remove = $dialog.FindName('RemoveCategoryButton')
+        Assert ($remove.IsVisible -and $remove.ToolTip -ceq 'Удалить категорию') 'Missing toolbar action for a selected category.'
+        Invoke-ParameterButton $remove
         $dialog.FindName('DisplayNameInput').Text = 'Слив'
         $dialog.FindName('FlowInput').SelectedValue = 'Outlet'
         Invoke-ParameterButton $save
@@ -95,8 +109,18 @@ function Test-StylePortEditing($editor, [string]$json) {
     $doc = & $read
     $original = $doc.ports | Where-Object name -ceq ColdWater
     $copy = $doc.ports | Where-Object name -ceq 'ColdWater(1)'
+    $air = $doc.ports | Where-Object name -ceq AirIn
     Assert ($copy.text -ceq 'Слив' -and $copy.flowDirection -ceq 'Outlet' -and $copy.portRole -ceq 'EndPort' -and
-        ($copy.systemCategories -join '|') -ceq 'DomesticColdWater|Ventilation|FutureSystem' -and $original.systemCategories.Count -eq 4) 'Port editing changed other data or lost additional fields.'
+        ($copy.systemCategories -join '|') -ceq 'DomesticColdWater|Ventilation|FutureSystem' -and $original.systemCategories.Count -eq 4 -and
+        $air.portRole -ceq 'TransitPort') 'Port editing changed other data or lost category or role values.'
+
+    Invoke-EditorDialog $editor $buttons[2] 'LibraryComponentEditor.PortWindow' {
+        param($dialog)
+        $dialog.FindName('SetRole').IsChecked = $false
+        Invoke-ParameterButton $dialog.FindName('SaveButton')
+    }
+    $copy = (& $read).ports | Where-Object name -ceq 'ColdWater(1)'
+    Assert ('portRole' -notin $copy.PSObject.Properties.Name) 'Clearing the checkbox did not remove the saved role.'
 
     $before = [IO.File]::ReadAllText($json)
     Invoke-DeleteConfirmation $editor $buttons[3] $false 'Удаление порта'

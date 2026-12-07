@@ -1,6 +1,7 @@
 <Window x:Class="LibraryComponentEditor.ParameterEntryWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:LibraryComponentEditor"
         Language="ru-RU" Width="520" SizeToContent="Height" ResizeMode="NoResize"
         Style="{DynamicResource Renga.WPF.Style.DialogWindow}" WindowStartupLocation="CenterOwner"
         Icon="/LibraryComponentEditor;component/Resources/Icons/LceLogo.png"
@@ -94,18 +95,27 @@
                     </DockPanel>
                     <StackPanel x:Name="ItemsRow" Margin="0,0,0,6">
                         <TextBlock Text="Перечисление" Margin="0,0,0,4" />
-                        <Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Button x:Name="AddOptionButton" Style="{StaticResource EnumAction}" ToolTip="Добавить вариант" Click="AddOption">
+                                <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
+                            </Button>
+                            <Button x:Name="RemoveOptionButton" Style="{StaticResource RemoveRowAction}" Tag="{Binding ElementName=EnumItems}"
+                                    ToolTip="Удалить вариант" Click="RemoveOption">
+                                <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
+                            </Button>
+                        </StackPanel>
+                        <Grid Margin="5,0,5,0">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="30" />
+                                <ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Имя" /><TextBlock Grid.Column="1" Text="Наименование" />
                         </Grid>
-                        <ItemsControl x:Name="EnumItems">
-                            <ItemsControl.ItemTemplate>
+                        <local:EditableRowsList x:Name="EnumItems" Style="{StaticResource EditableRows}" AutomationProperties.Name="Варианты перечисления">
+                            <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Margin="0,2,0,0">
+                                    <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="30" />
+                                            <ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <TextBox x:Name="OptionKey" Margin="0,0,4,0" Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Имя варианта" />
                                         <Border x:Name="KeyOutline" BorderThickness="1" Margin="0,0,4,0" IsHitTestVisible="False">
@@ -120,25 +130,17 @@
                                             </Border.Style>
                                         </Border>
                                         <TextBox x:Name="OptionText" Grid.Column="1" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Наименование варианта" />
-                                        <Button x:Name="RemoveOptionButton" Grid.Column="2" Style="{StaticResource EnumAction}"
-                                                ToolTip="Удалить вариант" Click="RemoveOption">
-                                            <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
-                                        </Button>
                                     </Grid>
                                 </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button x:Name="AddOptionButton" Style="{StaticResource EnumAction}" ToolTip="Добавить вариант"
-                                HorizontalAlignment="Left" Margin="0,4,0,0" Click="AddOption">
-                            <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
-                        </Button>
+                            </ListBox.ItemTemplate>
+                        </local:EditableRowsList>
                     </StackPanel>
                     <DockPanel x:Name="DefaultRow" Style="{StaticResource FieldRow}">
                         <Label Style="{StaticResource FieldLabel}" Content="Значение по умолчанию" />
                         <Grid>
                             <TextBox x:Name="DefaultInput" Style="{StaticResource UnitInput}"
                                      AutomationProperties.Name="Значение по умолчанию" />
-                            <ComboBox x:Name="DefaultChoice" DisplayMemberPath="Text" SelectedValuePath="Key"
+                            <ComboBox x:Name="DefaultChoice" DisplayMemberPath="Text" SelectedValuePath="Key" IsSynchronizedWithCurrentItem="False"
                                       AutomationProperties.Name="Значение по умолчанию" />
                             <TextBlock x:Name="DefaultUnit" Style="{StaticResource Unit}" Text="{Binding Text, ElementName=MinUnit}" />
                             <Border x:Name="DefaultOutline" Style="{StaticResource FieldOutline}" />

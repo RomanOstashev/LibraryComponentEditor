@@ -98,7 +98,10 @@ namespace LibraryComponentEditor
 
         private void AddOption(object sender, RoutedEventArgs args)
         {
-            AddOption(new EnumOption("", ""));
+            var option = new EnumOption("", "");
+            AddOption(option);
+            EnumItems.SelectedItem = option;
+            EnumItems.ScrollIntoView(option);
             SelectFirstOptionIfNeeded();
             ValidateInputs();
         }
@@ -111,7 +114,8 @@ namespace LibraryComponentEditor
 
         private void RemoveOption(object sender, RoutedEventArgs args)
         {
-            var option = (EnumOption)((Button)sender).DataContext;
+            if (!(EnumItems.SelectedItem is EnumOption option))
+                return;
             option.PropertyChanged -= OptionChanged;
             _options.Remove(option);
             SelectFirstOptionIfNeeded();

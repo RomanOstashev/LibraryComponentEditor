@@ -4,6 +4,13 @@ function Invoke-ParameterButton($button) {
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
 
+function Get-EditableRowPresenter($dialog, $list, [int]$index) {
+    $dialog.UpdateLayout()
+    $row = $list.ItemContainerGenerator.ContainerFromIndex($index)
+    Assert $row "Missing editable row $index."
+    return $row.Template.FindName('RowPresenter', $row)
+}
+
 function Invoke-EntryDialog($editor, $button, [scriptblock]$check) {
     Assert $button.IsEnabled "Cannot open the dialog: $($button.ToolTip)"
     Invoke-EditorDialog $editor $button 'LibraryComponentEditor.ParameterEntryWindow' $check
@@ -163,11 +170,12 @@ function Test-StyleParameterEditing($editor, [string]$json) {
                 UserEnum {
                     $items = $d.FindName('EnumItems')
                     $add = $d.FindName('AddOptionButton')
+                    $remove = $d.FindName('RemoveOptionButton')
                     Assert ($add.ToolTip -ceq 'Добавить вариант' -and $add.Content.Source.ToString().EndsWith('/ModelFilter/Add.png')) 'Missing enum Add image or tooltip.'
+                    Assert (-not $remove.IsVisible -and -not $remove.IsEnabled) 'Remove was offered without a selected enum row.'
                     foreach ($i in 0..1) {
                         Invoke-ParameterButton $add
-                        $d.UpdateLayout()
-                        $cell = $items.ItemContainerGenerator.ContainerFromIndex($i)
+                        $cell = Get-EditableRowPresenter $d $items $i
                         $keyBox = $cell.ContentTemplate.FindName('OptionKey', $cell)
                         $cell.ContentTemplate.FindName('OptionText', $cell).Text = @('Круг', 'Квадрат')[$i]
                         if ($i -eq 0) {
@@ -179,9 +187,8 @@ function Test-StyleParameterEditing($editor, [string]$json) {
                             }
                         }
                         $keyBox.Text = 'Round'
-                        $remove = $cell.ContentTemplate.FindName('RemoveOptionButton', $cell)
-                        Assert ($remove.ToolTip -ceq 'Удалить вариант' -and $remove.Content.Source.ToString().EndsWith('/ModelFilter/Delete.png') -and
-                            $remove.Content.ActualWidth -gt 0) 'Missing enum Delete image or tooltip.'
+                        Assert ($items.SelectedIndex -eq $i -and $remove.IsVisible -and $remove.IsEnabled -and
+                            $remove.ToolTip -ceq 'Удалить вариант' -and $remove.Content.Source.ToString().EndsWith('/ModelFilter/Delete.png')) 'Missing enum toolbar Delete action for the selected row.'
                     }
                     Assert ($choice.SelectedIndex -eq 0 -and $choice.SelectedItem.Key -ceq 'Round') 'Adding an option changed the automatic default.'
                     Assert (-not $save.IsEnabled -and $items.Items[0].IsKeyInvalid -and $items.Items[1].IsKeyInvalid -and
@@ -190,10 +197,8 @@ function Test-StyleParameterEditing($editor, [string]$json) {
                     Assert (-not $items.Items[0].IsKeyInvalid -and -not $items.Items[1].IsKeyInvalid) 'Corrected enum keys are still marked as invalid.'
                     $choice.SelectedIndex = 1
                     Invoke-ParameterButton $add
-                    $d.UpdateLayout()
-                    $extra = $items.ItemContainerGenerator.ContainerFromIndex(2)
-                    Invoke-ParameterButton $extra.ContentTemplate.FindName('RemoveOptionButton', $extra)
-                    Assert ($choice.SelectedItem.Key -ceq 'Square') 'Adding or removing another option changed the chosen default.'
+                    Invoke-ParameterButton $remove
+                    Assert ($items.Items.Count -eq 2 -and $choice.SelectedItem.Key -ceq 'Square') 'Removing an added row changed the chosen default.'
 
                     $scroll = $d.FindName('FieldsScroll')
                     $scroll.MaxHeight = 120
@@ -313,9 +318,8 @@ function Test-StyleParameterEditing($editor, [string]$json) {
         $items = $d.FindName('EnumItems')
         $choice = $d.FindName('DefaultChoice')
         Assert ($items.Items.Count -eq 2 -and $choice.SelectedValue -ceq 'Square') 'UserEnum edit lost the default.'
-        $d.UpdateLayout()
-        $cell = $items.ItemContainerGenerator.ContainerFromIndex(1)
-        Invoke-ParameterButton $cell.ContentTemplate.FindName('RemoveOptionButton', $cell)
+        $items.SelectedIndex = 1
+        Invoke-ParameterButton $d.FindName('RemoveOptionButton')
         Assert ($choice.SelectedItem.Key -ceq 'Round') 'Deleting the chosen default did not select the first remaining option.'
         Invoke-ParameterButton $d.FindName('SaveButton')
     }

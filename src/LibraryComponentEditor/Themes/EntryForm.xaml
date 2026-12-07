@@ -23,6 +23,45 @@
         <Setter Property="Padding" Value="0" />
         <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
     </Style>
+    <Style x:Key="RemoveRowAction" TargetType="Button" BasedOn="{StaticResource EnumAction}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Tag.SelectedItem, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
+                <Setter Property="IsEnabled" Value="False" />
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="EditableRows" TargetType="ListBox" BasedOn="{StaticResource Renga.WPF.Style.ListBox}">
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="IsSynchronizedWithCurrentItem" Value="False" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border Background="{TemplateBinding Background}" Padding="4,2">
+                                    <ContentPresenter x:Name="RowPresenter" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                                </Border>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                    <Style.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.HoveredItemBackground}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.SelectedItemBackground}" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="SaveAction" TargetType="Button" BasedOn="{StaticResource Renga.WPF.Style.Button}">
         <Style.Triggers>
             <Trigger Property="IsEnabled" Value="False">
