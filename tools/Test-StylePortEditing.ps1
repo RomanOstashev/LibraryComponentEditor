@@ -5,7 +5,6 @@ function Get-CategoryControl($dialog, [int]$index, [string]$name) {
     $item = $table.Items[$index]
     $table.ScrollIntoView($item, $column)
     $dialog.UpdateLayout()
-    if ($name -eq 'CategoryOutline') { return Get-TableCell $column $item }
     $presenter = $column.GetCellContent($item)
     return $presenter.ContentTemplate.FindName($name, $presenter)
 }
@@ -63,7 +62,8 @@ function Test-StylePortEditing($editor, [string]$json) {
             $input.SelectedValue = @('DomesticColdWater', 'DomesticColdWater', 'PowerCircuit')[$i]
         }
         $outline = Get-CategoryControl $dialog 1 'CategoryOutline'
-        Assert ($outline.BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick -and -not $save.IsEnabled) 'A duplicate category was accepted.'
+        $categoryIds = $dialog.FindName('CategoryRows').Items | ForEach-Object { $_.Category.Id }
+        Assert ($outline.BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick -and -not $save.IsEnabled) "Duplicate categories: ids=$($categoryIds -join '|'), border=$($outline.BorderBrush.Color), save=$($save.IsEnabled)."
         (Get-CategoryControl $dialog 1 'CategoryInput').SelectedValue = 'Ventilation'
         $setRole.IsChecked = $true
         $dialog.UpdateLayout()

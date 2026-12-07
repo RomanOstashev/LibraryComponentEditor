@@ -85,34 +85,39 @@
                 <DataGrid x:Name="CategoryRows" Style="{StaticResource EntryTable}" IsReadOnly="True" AutomationProperties.Name="Категории систем">
                     <DataGrid.Columns>
                         <DataGridTemplateColumn Header="Категория системы" Width="*">
-                            <DataGridTemplateColumn.CellStyle>
-                                <Style TargetType="DataGridCell" BasedOn="{StaticResource EntryTableCell}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Duplicate}" Value="True">
-                                            <Setter Property="BorderBrush" Value="Firebrick" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </DataGridTemplateColumn.CellStyle>
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <ComboBox x:Name="CategoryInput" Height="Auto" MinHeight="0" BorderThickness="0"
-                                              Background="Transparent" PreviewMouseLeftButtonDown="SelectCategoryRow" GotKeyboardFocus="SelectCategoryRow"
-                                              ItemsSource="{Binding CategoryOptions, RelativeSource={RelativeSource AncestorType=local:PortWindow}}"
-                                              DisplayMemberPath="Text" SelectedValuePath="Id" MaxDropDownHeight="280"
-                                              IsSynchronizedWithCurrentItem="False"
-                                              SelectedItem="{Binding Category, Mode=TwoWay}" AutomationProperties.Name="Категория системы">
-                                        <ComboBox.ItemContainerStyle>
-                                            <Style TargetType="ComboBoxItem" BasedOn="{StaticResource Renga.WPF.Style.ComboBoxItem}">
-                                                <Setter Property="Padding" Value="16,1,4,1" />
-                                            </Style>
-                                        </ComboBox.ItemContainerStyle>
-                                        <ComboBox.GroupStyle>
-                                            <GroupStyle>
-                                                <GroupStyle.HeaderTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="4,4,4,2" />
-                                                    </DataTemplate>
+                                    <Grid>
+                                        <ComboBox x:Name="CategoryInput" Height="Auto" MinHeight="0" BorderThickness="0"
+                                                  Background="Transparent" PreviewMouseLeftButtonDown="SelectCategoryRow" GotKeyboardFocus="SelectCategoryRow"
+                                                  ItemsSource="{Binding CategoryOptions, RelativeSource={RelativeSource AncestorType=local:PortWindow}}"
+                                                  DisplayMemberPath="Text" SelectedValuePath="Id" MaxDropDownHeight="280"
+                                                  IsSynchronizedWithCurrentItem="False"
+                                                  SelectedItem="{Binding Category, Mode=TwoWay}" AutomationProperties.Name="Категория системы">
+                                            <ComboBox.ItemContainerStyle>
+                                                <Style TargetType="ComboBoxItem" BasedOn="{StaticResource Renga.WPF.Style.ComboBoxItem}">
+                                                    <Setter Property="Padding" Value="16,1,4,1" />
+                                                </Style>
+                                            </ComboBox.ItemContainerStyle>
+                                            <ComboBox.GroupStyle>
+                                                <GroupStyle>
+                                                    <GroupStyle.HeaderTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="4,4,4,2" />
+
+                                        <Border x:Name="CategoryOutline">
+                                            <Border.Style>
+                                                <Style TargetType="Border" BasedOn="{StaticResource FieldOutline}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Duplicate}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="Firebrick" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
                                                 </GroupStyle.HeaderTemplate>
                                             </GroupStyle>
                                         </ComboBox.GroupStyle>
