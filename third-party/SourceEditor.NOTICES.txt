@@ -1,10 +1,11 @@
 The source editor uses these separately distributed components.
 
 AvalonEdit — https://github.com/icsharpcode/AvalonEdit
+Copyright (c) AvalonEdit Contributors
 Copyright (c) 2014 AlphaSierraPapa for the SharpDevelop Team
 
 Loretta.CodeAnalysis.Common and Loretta.CodeAnalysis.Lua — https://github.com/LorettaDevs/Loretta
-Copyright (c) 2021 GGG KILLER
+Copyright (c) 2019 GGG KILLER
 
 Tsu — https://www.nuget.org/packages/Tsu/2.2.2
 Copyright (c) GGG KILLER
