@@ -63,7 +63,7 @@ function Test-NewStyleTemplate($editor) {
     }
     $temp = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
     $json = Join-Path $temp 'parameters.json'
-    $lua = Join-Path $temp 'sctipt.lua'
+    $lua = Join-Path $temp 'script.lua'
     $name = 'Насос "А\Б"'
     try {
         Invoke-NewStyleDialog $editor {
@@ -144,6 +144,7 @@ function Test-NewStyleTemplate($editor) {
         $editor.UpdateLayout()
         Assert ($scrollHost.VerticalOffset -gt 0) 'The description cannot scroll to its last line.'
 
+        Test-SourceEditor $editor $json $lua
         Test-StyleParameterEditing $editor $json
         Test-StylePortEditing $editor $json
         $parameters.styleParameters = @([pscustomobject]@{ name = 'Length'; default = 1.25 })

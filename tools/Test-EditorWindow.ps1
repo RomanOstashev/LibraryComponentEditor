@@ -73,6 +73,7 @@ function Invoke-EditorDialog($editor, $button, [string]$type, [scriptblock]$chec
 . "$PSScriptRoot/ParametersJson/Test-NewStyleTemplate.ps1"
 . "$PSScriptRoot/ParametersJson/Test-StyleParameterEditing.ps1"
 . "$PSScriptRoot/ParametersJson/Test-StylePortEditing.ps1"
+. "$PSScriptRoot/SourceEditor/Test-SourceEditor.ps1"
 
 function Move-PaneSplitter($editor, $splitterName, [double]$dx, [double]$dy) {
     $splitter = $editor.FindName($splitterName)
@@ -93,7 +94,8 @@ function Assert-PaneTabs($editor) {
     $construction = $editor.FindName('ConstructionTabs')
     $work = $editor.FindName('WorkTabs')
     $inspector = $editor.FindName('InspectorTabs')
-    foreach ($paneTabs in $construction, $work, $inspector) {
+    $sources = $editor.FindName('SourcesPane')
+    foreach ($paneTabs in $construction, $work, $inspector, $sources) {
         $strip = $paneTabs.Template.FindName('TabStripBackground', $paneTabs)
         Assert ($strip -and $strip.Background.Color -eq $editor.Background.Color) 'The unused tab strip does not match the window background.'
         $outerSurface = [Windows.Media.VisualTreeHelper]::GetChild($paneTabs, 0)

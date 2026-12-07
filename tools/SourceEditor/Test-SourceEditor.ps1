@@ -1,0 +1,71 @@
+﻿function Save-Source($view) {
+    $save = [Windows.Input.ApplicationCommands]::Save
+    Assert ($save.CanExecute($null, $view)) 'The source editor did not enable the Save command.'
+    $save.Execute($null, $view)
+}
+
+function Test-SourceEditor($editor, [string]$json, [string]$lua) {
+    $tabs = $editor.FindName('SourcesPane')
+    $metadata = $editor.FindName('StyleMetadataEditor').FindName('MetadataNameInput')
+    Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Параметры|Скрипт') 'Unexpected source tabs.'
+    $tabs.SelectedIndex = 0
+    $editor.UpdateLayout()
+    $jsonView = $editor.FindName('ParametersSource')
+    $jsonEditor = $jsonView.FindName('Code')
+    $luaView = $editor.FindName('LuaSource')
+    $luaEditor = $luaView.FindName('Code')
+    Assert ($jsonEditor.IsVisible -and -not $jsonEditor.IsReadOnly -and $jsonEditor.ShowLineNumbers -and
+        $jsonEditor.SyntaxHighlighting.Name -eq 'JSON' -and $jsonEditor.Text -ceq [IO.File]::ReadAllText($json)) 'The JSON source did not open.'
+
+    $before = $jsonEditor.Text
+    $jsonEditor.Text = '{'
+    Save-Source $jsonView
+    Assert ($jsonView.FindName('SourceStatus').Text -and $jsonEditor.Text -ceq '{' -and
+        [IO.File]::ReadAllText($json) -ceq $before) 'An invalid JSON draft replaced the original file.'
+
+    $raw = $before | ConvertFrom-Json
+    $raw.metadata.defaultName = 'Из редактора кода'
+    $raw.styleParameters = @([pscustomobject]@{ name = 'FromCode'; text = 'Из JSON'; params = @() })
+    $raw.ports = @([pscustomobject]@{ name = 'FromCodePort'; text = 'Порт из JSON' })
+    $jsonEditor.Text = $raw | ConvertTo-Json -Depth 8
+    Save-Source $jsonView
+    Assert ($metadata.Text -ceq 'Из редактора кода' -and
+        $editor.FindName('ParameterLists').FindName('GroupList').Items[0].Name -eq 'FromCode' -and
+        $editor.FindName('Ports').FindName('PortList').Items[0].Name -eq 'FromCodePort' -and
+        [IO.File]::ReadAllText($json) -ceq $jsonEditor.Text) 'Saving JSON did not refresh the inspector.'
+    $jsonEditor.Text = $before
+    Save-Source $jsonView
+
+    $metadata.Text = 'Из инспектора'
+    $jsonEditor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    Assert (($jsonEditor.Text | ConvertFrom-Json).metadata.defaultName -ceq 'Из инспектора') 'A form edit did not refresh the source.'
+    $lastSaved = $jsonEditor.Text
+    $jsonEditor.Text = $lastSaved + [Environment]::NewLine
+    $draft = $jsonEditor.Text
+    $metadata.Text = 'Новое значение на диске'
+    Save-Source $jsonView
+    Assert ($jsonEditor.Text -ceq $draft -and $jsonView.FindName('SourceStatus').Text -and
+        ([IO.File]::ReadAllText($json) | ConvertFrom-Json).metadata.defaultName -ceq 'Новое значение на диске') 'A stale draft overwrote the current document.'
+    $jsonEditor.Text = $lastSaved
+    $tabs.SelectedIndex = 1
+    $tabs.SelectedIndex = 0
+    $jsonEditor.Text = $before
+    Save-Source $jsonView
+
+    $tabs.SelectedIndex = 1
+    $editor.UpdateLayout()
+    Assert ($luaEditor.IsVisible -and -not $luaEditor.IsReadOnly -and $luaEditor.SyntaxHighlighting.Name -eq 'Lua' -and
+        $luaEditor.Text -ceq '') 'The Lua source did not open.'
+    $luaEditor.Text = "-- Проверка`r`nlocal function"
+    Save-Source $luaView
+    Assert ($luaView.FindName('SourceStatus').Text -match 'Строка 2' -and
+        [IO.File]::ReadAllText($lua) -ceq $luaEditor.Text) 'Lua diagnostics did not preserve the source text or report its line.'
+
+    $luaEditor.Text = "-- Проверка`r`nlocal x <const> = 1`r`nreturn x"
+    Save-Source $luaView
+    Assert (-not $luaView.FindName('SourceStatus').Text -and
+        [IO.File]::ReadAllText($lua) -ceq $luaEditor.Text) 'Valid Lua 5.4 syntax caused a diagnostic or was not saved.'
+    $luaEditor.Text = ''
+    Save-Source $luaView
+    $tabs.SelectedIndex = 0
+}

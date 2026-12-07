@@ -29,6 +29,13 @@ $package = Join-Path $PSScriptRoot 'artifacts/LibraryComponentEditor'
 foreach ($file in 'LibraryComponentEditor.dll', 'LibraryComponentEditor.rndesc', 'Renga.WPF.Styles.dll') {
     Copy-Item -LiteralPath (Join-Path $output $file) -Destination $package -Force
 }
+$sourceEditor = Join-Path $package 'SourceEditor'
+if (Test-Path -LiteralPath $sourceEditor) { Remove-Item -LiteralPath $sourceEditor -Recurse -Force }
+[IO.Directory]::CreateDirectory($sourceEditor) | Out-Null
+Get-ChildItem -LiteralPath $output -Filter '*.dll' -File |
+    Where-Object { $_.Name -ne 'LibraryComponentEditor.dll' -and -not (Test-Path -LiteralPath (Join-Path $deps $_.Name)) } |
+    Copy-Item -Destination $sourceEditor
+Copy-Item -LiteralPath "$PSScriptRoot/third-party/SourceEditor.NOTICES.txt" -Destination $sourceEditor
 dotnet build "$PSScriptRoot/tools/Setup/Setup.csproj" -c Release
 if ($LASTEXITCODE -ne 0) { throw "Setup build failed ($LASTEXITCODE)." }
 Copy-Item -LiteralPath "$PSScriptRoot/tools/Setup/bin/Release/net48/Setup.exe" -Destination $package -Force

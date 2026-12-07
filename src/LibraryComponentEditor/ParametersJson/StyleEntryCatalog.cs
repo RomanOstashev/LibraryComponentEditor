@@ -45,6 +45,14 @@ namespace LibraryComponentEditor.ParametersJson
             return new StyleEntryCatalog(ParametersDocument.Read(path), ports);
         }
 
+        internal static void ValidateArrays(XElement document)
+        {
+            var groups = new StyleEntryCatalog(document, ports: false);
+            foreach (var group in groups.RootEntries)
+                GetArray(group.Json, "params");
+            new StyleEntryCatalog(document, ports: true);
+        }
+
         internal static (StyleEntryCatalog Catalog, StyleEntry Changed) Update(
             string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change)
         {

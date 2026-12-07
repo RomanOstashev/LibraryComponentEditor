@@ -2,8 +2,11 @@ using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Forms;
+using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Threading;
+using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.SourceEditor;
 
 namespace LibraryComponentEditor
 {
@@ -12,10 +15,14 @@ namespace LibraryComponentEditor
         private const uint NoZOrder = 0x0004;
         private const uint NoActivate = 0x0010;
         private WindowState _stateBeforeMinimize = WindowState.Normal;
+        private string _parametersPath;
+        private bool _closingFromHost;
 
         public EditorWindow()
         {
             InitializeComponent();
+            ParametersSource.SourceSaved += ReloadInspector;
+            ParametersDocument.Saved += ParametersFileSaved;
         }
 
         private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
@@ -30,20 +37,79 @@ namespace LibraryComponentEditor
 
         private void OpenNewStyleDialog(object sender, RoutedEventArgs args)
         {
+            if (!ConfirmDiscardSourceChanges())
+                return;
+
             var dialog = new NewStyleTemplateWindow { Owner = this };
             if (dialog.ShowDialog() != true)
                 return;
 
-            string path = dialog.CreatedParametersPath;
-            StyleMetadataEditor.SetTemplate(path, dialog.CreatedMetadata);
-            ParameterLists.SetTemplate(path);
-            Ports.SetTemplate(path);
+            _parametersPath = dialog.CreatedParametersPath;
+            ShowInspector(dialog.CreatedMetadata);
+            ParametersSource.SetFile(_parametersPath, isLua: false);
+            LuaSource.SetFile(StyleTemplateFiles.GetScriptPath(_parametersPath), isLua: true);
             InspectorTabs.SelectedItem = MetadataTab;
+        }
+
+        private void ShowInspector(StyleMetadata metadata)
+        {
+            StyleMetadataEditor.SetTemplate(_parametersPath, metadata);
+            ParameterLists.SetTemplate(_parametersPath);
+            Ports.SetTemplate(_parametersPath);
+        }
+
+        private void ReloadInspector()
+        {
+            ShowInspector(StyleTemplateFiles.ReadMetadata(_parametersPath));
+        }
+
+        private void ParametersFileSaved(string path)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => ParametersSource.Refresh(path)));
+        }
+
+        private void SourceTabChanged(object sender, SelectionChangedEventArgs args)
+        {
+            if (ReferenceEquals(sender, args.OriginalSource))
+                (SourcesPane?.SelectedContent as SourceTextEditor)?.Refresh();
+        }
+
+        protected override void OnActivated(EventArgs args)
+        {
+            base.OnActivated(args);
+            ParametersSource.Refresh();
+            LuaSource.Refresh();
+        }
+
+        private bool ConfirmDiscardSourceChanges()
+        {
+            return (!ParametersSource.HasChanges && !LuaSource.HasChanges)
+                || MessageBox.Show(this, "Есть несохранённые правки исходного кода. Отбросить их?",
+                    Title, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        }
+
+        internal void CloseFromHost()
+        {
+            _closingFromHost = true;
+            Close();
+        }
+
+        protected override void OnClosing(CancelEventArgs args)
+        {
+            base.OnClosing(args);
+            if (!_closingFromHost && !ConfirmDiscardSourceChanges())
+                args.Cancel = true;
+        }
+
+        protected override void OnClosed(EventArgs args)
+        {
+            ParametersDocument.Saved -= ParametersFileSaved;
+            base.OnClosed(args);
         }
 
         internal void ShowOnHostMonitor(IntPtr hostWindow)
         {
-            var area = Screen.FromHandle(hostWindow).WorkingArea;
+            var area = System.Windows.Forms.Screen.FromHandle(hostWindow).WorkingArea;
             var handle = new WindowInteropHelper(this).EnsureHandle();
 
             // Set the restore bounds in screen pixels before maximizing the unowned window.

@@ -93,7 +93,7 @@ namespace LibraryComponentEditor
                 _actionEvents.Dispose();
                 _actionEvents = null;
             }
-            _window?.Close();
+            _window?.CloseFromHost();
             _application = null;
         }
     }
