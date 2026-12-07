@@ -1,0 +1,23 @@
+<Window x:Class="LibraryComponentEditor.DeleteEntryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Language="ru-RU" Width="380" SizeToContent="Height"
+        Style="{DynamicResource Renga.WPF.Style.DialogWindow}" WindowStartupLocation="CenterOwner"
+        WindowStyle="SingleBorderWindow" ResizeMode="NoResize" ShowInTaskbar="False" UseLayoutRounding="True"
+        Icon="/LibraryComponentEditor;component/Resources/Icons/LceLogo.png"
+        FocusManager.FocusedElement="{Binding ElementName=CancelButton}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/Renga.WPF.Styles;component/Themes/Renga.Implicit.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <StackPanel>
+        <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="DeleteButton" Content="Удалить" Click="ConfirmDelete" />
+            <Button x:Name="CancelButton" Content="Отмена" IsCancel="True" IsDefault="True" Margin="6,0,0,0" />
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,79 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using LibraryComponentEditor.ParametersJson;
+
+namespace LibraryComponentEditor
+{
+    public partial class PortsView : UserControl
+    {
+        private string _path;
+        private StyleEntryCatalog _catalog;
+        private StyleEntry SelectedPort => (StyleEntry)PortList.SelectedItem;
+
+        public PortsView()
+        {
+            InitializeComponent();
+        }
+
+        internal void SetTemplate(string path)
+        {
+            _path = path;
+            PortActions.IsEnabled = false;
+            PortList.ItemsSource = null;
+            StyleEntryList.TryAction(StatusText, () => LoadPorts(null));
+        }
+
+        private void LoadPorts(string selectedName)
+        {
+            ShowPorts(StyleEntryCatalog.Load(_path, ports: true), selectedName);
+        }
+
+        private void ShowPorts(StyleEntryCatalog catalog, string selectedName)
+        {
+            _catalog = catalog;
+            StyleEntryList.SelectEntries(PortList, catalog.RootEntries, selectedName);
+            PortActions.IsEnabled = true;
+        }
+
+        private void AddPort(object sender, RoutedEventArgs args) => OpenPort(null);
+
+        private void EditPort(object sender, RoutedEventArgs args) => OpenPort(SelectedPort);
+
+        private void OpenPort(StyleEntry original)
+        {
+            var dialog = new PortWindow(original, _catalog.UsedNames(true, original),
+                draft => Change(catalog => catalog.Save(null, original, draft)))
+            {
+                Owner = Window.GetWindow(this)
+            };
+            dialog.ShowDialog();
+        }
+
+        private void CopyPort(object sender, RoutedEventArgs args)
+        {
+            var original = SelectedPort;
+            StyleEntryList.TryAction(StatusText, () => Change(catalog => catalog.Duplicate(null, original)));
+        }
+
+        private void DeletePort(object sender, RoutedEventArgs args)
+        {
+            var original = SelectedPort;
+            if (!DeleteEntryWindow.Confirm(this, "Удаление порта", $"Удалить порт «{original.Text}»?"))
+                return;
+            StyleEntryList.TryAction(StatusText, () => Change(catalog =>
+            {
+                catalog.Delete(null, original);
+                return null;
+            }));
+        }
+
+        private void Change(Func<StyleEntryCatalog, StyleEntry> action)
+        {
+            var result = StyleEntryList.Update(_path, true, action, StatusText,
+                () => LoadPorts(SelectedPort?.Name));
+            ShowPorts(result.Catalog, result.Changed?.Name);
+            StatusText.Text = "";
+        }
+    }
+}

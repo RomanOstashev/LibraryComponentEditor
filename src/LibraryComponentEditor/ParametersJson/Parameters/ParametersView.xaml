@@ -1,0 +1,57 @@
+<UserControl x:Class="LibraryComponentEditor.ParametersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib"
+             xmlns:local="clr-namespace:LibraryComponentEditor"
+             xmlns:feature="clr-namespace:LibraryComponentEditor.ParametersJson"
+             KeyboardNavigation.TabNavigation="Local"
+             Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
+             MinWidth="{x:Static feature:StyleEntryList.MinimumPaneWidth}">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryLists.xaml" />
+    </UserControl.Resources>
+
+    <Grid Margin="{x:Static feature:StyleEntryList.PanePadding}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" MinHeight="90" />
+            <RowDefinition Height="9" />
+            <RowDefinition Height="2*" MinHeight="90" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Группы параметров" TextTrimming="CharacterEllipsis" />
+            <local:EntryActions x:Name="GroupActions" DockPanel.Dock="Top"
+                     Tag="{Binding ElementName=GroupList}" IsEnabled="False" Style="{StaticResource EntryActionBar}"
+                     AddItem="AddEntry" CopyItem="CopyEntry" EditItem="EditEntry" DeleteItem="DeleteEntry">
+                <local:EntryActions.Resources>
+                    <sys:String x:Key="AddTip">Создать группу параметров</sys:String>
+                    <sys:String x:Key="CopyTip">Дублировать группу параметров</sys:String>
+                    <sys:String x:Key="EditTip">Редактировать группу параметров</sys:String>
+                    <sys:String x:Key="DeleteTip">Удалить группу параметров</sys:String>
+                </local:EntryActions.Resources>
+            </local:EntryActions>
+            <ListBox x:Name="GroupList" TabIndex="0" AutomationProperties.Name="Группы параметров" ItemTemplate="{StaticResource EntryLabel}"
+                     SelectionChanged="GroupSelected" />
+        </DockPanel>
+
+        <GridSplitter x:Name="ParameterListsSplitter" Grid.Row="1" Style="{DynamicResource PaneSplitter}"
+                      ResizeDirection="Rows" AutomationProperties.Name="Изменить высоту списков параметров" />
+
+        <DockPanel Grid.Row="2">
+            <TextBlock DockPanel.Dock="Top" Text="Параметры" TextTrimming="CharacterEllipsis" />
+            <local:EntryActions x:Name="ParameterActionsBar" DockPanel.Dock="Top"
+                     Tag="{Binding ElementName=ParameterList}" IsEnabled="False" Style="{StaticResource EntryActionBar}"
+                     AddItem="AddEntry" CopyItem="CopyEntry" EditItem="EditEntry" DeleteItem="DeleteEntry">
+                <local:EntryActions.Resources>
+                    <sys:String x:Key="AddTip">Создать параметр</sys:String>
+                    <sys:String x:Key="CopyTip">Дублировать параметр</sys:String>
+                    <sys:String x:Key="EditTip">Редактировать параметр</sys:String>
+                    <sys:String x:Key="DeleteTip">Удалить параметр</sys:String>
+                </local:EntryActions.Resources>
+            </local:EntryActions>
+            <ListBox x:Name="ParameterList" AutomationProperties.Name="Параметры" ItemTemplate="{StaticResource EntryLabel}" />
+        </DockPanel>
+        <TextBlock x:Name="StatusText" Grid.Row="3" Style="{StaticResource StatusFeedback}" />
+    </Grid>
+</UserControl>
