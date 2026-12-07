@@ -58,15 +58,17 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     $editor.UpdateLayout()
     Assert ($luaEditor.IsVisible -and -not $luaEditor.IsReadOnly -and $luaEditor.SyntaxHighlighting.Name -eq 'Lua' -and
         $luaEditor.Text -ceq '') 'The Lua source did not open.'
-    $luaEditor.Text = "-- Проверка`r`nlocal function"
+    $luaEditor.Text = "-- Проверка`r`nlocal x = )"
     Save-Source $luaView
-    Assert ($luaView.FindName('SourceStatus').Text -match 'Строка 2' -and
-        [IO.File]::ReadAllText($lua) -ceq $luaEditor.Text) 'Lua diagnostics did not preserve the source text or report its line.'
+    $luaStatus = $luaView.FindName('SourceStatus').Text
+    Assert ([IO.File]::ReadAllText($lua) -ceq $luaEditor.Text) "Saving Lua with a syntax error did not preserve the text. Status: $luaStatus"
+    Assert ($luaStatus -match 'Строка 2') "Expected a Lua diagnostic on line 2. Status: $luaStatus"
 
     $luaEditor.Text = "-- Проверка`r`nlocal x <const> = 1`r`nreturn x"
     Save-Source $luaView
-    Assert (-not $luaView.FindName('SourceStatus').Text -and
-        [IO.File]::ReadAllText($lua) -ceq $luaEditor.Text) 'Valid Lua 5.4 syntax caused a diagnostic or was not saved.'
+    $luaStatus = $luaView.FindName('SourceStatus').Text
+    Assert (-not $luaStatus) "Valid Lua 5.4 syntax caused a diagnostic: $luaStatus"
+    Assert ([IO.File]::ReadAllText($lua) -ceq $luaEditor.Text) 'Valid Lua was not saved.'
     $luaEditor.Text = ''
     Save-Source $luaView
     $tabs.SelectedIndex = 0
