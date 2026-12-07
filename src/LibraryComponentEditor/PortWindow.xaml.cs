@@ -89,6 +89,11 @@ namespace LibraryComponentEditor
             ValidateInputs();
         }
 
+        private void SelectCategoryRow(object sender, RoutedEventArgs args)
+        {
+            CategoryRows.SelectedItem = ((ComboBox)sender).DataContext;
+        }
+
         private void CategoryChanged(object sender, PropertyChangedEventArgs args)
         {
             if (args.PropertyName == nameof(PortCategoryRow.Category))

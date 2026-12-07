@@ -98,10 +98,15 @@ namespace LibraryComponentEditor
 
         private void AddOption(object sender, RoutedEventArgs args)
         {
+            EnumItems.CommitEdit(DataGridEditingUnit.Row, true);
             var option = new EnumOption("", "");
             AddOption(option);
             EnumItems.SelectedItem = option;
-            EnumItems.ScrollIntoView(option);
+            var column = EnumItems.Columns[0];
+            EnumItems.ScrollIntoView(option, column);
+            EnumItems.UpdateLayout();
+            EnumItems.CurrentCell = new DataGridCellInfo(option, column);
+            EnumItems.BeginEdit();
             SelectFirstOptionIfNeeded();
             ValidateInputs();
         }
@@ -116,6 +121,7 @@ namespace LibraryComponentEditor
         {
             if (!(EnumItems.SelectedItem is EnumOption option))
                 return;
+            EnumItems.CommitEdit(DataGridEditingUnit.Row, true);
             option.PropertyChanged -= OptionChanged;
             _options.Remove(option);
             SelectFirstOptionIfNeeded();

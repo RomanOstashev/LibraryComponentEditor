@@ -3,6 +3,7 @@
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="pack://application:,,,/Renga.WPF.Styles;component/Themes/Renga.Implicit.xaml" />
         <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/ScrollBar.xaml" />
+        <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/EntryLists.xaml" />
     </ResourceDictionary.MergedDictionaries>
     <Style x:Key="FieldLabel" TargetType="Label">
         <Setter Property="Width" Value="172" />
@@ -17,13 +18,7 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
-    <Style x:Key="EnumAction" TargetType="Button" BasedOn="{StaticResource {x:Static ToolBar.ButtonStyleKey}}">
-        <Setter Property="Width" Value="26" />
-        <Setter Property="Height" Value="24" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
-    </Style>
-    <Style x:Key="RemoveRowAction" TargetType="Button" BasedOn="{StaticResource EnumAction}">
+    <Style x:Key="RemoveRowAction" TargetType="Button" BasedOn="{StaticResource ParameterActionButton}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding Tag.SelectedItem, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
                 <Setter Property="IsEnabled" Value="False" />
@@ -31,49 +26,92 @@
             </DataTrigger>
         </Style.Triggers>
     </Style>
-    <Style x:Key="EditableRows" TargetType="ListBox" BasedOn="{StaticResource Renga.WPF.Style.ListBox}">
-        <Setter Property="MinHeight" Value="30" />
-        <Setter Property="IsSynchronizedWithCurrentItem" Value="False" />
-        <Setter Property="ItemsPanel">
-            <Setter.Value>
-                <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
-            </Setter.Value>
-        </Setter>
+    <Style x:Key="EntryTableHeader" TargetType="DataGridColumnHeader">
+        <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource Renga.WPF.Styles.Brush.Glyph}" />
+        <Setter Property="Padding" Value="5,0" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="ListBox">
+                <ControlTemplate TargetType="DataGridColumnHeader">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}">
-                        <ItemsPresenter />
+                            BorderThickness="0,0,1,1" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center" />
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-        <Setter Property="ItemContainerStyle">
+    </Style>
+    <Style x:Key="EntryTableCell" TargetType="DataGridCell">
+        <Setter Property="Foreground" Value="{DynamicResource Renga.WPF.Styles.Brush.Glyph}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Template">
             <Setter.Value>
-                <Style TargetType="ListBoxItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="Background" Value="Transparent" />
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="ListBoxItem">
-                                <Border Background="{TemplateBinding Background}" Padding="4,2">
-                                    <ContentPresenter x:Name="RowPresenter" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
-                                </Border>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                    <Style.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.HoveredItemBackground}" />
-                        </Trigger>
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.SelectedItemBackground}" />
-                        </Trigger>
-                    </Style.Triggers>
-                </Style>
+                <ControlTemplate TargetType="DataGridCell">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                        <ContentPresenter />
+                    </Border>
+                </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.SelectedItemBackground}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="EntryTableText" TargetType="TextBlock">
+        <Setter Property="Margin" Value="4,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="EntryTableEditor" TargetType="TextBox">
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border Background="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}" Padding="{TemplateBinding Padding}">
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="EntryTable" TargetType="DataGrid">
+        <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
+        <Setter Property="VerticalGridLinesBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
+        <Setter Property="GridLinesVisibility" Value="All" />
+        <Setter Property="ColumnHeaderStyle" Value="{StaticResource EntryTableHeader}" />
+        <Setter Property="CellStyle" Value="{StaticResource EntryTableCell}" />
+        <Setter Property="HeadersVisibility" Value="Column" />
+        <Setter Property="ColumnHeaderHeight" Value="26" />
+        <Setter Property="RowHeight" Value="24" />
+        <!-- Header, ten rows and the frame. -->
+        <Setter Property="MaxHeight" Value="268" />
+        <Setter Property="MinHeight" Value="52" />
+        <Setter Property="AutoGenerateColumns" Value="False" />
+        <Setter Property="CanUserAddRows" Value="False" />
+        <Setter Property="CanUserDeleteRows" Value="False" />
+        <Setter Property="CanUserResizeRows" Value="False" />
+        <Setter Property="CanUserSortColumns" Value="False" />
+        <Setter Property="CanUserReorderColumns" Value="False" />
+        <Setter Property="CanUserResizeColumns" Value="False" />
+        <Setter Property="IsSynchronizedWithCurrentItem" Value="False" />
+        <Setter Property="SelectionMode" Value="Single" />
+        <Setter Property="SelectionUnit" Value="FullRow" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
     </Style>
     <Style x:Key="SaveAction" TargetType="Button" BasedOn="{StaticResource Renga.WPF.Style.Button}">
         <Style.Triggers>

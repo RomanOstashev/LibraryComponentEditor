@@ -1,7 +1,13 @@
 ﻿# Loaded by Test-EditorWindow.ps1 in the installed plugin's WPF host.
 function Get-CategoryControl($dialog, [int]$index, [string]$name) {
-    $cell = Get-EditableRowPresenter $dialog $dialog.FindName('CategoryRows') $index
-    return $cell.ContentTemplate.FindName($name, $cell)
+    $table = $dialog.FindName('CategoryRows')
+    $column = $table.Columns[0]
+    $item = $table.Items[$index]
+    $table.ScrollIntoView($item, $column)
+    $dialog.UpdateLayout()
+    if ($name -eq 'CategoryOutline') { return Get-TableCell $column $item }
+    $presenter = $column.GetCellContent($item)
+    return $presenter.ContentTemplate.FindName($name, $presenter)
 }
 
 function Test-StylePortEditing($editor, [string]$json) {
@@ -33,6 +39,11 @@ function Test-StylePortEditing($editor, [string]$json) {
         Assert ($dialog.Title -ceq 'Порт' -and ($flow.Items.Content -join '|') -ceq 'Вход|Выход|Вход и Выход' -and
             $flow.SelectedValue -ceq 'InletAndOutlet' -and -not $save.IsEnabled) 'The port dialog has incorrect initial values.'
         Assert (-not $setRole.IsChecked -and -not $roles.IsVisible -and -not $dialog.FindName('RemoveCategoryButton').IsVisible) 'The port dialog exposed an optional role or unselected category action.'
+        $origin = [Windows.Point]::new(0, 0)
+        $roleX = $setRole.TranslatePoint($origin, $dialog).X
+        $flowX = $flow.TranslatePoint($origin, $dialog).X
+        Assert ([Math]::Abs($roleX - $flowX) -lt 1 -and $dialog.FindName('SetRoleLabel').Content -ceq 'Задать роль порта' -and
+            $dialog.FindName('CategoryRows').Columns.Count -eq 1) 'The role checkbox or the one-column category table is misaligned.'
 
         $name = $dialog.FindName('NameInput')
         $dialog.FindName('DisplayNameInput').Text = 'Холодная вода'

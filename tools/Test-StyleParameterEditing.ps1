@@ -4,11 +4,27 @@ function Invoke-ParameterButton($button) {
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
 
-function Get-EditableRowPresenter($dialog, $list, [int]$index) {
+function Get-TableCell($column, $item) {
+    $visual = $column.GetCellContent($item)
+    while ($visual -and $visual -isnot [Windows.Controls.DataGridCell]) {
+        $visual = [Windows.Media.VisualTreeHelper]::GetParent($visual)
+    }
+    Assert $visual 'Missing table cell.'
+    return $visual
+}
+
+function Edit-EnumCell($dialog, $table, [int]$rowIndex, [int]$columnIndex) {
+    [void]$table.CommitEdit([Windows.Controls.DataGridEditingUnit]::Row, $true)
+    $item = $table.Items[$rowIndex]
+    $column = $table.Columns[$columnIndex]
+    $table.ScrollIntoView($item, $column)
     $dialog.UpdateLayout()
-    $row = $list.ItemContainerGenerator.ContainerFromIndex($index)
-    Assert $row "Missing editable row $index."
-    return $row.Template.FindName('RowPresenter', $row)
+    $table.CurrentCell = [Windows.Controls.DataGridCellInfo]::new($item, $column)
+    Assert ($table.BeginEdit()) "Could not edit enum cell $rowIndex/$columnIndex."
+    $dialog.UpdateLayout()
+    $input = $column.GetCellContent($item)
+    Assert ($input -is [Windows.Controls.TextBox]) 'No text editor in the enum cell.'
+    return $input
 }
 
 function Invoke-EntryDialog($editor, $button, [scriptblock]$check) {
@@ -171,33 +187,46 @@ function Test-StyleParameterEditing($editor, [string]$json) {
                     $items = $d.FindName('EnumItems')
                     $add = $d.FindName('AddOptionButton')
                     $remove = $d.FindName('RemoveOptionButton')
-                    Assert ($add.ToolTip -ceq 'Добавить вариант' -and $add.Content.Source.ToString().EndsWith('/ModelFilter/Add.png')) 'Missing enum Add image or tooltip.'
+                    Assert (($items.Columns.Header -join '|') -ceq 'Имя|Наименование' -and
+                        $add.ToolTip -ceq 'Добавить вариант' -and $add.Content.Width -eq 24 -and
+                        $add.Content.Source.ToString().EndsWith('/ModelFilter/Add.png')) 'Missing enum table columns or Add action.'
                     Assert (-not $remove.IsVisible -and -not $remove.IsEnabled) 'Remove was offered without a selected enum row.'
                     foreach ($i in 0..1) {
                         Invoke-ParameterButton $add
-                        $cell = Get-EditableRowPresenter $d $items $i
-                        $keyBox = $cell.ContentTemplate.FindName('OptionKey', $cell)
-                        $cell.ContentTemplate.FindName('OptionText', $cell).Text = @('Круг', 'Квадрат')[$i]
+                        (Edit-EnumCell $d $items $i 1).Text = @('Круг', 'Квадрат')[$i]
+                        $keyBox = Edit-EnumCell $d $items $i 0
+                        $cell = Get-TableCell $items.Columns[0] $items.Items[$i]
                         if ($i -eq 0) {
                             Assert ($choice.SelectedIndex -eq 0 -and -not $save.IsEnabled) 'The first option was not selected automatically.'
                             foreach ($invalid in 'Круг', '1Round', 'Round Shape', 'Round(1)') {
                                 $keyBox.Text = $invalid
                                 Assert (-not $save.IsEnabled -and $d.FindName('ErrorText').Text -and
-                                    $cell.ContentTemplate.FindName('KeyOutline', $cell).BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick) "Invalid enum key accepted: $invalid."
+                                    $cell.BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick) "Invalid enum key accepted: $invalid."
                             }
                         }
                         $keyBox.Text = 'Round'
                         Assert ($items.SelectedIndex -eq $i -and $remove.IsVisible -and $remove.IsEnabled -and
-                            $remove.ToolTip -ceq 'Удалить вариант' -and $remove.Content.Source.ToString().EndsWith('/ModelFilter/Delete.png')) 'Missing enum toolbar Delete action for the selected row.'
+                            $remove.ToolTip -ceq 'Удалить вариант' -and $remove.Content.Width -eq 24 -and
+                            $remove.Content.Source.ToString().EndsWith('/ModelFilter/Delete.png')) 'Missing enum toolbar Delete action for the selected row.'
                     }
                     Assert ($choice.SelectedIndex -eq 0 -and $choice.SelectedItem.Key -ceq 'Round') 'Adding an option changed the automatic default.'
                     Assert (-not $save.IsEnabled -and $items.Items[0].IsKeyInvalid -and $items.Items[1].IsKeyInvalid -and
-                        $cell.ContentTemplate.FindName('KeyOutline', $cell).BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick) 'Duplicate enum keys were not marked.'
+                        $cell.BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick) 'Duplicate enum keys were not marked.'
                     $keyBox.Text = 'Square'
                     Assert (-not $items.Items[0].IsKeyInvalid -and -not $items.Items[1].IsKeyInvalid) 'Corrected enum keys are still marked as invalid.'
                     $choice.SelectedIndex = 1
+                    foreach ($i in 3..10) { Invoke-ParameterButton $add }
+                    $d.UpdateLayout()
+                    $tableScroll = $items.Template.FindName('DG_ScrollViewer', $items)
+                    Assert ($items.Items.Count -eq 10 -and $tableScroll.ComputedVerticalScrollBarVisibility -ne 'Visible') 'Ten enum rows did not fit the table.'
                     Invoke-ParameterButton $add
-                    Invoke-ParameterButton $remove
+                    $d.UpdateLayout()
+                    Assert ($items.Items.Count -eq 11 -and $items.ActualHeight -le 268 -and
+                        $tableScroll.ComputedVerticalScrollBarVisibility -eq 'Visible' -and $tableScroll.ScrollableHeight -gt 0) 'The eleventh enum row did not make the table scroll.'
+                    foreach ($i in 10..2) {
+                        $items.SelectedIndex = $i
+                        Invoke-ParameterButton $remove
+                    }
                     Assert ($items.Items.Count -eq 2 -and $choice.SelectedItem.Key -ceq 'Square') 'Removing an added row changed the chosen default.'
 
                     $scroll = $d.FindName('FieldsScroll')

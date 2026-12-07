@@ -50,7 +50,11 @@
                         <ComboBoxItem Tag="InletAndOutlet" Content="Вход и Выход" />
                     </ComboBox>
                 </DockPanel>
-                <CheckBox x:Name="SetRole" Content="Задать роль порта" Margin="0,0,0,6" />
+                <DockPanel Style="{StaticResource FieldRow}">
+                    <Label x:Name="SetRoleLabel" Style="{StaticResource FieldLabel}" Content="Задать роль порта" Target="{Binding ElementName=SetRole}" />
+                    <CheckBox x:Name="SetRole" HorizontalAlignment="Left" VerticalAlignment="Center"
+                              AutomationProperties.LabeledBy="{Binding ElementName=SetRoleLabel}" />
+                </DockPanel>
                 <DockPanel>
                     <DockPanel.Style>
                         <Style TargetType="DockPanel" BasedOn="{StaticResource FieldRow}">
@@ -70,53 +74,54 @@
                 </DockPanel>
                 <TextBlock Text="Категории систем" Margin="0,0,0,4" />
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                    <Button x:Name="AddCategoryButton" Style="{StaticResource EnumAction}" ToolTip="Добавить категорию" Click="AddCategory">
-                        <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
+                    <Button x:Name="AddCategoryButton" Style="{StaticResource ParameterActionButton}" ToolTip="Добавить категорию" Click="AddCategory">
+                        <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
                     </Button>
                     <Button x:Name="RemoveCategoryButton" Style="{StaticResource RemoveRowAction}" Tag="{Binding ElementName=CategoryRows}"
                             ToolTip="Удалить категорию" Click="RemoveCategory">
-                        <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
+                        <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
                     </Button>
                 </StackPanel>
-                <local:EditableRowsList x:Name="CategoryRows" Style="{StaticResource EditableRows}" AutomationProperties.Name="Категории систем">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid>
-                                <ComboBox x:Name="CategoryInput"
-                                          ItemsSource="{Binding CategoryOptions, RelativeSource={RelativeSource AncestorType=local:PortWindow}}"
-                                          DisplayMemberPath="Text" SelectedValuePath="Id" MaxDropDownHeight="280"
-                                          IsSynchronizedWithCurrentItem="False"
-                                          SelectedItem="{Binding Category, Mode=TwoWay}" AutomationProperties.Name="Категория системы">
-                                    <ComboBox.ItemContainerStyle>
-                                        <Style TargetType="ComboBoxItem" BasedOn="{StaticResource Renga.WPF.Style.ComboBoxItem}">
-                                            <Setter Property="Padding" Value="16,1,4,1" />
-                                        </Style>
-                                    </ComboBox.ItemContainerStyle>
-                                    <ComboBox.GroupStyle>
-                                        <GroupStyle>
-                                            <GroupStyle.HeaderTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="4,4,4,2" />
-                                                </DataTemplate>
-                                            </GroupStyle.HeaderTemplate>
-                                        </GroupStyle>
-                                    </ComboBox.GroupStyle>
-                                </ComboBox>
-                                <Border x:Name="CategoryOutline">
-                                    <Border.Style>
-                                        <Style TargetType="Border" BasedOn="{StaticResource FieldOutline}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Duplicate}" Value="True">
-                                                    <Setter Property="BorderBrush" Value="Firebrick" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                </Border>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </local:EditableRowsList>
+                <DataGrid x:Name="CategoryRows" Style="{StaticResource EntryTable}" IsReadOnly="True" AutomationProperties.Name="Категории систем">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Категория системы" Width="*">
+                            <DataGridTemplateColumn.CellStyle>
+                                <Style TargetType="DataGridCell" BasedOn="{StaticResource EntryTableCell}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Duplicate}" Value="True">
+                                            <Setter Property="BorderBrush" Value="Firebrick" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGridTemplateColumn.CellStyle>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <ComboBox x:Name="CategoryInput" Height="Auto" MinHeight="0" BorderThickness="0"
+                                              Background="Transparent" PreviewMouseLeftButtonDown="SelectCategoryRow" GotKeyboardFocus="SelectCategoryRow"
+                                              ItemsSource="{Binding CategoryOptions, RelativeSource={RelativeSource AncestorType=local:PortWindow}}"
+                                              DisplayMemberPath="Text" SelectedValuePath="Id" MaxDropDownHeight="280"
+                                              IsSynchronizedWithCurrentItem="False"
+                                              SelectedItem="{Binding Category, Mode=TwoWay}" AutomationProperties.Name="Категория системы">
+                                        <ComboBox.ItemContainerStyle>
+                                            <Style TargetType="ComboBoxItem" BasedOn="{StaticResource Renga.WPF.Style.ComboBoxItem}">
+                                                <Setter Property="Padding" Value="16,1,4,1" />
+                                            </Style>
+                                        </ComboBox.ItemContainerStyle>
+                                        <ComboBox.GroupStyle>
+                                            <GroupStyle>
+                                                <GroupStyle.HeaderTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="4,4,4,2" />
+                                                    </DataTemplate>
+                                                </GroupStyle.HeaderTemplate>
+                                            </GroupStyle>
+                                        </ComboBox.GroupStyle>
+                                    </ComboBox>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>
