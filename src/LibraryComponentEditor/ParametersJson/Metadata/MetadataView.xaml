@@ -6,6 +6,7 @@
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EditorTheme.xaml" />
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/Feedback.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="MultilineMetadataInput" TargetType="TextBox" BasedOn="{StaticResource Renga.WPF.Style.TextBox}">

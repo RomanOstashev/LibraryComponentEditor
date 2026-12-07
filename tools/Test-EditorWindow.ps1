@@ -239,6 +239,9 @@ try {
     $second.Stop()
     Assert (@(Get-Editors).Count -eq 0) 'An editor remained open after shutdown.'
     Write-Output 'Editor window checks passed.'
+} catch {
+    Write-Host ($_.Exception.ToString())
+    throw
 } finally {
     $first.Stop()
     $second.Stop()

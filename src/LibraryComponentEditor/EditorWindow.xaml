@@ -12,8 +12,7 @@
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="pack://application:,,,/Renga.WPF.Styles;component/Themes/Renga.Implicit.xaml" />
-                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ScrollBar.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EditorTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="PaneCaption" TargetType="TextBlock">
                 <Setter Property="Padding" Value="4,3,4,4" />
