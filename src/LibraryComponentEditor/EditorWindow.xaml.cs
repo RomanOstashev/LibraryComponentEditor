@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using LibraryComponentEditor.ParametersJson;
@@ -70,8 +71,11 @@ namespace LibraryComponentEditor
 
         private void SourceTabChanged(object sender, SelectionChangedEventArgs args)
         {
-            if (ReferenceEquals(sender, args.OriginalSource))
-                (SourcesPane?.SelectedContent as SourceTextEditor)?.Refresh();
+            if (!ReferenceEquals(sender, args.OriginalSource))
+                return;
+
+            (SourcesPane?.SelectedContent as SourceTextEditor)?.Refresh();
+            CommandManager.InvalidateRequerySuggested();
         }
 
         protected override void OnActivated(EventArgs args)

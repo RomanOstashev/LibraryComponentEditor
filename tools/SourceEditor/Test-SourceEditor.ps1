@@ -42,8 +42,8 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
         $saveTop -lt $lastTab.ActualHeight) 'The source commands are not aligned to the right of the tabs.'
     $tabs.SelectedIndex = 1
     $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
-    Assert (-not $save.IsEnabled -and -not $discard.IsVisible -and
-        $save.CommandTarget -eq $luaView) 'The clean Lua tab inherited the JSON commands.'
+    Assert ($save.CommandTarget -eq $luaView -and $discard.CommandTarget -eq $luaView) 'The header still targets JSON after switching to Lua.'
+    Assert (-not $save.IsEnabled -and -not $discard.IsVisible) 'The clean Lua tab inherited active commands.'
     $tabs.SelectedIndex = 0
     $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     Assert ($discard.IsVisible -and $discard.CommandTarget -eq $jsonView) 'Switching tabs lost the JSON discard command.'
