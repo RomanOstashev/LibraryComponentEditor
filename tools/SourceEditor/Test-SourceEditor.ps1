@@ -4,22 +4,30 @@
     $save.Execute($null, $view)
 }
 
-function Invoke-SourceConfirmation($editor, [scriptblock]$action, [string]$title, [bool]$confirm) {
+function Invoke-SourceConfirmation($editor, [scriptblock]$action, [bool]$closing, [string]$buttonName) {
     Invoke-ModalEditorAction $editor $action 'LibraryComponentEditor.ConfirmationWindow' {
         param($dialog)
         Assert-LceLogo $dialog
         $cancel = $dialog.FindName('CancelButton')
         $accept = $dialog.FindName('ConfirmButton')
-        Assert ($dialog.Title -ceq $title -and $dialog.Background.Color -eq $editor.Background.Color -and
-            $dialog.FindName('MessageText').Text -and $cancel.IsDefault -and $cancel.IsCancel -and
-            $accept.Content -ceq 'Отбросить') 'Incorrect LCE confirmation for source changes.'
-        if ($confirm) {
-            $accept.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        $alternate = $dialog.FindName('AlternateButton')
+        $message = $dialog.FindName('MessageText').Text
+        Assert ($dialog.Background.Color -eq $editor.Background.Color -and
+            $cancel.Content -ceq 'Отмена' -and $cancel.IsDefault -and $cancel.IsCancel) 'Incorrect LCE confirmation for source changes.'
+        if ($closing) {
+            Assert ($dialog.Title -ceq 'Несохранённые изменения' -and
+                $message -ceq 'Вы хотите сохранить изменения исходного кода?' -and
+                $accept.Content -ceq 'Сохранить' -and $alternate.IsVisible -and
+                $alternate.Content -ceq 'Не сохранять') 'Incorrect close confirmation.'
         } else {
-            $click = $cancel.GetType().GetMethod('OnClick', [Reflection.BindingFlags]'Instance, NonPublic')
-            [void]$click.Invoke($cancel, $null)
+            Assert ($dialog.Title -ceq 'parameters.json' -and
+                $message -ceq 'Удалить все несохраненные изменения?' -and
+                $accept.Content -ceq 'Удалить' -and -not $alternate.IsVisible) 'Incorrect delete confirmation.'
         }
-        Assert ($dialog.DialogResult -eq $confirm) 'The source confirmation returned the wrong result.'
+        $button = $dialog.FindName($buttonName)
+        $click = $button.GetType().GetMethod('OnClick', [Reflection.BindingFlags]'Instance, NonPublic')
+        [void]$click.Invoke($button, $null)
+        Assert ($dialog.DialogResult -eq ($buttonName -ne 'CancelButton')) 'The source confirmation returned the wrong result.'
     }
 }
 
@@ -44,7 +52,7 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     Assert ($save.ToolTip -ceq 'Сохранить' -and $save.Content.Source.PixelWidth -eq 32 -and
         $save.Content.Source.PixelHeight -eq 32 -and $save.Content.Height -eq 16 -and
         $save.Content.Source.ToString().EndsWith('/Icons/Save.png')) 'Missing the source save icon or tooltip.'
-    Assert ($discard.ToolTip -ceq 'Отменить все изменения' -and $discard.Content.Height -eq 24 -and
+    Assert ($discard.ToolTip -ceq 'Удалить все изменения' -and $discard.Content.Height -eq 24 -and
         $discard.Content.Source.ToString().EndsWith('/Icons/ModelFilter/Delete.png')) 'Missing the source discard icon or tooltip.'
 
     $before = $jsonEditor.Text
@@ -67,18 +75,20 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     Assert ($save.CommandTarget -eq $luaView -and $discard.CommandTarget -eq $luaView) 'The header still targets JSON after switching to Lua.'
     Assert (-not $save.IsEnabled -and -not $discard.IsVisible) 'The clean Lua tab inherited active commands.'
-    Invoke-SourceConfirmation $editor { $editor.Close() } 'Несохранённые изменения' $false
+    Invoke-SourceConfirmation $editor { $editor.Close() } $true 'CancelButton'
     Assert ($editor.IsVisible -and $jsonEditor.Text -ceq '{') 'Canceling the close did not keep the editor and draft.'
-    $tabs.SelectedIndex = 0
+    Invoke-SourceConfirmation $editor { $editor.Close() } $true 'ConfirmButton'
+    Assert ($editor.IsVisible -and $tabs.SelectedIndex -eq 0 -and $jsonEditor.Text -ceq '{' -and
+        [IO.File]::ReadAllText($json) -ceq $before) 'Failed save on close did not keep the draft and select its tab.'
     $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     Assert ($discard.IsVisible -and $discard.CommandTarget -eq $jsonView) 'Switching tabs lost the JSON discard command.'
     Save-Source $jsonView
     Assert ($jsonView.FindName('SourceStatus').Text -and $jsonEditor.Text -ceq '{' -and
         [IO.File]::ReadAllText($json) -ceq $before) 'An invalid JSON draft replaced the original file.'
     $discardAction = { $discard.Command.Execute($discard.CommandParameter, $discard.CommandTarget) }
-    Invoke-SourceConfirmation $editor $discardAction 'parameters.json' $false
+    Invoke-SourceConfirmation $editor $discardAction $false 'CancelButton'
     Assert ($jsonEditor.Text -ceq '{') 'Canceling the discard changed the draft.'
-    Invoke-SourceConfirmation $editor $discardAction 'parameters.json' $true
+    Invoke-SourceConfirmation $editor $discardAction $false 'ConfirmButton'
     Assert ($jsonEditor.Text -ceq $before -and [IO.File]::ReadAllText($json) -ceq $before) 'Discard did not restore the saved source.'
 
     $raw = $before | ConvertFrom-Json
@@ -130,4 +140,35 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     $luaEditor.Text = ''
     Save-Source $luaView
     $tabs.SelectedIndex = 0
+}
+
+function Test-CloseWithSourceChanges($editor, [bool]$saveChanges) {
+    $directory = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
+    try {
+        Invoke-NewStyleDialog $editor {
+            param($dialog)
+            $dialog.FindName('StyleNameInput').Text = 'Close test'
+            $dialog.FindName('FolderInput').Text = $directory
+            $dialog.FindName('CreateButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+            Assert ($dialog.DialogResult -eq $true) 'Could not create a template for the close test.'
+        }
+        $json = Join-Path $directory 'parameters.json'
+        $lua = Join-Path $directory 'script.lua'
+        $originalJson = [IO.File]::ReadAllText($json)
+        $jsonDraft = $originalJson + [Environment]::NewLine
+        $luaDraft = 'return 1'
+        $editor.FindName('ParametersSource').FindName('Code').Text = $jsonDraft
+        $editor.FindName('LuaSource').FindName('Code').Text = $luaDraft
+        $editor.FindName('SourcesPane').SelectedIndex = 1
+
+        $buttonName = if ($saveChanges) { 'ConfirmButton' } else { 'AlternateButton' }
+        Invoke-SourceConfirmation $editor { $editor.Close() } $true $buttonName
+        Assert (-not $editor.IsVisible) "The editor stayed open after $buttonName."
+        $expectedJson = if ($saveChanges) { $jsonDraft } else { $originalJson }
+        $expectedLua = if ($saveChanges) { $luaDraft } else { '' }
+        Assert ([IO.File]::ReadAllText($json) -ceq $expectedJson -and
+            [IO.File]::ReadAllText($lua) -ceq $expectedLua) "Closing with $buttonName handled the source files incorrectly."
+    } finally {
+        [IO.Directory]::Delete($directory, $true)
+    }
 }

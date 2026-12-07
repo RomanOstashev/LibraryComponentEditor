@@ -112,8 +112,14 @@ namespace LibraryComponentEditor.SourceEditor
         private void SaveSource(object sender, ExecutedRoutedEventArgs args)
         {
             args.Handled = true;
+            TrySave();
+        }
+
+        internal bool TrySave()
+        {
             if (!HasChanges)
-                return;
+                return true;
+
             string text = Code.Text;
             try
             {
@@ -126,17 +132,18 @@ namespace LibraryComponentEditor.SourceEditor
             {
                 _status = "Не удалось сохранить. " + error.Message;
                 UpdateStatus();
-                return;
+                return false;
             }
             UpdateStatus();
             SourceSaved?.Invoke();
+            return true;
         }
 
         private void DiscardChanges(object sender, ExecutedRoutedEventArgs args)
         {
             args.Handled = true;
             if (HasChanges && ConfirmationWindow.Confirm(this, Path.GetFileName(_path),
-                "Отменить все несохранённые изменения?", "Отбросить"))
+                "Удалить все несохраненные изменения?", "Удалить"))
             {
                 Reload();
             }

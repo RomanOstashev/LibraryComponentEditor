@@ -240,9 +240,14 @@ try {
     Test-NewStyleTemplate $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'
-    $editor.Close()
+    $secondEditor = Get-Editors | Where-Object { $_ -ne $editor }
+    Test-CloseWithSourceChanges $editor $true
     $open.Invoke($first, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'The closed editor did not reopen.'
+    $editor = Get-Editors | Where-Object { $_ -ne $secondEditor }
+    Test-CloseWithSourceChanges $editor $false
+    $open.Invoke($first, @($handle))
+    Assert (@(Get-Editors).Count -eq 2) 'Closing without saving prevented reopening.'
     $first.Stop()
     Assert (@(Get-Editors).Count -eq 1) 'Stopping the first instance affected the second.'
     $second.Stop()

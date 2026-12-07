@@ -101,8 +101,27 @@ namespace LibraryComponentEditor
         protected override void OnClosing(CancelEventArgs args)
         {
             base.OnClosing(args);
-            if (!_closingFromHost && !ConfirmDiscardSourceChanges())
-                args.Cancel = true;
+            if (args.Cancel || _closingFromHost || (!ParametersSource.HasChanges && !LuaSource.HasChanges))
+                return;
+
+            var choice = ConfirmationWindow.Choose(this, "Несохранённые изменения",
+                "Вы хотите сохранить изменения исходного кода?", "Сохранить", "Не сохранять");
+            args.Cancel = choice == ConfirmationChoice.Cancel
+                || (choice == ConfirmationChoice.Confirm && !TrySaveSources());
+        }
+
+        private bool TrySaveSources()
+        {
+            foreach (TabItem tab in SourcesPane.Items)
+            {
+                if (((SourceTextEditor)tab.Content).TrySave())
+                    continue;
+
+                SourcesPane.SelectedItem = tab;
+                return false;
+            }
+
+            return true;
         }
 
         protected override void OnClosed(EventArgs args)

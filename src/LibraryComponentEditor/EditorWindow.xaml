@@ -155,7 +155,7 @@
                             DataContext="{Binding SelectedContent, RelativeSource={RelativeSource AncestorType=TabControl}}">
                     <Button x:Name="SourceDiscardButton" Style="{StaticResource DiscardSourceButton}"
                             Command="{x:Static source:SourceTextEditor.DiscardChangesCommand}" CommandTarget="{Binding}"
-                            ToolTip="Отменить все изменения">
+                            ToolTip="Удалить все изменения">
                         <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />
                     </Button>
                     <Button x:Name="SourceSaveButton" Style="{StaticResource EntryActionButton}"
