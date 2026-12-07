@@ -104,6 +104,7 @@ namespace LibraryComponentEditor
         protected override void OnClosed(EventArgs args)
         {
             ParametersDocument.Saved -= ParametersFileSaved;
+            LuaSource.Close();
             base.OnClosed(args);
         }
 

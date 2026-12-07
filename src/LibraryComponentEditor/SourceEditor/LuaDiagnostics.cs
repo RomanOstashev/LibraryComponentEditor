@@ -1,89 +1,83 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
 
 namespace LibraryComponentEditor.SourceEditor
 {
-    internal static class LuaDiagnostics
+    internal sealed class LuaDiagnostics : IDisposable
     {
-        private static readonly string PluginDirectory = Path.GetDirectoryName(typeof(LuaDiagnostics).Assembly.Location);
-        private const string MicrosoftToken = "b03f5f7f11d50a3a";
+        private AppDomain _domain;
+        private LuaParser _parser;
 
-        internal static string Check(string text)
+        internal string Check(string text)
         {
-            // The .NET Framework plug-in is loaded into the host's AppDomain. Its DLL configuration
-            // cannot redirect references from NuGet dependencies, so scope the redirects to parsing.
-            AppDomain.CurrentDomain.AssemblyResolve += ResolveParserDependency;
             try
             {
-                return Parse(text);
+                if (_parser == null)
+                    OpenParser();
+
+                return _parser.Check(text);
             }
             catch (Exception error) when (error.GetBaseException() is FileNotFoundException
                 || error.GetBaseException() is FileLoadException || error.GetBaseException() is BadImageFormatException)
             {
                 return "Не удалось проверить синтаксис Lua. " + error.GetBaseException().Message;
             }
-            finally
+        }
+
+        private void OpenParser()
+        {
+            // The plug-in's DLL configuration cannot control assembly binding in the Renga AppDomain.
+            string assemblyPath = typeof(LuaDiagnostics).Assembly.Location;
+            string directory = Path.GetDirectoryName(assemblyPath);
+            var setup = new AppDomainSetup
             {
-                AppDomain.CurrentDomain.AssemblyResolve -= ResolveParserDependency;
+                ApplicationBase = directory,
+                ConfigurationFile = Path.Combine(directory, "LuaDiagnostics.config"),
+                LoaderOptimization = LoaderOptimization.SingleDomain
+            };
+
+            _domain = AppDomain.CreateDomain("LCE Lua diagnostics", null, setup);
+            try
+            {
+                _parser = (LuaParser)_domain.CreateInstanceFromAndUnwrap(assemblyPath, typeof(LuaParser).FullName);
+            }
+            catch
+            {
+                Dispose();
+                throw;
             }
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static string Parse(string text)
+        public void Dispose()
         {
-            var options = new LuaParseOptions(LuaSyntaxOptions.Lua54);
-            var problem = LuaSyntaxTree.ParseText(text, options).GetDiagnostics()
+            _parser = null;
+            if (_domain != null)
+            {
+                AppDomain.Unload(_domain);
+                _domain = null;
+            }
+        }
+    }
+
+    // Only the source text and diagnostic message cross the AppDomain boundary.
+    public sealed class LuaParser : MarshalByRefObject
+    {
+        private static readonly LuaParseOptions Options = new LuaParseOptions(LuaSyntaxOptions.Lua54);
+
+        public override object InitializeLifetimeService() => null;
+
+        public string Check(string text)
+        {
+            var problem = LuaSyntaxTree.ParseText(text, Options).GetDiagnostics()
                 .FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
             if (problem == null)
                 return null;
 
             int line = problem.Location.GetLineSpan().StartLinePosition.Line + 1;
             return $"Строка {line}: {problem.GetMessage()}";
-        }
-
-        private static Assembly ResolveParserDependency(object sender, ResolveEventArgs args)
-        {
-            Assembly requester = args.RequestingAssembly;
-            if (requester == null || requester.IsDynamic ||
-                !string.Equals(Path.GetDirectoryName(requester.Location), PluginDirectory, StringComparison.OrdinalIgnoreCase))
-                return null;
-
-            var requested = new AssemblyName(args.Name);
-            Version bundledVersion;
-            switch (requested.Name)
-            {
-                case "System.Runtime.CompilerServices.Unsafe":
-                    bundledVersion = new Version(6, 0, 0, 0);
-                    break;
-                case "System.Memory":
-                    bundledVersion = new Version(4, 0, 1, 2);
-                    break;
-                default:
-                    return null;
-            }
-
-            if (requested.Version >= bundledVersion || !HasMicrosoftToken(requested))
-                return null;
-            string path = Path.Combine(PluginDirectory, requested.Name + ".dll");
-            if (!File.Exists(path))
-                return null;
-
-            var bundled = AssemblyName.GetAssemblyName(path);
-            return bundled.Name == requested.Name && bundled.Version == bundledVersion && HasMicrosoftToken(bundled)
-                ? Assembly.LoadFrom(path)
-                : null;
-        }
-
-        private static bool HasMicrosoftToken(AssemblyName name)
-        {
-            var token = name.GetPublicKeyToken();
-            return token != null && string.Equals(BitConverter.ToString(token).Replace("-", ""),
-                MicrosoftToken, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

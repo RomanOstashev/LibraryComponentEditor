@@ -15,6 +15,7 @@ namespace LibraryComponentEditor.SourceEditor
         private string _status;
         private Action<string, string, string> _write;
         private Func<string, string> _diagnostic;
+        private LuaDiagnostics _luaDiagnostics;
 
         internal bool HasChanges => _savedText != null && Code.Text != _savedText;
         internal event Action SourceSaved;
@@ -36,9 +37,13 @@ namespace LibraryComponentEditor.SourceEditor
             Code.IsReadOnly = true;
             ReloadButton.IsEnabled = true;
             _write = isLua ? (Action<string, string, string>)AtomicFile.ReplaceText : ParametersDocument.SaveSource;
-            _diagnostic = isLua ? (Func<string, string>)LuaDiagnostics.Check : null;
+            if (isLua && _luaDiagnostics == null)
+                _luaDiagnostics = new LuaDiagnostics();
+            _diagnostic = isLua ? (Func<string, string>)_luaDiagnostics.Check : null;
             Reload();
         }
+
+        internal void Close() => _luaDiagnostics?.Dispose();
 
         internal void Refresh(string path = null)
         {
