@@ -93,7 +93,6 @@
                         <ComboBox x:Name="CoreInput" AutomationProperties.Name="Системное перечисление" />
                     </DockPanel>
                     <StackPanel x:Name="ItemsRow" Margin="0,0,0,6">
-                        <TextBlock Text="Перечисление" Margin="0,0,0,4" />
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                             <Button x:Name="AddOptionButton" Style="{StaticResource ParameterActionButton}" ToolTip="Добавить вариант" Click="AddOption">
                                 <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />

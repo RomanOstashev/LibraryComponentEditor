@@ -72,7 +72,6 @@
                         <ComboBoxItem Tag="EndPort" Content="Конечный порт" />
                     </ComboBox>
                 </DockPanel>
-                <TextBlock Text="Категории систем" Margin="0,0,0,4" />
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                     <Button x:Name="AddCategoryButton" Style="{StaticResource ParameterActionButton}" ToolTip="Добавить категорию" Click="AddCategory">
                         <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
