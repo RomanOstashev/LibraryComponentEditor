@@ -36,7 +36,7 @@ namespace LibraryComponentEditor.SourceEditor
             Code.IsReadOnly = true;
             ReloadButton.IsEnabled = true;
             _write = isLua ? (Action<string, string, string>)AtomicFile.ReplaceText : ParametersDocument.SaveSource;
-            _diagnostic = isLua ? (Func<string, string>)SourceLanguages.CheckLua : null;
+            _diagnostic = isLua ? (Func<string, string>)LuaDiagnostics.Check : null;
             Reload();
         }
 
