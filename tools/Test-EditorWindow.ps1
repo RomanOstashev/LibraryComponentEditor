@@ -53,6 +53,10 @@ function Assert-LceLogo($window) {
 }
 
 function Invoke-EditorDialog($editor, $button, [string]$type, [scriptblock]$check) {
+    Invoke-ModalEditorAction $editor { $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)) } $type $check
+}
+
+function Invoke-ModalEditorAction($editor, [scriptblock]$action, [string]$type, [scriptblock]$check) {
     $result = @{ Error = $null }
     # The dispatcher runs this callback inside ShowDialog's nested message loop.
     $inspect = [Action]{
@@ -68,9 +72,9 @@ function Invoke-EditorDialog($editor, $button, [string]$type, [scriptblock]$chec
         }
     }
     $pending = $editor.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, $inspect)
-    $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    & $action
     if ($result.Error) { throw $result.Error }
-    Assert ($pending.Status -eq 'Completed') "The toolbar button did not open $type."
+    Assert ($pending.Status -eq 'Completed') "The editor did not open $type."
 }
 
 . "$PSScriptRoot/ParametersJson/Test-NewStyleTemplate.ps1"

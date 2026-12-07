@@ -135,8 +135,8 @@ namespace LibraryComponentEditor.SourceEditor
         private void DiscardChanges(object sender, ExecutedRoutedEventArgs args)
         {
             args.Handled = true;
-            if (HasChanges && MessageBox.Show(Window.GetWindow(this), "Отменить все несохранённые изменения?",
-                Path.GetFileName(_path), MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK)
+            if (HasChanges && ConfirmationWindow.Confirm(this, Path.GetFileName(_path),
+                "Отменить все несохранённые изменения?", "Отбросить"))
             {
                 Reload();
             }

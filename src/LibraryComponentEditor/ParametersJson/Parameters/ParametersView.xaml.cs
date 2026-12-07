@@ -76,7 +76,7 @@ namespace LibraryComponentEditor
             var original = groups ? SelectedGroup : SelectedParameter;
             string message = groups ? $"Удалить группу «{original.Text}» и все её параметры?"
                 : $"Удалить параметр «{original.Text}»?";
-            if (!DeleteEntryWindow.Confirm(this, groups ? "Удаление группы" : "Удаление параметра", message))
+            if (!ConfirmationWindow.Confirm(this, groups ? "Удаление группы" : "Удаление параметра", message, "Удалить"))
                 return;
             StyleEntryList.TryAction(StatusText, () => Change(parent, catalog =>
             {

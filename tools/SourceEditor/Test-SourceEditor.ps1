@@ -4,6 +4,25 @@
     $save.Execute($null, $view)
 }
 
+function Invoke-SourceConfirmation($editor, [scriptblock]$action, [string]$title, [bool]$confirm) {
+    Invoke-ModalEditorAction $editor $action 'LibraryComponentEditor.ConfirmationWindow' {
+        param($dialog)
+        Assert-LceLogo $dialog
+        $cancel = $dialog.FindName('CancelButton')
+        $accept = $dialog.FindName('ConfirmButton')
+        Assert ($dialog.Title -ceq $title -and $dialog.Background.Color -eq $editor.Background.Color -and
+            $dialog.FindName('MessageText').Text -and $cancel.IsDefault -and $cancel.IsCancel -and
+            $accept.Content -ceq 'Отбросить') 'Incorrect LCE confirmation for source changes.'
+        if ($confirm) {
+            $accept.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        } else {
+            $click = $cancel.GetType().GetMethod('OnClick', [Reflection.BindingFlags]'Instance, NonPublic')
+            [void]$click.Invoke($cancel, $null)
+        }
+        Assert ($dialog.DialogResult -eq $confirm) 'The source confirmation returned the wrong result.'
+    }
+}
+
 function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     $tabs = $editor.FindName('SourcesPane')
     $metadata = $editor.FindName('StyleMetadataEditor').FindName('MetadataNameInput')
@@ -22,9 +41,10 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     $save = $editor.FindName('SourceSaveButton')
     $discard = $editor.FindName('SourceDiscardButton')
     Assert ($save.IsVisible -and -not $save.IsEnabled -and -not $discard.IsVisible) 'The clean source shows an active edit command.'
-    Assert ($save.ToolTip -ceq 'Сохранить' -and $save.Content.Source.PixelWidth -eq 16 -and
+    Assert ($save.ToolTip -ceq 'Сохранить' -and $save.Content.Source.PixelWidth -eq 32 -and
+        $save.Content.Source.PixelHeight -eq 32 -and $save.Content.Height -eq 16 -and
         $save.Content.Source.ToString().EndsWith('/Icons/Save.png')) 'Missing the source save icon or tooltip.'
-    Assert ($discard.ToolTip -ceq 'Отменить все изменения' -and
+    Assert ($discard.ToolTip -ceq 'Отменить все изменения' -and $discard.Content.Height -eq 24 -and
         $discard.Content.Source.ToString().EndsWith('/Icons/ModelFilter/Delete.png')) 'Missing the source discard icon or tooltip.'
 
     $before = $jsonEditor.Text
@@ -34,6 +54,9 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     Assert ($save.IsEnabled -and $discard.IsVisible -and
         $save.CommandTarget -eq $jsonView -and $discard.CommandTarget -eq $jsonView) 'Header commands did not follow JSON changes.'
     $lastTab = $tabs.Items[1]
+    $regularTabHeight = $editor.FindName('WorkTabs').Items[0].ActualHeight
+    Assert ($tabs.Items[0].ActualHeight -eq $regularTabHeight -and
+        $lastTab.ActualHeight -eq $regularTabHeight) 'The source toolbar stretched the tabs.'
     $lastTabRight = $lastTab.TranslatePoint([Windows.Point]::new($lastTab.ActualWidth, 0), $tabs).X
     $discardLeft = $discard.TranslatePoint([Windows.Point]::new(0, 0), $tabs).X
     $saveRight = $save.TranslatePoint([Windows.Point]::new($save.ActualWidth, 0), $tabs).X
@@ -44,12 +67,19 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     Assert ($save.CommandTarget -eq $luaView -and $discard.CommandTarget -eq $luaView) 'The header still targets JSON after switching to Lua.'
     Assert (-not $save.IsEnabled -and -not $discard.IsVisible) 'The clean Lua tab inherited active commands.'
+    Invoke-SourceConfirmation $editor { $editor.Close() } 'Несохранённые изменения' $false
+    Assert ($editor.IsVisible -and $jsonEditor.Text -ceq '{') 'Canceling the close did not keep the editor and draft.'
     $tabs.SelectedIndex = 0
     $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     Assert ($discard.IsVisible -and $discard.CommandTarget -eq $jsonView) 'Switching tabs lost the JSON discard command.'
     Save-Source $jsonView
     Assert ($jsonView.FindName('SourceStatus').Text -and $jsonEditor.Text -ceq '{' -and
         [IO.File]::ReadAllText($json) -ceq $before) 'An invalid JSON draft replaced the original file.'
+    $discardAction = { $discard.Command.Execute($discard.CommandParameter, $discard.CommandTarget) }
+    Invoke-SourceConfirmation $editor $discardAction 'parameters.json' $false
+    Assert ($jsonEditor.Text -ceq '{') 'Canceling the discard changed the draft.'
+    Invoke-SourceConfirmation $editor $discardAction 'parameters.json' $true
+    Assert ($jsonEditor.Text -ceq $before -and [IO.File]::ReadAllText($json) -ceq $before) 'Discard did not restore the saved source.'
 
     $raw = $before | ConvertFrom-Json
     $raw.metadata.defaultName = 'Из редактора кода'

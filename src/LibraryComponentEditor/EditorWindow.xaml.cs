@@ -88,8 +88,8 @@ namespace LibraryComponentEditor
         private bool ConfirmDiscardSourceChanges()
         {
             return (!ParametersSource.HasChanges && !LuaSource.HasChanges)
-                || MessageBox.Show(this, "Есть несохранённые правки исходного кода. Отбросить их?",
-                    Title, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+                || ConfirmationWindow.Confirm(this, "Несохранённые изменения",
+                    "Есть несохранённые правки исходного кода. Отбросить их?", "Отбросить");
         }
 
         internal void CloseFromHost()

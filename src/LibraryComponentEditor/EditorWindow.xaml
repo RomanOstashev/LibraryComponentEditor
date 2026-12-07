@@ -86,7 +86,7 @@
                                 <Border x:Name="TabStripBackground" Grid.ColumnSpan="2"
                                         Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
                                         BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,0,1" />
-                                <Border HorizontalAlignment="Left" BorderBrush="{TemplateBinding BorderBrush}"
+                                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="1,0,0,0">
                                     <StackPanel x:Name="TabHeaders" Orientation="Horizontal" IsItemsHost="True"
                                                 KeyboardNavigation.TabNavigation="Once"
