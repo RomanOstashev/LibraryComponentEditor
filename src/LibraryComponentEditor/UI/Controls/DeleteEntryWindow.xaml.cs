@@ -11,7 +11,13 @@ namespace LibraryComponentEditor
             MessageText.Text = message;
         }
 
-        private void Confirm(object sender, RoutedEventArgs args)
+        internal static bool Confirm(DependencyObject owner, string title, string message)
+        {
+            var dialog = new DeleteEntryWindow(title, message) { Owner = GetWindow(owner) };
+            return dialog.ShowDialog() == true;
+        }
+
+        private void ConfirmDelete(object sender, RoutedEventArgs args)
         {
             DialogResult = true;
         }

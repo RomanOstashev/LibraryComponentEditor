@@ -7,7 +7,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Xml.Linq;
-using static LibraryComponentEditor.StyleTemplateFiles;
+using LibraryComponentEditor.ParametersJson;
+using static LibraryComponentEditor.ParametersJson.ParametersDocument;
 
 namespace LibraryComponentEditor
 {
@@ -148,7 +149,7 @@ namespace LibraryComponentEditor
             MarkInvalid(NameOutline, invalidName || duplicate);
             string error = null;
             if (invalidName)
-                error = "Начните имя с латинской буквы. Затем можно использовать латинские буквы, цифры и подчёркивание.";
+                error = StyleEntryCatalog.InvalidNameMessage;
             else if (duplicate)
                 error = "Такое имя уже используется в этом шаблоне.";
             else if (name.Length == 0 || string.IsNullOrWhiteSpace(DisplayNameInput.Text))
@@ -241,9 +242,7 @@ namespace LibraryComponentEditor
 
         private XElement CreateEntry()
         {
-            var item = _original == null ? new XElement("item", new XAttribute("type", "object")) : new XElement(_original.Json);
-            SetField(item, "name", NameInput.Text);
-            SetField(item, "text", DisplayNameInput.Text.Trim());
+            var item = StyleEntry.CreateDraft(_original, NameInput.Text, DisplayNameInput.Text);
             if (_group)
             {
                 if (item.Element("params") == null)
@@ -273,15 +272,11 @@ namespace LibraryComponentEditor
             ValidateInputs();
             if (!SaveButton.IsEnabled)
                 return;
-            try
+            StyleEntryList.TryAction(ErrorText, () =>
             {
                 _save(CreateEntry());
                 DialogResult = true;
-            }
-            catch (Exception error) when (ParametersView.IsFileError(error))
-            {
-                ErrorText.Text = "Не удалось сохранить. " + error.Message;
-            }
+            }, "Не удалось сохранить. ");
         }
     }
 }

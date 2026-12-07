@@ -2,9 +2,26 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="pack://application:,,,/Renga.WPF.Styles;component/Themes/Renga.Implicit.xaml" />
-        <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/ScrollBar.xaml" />
-        <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/EntryLists.xaml" />
+        <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ScrollBar.xaml" />
+        <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryLists.xaml" />
     </ResourceDictionary.MergedDictionaries>
+    <Style x:Key="EntryDialog" TargetType="Window" BasedOn="{StaticResource Renga.WPF.Style.DialogWindow}">
+        <Setter Property="Language" Value="ru-RU" />
+        <Setter Property="Width" Value="520" />
+        <Setter Property="SizeToContent" Value="Height" />
+        <Setter Property="ResizeMode" Value="NoResize" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="Icon" Value="/LibraryComponentEditor;component/Resources/Icons/LceLogo.png" />
+    </Style>
+    <Style x:Key="FormScroll" TargetType="ScrollViewer">
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style x:Key="CancelAction" TargetType="Button" BasedOn="{StaticResource Renga.WPF.Style.Button}">
+        <Setter Property="Content" Value="Отмена" />
+        <Setter Property="IsCancel" Value="True" />
+        <Setter Property="Margin" Value="6,0,0,0" />
+    </Style>
     <Style x:Key="FieldLabel" TargetType="Label">
         <Setter Property="Width" Value="172" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -18,7 +35,7 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
-    <Style x:Key="RemoveRowAction" TargetType="Button" BasedOn="{StaticResource ParameterActionButton}">
+    <Style x:Key="RemoveRowAction" TargetType="Button" BasedOn="{StaticResource EntryActionButton}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding Tag.SelectedItem, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
                 <Setter Property="IsEnabled" Value="False" />
@@ -114,6 +131,8 @@
         <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
     </Style>
     <Style x:Key="SaveAction" TargetType="Button" BasedOn="{StaticResource Renga.WPF.Style.Button}">
+        <Setter Property="Content" Value="Сохранить" />
+        <Setter Property="IsDefault" Value="True" />
         <Style.Triggers>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Foreground" Value="{DynamicResource Renga.WPF.Styles.Brush.DisabledForeground}" />

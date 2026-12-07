@@ -1,7 +1,16 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:local="clr-namespace:LibraryComponentEditor">
-    <Style x:Key="ParameterActionButton" TargetType="Button"
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/Feedback.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+    <BitmapImage x:Key="AddActionIcon" UriSource="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
+    <BitmapImage x:Key="DeleteActionIcon" UriSource="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
+    <Style x:Key="EntryActionIcon" TargetType="Image">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+    </Style>
+    <Style x:Key="EntryActionButton" TargetType="Button"
            BasedOn="{StaticResource {x:Static ToolBar.ButtonStyleKey}}">
         <Setter Property="Width" Value="{x:Static local:EntryActions.ButtonWidth}" />
         <Setter Property="Height" Value="28" />
@@ -9,7 +18,7 @@
         <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
         <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
     </Style>
-    <Style x:Key="SelectedEntryAction" TargetType="Button" BasedOn="{StaticResource ParameterActionButton}">
+    <Style x:Key="SelectedEntryAction" TargetType="Button" BasedOn="{StaticResource EntryActionButton}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding Tag.SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
                 <Setter Property="IsEnabled" Value="False" />
@@ -21,8 +30,8 @@
     </Style>
     <ControlTemplate x:Key="EntryActionTemplate" TargetType="local:EntryActions">
         <StackPanel x:Name="ActionRow" Orientation="Horizontal">
-            <Button Style="{StaticResource ParameterActionButton}" ToolTip="{DynamicResource AddTip}" Tag="Add">
-                <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
+            <Button Style="{StaticResource EntryActionButton}" ToolTip="{DynamicResource AddTip}" Tag="Add">
+                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource AddActionIcon}" />
             </Button>
             <Button Style="{StaticResource SelectedEntryAction}" ToolTip="{DynamicResource CopyTip}" Tag="Copy">
                 <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Copy.png" />
@@ -31,10 +40,16 @@
                 <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Edit.png" />
             </Button>
             <Button Style="{StaticResource SelectedEntryAction}" ToolTip="{DynamicResource DeleteTip}" Tag="Delete">
-                <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
+                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />
             </Button>
         </StackPanel>
     </ControlTemplate>
+    <Style x:Key="EntryActionBar" TargetType="local:EntryActions">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Margin" Value="0,3,0,4" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template" Value="{StaticResource EntryActionTemplate}" />
+    </Style>
     <DataTemplate x:Key="EntryLabel">
         <TextBlock Text="{Binding Text}" ToolTip="{Binding Name}" />
     </DataTemplate>

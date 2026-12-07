@@ -16,7 +16,7 @@
     <StackPanel>
         <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button x:Name="DeleteButton" Content="Удалить" Click="Confirm" />
+            <Button x:Name="DeleteButton" Content="Удалить" Click="ConfirmDelete" />
             <Button x:Name="CancelButton" Content="Отмена" IsCancel="True" IsDefault="True" Margin="6,0,0,0" />
         </StackPanel>
     </StackPanel>

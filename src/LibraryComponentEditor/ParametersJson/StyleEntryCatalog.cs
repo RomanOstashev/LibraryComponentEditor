@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
-namespace LibraryComponentEditor
+namespace LibraryComponentEditor.ParametersJson
 {
     internal sealed class StyleEntry
     {
@@ -15,19 +15,44 @@ namespace LibraryComponentEditor
         internal XElement Json { get; }
         public string Name => (string)Json.Element("name");
         public string Text => (string)Json.Element("text");
+
+        internal static XElement CreateDraft(StyleEntry original, string name, string text)
+        {
+            var draft = original == null ? new XElement("item", new XAttribute("type", "object")) : new XElement(original.Json);
+            ParametersDocument.SetField(draft, "name", name);
+            ParametersDocument.SetField(draft, "text", text.Trim());
+            return draft;
+        }
     }
 
     internal sealed class StyleEntryCatalog
     {
         private readonly XElement _root;
         private readonly bool _ports;
+        internal const string InvalidNameMessage =
+            "Начните имя с латинской буквы. Затем можно использовать латинские буквы, цифры и подчёркивание.";
         private const string Identifier = @"[A-Za-z][A-Za-z0-9_]*";
         private const string CopyNumber = @"\([1-9][0-9]*\)";
 
-        internal StyleEntryCatalog(XElement document, bool ports = false)
+        private StyleEntryCatalog(XElement document, bool ports)
         {
             _ports = ports;
             _root = GetArray(document, ports ? "ports" : "styleParameters");
+        }
+
+        internal static StyleEntryCatalog Load(string path, bool ports = false)
+        {
+            return new StyleEntryCatalog(ParametersDocument.Read(path), ports);
+        }
+
+        internal static (StyleEntryCatalog Catalog, StyleEntry Changed) Update(
+            string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change)
+        {
+            return ParametersDocument.Update(path, document =>
+            {
+                var catalog = new StyleEntryCatalog(document, ports);
+                return (catalog, change(catalog));
+            });
         }
 
         internal IEnumerable<StyleEntry> RootEntries => Entries(_root);
@@ -112,8 +137,8 @@ namespace LibraryComponentEditor
                 string suffix = "(" + n.ToString(CultureInfo.InvariantCulture) + ")";
                 if (used.Add(stem + suffix))
                 {
-                    StyleTemplateFiles.SetField(entry.Json, "name", stem + suffix);
-                    StyleTemplateFiles.SetField(entry.Json, "text", label + " " + suffix);
+                    ParametersDocument.SetField(entry.Json, "name", stem + suffix);
+                    ParametersDocument.SetField(entry.Json, "text", label + " " + suffix);
                     return;
                 }
             }

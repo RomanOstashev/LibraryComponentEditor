@@ -3,14 +3,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sys="clr-namespace:System;assembly=mscorlib"
              xmlns:local="clr-namespace:LibraryComponentEditor"
+             xmlns:feature="clr-namespace:LibraryComponentEditor.ParametersJson"
              KeyboardNavigation.TabNavigation="Local"
              Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
-             MinWidth="{x:Static local:ParametersView.MinimumPaneWidth}">
+             MinWidth="{x:Static feature:StyleEntryList.MinimumPaneWidth}">
     <UserControl.Resources>
-        <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/EntryLists.xaml" />
+        <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryLists.xaml" />
     </UserControl.Resources>
 
-    <Grid Margin="{x:Static local:ParametersView.PanePadding}">
+    <Grid Margin="{x:Static feature:StyleEntryList.PanePadding}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" MinHeight="90" />
             <RowDefinition Height="9" />
@@ -20,9 +21,8 @@
 
         <DockPanel>
             <TextBlock DockPanel.Dock="Top" Text="Группы параметров" TextTrimming="CharacterEllipsis" />
-            <local:EntryActions x:Name="GroupActions" DockPanel.Dock="Top" HorizontalAlignment="Left"
-                     Tag="{Binding ElementName=GroupList}" Margin="0,3,0,4" IsEnabled="False"
-                     Focusable="False" Template="{StaticResource EntryActionTemplate}"
+            <local:EntryActions x:Name="GroupActions" DockPanel.Dock="Top"
+                     Tag="{Binding ElementName=GroupList}" IsEnabled="False" Style="{StaticResource EntryActionBar}"
                      AddItem="AddEntry" CopyItem="CopyEntry" EditItem="EditEntry" DeleteItem="DeleteEntry">
                 <local:EntryActions.Resources>
                     <sys:String x:Key="AddTip">Создать группу параметров</sys:String>
@@ -40,9 +40,8 @@
 
         <DockPanel Grid.Row="2">
             <TextBlock DockPanel.Dock="Top" Text="Параметры" TextTrimming="CharacterEllipsis" />
-            <local:EntryActions x:Name="ParameterActionsBar" DockPanel.Dock="Top" HorizontalAlignment="Left"
-                     Tag="{Binding ElementName=ParameterList}" Margin="0,3,0,4" IsEnabled="False"
-                     Focusable="False" Template="{StaticResource EntryActionTemplate}"
+            <local:EntryActions x:Name="ParameterActionsBar" DockPanel.Dock="Top"
+                     Tag="{Binding ElementName=ParameterList}" IsEnabled="False" Style="{StaticResource EntryActionBar}"
                      AddItem="AddEntry" CopyItem="CopyEntry" EditItem="EditEntry" DeleteItem="DeleteEntry">
                 <local:EntryActions.Resources>
                     <sys:String x:Key="AddTip">Создать параметр</sys:String>
@@ -53,16 +52,6 @@
             </local:EntryActions>
             <ListBox x:Name="ParameterList" AutomationProperties.Name="Параметры" ItemTemplate="{StaticResource EntryLabel}" />
         </DockPanel>
-        <TextBlock x:Name="StatusText" Grid.Row="3" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
-            <TextBlock.Style>
-                <Style TargetType="TextBlock">
-                    <Style.Triggers>
-                        <Trigger Property="Text" Value="">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </Trigger>
-                    </Style.Triggers>
-                </Style>
-            </TextBlock.Style>
-        </TextBlock>
+        <TextBlock x:Name="StatusText" Grid.Row="3" Style="{StaticResource StatusFeedback}" />
     </Grid>
 </UserControl>

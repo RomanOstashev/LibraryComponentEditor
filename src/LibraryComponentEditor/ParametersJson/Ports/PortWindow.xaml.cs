@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Xml.Linq;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
 {
@@ -113,7 +114,7 @@ namespace LibraryComponentEditor
                 row.Duplicate = duplicates.Contains(row.Category);
 
             if (invalidName)
-                ErrorText.Text = "Начните имя с латинской буквы. Затем можно использовать латинские буквы, цифры и подчёркивание.";
+                ErrorText.Text = StyleEntryCatalog.InvalidNameMessage;
             else if (duplicateName)
                 ErrorText.Text = "Порт с таким именем уже используется в этом шаблоне.";
             else if (duplicates.Count != 0)
@@ -132,23 +133,17 @@ namespace LibraryComponentEditor
             ValidateInputs();
             if (!SaveButton.IsEnabled)
                 return;
-            var port = _original == null ? new XElement("item", new XAttribute("type", "object")) : new XElement(_original.Json);
-            StyleTemplateFiles.SetField(port, "name", NameInput.Text);
-            StyleTemplateFiles.SetField(port, "text", DisplayNameInput.Text.Trim());
-            StyleTemplateFiles.SetField(port, "flowDirection", Direction);
-            StyleTemplateFiles.SetField(port, "portRole", SetRole.IsChecked == true ? Role : null);
+            var port = StyleEntry.CreateDraft(_original, NameInput.Text, DisplayNameInput.Text);
+            ParametersDocument.SetField(port, "flowDirection", Direction);
+            ParametersDocument.SetField(port, "portRole", SetRole.IsChecked == true ? Role : null);
             port.Element("systemCategories")?.Remove();
             port.Add(new XElement("systemCategories", new XAttribute("type", "array"), _categories.Select(row =>
                 new XElement("item", new XAttribute("type", "string"), row.Category.Id))));
-            try
+            StyleEntryList.TryAction(ErrorText, () =>
             {
                 _save(port);
                 DialogResult = true;
-            }
-            catch (Exception error) when (ParametersView.IsFileError(error))
-            {
-                ErrorText.Text = "Не удалось сохранить. " + error.Message;
-            }
+            }, "Не удалось сохранить. ");
         }
     }
 }

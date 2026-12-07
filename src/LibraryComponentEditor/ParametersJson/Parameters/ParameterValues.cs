@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Xml.Linq;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
 {
@@ -90,8 +91,8 @@ namespace LibraryComponentEditor
         internal XElement ToJson()
         {
             var item = _original == null ? new XElement("item", new XAttribute("type", "object")) : new XElement(_original);
-            StyleTemplateFiles.SetField(item, "key", Key.Trim());
-            StyleTemplateFiles.SetField(item, "text", Text.Trim());
+            ParametersDocument.SetField(item, "key", Key.Trim());
+            ParametersDocument.SetField(item, "text", Text.Trim());
             return item;
         }
 

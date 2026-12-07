@@ -1,12 +1,9 @@
 using System;
 using System.ComponentModel;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Forms;
 using System.Windows.Interop;
-using System.Xml;
 
 namespace LibraryComponentEditor
 {
@@ -15,7 +12,6 @@ namespace LibraryComponentEditor
         private const uint NoZOrder = 0x0004;
         private const uint NoActivate = 0x0010;
         private WindowState _stateBeforeMinimize = WindowState.Normal;
-        private string _parametersPath;
 
         public EditorWindow()
         {
@@ -38,42 +34,11 @@ namespace LibraryComponentEditor
             if (dialog.ShowDialog() != true)
                 return;
 
-            _parametersPath = null;
-            StyleMetadata metadata = dialog.CreatedMetadata;
-            MetadataNameInput.Text = metadata.DefaultName;
-            MetadataDescriptionInput.Text = metadata.Description;
-            MetadataVersionInput.Text = metadata.Version;
-            MetadataAuthorInput.Text = metadata.Author;
-            _parametersPath = dialog.CreatedParametersPath;
-            ParameterLists.SetTemplate(_parametersPath);
-            Ports.SetTemplate(_parametersPath);
-
-            MetadataFields.IsEnabled = true;
-            MetadataStatus.Text = "";
+            string path = dialog.CreatedParametersPath;
+            StyleMetadataEditor.SetTemplate(path, dialog.CreatedMetadata);
+            ParameterLists.SetTemplate(path);
+            Ports.SetTemplate(path);
             InspectorTabs.SelectedItem = MetadataTab;
-        }
-
-        private void MetadataChanged(object sender, TextChangedEventArgs args)
-        {
-            if (_parametersPath == null)
-                return;
-
-            var metadata = new StyleMetadata
-            {
-                DefaultName = MetadataNameInput.Text,
-                Description = MetadataDescriptionInput.Text,
-                Version = MetadataVersionInput.Text,
-                Author = MetadataAuthorInput.Text
-            };
-            try
-            {
-                StyleTemplateFiles.UpdateMetadata(_parametersPath, metadata);
-                MetadataStatus.Text = "";
-            }
-            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is XmlException)
-            {
-                MetadataStatus.Text = "Не удалось сохранить метаданные. " + error.Message;
-            }
         }
 
         internal void ShowOnHostMonitor(IntPtr hostWindow)

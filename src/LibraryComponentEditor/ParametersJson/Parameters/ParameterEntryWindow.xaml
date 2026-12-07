@@ -1,14 +1,12 @@
 <Window x:Class="LibraryComponentEditor.ParameterEntryWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Language="ru-RU" Width="520" SizeToContent="Height" ResizeMode="NoResize"
-        Style="{DynamicResource Renga.WPF.Style.DialogWindow}" WindowStartupLocation="CenterOwner"
-        Icon="/LibraryComponentEditor;component/Resources/Icons/LceLogo.png"
-        UseLayoutRounding="True" FocusManager.FocusedElement="{Binding ElementName=NameInput}">
+        Style="{DynamicResource EntryDialog}" WindowStartupLocation="CenterOwner"
+        FocusManager.FocusedElement="{Binding ElementName=NameInput}">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/EntryForm.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryForm.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="Unit" TargetType="TextBlock">
                 <Setter Property="VerticalAlignment" Value="Center" />
@@ -42,25 +40,13 @@
     </Window.Resources>
     <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-            <TextBlock x:Name="ErrorText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Setter Property="Margin" Value="0,0,0,6" />
-                        <Style.Triggers>
-                            <Trigger Property="Text" Value="">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+            <TextBlock x:Name="ErrorText" Style="{StaticResource FormFeedback}" />
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                <Button x:Name="SaveButton" Style="{StaticResource SaveAction}" Content="Сохранить"
-                        IsEnabled="False" IsDefault="True" Click="Save" />
-                <Button Content="Отмена" IsCancel="True" Margin="6,0,0,0" />
+                <Button x:Name="SaveButton" Style="{StaticResource SaveAction}" IsEnabled="False" Click="Save" />
+                <Button Style="{StaticResource CancelAction}" />
             </StackPanel>
         </StackPanel>
-        <ScrollViewer x:Name="FieldsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer x:Name="FieldsScroll" Style="{StaticResource FormScroll}">
             <StackPanel>
                 <DockPanel Style="{StaticResource FieldRow}">
                     <Label Style="{StaticResource FieldLabel}" Content="Имя" Target="{Binding ElementName=NameInput}" />
@@ -94,12 +80,12 @@
                     </DockPanel>
                     <StackPanel x:Name="ItemsRow" Margin="0,0,0,6">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                            <Button x:Name="AddOptionButton" Style="{StaticResource ParameterActionButton}" ToolTip="Добавить вариант" Click="AddOption">
-                                <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
+                            <Button x:Name="AddOptionButton" Style="{StaticResource EntryActionButton}" ToolTip="Добавить вариант" Click="AddOption">
+                                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource AddActionIcon}" />
                             </Button>
                             <Button x:Name="RemoveOptionButton" Style="{StaticResource RemoveRowAction}" Tag="{Binding ElementName=EnumItems}"
                                     ToolTip="Удалить вариант" Click="RemoveOption">
-                                <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
+                                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />
                             </Button>
                         </StackPanel>
                         <DataGrid x:Name="EnumItems" Style="{StaticResource EntryTable}" AutomationProperties.Name="Варианты перечисления">

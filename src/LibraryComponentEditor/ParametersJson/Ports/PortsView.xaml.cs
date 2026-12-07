@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
 {
@@ -20,18 +21,18 @@ namespace LibraryComponentEditor
             _path = path;
             PortActions.IsEnabled = false;
             PortList.ItemsSource = null;
-            TryAction(() => LoadPorts(null));
+            StyleEntryList.TryAction(StatusText, () => LoadPorts(null));
         }
 
         private void LoadPorts(string selectedName)
         {
-            ShowPorts(new StyleEntryCatalog(StyleTemplateFiles.ReadDocument(_path), ports: true), selectedName);
+            ShowPorts(StyleEntryCatalog.Load(_path, ports: true), selectedName);
         }
 
         private void ShowPorts(StyleEntryCatalog catalog, string selectedName)
         {
             _catalog = catalog;
-            ParametersView.SelectEntries(PortList, catalog.RootEntries, selectedName);
+            StyleEntryList.SelectEntries(PortList, catalog.RootEntries, selectedName);
             PortActions.IsEnabled = true;
         }
 
@@ -52,19 +53,15 @@ namespace LibraryComponentEditor
         private void CopyPort(object sender, RoutedEventArgs args)
         {
             var original = SelectedPort;
-            TryAction(() => Change(catalog => catalog.Duplicate(null, original)));
+            StyleEntryList.TryAction(StatusText, () => Change(catalog => catalog.Duplicate(null, original)));
         }
 
         private void DeletePort(object sender, RoutedEventArgs args)
         {
             var original = SelectedPort;
-            var dialog = new DeleteEntryWindow("Удаление порта", $"Удалить порт «{original.Text}»?")
-            {
-                Owner = Window.GetWindow(this)
-            };
-            if (dialog.ShowDialog() != true)
+            if (!DeleteEntryWindow.Confirm(this, "Удаление порта", $"Удалить порт «{original.Text}»?"))
                 return;
-            TryAction(() => Change(catalog =>
+            StyleEntryList.TryAction(StatusText, () => Change(catalog =>
             {
                 catalog.Delete(null, original);
                 return null;
@@ -73,36 +70,10 @@ namespace LibraryComponentEditor
 
         private void Change(Func<StyleEntryCatalog, StyleEntry> action)
         {
-            StyleEntryCatalog catalog = null;
-            StyleEntry changed = null;
-            try
-            {
-                StyleTemplateFiles.UpdateDocument(_path, document =>
-                {
-                    catalog = new StyleEntryCatalog(document, ports: true);
-                    changed = action(catalog);
-                });
-            }
-            catch (Exception error) when (ParametersView.IsFileError(error))
-            {
-                TryAction(() => LoadPorts(SelectedPort?.Name));
-                throw;
-            }
-            ShowPorts(catalog, changed?.Name);
+            var result = StyleEntryList.Update(_path, true, action, StatusText,
+                () => LoadPorts(SelectedPort?.Name));
+            ShowPorts(result.Catalog, result.Changed?.Name);
             StatusText.Text = "";
-        }
-
-        private void TryAction(Action action)
-        {
-            try
-            {
-                action();
-                StatusText.Text = "";
-            }
-            catch (Exception error) when (ParametersView.IsFileError(error))
-            {
-                StatusText.Text = error.Message;
-            }
         }
     }
 }

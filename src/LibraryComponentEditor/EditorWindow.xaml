@@ -13,7 +13,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="pack://application:,,,/Renga.WPF.Styles;component/Themes/Renga.Implicit.xaml" />
-                <ResourceDictionary Source="/LibraryComponentEditor;component/Themes/ScrollBar.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ScrollBar.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="PaneCaption" TargetType="TextBlock">
                 <Setter Property="Padding" Value="4,3,4,4" />
@@ -92,32 +92,6 @@
                     </Setter.Value>
                 </Setter>
             </Style>
-            <Style x:Key="MultilineMetadataInput" TargetType="TextBox" BasedOn="{StaticResource Renga.WPF.Style.TextBox}">
-                <Setter Property="Padding" Value="0,3,2,2" />
-                <Setter Property="VerticalContentAlignment" Value="Top" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="TextBox">
-                            <Border x:Name="InputBorder" BorderThickness="1"
-                                    Background="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}"
-                                    BorderBrush="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}">
-                                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" />
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="InputBorder" Property="BorderBrush"
-                                            Value="{DynamicResource Renga.WPF.Styles.Brush.HoveredTextBoxBorder}" />
-                                </Trigger>
-                                <Trigger Property="IsEnabled" Value="False">
-                                    <Setter TargetName="InputBorder" Property="Background"
-                                            Value="{DynamicResource Renga.WPF.Styles.Brush.DisabledTextBoxBackground}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource Renga.WPF.Styles.Brush.DisabledForeground}" />
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
         </ResourceDictionary>
     </Window.Resources>
 
@@ -171,34 +145,7 @@
         <Border x:Name="ParametersPane" Grid.Column="4" Grid.RowSpan="3" Style="{StaticResource PaneSurface}" BorderThickness="0">
             <TabControl x:Name="InspectorTabs" Style="{StaticResource PaneTabs}">
                 <TabItem x:Name="MetadataTab" Header="Метаданные">
-                    <ScrollViewer Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
-                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="9">
-                            <TextBlock x:Name="MetadataStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Style.Triggers>
-                                            <Trigger Property="Text" Value="">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <StackPanel x:Name="MetadataFields" IsEnabled="False">
-                                <Label Target="{Binding ElementName=MetadataNameInput}" Content="Наименование" Padding="0,5,0,3" />
-                                <TextBox x:Name="MetadataNameInput" TextChanged="MetadataChanged" />
-                                <Label Target="{Binding ElementName=MetadataDescriptionInput}" Content="Описание" Padding="0,8,0,3" />
-                                <TextBox x:Name="MetadataDescriptionInput" TextChanged="MetadataChanged" Height="64"
-                                         Style="{StaticResource MultilineMetadataInput}"
-                                         TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
-                                <Label Target="{Binding ElementName=MetadataVersionInput}" Content="Версия" Padding="0,8,0,3" />
-                                <TextBox x:Name="MetadataVersionInput" TextChanged="MetadataChanged" />
-                                <Label Target="{Binding ElementName=MetadataAuthorInput}" Content="Автор" Padding="0,8,0,3" />
-                                <TextBox x:Name="MetadataAuthorInput" TextChanged="MetadataChanged" />
-                            </StackPanel>
-                        </StackPanel>
-                    </ScrollViewer>
+                    <local:MetadataView x:Name="StyleMetadataEditor" />
                 </TabItem>
                 <TabItem Header="Параметры">
                     <local:ParametersView x:Name="ParameterLists" />
