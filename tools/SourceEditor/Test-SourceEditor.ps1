@@ -9,13 +9,15 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     $metadata = $editor.FindName('StyleMetadataEditor').FindName('MetadataNameInput')
     Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Параметры|Скрипт') 'Unexpected source tabs.'
     $tabs.SelectedIndex = 0
+    $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     $editor.UpdateLayout()
     $jsonView = $editor.FindName('ParametersSource')
     $jsonEditor = $jsonView.FindName('Code')
     $luaView = $editor.FindName('LuaSource')
     $luaEditor = $luaView.FindName('Code')
-    Assert ($jsonEditor.IsVisible -and -not $jsonEditor.IsReadOnly -and $jsonEditor.ShowLineNumbers -and
-        $jsonEditor.SyntaxHighlighting.Name -eq 'JSON' -and $jsonEditor.Text -ceq [IO.File]::ReadAllText($json)) 'The JSON source did not open.'
+    Assert ($jsonEditor.IsVisible -and -not $jsonEditor.IsReadOnly) 'The JSON editor is hidden or read-only.'
+    Assert ($jsonEditor.ShowLineNumbers -and $jsonEditor.SyntaxHighlighting.Name -eq 'JSON') 'Missing JSON highlighting or line numbers.'
+    Assert ($jsonEditor.Text -ceq [IO.File]::ReadAllText($json)) 'The JSON editor did not show the current file.'
 
     $before = $jsonEditor.Text
     $jsonEditor.Text = '{'
