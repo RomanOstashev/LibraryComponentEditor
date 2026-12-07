@@ -34,9 +34,10 @@
 ## Структура исходников
 
 - [ParametersJson](src/LibraryComponentEditor/ParametersJson) — создание шаблона, чтение и запись `parameters.json`, вкладки метаданных, групп параметров и портов.
-- [SourceEditor](src/LibraryComponentEditor/SourceEditor) — текстовые редакторы JSON и Lua, подсветка и диагностика Lua.
+- [SourceEditor](src/LibraryComponentEditor/SourceEditor) — вкладки JSON и Lua (`SourceEditorPane`), общий текстовый редактор (`SourceTextEditor`), подсветка и диагностика Lua.
 - [UI](src/LibraryComponentEditor/UI) — общие элементы WPF, действия над списками, диалоги и стили.
 - [tools/ParametersJson](tools/ParametersJson) — проверки создания шаблона и редактирования `parameters.json` через интерфейс.
+- [tools/SourceEditor](tools/SourceEditor) — проверки вкладок исходного кода, сохранения и диагностики Lua.
 
 ## Сборка из исходников
 

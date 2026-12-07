@@ -2,12 +2,8 @@ using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Threading;
 using LibraryComponentEditor.ParametersJson;
-using LibraryComponentEditor.SourceEditor;
 
 namespace LibraryComponentEditor
 {
@@ -22,8 +18,7 @@ namespace LibraryComponentEditor
         public EditorWindow()
         {
             InitializeComponent();
-            ParametersSource.SourceSaved += ReloadInspector;
-            ParametersDocument.Saved += ParametersFileSaved;
+            SourcesPane.ParametersSaved += ReloadInspector;
         }
 
         private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
@@ -38,7 +33,7 @@ namespace LibraryComponentEditor
 
         private void OpenNewStyleDialog(object sender, RoutedEventArgs args)
         {
-            if (!ConfirmDiscardSourceChanges())
+            if (!SourcesPane.ConfirmTemplateChange())
                 return;
 
             var dialog = new NewStyleTemplateWindow { Owner = this };
@@ -47,8 +42,7 @@ namespace LibraryComponentEditor
 
             _parametersPath = dialog.CreatedParametersPath;
             ShowInspector(dialog.CreatedMetadata);
-            ParametersSource.SetFile(_parametersPath, isLua: false);
-            LuaSource.SetFile(StyleTemplateFiles.GetScriptPath(_parametersPath), isLua: true);
+            SourcesPane.OpenTemplate(_parametersPath);
             InspectorTabs.SelectedItem = MetadataTab;
         }
 
@@ -64,32 +58,10 @@ namespace LibraryComponentEditor
             ShowInspector(StyleTemplateFiles.ReadMetadata(_parametersPath));
         }
 
-        private void ParametersFileSaved(string path)
-        {
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => ParametersSource.Refresh(path)));
-        }
-
-        private void SourceTabChanged(object sender, SelectionChangedEventArgs args)
-        {
-            if (!ReferenceEquals(sender, args.OriginalSource))
-                return;
-
-            (SourcesPane?.SelectedContent as SourceTextEditor)?.Refresh();
-            CommandManager.InvalidateRequerySuggested();
-        }
-
         protected override void OnActivated(EventArgs args)
         {
             base.OnActivated(args);
-            ParametersSource.Refresh();
-            LuaSource.Refresh();
-        }
-
-        private bool ConfirmDiscardSourceChanges()
-        {
-            return (!ParametersSource.HasChanges && !LuaSource.HasChanges)
-                || ConfirmationWindow.Confirm(this, "Несохранённые изменения",
-                    "Есть несохранённые правки исходного кода. Отбросить их?", "Отбросить");
+            SourcesPane.Refresh();
         }
 
         internal void CloseFromHost()
@@ -101,33 +73,13 @@ namespace LibraryComponentEditor
         protected override void OnClosing(CancelEventArgs args)
         {
             base.OnClosing(args);
-            if (args.Cancel || _closingFromHost || (!ParametersSource.HasChanges && !LuaSource.HasChanges))
-                return;
-
-            var choice = ConfirmationWindow.Choose(this, "Несохранённые изменения",
-                "Вы хотите сохранить изменения исходного кода?", "Сохранить", "Не сохранять");
-            args.Cancel = choice == ConfirmationChoice.Cancel
-                || (choice == ConfirmationChoice.Confirm && !TrySaveSources());
-        }
-
-        private bool TrySaveSources()
-        {
-            foreach (TabItem tab in SourcesPane.Items)
-            {
-                if (((SourceTextEditor)tab.Content).TrySave())
-                    continue;
-
-                SourcesPane.SelectedItem = tab;
-                return false;
-            }
-
-            return true;
+            if (!args.Cancel && !_closingFromHost)
+                args.Cancel = !SourcesPane.ConfirmClose();
         }
 
         protected override void OnClosed(EventArgs args)
         {
-            ParametersDocument.Saved -= ParametersFileSaved;
-            LuaSource.Close();
+            SourcesPane.Close();
             base.OnClosed(args);
         }
 

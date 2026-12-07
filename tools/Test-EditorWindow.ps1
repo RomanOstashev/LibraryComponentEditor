@@ -77,6 +77,34 @@ function Invoke-ModalEditorAction($editor, [scriptblock]$action, [string]$type, 
     Assert ($pending.Status -eq 'Completed') "The editor did not open $type."
 }
 
+function Invoke-ConfirmationDialog(
+    $editor, [scriptblock]$action, [string]$title, [string]$buttonName,
+    [string]$label, [string]$message, [string]$alternateLabel
+) {
+    Invoke-ModalEditorAction $editor $action 'LibraryComponentEditor.ConfirmationWindow' {
+        param($dialog)
+        Assert-LceLogo $dialog
+        $cancel = $dialog.FindName('CancelButton')
+        $accept = $dialog.FindName('ConfirmButton')
+        $alternate = $dialog.FindName('AlternateButton')
+        $prompt = $dialog.FindName('MessageText').Text
+        Assert ($dialog.Title -ceq $title -and $dialog.Background.Color -eq $editor.Background.Color -and
+            $cancel.Content -ceq 'Отмена' -and $cancel.IsDefault -and $cancel.IsCancel -and
+            $accept.Content -ceq $label) "Incorrect LCE confirmation for $title."
+        Assert ($prompt -and (-not $message -or $prompt -ceq $message)) "Incorrect prompt for $title."
+        Assert ($alternate.IsVisible -eq [bool]$alternateLabel) "The alternate action has the wrong visibility for $title."
+        if ($alternateLabel) {
+            Assert ($alternate.Content -ceq $alternateLabel) "Incorrect alternate action for $title."
+        }
+
+        # OnClick executes the IsCancel command as well as the button's Click handler.
+        $button = $dialog.FindName($buttonName)
+        $click = $button.GetType().GetMethod('OnClick', [Reflection.BindingFlags]'Instance, NonPublic')
+        [void]$click.Invoke($button, $null)
+        Assert ($dialog.DialogResult -eq ($buttonName -ne 'CancelButton')) "Unexpected confirmation result for $title."
+    }
+}
+
 . "$PSScriptRoot/ParametersJson/Test-NewStyleTemplate.ps1"
 . "$PSScriptRoot/ParametersJson/Test-StyleParameterEditing.ps1"
 . "$PSScriptRoot/ParametersJson/Test-StylePortEditing.ps1"

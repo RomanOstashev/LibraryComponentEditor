@@ -1,6 +1,7 @@
 using System;
 using System.Windows.Controls;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor
 {
@@ -42,7 +43,7 @@ namespace LibraryComponentEditor
                 StyleTemplateFiles.UpdateMetadata(_parametersPath, metadata);
                 MetadataStatus.Text = "";
             }
-            catch (Exception error) when (ParametersDocument.IsFileError(error))
+            catch (Exception error) when (FileErrors.IsExpected(error))
             {
                 MetadataStatus.Text = "Не удалось сохранить метаданные. " + error.Message;
             }

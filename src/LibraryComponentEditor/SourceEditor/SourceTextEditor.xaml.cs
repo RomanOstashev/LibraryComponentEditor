@@ -3,8 +3,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using ICSharpCode.AvalonEdit.Highlighting;
 using LibraryComponentEditor.Files;
-using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.SourceEditor
 {
@@ -18,7 +18,6 @@ namespace LibraryComponentEditor.SourceEditor
         private string _status;
         private Action<string, string, string> _write;
         private Func<string, string> _diagnostic;
-        private LuaDiagnostics _luaDiagnostics;
 
         internal bool HasChanges => _savedText != null && Code.Text != _savedText;
         internal event Action SourceSaved;
@@ -31,54 +30,44 @@ namespace LibraryComponentEditor.SourceEditor
             UpdateStatus();
         }
 
-        internal void SetFile(string path, bool isLua)
+        internal void Open(string path, IHighlightingDefinition highlighting, Action<string, string, string> write,
+            Func<string, string> diagnostic = null)
         {
             _path = path;
             _savedText = null;
             Code.Text = "";
-            Code.SyntaxHighlighting = isLua ? SourceLanguages.LuaHighlighting : SourceLanguages.JsonHighlighting;
+            Code.SyntaxHighlighting = highlighting;
             Code.IsReadOnly = true;
-            _write = isLua ? (Action<string, string, string>)AtomicFile.ReplaceText : ParametersDocument.SaveSource;
-            if (isLua && _luaDiagnostics == null)
-                _luaDiagnostics = new LuaDiagnostics();
-            _diagnostic = isLua ? (Func<string, string>)_luaDiagnostics.Check : null;
+            _write = write;
+            _diagnostic = diagnostic;
             Reload();
         }
 
-        internal void Close() => _luaDiagnostics?.Dispose();
-
         internal void Refresh(string path = null)
         {
-            if (_path == null || (path != null && !string.Equals(path, _path, StringComparison.OrdinalIgnoreCase)))
-                return;
+            if (_path != null && (path == null || string.Equals(path, _path, StringComparison.OrdinalIgnoreCase)))
+                Reload(preserveDraft: true);
+        }
 
+        private void Reload(bool preserveDraft = false)
+        {
             try
             {
                 string diskText = File.ReadAllText(_path);
-                if (diskText == _savedText)
-                    return;
-                if (HasChanges)
+                if (preserveDraft)
                 {
-                    _status = "Файл изменился на диске. Правки остались в редакторе.";
-                    UpdateStatus();
-                    return;
+                    if (diskText == _savedText)
+                        return;
+                    if (HasChanges)
+                    {
+                        _status = "Файл изменился на диске. Правки остались в редакторе.";
+                        UpdateStatus();
+                        return;
+                    }
                 }
                 ShowText(diskText);
             }
-            catch (Exception error) when (ParametersDocument.IsFileError(error))
-            {
-                _status = "Не удалось прочитать файл. " + error.Message;
-                UpdateStatus();
-            }
-        }
-
-        private void Reload()
-        {
-            try
-            {
-                ShowText(File.ReadAllText(_path));
-            }
-            catch (Exception error) when (ParametersDocument.IsFileError(error))
+            catch (Exception error) when (FileErrors.IsExpected(error))
             {
                 _status = "Не удалось прочитать файл. " + error.Message;
                 UpdateStatus();
@@ -128,7 +117,7 @@ namespace LibraryComponentEditor.SourceEditor
                 _savedText = text;
                 _status = diagnostic ?? "";
             }
-            catch (Exception error) when (ParametersDocument.IsFileError(error))
+            catch (Exception error) when (FileErrors.IsExpected(error))
             {
                 _status = "Не удалось сохранить. " + error.Message;
                 UpdateStatus();

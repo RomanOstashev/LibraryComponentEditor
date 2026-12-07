@@ -15,11 +15,6 @@ namespace LibraryComponentEditor.ParametersJson
 
         internal static event Action<string> Saved;
 
-        internal static bool IsFileError(Exception error)
-        {
-            return error is IOException || error is UnauthorizedAccessException || error is XmlException;
-        }
-
         internal static XmlDictionaryWriter CreateWriter(Stream stream)
         {
             return JsonReaderWriterFactory.CreateJsonWriter(stream, Encoding.UTF8, ownsStream: false, indent: true);
@@ -61,7 +56,7 @@ namespace LibraryComponentEditor.ParametersJson
             using (var source = new MemoryStream(Encoding.UTF8.GetBytes(text)))
             {
                 var document = Read(source);
-                StyleTemplateFiles.ReadMetadata(document);
+                StyleTemplateFiles.GetMetadataBlock(document);
                 StyleEntryCatalog.ValidateArrays(document);
             }
 

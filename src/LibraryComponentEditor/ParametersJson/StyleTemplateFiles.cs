@@ -18,14 +18,9 @@ namespace LibraryComponentEditor.ParametersJson
             return !File.Exists(script) && File.Exists(legacy) ? legacy : script;
         }
 
-        internal static StyleMetadata ReadMetadata(string path) => ReadMetadata(ParametersDocument.Read(path));
-
-        internal static StyleMetadata ReadMetadata(XElement document)
+        internal static StyleMetadata ReadMetadata(string path)
         {
-            var block = document.Element("metadata");
-            if (block != null && (string)block.Attribute("type") != "object")
-                throw new IOException("Ожидался объект metadata в parameters.json.");
-
+            var block = GetMetadataBlock(ParametersDocument.Read(path));
             return new StyleMetadata
             {
                 DefaultName = (string)block?.Element("defaultName") ?? "",
@@ -33,6 +28,14 @@ namespace LibraryComponentEditor.ParametersJson
                 Version = (string)block?.Element("version") ?? "",
                 Author = (string)block?.Element("author") ?? ""
             };
+        }
+
+        internal static XElement GetMetadataBlock(XElement document)
+        {
+            var block = document.Element("metadata");
+            if (block != null && (string)block.Attribute("type") != "object")
+                throw new IOException("Ожидался объект metadata в parameters.json.");
+            return block;
         }
 
         public static string Create(string folder, StyleMetadata metadata)
@@ -72,15 +75,11 @@ namespace LibraryComponentEditor.ParametersJson
         {
             ParametersDocument.Update(path, document =>
             {
-                var block = document.Element("metadata");
+                var block = GetMetadataBlock(document);
                 if (block == null)
                 {
                     block = new XElement("metadata", new XAttribute("type", "object"));
                     document.AddFirst(block);
-                }
-                else if ((string)block.Attribute("type") != "object")
-                {
-                    throw new IOException("Ожидался объект metadata в parameters.json.");
                 }
 
                 ParametersDocument.SetField(block, "defaultName", metadata.DefaultName);
