@@ -1,28 +1,58 @@
-function Test-WorkPlaneGrid($scene) {
-    $minor = $scene.FindName('MinorGrid')
-    $major = $scene.FindName('MajorGrid')
-    $gridColor = [Windows.Media.ColorConverter]::ConvertFromString('#A9B4BE')
-    Assert ($minor.Color -eq $gridColor -and $major.Color -eq $gridColor -and
-        $major.Thickness -gt $minor.Thickness) 'The millimetre grid has incorrect colours or weights.'
+function Get-GridStrokes($grid) {
+    $grid.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    $drawing = [Windows.Media.VisualTreeHelper]::GetDrawing($grid)
+    return $drawing.Children
+}
+
+function Test-WorkPlaneGrid($scene, $viewport) {
+    $grid = $scene.FindName('GridLines')
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $minor = $grid.GetType().GetProperty('MinorLines', $flags).GetValue($grid)
+    $major = $grid.GetType().GetProperty('MajorLines', $flags).GetValue($grid)
+    Assert (-not $grid.IsHitTestVisible) 'The grid must let camera input pass through.'
 
     $minorIndex = 0
     $majorIndex = 0
-    foreach ($coordinate in (-25..25 | ForEach-Object { $_ * 100 })) {
+    foreach ($coordinate in (-30..30 | ForEach-Object { $_ * 100 })) {
         if ($coordinate % 1000 -eq 0) {
-            $lines = $major.Points
+            $lines = $major
             $index = $majorIndex
             $majorIndex += 4
         } else {
-            $lines = $minor.Points
+            $lines = $minor
             $index = $minorIndex
             $minorIndex += 4
         }
-        Assert ($lines[$index] -eq [Windows.Media.Media3D.Point3D]::new($coordinate, -2500, 0) -and
-            $lines[$index + 1] -eq [Windows.Media.Media3D.Point3D]::new($coordinate, 2500, 0) -and
-            $lines[$index + 2] -eq [Windows.Media.Media3D.Point3D]::new(-2500, $coordinate, 0) -and
-            $lines[$index + 3] -eq [Windows.Media.Media3D.Point3D]::new(2500, $coordinate, 0)) "Incorrect XY grid line at $coordinate mm."
+        Assert ($lines[$index] -eq [Windows.Media.Media3D.Point3D]::new($coordinate, -3000, 0) -and
+            $lines[$index + 1] -eq [Windows.Media.Media3D.Point3D]::new($coordinate, 3000, 0) -and
+            $lines[$index + 2] -eq [Windows.Media.Media3D.Point3D]::new(-3000, $coordinate, 0) -and
+            $lines[$index + 3] -eq [Windows.Media.Media3D.Point3D]::new(3000, $coordinate, 0)) "Incorrect XY grid line at $coordinate mm."
     }
-    Assert ($minor.Points.Count -eq $minorIndex -and $major.Points.Count -eq $majorIndex) 'Unexpected extra grid lines.'
+    Assert ($minor.Count -eq $minorIndex -and $major.Count -eq $majorIndex) 'Unexpected extra grid lines.'
+
+    $gridColor = [Windows.Media.ColorConverter]::ConvertFromString('#A9B4BE')
+    $initial = @(Get-GridStrokes $grid)
+    $widths = @($initial.Pen.Thickness | Sort-Object -Unique)
+    Assert ($widths.Length -eq 2 -and $widths[0] -eq 0.6 -and $widths[1] -eq 1.1) 'The projected grid has incorrect line weights.'
+
+    # Bring the near plane through the grid, with portions of the original lines behind the camera.
+    $camera = $viewport.Camera
+    $camera.Position = [Windows.Media.Media3D.Point3D]::new(18, -24, 18)
+    $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-18, 24, -18)
+    $close = @(Get-GridStrokes $grid)
+    Assert ($close.Count -gt 0 -and $close.Count -lt $initial.Count) 'Zooming did not clip the grid to the visible area.'
+
+    foreach ($stroke in ($initial + $close)) {
+        Assert ($stroke.Geometry -is [Windows.Media.LineGeometry] -and $stroke.Pen.Brush.Color -eq $gridColor -and
+            $stroke.Pen.Thickness -in 0.6, 1.1) 'The grid must use constant-width screen lines in the palette colour.'
+        foreach ($point in $stroke.Geometry.StartPoint, $stroke.Geometry.EndPoint) {
+            Assert ($point.X -ge -0.01 -and $point.X -le $grid.ActualWidth + 0.01 -and
+                $point.Y -ge -0.01 -and $point.Y -le $grid.ActualHeight + 0.01) 'A grid line was projected outside the viewport.'
+        }
+    }
+
+    $camera.Position = $viewport.DefaultCamera.Position
+    $camera.LookDirection = $viewport.DefaultCamera.LookDirection
 }
 
 function Test-SceneAxes($scene) {
@@ -53,8 +83,16 @@ function Test-SceneCamera($viewport) {
     Assert ($camera -is [Windows.Media.Media3D.PerspectiveCamera] -and $controller -and
         [Windows.Media.Media3D.Point3D]::Add($camera.Position, $camera.LookDirection) -eq $origin) 'The perspective camera does not start at the expected target.'
 
-    Assert-CameraGesture $controller ([HelixToolkit.Wpf.CameraController]::RotateCommand) ([Windows.Input.MouseAction]::LeftClick)
+    Assert-CameraGesture $controller ([HelixToolkit.Wpf.CameraController]::RotateCommand) ([Windows.Input.MouseAction]::RightClick)
     Assert-CameraGesture $controller ([HelixToolkit.Wpf.CameraController]::PanCommand) ([Windows.Input.MouseAction]::MiddleClick)
+
+    $arrow = [Windows.Input.Cursors]::Arrow
+    Assert ($controller.RotateCursor -eq $arrow -and $controller.PanCursor -eq $arrow -and
+        $controller.ZoomCursor -eq $arrow -and $controller.ZoomRectangleCursor -eq $arrow -and
+        $controller.ChangeFieldOfViewCursor -eq $arrow) 'A camera gesture still changes the pointer shape.'
+    $cube = $viewport.Template.FindName('PART_ViewCubeViewport', $viewport)
+    Assert ($cube.IsVisible -and $cube.HorizontalAlignment -eq [Windows.HorizontalAlignment]::Left -and
+        $cube.VerticalAlignment -eq [Windows.VerticalAlignment]::Bottom -and $controller.ShowCameraTarget) 'Incorrect location or visibility of camera aids.'
 
     $position = $camera.Position
     $controller.AddRotateForce(15.0, 5.0)
@@ -94,7 +132,7 @@ function Test-SceneViewport($editor, [string]$pluginDirectory) {
     $installedLicense = Get-FileHash -LiteralPath (Join-Path $pluginDirectory $notice)
     Assert ($expectedLicense.Hash -eq $installedLicense.Hash) 'The installed Helix Toolkit license differs from the source.'
 
-    Test-WorkPlaneGrid $scene
+    Test-WorkPlaneGrid $scene $viewport
     Test-SceneAxes $scene
     Test-SceneCamera $viewport
 }
