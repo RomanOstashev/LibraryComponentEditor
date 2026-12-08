@@ -48,7 +48,8 @@ function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
 function Test-NewStyleTemplate($editor) {
     $metadataView = $editor.FindName('StyleMetadataEditor')
     $button = $editor.FindName('NewStyleButton')
-    Assert ($button.IsVisible -and $button.Content.Source.PixelWidth -gt 0) 'Missing toolbar icon.'
+    Assert $button.IsVisible 'Missing new template action.'
+    Assert-ActionIcon $button 'AddActionIcon'
     Assert ($button.ToolTip -eq 'Создать новый шаблон стиля') 'Unexpected command tooltip.'
     $tabs = $editor.FindName('InspectorTabs')
     Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Метаданные|Параметры|Порты') 'Unexpected inspector tabs.'

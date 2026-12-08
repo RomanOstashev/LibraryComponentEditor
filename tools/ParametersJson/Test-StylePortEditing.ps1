@@ -54,6 +54,8 @@ function Test-StylePortEditing($editor, [string]$json) {
         $name.Text = 'ColdWater'
         Assert (-not $save.IsEnabled) 'A port without categories was accepted.'
         $add = $dialog.FindName('AddCategoryButton')
+        Assert-ActionIcon $add 'AddActionIcon'
+        Assert-ActionIcon $dialog.FindName('RemoveCategoryButton') 'DeleteActionIcon'
         for ($i = 0; $i -lt 3; $i++) {
             Invoke-ParameterButton $add
             $input = Get-CategoryControl $dialog $i 'CategoryInput'

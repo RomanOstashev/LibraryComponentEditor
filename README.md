@@ -8,7 +8,7 @@
 
 [Технологический стек и требования к рабочему месту](docs/technology-stack.md)
 
-[Каталог иконок для задач по интерфейсу](src/LibraryComponentEditor/Resources/Icons/README.md)
+Иконки действий основаны на [Obra Icons](https://icons.obra.studio/) и распространяются по [лицензии MIT](third-party/Obra.Icons.LICENSE.txt). [Ресурсы иконок LCE](src/LibraryComponentEditor/Resources/Icons/README.md)
 
 ## Проверка плагина в Renga 9.4.34553
 

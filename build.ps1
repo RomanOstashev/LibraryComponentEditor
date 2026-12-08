@@ -26,6 +26,8 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet build failed ($LASTEXITCODE)." }
 $output = Join-Path $project 'bin/Release/net48'
 $package = Join-Path $PSScriptRoot 'artifacts/LibraryComponentEditor'
 [IO.Directory]::CreateDirectory($package) | Out-Null
+$retiredNotice = Join-Path $package 'Renga.Icons.LICENSE.txt'
+if (Test-Path -LiteralPath $retiredNotice) { Remove-Item -LiteralPath $retiredNotice -Force }
 foreach ($file in 'LibraryComponentEditor.dll', 'LibraryComponentEditor.rndesc', 'Renga.WPF.Styles.dll') {
     Copy-Item -LiteralPath (Join-Path $output $file) -Destination $package -Force
 }
@@ -40,5 +42,5 @@ dotnet build "$PSScriptRoot/tools/Setup/Setup.csproj" -c Release
 if ($LASTEXITCODE -ne 0) { throw "Setup build failed ($LASTEXITCODE)." }
 Copy-Item -LiteralPath "$PSScriptRoot/tools/Setup/bin/Release/net48/Setup.exe" -Destination $package -Force
 Copy-Item -LiteralPath "$PSScriptRoot/LICENSE", "$PSScriptRoot/third-party/Renga.WPF.Styles.LICENSE.txt",
-    "$PSScriptRoot/third-party/Renga.Icons.LICENSE.txt" -Destination $package -Force
+    "$PSScriptRoot/third-party/Obra.Icons.LICENSE.txt" -Destination $package -Force
 Write-Output "Preview package: $package"

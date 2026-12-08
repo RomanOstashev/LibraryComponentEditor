@@ -94,7 +94,7 @@ internal static class Program
             foreach (var file in Directory.GetFiles(scratch, "Interop.*.dll"))
                 File.Copy(file, Path.Combine(staging, Path.GetFileName(file)));
             foreach (var name in new[] { Plugin + ".dll", Plugin + ".rndesc", "Renga.WPF.Styles.dll",
-                "LICENSE", "Renga.WPF.Styles.LICENSE.txt", "Renga.Icons.LICENSE.txt" })
+                "LICENSE", "Renga.WPF.Styles.LICENSE.txt", "Obra.Icons.LICENSE.txt" })
                 File.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name), Path.Combine(staging, name));
 
             string sourceEditor = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SourceEditor");
