@@ -45,14 +45,13 @@ function Test-SceneCamera($viewport) {
     Assert ($camera -is [Windows.Media.Media3D.PerspectiveCamera] -and $controller -and
         [Windows.Media.Media3D.Point3D]::Add($camera.Position, $camera.LookDirection) -eq $origin) 'The perspective camera does not start at the expected target.'
 
-    $rotate = $controller.InputBindings | Where-Object {
-        $_.Command -eq [HelixToolkit.Wpf.CameraController]::RotateCommand -and $_.Gesture
-    }
-    $pan = $controller.InputBindings | Where-Object {
-        $_.Command -eq [HelixToolkit.Wpf.CameraController]::PanCommand -and $_.Gesture
-    }
-    Assert ($rotate.Gesture.MouseAction -eq 'LeftClick' -and $rotate.Gesture.Modifiers -eq 'None' -and
-        $pan.Gesture.MouseAction -eq 'MiddleClick' -and $pan.Gesture.Modifiers -eq 'None') 'Incorrect camera input bindings.'
+    $bindings = @($controller.InputBindings | Where-Object { $_.Gesture })
+    $rotate = @($bindings | Where-Object { $_.Command -eq [HelixToolkit.Wpf.CameraController]::RotateCommand })
+    $pan = @($bindings | Where-Object { $_.Command -eq [HelixToolkit.Wpf.CameraController]::PanCommand })
+    Assert ($rotate.Count -eq 1 -and $rotate[0].Gesture.MouseAction -eq 'LeftClick' -and
+        $rotate[0].Gesture.Modifiers -eq 'None') "Incorrect rotate binding. Configured: $($viewport.RotateGesture.MouseAction), actual: $($rotate.Gesture.MouseAction -join ', '), bindings: $($bindings.Count)."
+    Assert ($pan.Count -eq 1 -and $pan[0].Gesture.MouseAction -eq 'MiddleClick' -and
+        $pan[0].Gesture.Modifiers -eq 'None') "Incorrect pan binding. Configured: $($viewport.PanGesture.MouseAction), actual: $($pan.Gesture.MouseAction -join ', '), bindings: $($bindings.Count)."
 
     $position = $camera.Position
     $controller.AddRotateForce(15.0, 5.0)
@@ -82,6 +81,7 @@ function Test-SceneCamera($viewport) {
 }
 
 function Test-SceneViewport($editor, [string]$pluginDirectory) {
+    $editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     $scene = $editor.FindName('Scene')
     $viewport = $scene.FindName('Viewport')
     Assert ($viewport.IsVisible -and $viewport.ActualWidth -gt 0 -and $viewport.ActualHeight -gt 0) 'The 3D viewport did not open.'
