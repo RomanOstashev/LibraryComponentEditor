@@ -28,19 +28,21 @@ $package = Join-Path $PSScriptRoot 'artifacts/LibraryComponentEditor'
 [IO.Directory]::CreateDirectory($package) | Out-Null
 $retiredNotice = Join-Path $package 'Renga.Icons.LICENSE.txt'
 if (Test-Path -LiteralPath $retiredNotice) { Remove-Item -LiteralPath $retiredNotice -Force }
-foreach ($file in 'LibraryComponentEditor.dll', 'LibraryComponentEditor.rndesc', 'Renga.WPF.Styles.dll') {
-    Copy-Item -LiteralPath (Join-Path $output $file) -Destination $package -Force
+$sourceDirectories = @{ output = $output; repo = $PSScriptRoot }
+$packageFiles = Get-Content -LiteralPath "$PSScriptRoot/tools/Setup/PackageFiles.txt"
+foreach ($entry in $packageFiles) {
+    $source, $file = $entry -split '/', 2
+    Copy-Item -LiteralPath (Join-Path $sourceDirectories[$source] $file) -Destination $package -Force
 }
+$runtimeFiles = $packageFiles | Where-Object { $_ -like 'output/*' } | ForEach-Object { [IO.Path]::GetFileName($_) }
 $sourceEditor = Join-Path $package 'SourceEditor'
 if (Test-Path -LiteralPath $sourceEditor) { Remove-Item -LiteralPath $sourceEditor -Recurse -Force }
 [IO.Directory]::CreateDirectory($sourceEditor) | Out-Null
 Get-ChildItem -LiteralPath $output -Filter '*.dll' -File |
-    Where-Object { $_.Name -ne 'LibraryComponentEditor.dll' -and -not (Test-Path -LiteralPath (Join-Path $deps $_.Name)) } |
+    Where-Object { $_.Name -notin $runtimeFiles -and -not (Test-Path -LiteralPath (Join-Path $deps $_.Name)) } |
     Copy-Item -Destination $sourceEditor
 Copy-Item -LiteralPath "$output/LuaDiagnostics.config", "$PSScriptRoot/third-party/SourceEditor.NOTICES.txt" -Destination $sourceEditor
 dotnet build "$PSScriptRoot/tools/Setup/Setup.csproj" -c Release
 if ($LASTEXITCODE -ne 0) { throw "Setup build failed ($LASTEXITCODE)." }
 Copy-Item -LiteralPath "$PSScriptRoot/tools/Setup/bin/Release/net48/Setup.exe" -Destination $package -Force
-Copy-Item -LiteralPath "$PSScriptRoot/LICENSE", "$PSScriptRoot/third-party/Renga.WPF.Styles.LICENSE.txt",
-    "$PSScriptRoot/third-party/Obra.Icons.LICENSE.txt" -Destination $package -Force
 Write-Output "Preview package: $package"

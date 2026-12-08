@@ -1,0 +1,8 @@
+output/LibraryComponentEditor.dll
+output/LibraryComponentEditor.rndesc
+output/Renga.WPF.Styles.dll
+output/HelixToolkit.Wpf.dll
+repo/LICENSE
+repo/third-party/Renga.WPF.Styles.LICENSE.txt
+repo/third-party/Obra.Icons.LICENSE.txt
+repo/third-party/HelixToolkit.Wpf.LICENSE.txt

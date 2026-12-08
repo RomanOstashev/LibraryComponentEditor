@@ -116,6 +116,7 @@ function Invoke-ConfirmationDialog(
 . "$PSScriptRoot/ParametersJson/Test-StyleParameterEditing.ps1"
 . "$PSScriptRoot/ParametersJson/Test-StylePortEditing.ps1"
 . "$PSScriptRoot/SourceEditor/Test-SourceEditor.ps1"
+. "$PSScriptRoot/Scene3D/Test-SceneViewport.ps1"
 
 function Move-PaneSplitter($editor, $splitterName, [double]$dx, [double]$dy) {
     $splitter = $editor.FindName($splitterName)
@@ -267,6 +268,7 @@ try {
         $open.Invoke($first, @($handle))
         Assert ($editor.WindowState -eq $state -and @(Get-Editors).Count -eq 1) 'Repeat activation lost the original window state.'
     }
+    Test-SceneViewport $editor $directory
     Assert-PaneResize $editor 'ConstructionSplitter' 'ConstructionPane' 'ActualWidth' 12 0
     Assert-PaneResize $editor 'InspectorSplitter' 'ParametersPane' 'ActualWidth' -12 0
     Assert-PaneResize $editor 'SourcesSplitter' 'SourcesPane' 'ActualHeight' 0 -12

@@ -13,8 +13,9 @@ namespace LibraryComponentEditor
 
         public bool Initialize(string pluginFolder)
         {
-            // The XAML pack URI is resolved in Renga's AppDomain.
-            Assembly.LoadFrom(Path.Combine(pluginFolder, "Renga.WPF.Styles.dll"));
+            // Load WPF dependencies from the plugin directory in Renga's AppDomain.
+            foreach (var assembly in new[] { "Renga.WPF.Styles.dll", "HelixToolkit.Wpf.dll" })
+                Assembly.LoadFrom(Path.Combine(pluginFolder, assembly));
             _application = new Renga.Application();
             var ui = _application.UI;
             var action = ui.CreateAction();
