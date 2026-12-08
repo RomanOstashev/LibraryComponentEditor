@@ -1,5 +1,5 @@
 function Get-GridStrokes($grid) {
-    $grid.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    [void]$grid.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     $drawing = [Windows.Media.VisualTreeHelper]::GetDrawing($grid)
     return $drawing.Children
 }
@@ -43,6 +43,7 @@ function Test-WorkPlaneGrid($scene, $viewport) {
     Assert ($close.Count -gt 0 -and $close.Count -lt $initial.Count) 'Zooming did not clip the grid to the visible area.'
 
     foreach ($stroke in ($initial + $close)) {
+        Assert ($stroke -is [Windows.Media.GeometryDrawing] -and $stroke.Geometry) 'Expected a grid stroke in the visual.'
         $pen = $stroke.Pen
         $geometry = $stroke.Geometry.GetFlattenedPathGeometry()
         Assert ($geometry.Figures.Count -eq 1 -and -not $geometry.Figures[0].IsClosed -and
