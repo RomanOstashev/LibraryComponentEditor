@@ -38,6 +38,14 @@ function Test-SceneAxes($scene) {
     }
 }
 
+function Assert-CameraGesture($controller, $command, [Windows.Input.MouseAction]$action) {
+    $gestures = @($controller.InputBindings | Where-Object { $_.Command -eq $command } |
+        ForEach-Object Gesture | Where-Object { $_ -is [Windows.Input.MouseGesture] -and $_.MouseAction -eq $action })
+    Assert ($gestures.Count -eq 1) "Expected one active camera binding for $action. Found $($gestures.Count)."
+    $modifiers = $gestures[0].Modifiers
+    Assert ($modifiers -eq [Windows.Input.ModifierKeys]::None) "The camera action $action requires modifiers: $modifiers."
+}
+
 function Test-SceneCamera($viewport) {
     $camera = $viewport.Camera
     $controller = $viewport.CameraController
@@ -45,13 +53,8 @@ function Test-SceneCamera($viewport) {
     Assert ($camera -is [Windows.Media.Media3D.PerspectiveCamera] -and $controller -and
         [Windows.Media.Media3D.Point3D]::Add($camera.Position, $camera.LookDirection) -eq $origin) 'The perspective camera does not start at the expected target.'
 
-    $bindings = @($controller.InputBindings | Where-Object { $_.Gesture })
-    $rotate = @($bindings | Where-Object { $_.Command -eq [HelixToolkit.Wpf.CameraController]::RotateCommand })
-    $pan = @($bindings | Where-Object { $_.Command -eq [HelixToolkit.Wpf.CameraController]::PanCommand })
-    Assert ($rotate.Count -eq 1 -and $rotate[0].Gesture.MouseAction -eq 'LeftClick' -and
-        $rotate[0].Gesture.Modifiers -eq 'None') "Incorrect rotate binding. Configured: $($viewport.RotateGesture.MouseAction), actual: $($rotate.Gesture.MouseAction -join ', '), bindings: $($bindings.Count)."
-    Assert ($pan.Count -eq 1 -and $pan[0].Gesture.MouseAction -eq 'MiddleClick' -and
-        $pan[0].Gesture.Modifiers -eq 'None') "Incorrect pan binding. Configured: $($viewport.PanGesture.MouseAction), actual: $($pan.Gesture.MouseAction -join ', '), bindings: $($bindings.Count)."
+    Assert-CameraGesture $controller ([HelixToolkit.Wpf.CameraController]::RotateCommand) ([Windows.Input.MouseAction]::LeftClick)
+    Assert-CameraGesture $controller ([HelixToolkit.Wpf.CameraController]::PanCommand) ([Windows.Input.MouseAction]::MiddleClick)
 
     $position = $camera.Position
     $controller.AddRotateForce(15.0, 5.0)
