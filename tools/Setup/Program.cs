@@ -93,8 +93,8 @@ internal static class Program
             InteropImporter.Import(tlb, scratch);
             foreach (var file in Directory.GetFiles(scratch, "Interop.*.dll"))
                 File.Copy(file, Path.Combine(staging, Path.GetFileName(file)));
-            foreach (var name in new[] { Plugin + ".dll", Plugin + ".rndesc", "Renga.WPF.Styles.dll",
-                "LICENSE", "Renga.WPF.Styles.LICENSE.txt", "Obra.Icons.LICENSE.txt" })
+            foreach (var name in new[] { Plugin + ".dll", Plugin + ".rndesc", "Renga.WPF.Styles.dll", "HelixToolkit.Wpf.dll",
+                "LICENSE", "Renga.WPF.Styles.LICENSE.txt", "Obra.Icons.LICENSE.txt", "HelixToolkit.Wpf.LICENSE.txt" })
                 File.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name), Path.Combine(staging, name));
 
             string sourceEditor = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SourceEditor");

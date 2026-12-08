@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <PackageReference Include="HelixToolkit.Wpf" Version="2.27.3" />
     <!-- 0.2.12 uses the same immutable collections assembly in the parser and its core library. -->
     <PackageReference Include="Loretta.CodeAnalysis.Lua" Version="0.2.12" />
     <None Remove="SourceEditor\*.xshd" />
