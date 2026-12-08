@@ -37,6 +37,13 @@ function Assert($condition, [string]$message) {
     if (-not $condition) { throw $message }
 }
 
+function Assert-ActionIcon($button, [string]$key, [double]$size = 24) {
+    $image = $button.Content
+    Assert ($image.Source -is [Windows.Media.DrawingImage] -and
+        [object]::ReferenceEquals($image.Source, $image.TryFindResource($key)) -and
+        $image.Width -eq $size -and $image.Height -eq $size) "Missing or incorrectly sized icon: $key."
+}
+
 function Test-TransparentCorner($bitmap) {
     $converted = [Windows.Media.Imaging.FormatConvertedBitmap]::new(
         $bitmap, [Windows.Media.PixelFormats]::Bgra32, $null, 0)
@@ -193,12 +200,12 @@ function Test-ParametersTab($editor) {
     $parameterActions = $view.FindName('ParameterActionsBar')
     foreach ($toolbar in $groupActions, $parameterActions) {
         $row = $toolbar.Template.FindName('ActionRow', $toolbar)
-        $icons = @('Add.png', 'Copy.png', 'Edit.png', 'Delete.png')
+        $icons = @('AddActionIcon', 'CopyActionIcon', 'EditActionIcon', 'DeleteActionIcon')
         Assert ($row.IsVisible -and $row.Orientation -eq 'Horizontal' -and $row.Children.Count -eq $icons.Length) 'The action row is incomplete.'
         for ($index = 0; $index -lt $icons.Length; $index++) {
             $button = $row.Children[$index]
-            Assert ($button.IsVisible -eq ($index -eq 0) -and -not $button.IsEnabled -and
-                $button.Content.Source.ToString().EndsWith('/ModelFilter/' + $icons[$index])) 'Unexpected icon or state for a parameter action.'
+            Assert ($button.IsVisible -eq ($index -eq 0) -and -not $button.IsEnabled) 'Unexpected state for a parameter action.'
+            Assert-ActionIcon $button $icons[$index]
         }
     }
 

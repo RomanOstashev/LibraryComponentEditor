@@ -3,9 +3,8 @@
                     xmlns:local="clr-namespace:LibraryComponentEditor">
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/Feedback.xaml" />
+        <ResourceDictionary Source="/LibraryComponentEditor;component/Resources/Icons/ActionIcons.xaml" />
     </ResourceDictionary.MergedDictionaries>
-    <BitmapImage x:Key="AddActionIcon" UriSource="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Add.png" />
-    <BitmapImage x:Key="DeleteActionIcon" UriSource="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Delete.png" />
     <Style x:Key="EntryActionIcon" TargetType="Image">
         <Setter Property="Width" Value="24" />
         <Setter Property="Height" Value="24" />
@@ -34,10 +33,10 @@
                 <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource AddActionIcon}" />
             </Button>
             <Button Style="{StaticResource SelectedEntryAction}" ToolTip="{DynamicResource CopyTip}" Tag="Copy">
-                <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Copy.png" />
+                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource CopyActionIcon}" />
             </Button>
             <Button Style="{StaticResource SelectedEntryAction}" ToolTip="{DynamicResource EditTip}" Tag="Edit">
-                <Image Width="24" Height="24" Source="/LibraryComponentEditor;component/Resources/Icons/ModelFilter/Edit.png" />
+                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource EditActionIcon}" />
             </Button>
             <Button Style="{StaticResource SelectedEntryAction}" ToolTip="{DynamicResource DeleteTip}" Tag="Delete">
                 <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />

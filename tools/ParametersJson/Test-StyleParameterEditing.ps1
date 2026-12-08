@@ -174,8 +174,8 @@ function Test-StyleParameterEditing($editor, [string]$json) {
                     $add = $d.FindName('AddOptionButton')
                     $remove = $d.FindName('RemoveOptionButton')
                     Assert (($items.Columns.Header -join '|') -ceq 'Имя|Наименование' -and
-                        $add.ToolTip -ceq 'Добавить вариант' -and $add.Content.Width -eq 24 -and
-                        $add.Content.Source.ToString().EndsWith('/ModelFilter/Add.png')) 'Missing enum table columns or Add action.'
+                        $add.ToolTip -ceq 'Добавить вариант') 'Missing enum table columns or Add action.'
+                    Assert-ActionIcon $add 'AddActionIcon'
                     Assert (-not $remove.IsVisible -and -not $remove.IsEnabled) 'Remove was offered without a selected enum row.'
                     foreach ($i in 0..1) {
                         Invoke-ParameterButton $add
@@ -192,8 +192,8 @@ function Test-StyleParameterEditing($editor, [string]$json) {
                         }
                         $keyBox.Text = 'Round'
                         Assert ($items.SelectedIndex -eq $i -and $remove.IsVisible -and $remove.IsEnabled -and
-                            $remove.ToolTip -ceq 'Удалить вариант' -and $remove.Content.Width -eq 24 -and
-                            $remove.Content.Source.ToString().EndsWith('/ModelFilter/Delete.png')) 'Missing enum toolbar Delete action for the selected row.'
+                            $remove.ToolTip -ceq 'Удалить вариант') 'Missing enum toolbar Delete action for the selected row.'
+                        Assert-ActionIcon $remove 'DeleteActionIcon'
                     }
                     Assert ($choice.SelectedIndex -eq 0 -and $choice.SelectedItem.Key -ceq 'Round') 'Adding an option changed the automatic default.'
                     Assert (-not $save.IsEnabled -and $items.Items[0].IsKeyInvalid -and $items.Items[1].IsKeyInvalid -and

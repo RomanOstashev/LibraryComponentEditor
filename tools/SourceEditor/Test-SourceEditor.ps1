@@ -40,11 +40,9 @@ function Test-SourceToolbar($editor, $tabs, [string]$json) {
     $save = $tabs.FindName('SourceSaveButton')
     $discard = $tabs.FindName('SourceDiscardButton')
     Assert ($save.IsVisible -and -not $save.IsEnabled -and -not $discard.IsVisible) 'The clean source shows an active edit command.'
-    Assert ($save.ToolTip -ceq 'Сохранить' -and $save.Content.Source.PixelWidth -eq 32 -and
-        $save.Content.Source.PixelHeight -eq 32 -and $save.Content.Height -eq 16 -and
-        $save.Content.Source.ToString().EndsWith('/Icons/Save.png')) 'Missing the source save icon or tooltip.'
-    Assert ($discard.ToolTip -ceq 'Удалить все изменения' -and $discard.Content.Height -eq 24 -and
-        $discard.Content.Source.ToString().EndsWith('/Icons/ModelFilter/Delete.png')) 'Missing the source discard icon or tooltip.'
+    Assert ($save.ToolTip -ceq 'Сохранить' -and $discard.ToolTip -ceq 'Удалить все изменения') 'Missing source toolbar tooltips.'
+    Assert-ActionIcon $save 'SaveActionIcon' 16
+    Assert-ActionIcon $discard 'DeleteActionIcon'
 
     $before = $jsonEditor.Text
     $jsonEditor.Text = '{'

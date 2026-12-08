@@ -26,7 +26,7 @@
             </Button>
             <Button x:Name="SourceSaveButton" Style="{StaticResource EntryActionButton}"
                     Command="ApplicationCommands.Save" CommandTarget="{Binding}" ToolTip="Сохранить">
-                <Image Width="16" Height="16" Source="/LibraryComponentEditor;component/Resources/Icons/Save.png" />
+                <Image Width="16" Height="16" Source="{StaticResource SaveActionIcon}" />
             </Button>
         </StackPanel>
     </TabControl.Tag>
