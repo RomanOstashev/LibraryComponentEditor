@@ -29,7 +29,7 @@
 
 ## 3D-вид
 
-На плоскости XY показана сетка размером 6 × 6 м с шагом 100 мм и выделенными линиями через 1000 мм. В начале координат сходятся оси X, Y и Z. Удерживайте правую кнопку мыши для вращения камеры и колёсико для панорамирования. Прокручивайте колёсико для приближения и отдаления. Выберите грань куба в левом нижнем углу, чтобы переключить вид.
+На плоскости XY показана сетка размером 6 × 6 м с шагом 100 мм и выделенными линиями через 1000 мм. В начале координат сходятся оси X, Y и Z. Удерживайте правую кнопку мыши для вращения камеры и колёсико для панорамирования. Прокручивайте колёсико для приближения и отдаления.
 
 ## Редактирование исходного кода
 
@@ -38,11 +38,12 @@
 ## Структура исходников
 
 - [ParametersJson](src/LibraryComponentEditor/ParametersJson) — создание шаблона, чтение и запись `parameters.json`, вкладки метаданных, групп параметров и портов.
-- [Scene3D](src/LibraryComponentEditor/Scene3D) — рабочая плоскость, оси и камера 3D-вида. [Палитра сцены](src/LibraryComponentEditor/UI/Themes/ScenePalette.xaml).
+- [Scene3D](src/LibraryComponentEditor/Scene3D) — камера и оси в `SceneViewport`, сетка в `WorkPlaneGrid`, проекция и отсечение линий в `ViewportProjection`. [Палитра 3D-вида](src/LibraryComponentEditor/Scene3D/ScenePalette.xaml).
 - [SourceEditor](src/LibraryComponentEditor/SourceEditor) — вкладки JSON и Lua (`SourceEditorPane`), общий текстовый редактор (`SourceTextEditor`), подсветка и диагностика Lua.
 - [UI](src/LibraryComponentEditor/UI) — общие элементы WPF, действия над списками, диалоги и стили.
 - [tools/ParametersJson](tools/ParametersJson) — проверки создания шаблона и редактирования `parameters.json` через интерфейс.
 - [tools/SourceEditor](tools/SourceEditor) — проверки вкладок исходного кода, сохранения и диагностики Lua.
+- [tools/Scene3D](tools/Scene3D) — проверки 3D-вида и управления камерой.
 
 ## Сборка из исходников
 

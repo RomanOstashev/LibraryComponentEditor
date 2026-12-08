@@ -1,8 +1,6 @@
-using System;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
-using HelixToolkit.Wpf;
 
 namespace LibraryComponentEditor.Scene3D
 {
@@ -37,10 +35,8 @@ namespace LibraryComponentEditor.Scene3D
         internal void SetLineColor(Color color)
         {
             var brush = new SolidColorBrush(color);
-            _minorPen = new Pen(brush, 0.6);
-            _majorPen = new Pen(brush, 1.1);
-            _minorPen.Freeze();
-            _majorPen.Freeze();
+            _minorPen = CreatePen(brush, 0.6);
+            _majorPen = CreatePen(brush, 1.1);
             InvalidateVisual();
         }
 
@@ -56,52 +52,25 @@ namespace LibraryComponentEditor.Scene3D
             if (_camera == null || _minorPen == null || RenderSize.Width <= 0 || RenderSize.Height <= 0)
                 return;
 
-            var transform = _camera.GetTotalTransform(RenderSize.Width / RenderSize.Height);
-            DrawLines(drawing, transform, MinorLines, _minorPen);
-            DrawLines(drawing, transform, MajorLines, _majorPen);
+            var projection = new ViewportProjection(_camera, RenderSize);
+            DrawLines(drawing, projection, MinorLines, _minorPen);
+            DrawLines(drawing, projection, MajorLines, _majorPen);
         }
 
-        private void DrawLines(DrawingContext drawing, Matrix3D transform, Point3DCollection lines, Pen pen)
+        private static Pen CreatePen(Brush brush, double thickness)
+        {
+            var pen = new Pen(brush, thickness);
+            pen.Freeze();
+            return pen;
+        }
+
+        private static void DrawLines(DrawingContext drawing, ViewportProjection projection, Point3DCollection lines, Pen pen)
         {
             for (int i = 0; i < lines.Count; i += 2)
             {
-                var start = transform.Transform(new Point4D(lines[i].X, lines[i].Y, lines[i].Z, 1));
-                var end = transform.Transform(new Point4D(lines[i + 1].X, lines[i + 1].Y, lines[i + 1].Z, 1));
-                double from = 0;
-                double to = 1;
-
-                // Clip in homogeneous coordinates before dividing by W, including when a line crosses the near plane.
-                if (ClipToBoundary(start.Z, end.Z, ref from, ref to) &&
-                    ClipToBoundary(start.W - start.Z, end.W - end.Z, ref from, ref to) &&
-                    ClipToBoundary(start.W + start.X, end.W + end.X, ref from, ref to) &&
-                    ClipToBoundary(start.W - start.X, end.W - end.X, ref from, ref to) &&
-                    ClipToBoundary(start.W + start.Y, end.W + end.Y, ref from, ref to) &&
-                    ClipToBoundary(start.W - start.Y, end.W - end.Y, ref from, ref to))
-                {
-                    drawing.DrawLine(pen, Project(start, end, from), Project(start, end, to));
-                }
+                if (projection.TryProjectLine(lines[i], lines[i + 1], out var start, out var end))
+                    drawing.DrawLine(pen, start, end);
             }
-        }
-
-        private static bool ClipToBoundary(double start, double end, ref double from, ref double to)
-        {
-            if (start < 0 && end < 0)
-                return false;
-
-            if (start < 0)
-                from = Math.Max(from, start / (start - end));
-            else if (end < 0)
-                to = Math.Min(to, start / (start - end));
-
-            return from <= to;
-        }
-
-        private Point Project(Point4D start, Point4D end, double position)
-        {
-            double w = start.W + (end.W - start.W) * position;
-            double x = start.X + (end.X - start.X) * position;
-            double y = start.Y + (end.Y - start.Y) * position;
-            return new Point((1 + x / w) * RenderSize.Width / 2, (1 - y / w) * RenderSize.Height / 2);
         }
     }
 }

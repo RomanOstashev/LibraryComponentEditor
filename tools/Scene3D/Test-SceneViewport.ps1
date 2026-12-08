@@ -4,13 +4,10 @@ function Get-GridStrokes($grid) {
     return $drawing.Children
 }
 
-function Test-WorkPlaneGrid($scene, $viewport) {
-    $grid = $scene.FindName('GridLines')
+function Test-GridLayout($grid) {
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $minor = $grid.GetType().GetProperty('MinorLines', $flags).GetValue($grid)
     $major = $grid.GetType().GetProperty('MajorLines', $flags).GetValue($grid)
-    Assert (-not $grid.IsHitTestVisible) 'The grid must let camera input pass through.'
-
     $minorIndex = 0
     $majorIndex = 0
     foreach ($coordinate in (-30..30 | ForEach-Object { $_ * 100 })) {
@@ -29,7 +26,9 @@ function Test-WorkPlaneGrid($scene, $viewport) {
             $lines[$index + 3] -eq [Windows.Media.Media3D.Point3D]::new(3000, $coordinate, 0)) "Incorrect XY grid line at $coordinate mm."
     }
     Assert ($minor.Count -eq $minorIndex -and $major.Count -eq $majorIndex) 'Unexpected extra grid lines.'
+}
 
+function Test-GridProjection($grid, $viewport) {
     $gridColor = [Windows.Media.ColorConverter]::ConvertFromString('#A9B4BE')
     $initial = @(Get-GridStrokes $grid)
     $widths = @($initial.Pen.Thickness | Sort-Object -Unique)
@@ -60,8 +59,7 @@ function Test-WorkPlaneGrid($scene, $viewport) {
         }
     }
 
-    $camera.Position = $viewport.DefaultCamera.Position
-    $camera.LookDirection = $viewport.DefaultCamera.LookDirection
+    Reset-SceneCamera $viewport
 }
 
 function Test-SceneAxes($scene) {
@@ -100,8 +98,7 @@ function Test-SceneCamera($viewport) {
         $controller.ZoomCursor -eq $arrow -and $controller.ZoomRectangleCursor -eq $arrow -and
         $controller.ChangeFieldOfViewCursor -eq $arrow) 'A camera gesture still changes the pointer shape.'
     $cube = $viewport.Template.FindName('PART_ViewCubeViewport', $viewport)
-    Assert ($cube.IsVisible -and $cube.HorizontalAlignment -eq [Windows.HorizontalAlignment]::Left -and
-        $cube.VerticalAlignment -eq [Windows.VerticalAlignment]::Bottom -and $controller.ShowCameraTarget) 'Incorrect location or visibility of camera aids.'
+    Assert ($cube -and -not $cube.IsVisible -and -not $controller.ShowCameraTarget) 'The view cube and camera target must be hidden.'
 
     $position = $camera.Position
     $controller.AddRotateForce(15.0, 5.0)
@@ -114,17 +111,25 @@ function Test-SceneCamera($viewport) {
     Assert ($camera.Position -ne $position -and $camera.LookDirection -eq $direction) 'Pan did not translate the camera.'
 
     $distance = $camera.LookDirection.Length
-    $wheel = [Windows.Input.MouseWheelEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice, [Environment]::TickCount, 120)
-    $wheel.RoutedEvent = [Windows.Input.Mouse]::MouseWheelEvent
-    $controller.RaiseEvent($wheel)
-    Assert ($wheel.Handled -and $camera.LookDirection.Length -lt $distance) 'Scrolling up did not zoom in.'
+    Invoke-SceneWheel $controller 120
+    Assert ($camera.LookDirection.Length -lt $distance) 'Scrolling up did not zoom in.'
 
     $distance = $camera.LookDirection.Length
-    $wheel = [Windows.Input.MouseWheelEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice, [Environment]::TickCount, -120)
+    Invoke-SceneWheel $controller -120
+    Assert ($camera.LookDirection.Length -gt $distance) 'Scrolling down did not zoom out.'
+
+    Reset-SceneCamera $viewport
+}
+
+function Invoke-SceneWheel($controller, [int]$delta) {
+    $wheel = [Windows.Input.MouseWheelEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice, [Environment]::TickCount, $delta)
     $wheel.RoutedEvent = [Windows.Input.Mouse]::MouseWheelEvent
     $controller.RaiseEvent($wheel)
-    Assert ($wheel.Handled -and $camera.LookDirection.Length -gt $distance) 'Scrolling down did not zoom out.'
+    Assert $wheel.Handled "The scene did not handle wheel input ($delta)."
+}
 
+function Reset-SceneCamera($viewport) {
+    $camera = $viewport.Camera
     $camera.Position = $viewport.DefaultCamera.Position
     $camera.LookDirection = $viewport.DefaultCamera.LookDirection
     $camera.UpDirection = $viewport.DefaultCamera.UpDirection
@@ -141,7 +146,10 @@ function Test-SceneViewport($editor, [string]$pluginDirectory) {
     $installedLicense = Get-FileHash -LiteralPath (Join-Path $pluginDirectory $notice)
     Assert ($expectedLicense.Hash -eq $installedLicense.Hash) 'The installed Helix Toolkit license differs from the source.'
 
-    Test-WorkPlaneGrid $scene $viewport
+    $grid = $scene.FindName('GridLines')
+    Assert (-not $grid.IsHitTestVisible) 'The grid must let camera input pass through.'
+    Test-GridLayout $grid
+    Test-GridProjection $grid $viewport
     Test-SceneAxes $scene
     Test-SceneCamera $viewport
 }
