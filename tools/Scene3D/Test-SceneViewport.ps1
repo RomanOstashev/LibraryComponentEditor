@@ -43,9 +43,17 @@ function Test-WorkPlaneGrid($scene, $viewport) {
     Assert ($close.Count -gt 0 -and $close.Count -lt $initial.Count) 'Zooming did not clip the grid to the visible area.'
 
     foreach ($stroke in ($initial + $close)) {
-        Assert ($stroke.Geometry -is [Windows.Media.LineGeometry] -and $stroke.Pen.Brush.Color -eq $gridColor -and
-            $stroke.Pen.Thickness -in 0.6, 1.1) 'The grid must use constant-width screen lines in the palette colour.'
-        foreach ($point in $stroke.Geometry.StartPoint, $stroke.Geometry.EndPoint) {
+        $pen = $stroke.Pen
+        $geometry = $stroke.Geometry.GetFlattenedPathGeometry()
+        Assert ($geometry.Figures.Count -eq 1 -and -not $geometry.Figures[0].IsClosed -and
+            $geometry.Figures[0].Segments.Count -eq 1) "Expected a single open screen line. Geometry: $geometry."
+        Assert ($pen.Brush.Color -eq $gridColor -and ($pen.Thickness -eq 0.6 -or $pen.Thickness -eq 1.1)) "Unexpected grid pen colour $($pen.Brush.Color) or thickness $($pen.Thickness)."
+        $figure = $geometry.Figures[0]
+        $segment = $figure.Segments[0]
+        Assert ($segment -is [Windows.Media.LineSegment] -or
+            ($segment -is [Windows.Media.PolyLineSegment] -and $segment.Points.Count -eq 1)) 'Expected a straight grid line with two endpoints.'
+        $end = if ($segment -is [Windows.Media.LineSegment]) { $segment.Point } else { $segment.Points[0] }
+        foreach ($point in $figure.StartPoint, $end) {
             Assert ($point.X -ge -0.01 -and $point.X -le $grid.ActualWidth + 0.01 -and
                 $point.Y -ge -0.01 -and $point.Y -le $grid.ActualHeight + 0.01) 'A grid line was projected outside the viewport.'
         }

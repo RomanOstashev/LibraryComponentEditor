@@ -71,19 +71,19 @@ namespace LibraryComponentEditor.Scene3D
                 double to = 1;
 
                 // Clip in homogeneous coordinates before dividing by W, including when a line crosses the near plane.
-                if (Clip(start.Z, end.Z, ref from, ref to) &&
-                    Clip(start.W - start.Z, end.W - end.Z, ref from, ref to) &&
-                    Clip(start.W + start.X, end.W + end.X, ref from, ref to) &&
-                    Clip(start.W - start.X, end.W - end.X, ref from, ref to) &&
-                    Clip(start.W + start.Y, end.W + end.Y, ref from, ref to) &&
-                    Clip(start.W - start.Y, end.W - end.Y, ref from, ref to))
+                if (ClipToBoundary(start.Z, end.Z, ref from, ref to) &&
+                    ClipToBoundary(start.W - start.Z, end.W - end.Z, ref from, ref to) &&
+                    ClipToBoundary(start.W + start.X, end.W + end.X, ref from, ref to) &&
+                    ClipToBoundary(start.W - start.X, end.W - end.X, ref from, ref to) &&
+                    ClipToBoundary(start.W + start.Y, end.W + end.Y, ref from, ref to) &&
+                    ClipToBoundary(start.W - start.Y, end.W - end.Y, ref from, ref to))
                 {
                     drawing.DrawLine(pen, Project(start, end, from), Project(start, end, to));
                 }
             }
         }
 
-        private static bool Clip(double start, double end, ref double from, ref double to)
+        private static bool ClipToBoundary(double start, double end, ref double from, ref double to)
         {
             if (start < 0 && end < 0)
                 return false;
