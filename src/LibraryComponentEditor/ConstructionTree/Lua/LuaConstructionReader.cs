@@ -15,6 +15,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly HashSet<string> _locals = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, List<int>> _geometry = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         private int[] _publishedSolids;
+        private int _publicationOffset;
+        private string _publicationName;
+        private bool _hasUnknownEffects;
 
         internal LuaConstructionReader(string text) => _text = text;
 
@@ -22,7 +25,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             foreach (var statement in root.Statements.Statements)
                 ReadStatement(statement);
-            return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids);
+            LuaPublication publication = null;
+            if (!_hasUnknownEffects && !_locals.Overlaps(new[] { "CreateBlock", "ModelGeometry", "Style" }))
+            {
+                var identifiers = root.DescendantTokens().Where(token => token.Kind() == SyntaxKind.IdentifierToken)
+                    .Select(token => token.ValueText).Distinct(StringComparer.Ordinal).ToArray();
+                var availableSolids = _bindings.Where(pair => _nodes[pair.Value].Output == ConstructionOutput.Solid)
+                    .Select(pair => pair.Key).ToArray();
+                publication = new LuaPublication(_publicationName == null ? _text.Length : _publicationOffset,
+                    _publicationName, identifiers, availableSolids);
+            }
+            return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication);
         }
 
         private void ReadStatement(StatementSyntax statement)
@@ -64,6 +77,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private void ForgetValues()
         {
+            _hasUnknownEffects = true;
             _bindings.Clear();
             _geometry.Clear();
         }
@@ -111,15 +125,25 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
 
             int count = PrimitiveArgumentCount(operation);
-            if (count != 0 && arguments.Expressions.Count == count)
+            bool hasPlacement = operation == "CreateBlock" && arguments.Expressions.Count == 4;
+            if (count != 0 && (arguments.Expressions.Count == count || hasPlacement))
             {
                 var numbers = new LuaNumber[count];
                 for (int i = 0; i < count; i++)
                     if (!TryReadNumber(arguments.Expressions[i], out numbers[i]))
                         return false;
 
+                if (hasPlacement)
+                {
+                    if (!TryReadPlacement(arguments.Expressions[3], out var origin))
+                        return false;
+                    numbers = numbers.Concat(origin).ToArray();
+                }
+
+                int placementOffset = operation == "CreateBlock" && !hasPlacement
+                    ? arguments.Expressions[2].Span.End : -1;
                 var inputs = numbers.Where(value => value.Dependency >= 0).Select(value => value.Dependency).Distinct().ToArray();
-                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, inputs, numbers));
+                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, inputs, numbers, placementOffset: placementOffset));
                 return true;
             }
 
@@ -136,11 +160,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         private int AddNode(string name, string operation, ConstructionOutput output, StatementSyntax statement,
-            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false)
+            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1)
         {
             int index = _nodes.Count;
             _nodes.Add(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
-                inputs, numbers, consumesInputs));
+                inputs, numbers, consumesInputs, placementOffset));
             return index;
         }
 
@@ -153,6 +177,49 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 case "CreateRightCircularCylinder": return 2;
                 default: return 0;
             }
+        }
+
+        private bool TryReadPlacement(ExpressionSyntax expression, out LuaNumber[] origin)
+        {
+            origin = null;
+            return TryReadCall(expression, "Placement3D", out var args)
+                && IsAxis(args.Expressions[1], 0, 0, 1)
+                && IsAxis(args.Expressions[2], 1, 0, 0)
+                && TryReadTriple(args.Expressions[0], "Point3D", out origin);
+        }
+
+        private bool IsAxis(ExpressionSyntax expression, double x, double y, double z)
+        {
+            return TryReadTriple(expression, "Vector3D", out var axis)
+                && axis.All(number => number.Dependency < 0)
+                && axis[0].Value == x && axis[1].Value == y && axis[2].Value == z;
+        }
+
+        private bool TryReadTriple(ExpressionSyntax expression, string function, out LuaNumber[] numbers)
+        {
+            numbers = null;
+            if (!TryReadCall(expression, function, out var args))
+                return false;
+
+            var values = new LuaNumber[3];
+            for (int i = 0; i < values.Length; i++)
+                if (!TryReadNumber(args.Expressions[i], out values[i]))
+                    return false;
+
+            numbers = values;
+            return true;
+        }
+
+        private bool TryReadCall(ExpressionSyntax expression, string function, out ExpressionListFunctionArgumentSyntax args)
+        {
+            args = null;
+            if (_locals.Contains(function)
+                || !(expression is FunctionCallExpressionSyntax call)
+                || !(call.Expression is IdentifierNameSyntax name) || name.Identifier.ValueText != function
+                || !(call.Argument is ExpressionListFunctionArgumentSyntax arguments) || arguments.Expressions.Count != 3)
+                return false;
+            args = arguments;
+            return true;
         }
 
         private bool TryReadNumber(ExpressionSyntax expression, out LuaNumber number)
@@ -216,6 +283,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && _geometry.TryGetValue(argument.Identifier.ValueText, out var published))
             {
                 _publishedSolids = published.Distinct().ToArray();
+                _publicationName = argument.Identifier.ValueText;
+                _publicationOffset = statement.Span.Start;
                 return true;
             }
 

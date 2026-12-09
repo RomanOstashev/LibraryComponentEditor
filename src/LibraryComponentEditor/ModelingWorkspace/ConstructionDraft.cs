@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Windows.Media.Media3D;
 
 namespace LibraryComponentEditor.ModelingWorkspace
@@ -31,19 +30,26 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         private readonly Func<double[], GeometryModel3D> _createPreview;
 
-        public ConstructionDraft(string title, Func<double[], GeometryModel3D> createPreview, params DraftField[] fields)
+        public ConstructionDraft(string title, string sourceText, Guid? targetId,
+            Func<double[], GeometryModel3D> createPreview, params DraftField[] fields)
         {
             Title = title;
+            SourceText = sourceText;
+            TargetId = targetId;
             Fields = Array.AsReadOnly(fields);
             _createPreview = createPreview;
         }
 
         public string Title { get; }
+        internal string SourceText { get; }
+        internal Guid? TargetId { get; }
         public IReadOnlyList<DraftField> Fields { get; }
 
-        internal GeometryModel3D BuildPreview(out string error)
+        internal GeometryModel3D BuildPreview(out string error) => BuildPreview(out _, out error);
+
+        internal GeometryModel3D BuildPreview(out double[] values, out string error)
         {
-            var values = new double[Fields.Count];
+            values = new double[Fields.Count];
             for (int i = 0; i < Fields.Count; i++)
             {
                 if (Fields[i].TryRead(out values[i]))

@@ -8,11 +8,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     [DataContract]
     internal sealed class LuaAnalysis
     {
-        internal LuaAnalysis(string diagnostic, LuaConstruction[] constructions, int[] publishedSolids = null)
+        internal LuaAnalysis(string diagnostic, LuaConstruction[] constructions, int[] publishedSolids = null, LuaPublication publication = null)
         {
             Diagnostic = diagnostic;
             Constructions = constructions;
             PublishedSolids = publishedSolids;
+            Publication = publication;
         }
 
         [DataMember]
@@ -21,6 +22,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public LuaConstruction[] Constructions { get; private set; }
         [DataMember]
         public int[] PublishedSolids { get; private set; }
+        [DataMember]
+        public LuaPublication Publication { get; private set; }
 
         internal byte[] Serialize()
         {
@@ -41,10 +44,31 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     }
 
     [DataContract]
+    internal sealed class LuaPublication
+    {
+        internal LuaPublication(int offset, string geometryName, string[] identifiers, string[] availableSolids)
+        {
+            Offset = offset;
+            GeometryName = geometryName;
+            Identifiers = identifiers;
+            AvailableSolids = availableSolids;
+        }
+
+        [DataMember]
+        public int Offset { get; private set; }
+        [DataMember]
+        public string GeometryName { get; private set; }
+        [DataMember]
+        public string[] Identifiers { get; private set; }
+        [DataMember]
+        public string[] AvailableSolids { get; private set; }
+    }
+
+    [DataContract]
     internal sealed class LuaConstruction
     {
         internal LuaConstruction(string name, string operation, ConstructionOutput output, int start, int length,
-            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false)
+            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1)
         {
             Name = name;
             Operation = operation;
@@ -54,6 +78,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             Inputs = inputs;
             Numbers = numbers;
             ConsumesInputs = consumesInputs;
+            PlacementOffset = placementOffset;
         }
 
         [DataMember]
@@ -72,6 +97,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public LuaNumber[] Numbers { get; private set; }
         [DataMember]
         public bool ConsumesInputs { get; private set; }
+        [DataMember]
+        public int PlacementOffset { get; private set; }
 
         internal bool IsFragment => Operation == null;
     }

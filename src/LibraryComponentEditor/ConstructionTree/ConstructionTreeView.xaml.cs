@@ -3,14 +3,20 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace LibraryComponentEditor.ConstructionTree
 {
     public partial class ConstructionTreeView : TreeView
     {
+        internal Guid? SelectedNodeId => (SelectedItem as ConstructionRow)?.Node.Id;
+        internal bool IsTemplateSelected => ReferenceEquals(SelectedItem, TemplateRoot);
+        internal event Action<Guid> EditRequested;
+
         public ConstructionTreeView()
         {
             InitializeComponent();
+            PreviewMouseDoubleClick += OpenConstruction;
         }
 
         internal void ShowModel(ConstructionModel model)
@@ -18,9 +24,45 @@ namespace LibraryComponentEditor.ConstructionTree
             if (model == null)
                 throw new ArgumentNullException(nameof(model));
 
+            Guid? selection = SelectedNodeId;
+            bool templateSelected = IsTemplateSelected;
             TemplateRoot.ItemsSource = model.EvaluationOrder.Select(node => CreateRow(model, node)).ToArray();
             TemplateRoot.Visibility = Visibility.Visible;
             TemplateRoot.IsExpanded = true;
+            RestoreSelection(selection, templateSelected);
+        }
+
+        internal void RestoreSelection(Guid? id, bool templateSelected = false)
+        {
+            if (id.HasValue)
+            {
+                if (SelectedNodeId == id)
+                    return;
+                int index = 0;
+                foreach (ConstructionRow row in TemplateRoot.Items)
+                {
+                    if (row.Node.Id == id)
+                    {
+                        UpdateLayout();
+                        if (TemplateRoot.ItemContainerGenerator.ContainerFromIndex(index) is TreeViewItem item)
+                            item.IsSelected = true;
+                        return;
+                    }
+                    index++;
+                }
+            }
+            else if (templateSelected)
+            {
+                TemplateRoot.IsSelected = true;
+            }
+        }
+
+        private void OpenConstruction(object sender, MouseButtonEventArgs args)
+        {
+            if (args.ChangedButton == MouseButton.Left && args.OriginalSource is DependencyObject origin
+                && ItemsControl.ContainerFromElement(null, origin) is TreeViewItem item
+                && item.DataContext is ConstructionRow row)
+                EditRequested?.Invoke(row.Node.Id);
         }
 
         private static ConstructionRow CreateRow(ConstructionModel model, ConstructionNode node)

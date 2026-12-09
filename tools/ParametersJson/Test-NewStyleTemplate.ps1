@@ -153,6 +153,7 @@ function Test-NewStyleTemplate($editor) {
         Assert ($scrollHost.VerticalOffset -gt 0) 'The description cannot scroll to its last line.'
 
         Test-ModelingWorkspace $editor $json $lua
+        Test-ConstructionCommit $editor $json $lua
         Test-SourceEditor $editor $json $lua
         Test-StyleParameterEditing $editor $json
         Test-StylePortEditing $editor $json

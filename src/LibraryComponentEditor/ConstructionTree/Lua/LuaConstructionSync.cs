@@ -8,6 +8,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed class LuaConstructionSync
     {
         private string _parsedText;
+        private LuaPublication _publication;
+        private Dictionary<Guid, double[]> _blocks = new Dictionary<Guid, double[]>();
         private Dictionary<Guid, LuaConstruction> _constructions = new Dictionary<Guid, LuaConstruction>();
         private Dictionary<(string Name, string Operation), Guid> _ids = new Dictionary<(string, string), Guid>();
 
@@ -30,6 +32,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var nextIds = new Dictionary<(string, string), Guid>();
             var editable = new Dictionary<Guid, LuaConstruction>();
             var nodes = new ConstructionNode[entries.Length];
+            var blocks = new Dictionary<Guid, double[]>();
             for (int i = 0; i < entries.Length; i++)
             {
                 var entry = entries[i];
@@ -43,6 +46,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     editable.Add(id, entry);
                 }
                 ids[i] = id;
+                if (GetBlockValues(entry) is double[] values)
+                    blocks.Add(id, values);
 
                 var inputs = entry.Inputs.Select(index => new ConstructionInput(ids[index], entry.ConsumesInputs)).ToArray();
                 var source = new LuaSourceRange(entry.Start, entry.Length);
@@ -52,10 +57,51 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             Model = analysis.PublishedSolids == null
                 ? new ConstructionModel(nodes)
                 : ConstructionModel.FromPublishedSolids(nodes, analysis.PublishedSolids.Select(i => ids[i]));
+            _blocks = blocks;
+            _publication = analysis.Publication;
             _ids = nextIds;
             _constructions = editable;
             _parsedText = text;
             Status = entries.Any(entry => entry.IsFragment) ? "В дереве есть фрагменты Lua." : "";
+        }
+
+        internal bool IsCurrent(string text) => _parsedText != null && text == _parsedText;
+
+        internal IEnumerable<double[]> ResultBlocks => Model.ResultSolids
+            .Where(node => _blocks.ContainsKey(node.Id)).Select(node => _blocks[node.Id]);
+
+        internal double[] GetEditableBlock(string text, Guid id)
+        {
+            return IsCurrent(text) && _constructions.TryGetValue(id, out var entry)
+                ? GetBlockValues(entry) : null;
+        }
+
+        internal string MakeBlockEdit(string source, Guid? id, double[] values, out string name)
+        {
+            name = null;
+            if (!IsCurrent(source) || values.Length != 6 || values.Any(value => double.IsNaN(value) || double.IsInfinity(value))
+                || values.Take(3).Any(value => value <= 0))
+                return null;
+
+            if (!id.HasValue)
+                return BlockLuaEdit.Create(source, _publication, Model.ResultSolids, values, out name);
+
+            if (!_constructions.TryGetValue(id.Value, out var entry) || entry.Operation != "CreateBlock")
+                return null;
+
+            name = entry.Name;
+            return BlockLuaEdit.Edit(source, entry, values);
+        }
+
+        internal static double[] GetBlockValues(LuaConstruction entry)
+        {
+            if (entry.Operation != "CreateBlock" || (entry.Numbers.Length != 3 && entry.Numbers.Length != 6))
+                return null;
+
+            var values = new double[6];
+            for (int i = 0; i < entry.Numbers.Length; i++)
+                values[i] = entry.Numbers[i].Value;
+            return values;
         }
 
         internal bool TryGetNumberEdit(string text, Guid id, int index, double value,

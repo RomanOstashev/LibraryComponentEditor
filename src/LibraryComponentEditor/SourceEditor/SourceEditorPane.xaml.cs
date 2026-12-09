@@ -25,6 +25,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal event Action ParametersSaved;
         internal event Action<ConstructionModel, string> ConstructionsChanged;
         internal string LuaText => LuaSource.Text;
+        internal IEnumerable<double[]> ResultBlocks => _luaSync?.ResultBlocks ?? Enumerable.Empty<double[]>();
 
         public SourceEditorPane()
         {
@@ -65,6 +66,65 @@ namespace LibraryComponentEditor.SourceEditor
                 : LuaAnalysis.FromError("Исходник Lua недоступен.");
             _luaSync.Refresh(source, analysis);
             ConstructionsChanged?.Invoke(_luaSync.Model, _luaSync.Status);
+        }
+
+        internal double[] GetEditableBlock(Guid id)
+        {
+            if (_luaSync == null || !LuaSource.IsEditing)
+                return null;
+            if (!_luaSync.IsCurrent(LuaText))
+                SynchronizeLua();
+            return _luaSync.GetEditableBlock(LuaText, id);
+        }
+
+        internal bool TryApplyBlock(string expectedText, Guid? id, double[] values, out Guid? resultId, out string error)
+        {
+            resultId = null;
+            string source = LuaText;
+            if (_luaSync == null || !LuaSource.IsEditing || source != expectedText)
+            {
+                error = "Текст Lua изменился после открытия карточки. Черновик сохранён. Отмените построение и откройте карточку заново.";
+                return false;
+            }
+
+            if (!_luaSync.IsCurrent(source))
+                SynchronizeLua();
+
+            string candidate = _luaSync.MakeBlockEdit(source, id, values, out var name);
+            if (candidate == null)
+            {
+                error = "Для текущего Lua нельзя безопасно применить построение. Проверьте синтаксис и связанные параметры.";
+                return false;
+            }
+
+            var analysis = _luaDiagnostics.Analyze(candidate);
+            int index = Array.FindIndex(analysis.Constructions, entry =>
+                entry.Name == name && entry.Operation == "CreateBlock");
+            if (analysis.Diagnostic != null || index < 0 ||
+                !values.SequenceEqual(LuaConstructionSync.GetBlockValues(analysis.Constructions[index]))
+                || (!id.HasValue && (analysis.PublishedSolids == null || !analysis.PublishedSolids.Contains(index))))
+            {
+                error = "Построение не удалось связать с Lua. Черновик сохранён.";
+                return false;
+            }
+
+            // One document edit gives AvalonEdit one undo step. Keep the existing save flow.
+            if (candidate != source)
+            {
+                int start = 0, end = 0;
+                while (start < source.Length && start < candidate.Length && source[start] == candidate[start])
+                    start++;
+                while (end < source.Length - start && end < candidate.Length - start
+                    && source[source.Length - 1 - end] == candidate[candidate.Length - 1 - end])
+                    end++;
+                LuaSource.ReplaceText(start, source.Length - start - end,
+                    candidate.Substring(start, candidate.Length - start - end));
+            }
+            SynchronizeLua();
+
+            resultId = _luaSync.Model.Nodes.First(node => node.Name == name && node.Output == ConstructionOutput.Solid).Id;
+            error = "";
+            return true;
         }
 
         internal bool TryEditLuaNumber(string expectedText, Guid nodeId, int argumentIndex, double value)

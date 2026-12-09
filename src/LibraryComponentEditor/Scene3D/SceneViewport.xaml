@@ -35,6 +35,7 @@
                                  Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
             <helix:LinesVisual3D x:Name="AxisZ" Points="0,0,0 0,0,1000" Color="{StaticResource SceneAxisZColor}"
                                  Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
+            <ModelVisual3D x:Name="AcceptedGeometry" />
             <ModelVisual3D x:Name="DraftGeometry" />
         </helix:HelixViewport3D>
     </Grid>

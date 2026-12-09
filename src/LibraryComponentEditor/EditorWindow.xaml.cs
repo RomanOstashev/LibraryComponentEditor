@@ -1,8 +1,12 @@
 using System;
 using System.ComponentModel;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Input;
+using System.Windows.Controls;
+using System.Windows.Media;
 using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
@@ -17,6 +21,8 @@ namespace LibraryComponentEditor
         private string _parametersPath;
         private bool _closingFromHost;
         private ConstructionModel _shownConstructionModel;
+        private Guid? _selectionBeforeDraft;
+        private bool _templateSelectedBeforeDraft;
 
         public EditorWindow()
         {
@@ -25,6 +31,9 @@ namespace LibraryComponentEditor
             SourcesPane.ParametersSaved += ReloadInspector;
             ModelingTools.PreviewRequested += ShowPreviewDraft;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
+            ModelingDraft.ApplyRequested += ApplyModelingDraft;
+            ModelingDraft.CancelRequested += CancelModelingDraft;
+            Constructions.EditRequested += EditBlock;
         }
 
         private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
@@ -57,9 +66,77 @@ namespace LibraryComponentEditor
         private void ShowPreviewDraft()
         {
             if (ModelingDraft.Draft == null)
-                ShowModelingDraft(BoxPreview.CreateDraft());
+                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText));
             else
-                ShowModelingDraft(null);
+                CancelModelingDraft();
+        }
+
+        private void EditBlock(Guid id)
+        {
+            if (ModelingDraft.Draft != null)
+                return;
+            var values = SourcesPane.GetEditableBlock(id);
+            if (values != null)
+                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, values));
+        }
+
+        private void OpenModelingDraft(ConstructionDraft draft)
+        {
+            _selectionBeforeDraft = Constructions.SelectedNodeId;
+            _templateSelectedBeforeDraft = Constructions.IsTemplateSelected;
+            ShowModelingDraft(draft);
+        }
+
+        private void ApplyModelingDraft()
+        {
+            var draft = ModelingDraft.Draft;
+            if (draft == null)
+                return;
+
+            if (draft.BuildPreview(out var values, out var error) == null)
+            {
+                ModelingDraft.ShowError(error);
+                return;
+            }
+
+            if (!SourcesPane.TryApplyBlock(draft.SourceText, draft.TargetId, values, out var id, out error))
+            {
+                ModelingDraft.ShowError(error);
+                return;
+            }
+
+            ShowModelingDraft(null);
+            Constructions.RestoreSelection(id);
+        }
+
+        private void CancelModelingDraft()
+        {
+            if (ModelingDraft.Draft == null)
+                return;
+            ShowModelingDraft(null);
+            Constructions.RestoreSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft);
+        }
+
+        protected override void OnPreviewKeyDown(KeyEventArgs args)
+        {
+            base.OnPreviewKeyDown(args);
+
+            if (args.Handled || ModelingDraft.Draft == null || Keyboard.Modifiers != ModifierKeys.None)
+                return;
+
+            if (args.Key == Key.Escape)
+            {
+                args.Handled = true;
+                CancelModelingDraft();
+            }
+            else if (args.Key == Key.Enter && args.OriginalSource is Visual origin && ModelingDraft.IsAncestorOf(origin))
+            {
+                // A focused button handles Enter according to its label.
+                if (origin is Button)
+                    return;
+                args.Handled = true;
+                ApplyModelingDraft();
+            }
         }
 
         private void ShowModelingDraft(ConstructionDraft draft)
@@ -73,6 +150,7 @@ namespace LibraryComponentEditor
             string error = "";
             var preview = ModelingDraft.Draft?.BuildPreview(out error);
             Scene.ShowDraft(preview);
+            ModelingDraft.SetCanApply(preview != null);
             ModelingDraft.ShowError(error);
         }
 
@@ -82,6 +160,7 @@ namespace LibraryComponentEditor
             {
                 _shownConstructionModel = model;
                 Constructions.ShowModel(model);
+                Scene.ShowAccepted(SourcesPane.ResultBlocks.Select(values => BoxPreview.Build(values, draft: false)));
             }
 
             ConstructionSourceStatus.Text = status;

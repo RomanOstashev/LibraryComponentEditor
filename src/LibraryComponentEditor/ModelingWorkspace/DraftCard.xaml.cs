@@ -9,6 +9,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private bool _changingDraft;
         internal ConstructionDraft Draft { get; private set; }
         internal event Action DraftChanged;
+        internal event Action ApplyRequested;
+        internal event Action CancelRequested;
 
         public DraftCard()
         {
@@ -24,6 +26,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
             _changingDraft = false;
             DraftChanged?.Invoke();
         }
+
+        internal void SetCanApply(bool canApply) => ApplyButton.IsEnabled = canApply;
+
+        private void RequestApply(object sender, RoutedEventArgs args) => ApplyRequested?.Invoke();
+        private void RequestCancel(object sender, RoutedEventArgs args) => CancelRequested?.Invoke();
 
         internal void ShowError(string error)
         {

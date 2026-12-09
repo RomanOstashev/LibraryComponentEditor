@@ -48,3 +48,103 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
         (Get-FileHash -LiteralPath $json).Hash -eq $initialJson -and
         (Get-FileHash -LiteralPath $lua).Hash -eq $initialLua) 'Editing the draft changed the template.'
 }
+
+function Click-ModelingButton($button) {
+    $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+}
+
+function Invoke-ModelingKey($control, [Windows.Input.Key]$key) {
+    $event = [Windows.Input.KeyEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice,
+        [Windows.PresentationSource]::FromVisual($control), [Environment]::TickCount, $key)
+    $event.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
+    $control.RaiseEvent($event)
+    Assert $event.Handled "Modeling did not handle $key."
+}
+
+function Get-ModelingField($editor, $card, [int]$index) {
+    $editor.UpdateLayout()
+    $field = $card.FindName('Fields').ItemContainerGenerator.ContainerFromIndex($index)
+    return $field.ContentTemplate.FindName('ValueInput', $field)
+}
+
+function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
+    $palette = $editor.FindName('ModelingTools')
+    $card = $editor.FindName('ModelingDraft')
+    $scene = $editor.FindName('Scene')
+    $tree = $editor.FindName('Constructions')
+    $root = $tree.FindName('TemplateRoot')
+    $viewport = $scene.FindName('AcceptedGeometry')
+    $preview = $scene.FindName('DraftGeometry')
+    $probe = $palette.FindName('PreviewButton')
+    $apply = $card.FindName('ApplyButton')
+    $cancel = $card.FindName('CancelButton')
+    $sources = $editor.FindName('SourcesPane')
+    $luaView = $sources.FindName('LuaSource')
+    $code = $luaView.FindName('Code')
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $edit = $editor.GetType().GetMethod('EditBlock', $flags)
+    $sync = $sources.GetType().GetMethod('SynchronizeLua', $flags)
+    $original = $code.Text
+    $jsonHash = (Get-FileHash -LiteralPath $json).Hash
+
+    Click-ModelingButton $probe
+    $first = Get-ModelingField $editor $card 0
+    $first.Text = '0'
+    Assert (-not $apply.IsEnabled) 'Apply remained active for an invalid width.'
+    $first.Text = '910'
+    Assert $apply.IsEnabled 'Apply did not recover when the input became valid.'
+    Invoke-ModelingKey $first Escape
+    Assert (-not $card.IsVisible -and -not $preview.Content -and $root.Items.Count -eq 0 -and
+        $code.Text -ceq $original) 'Escape left a construction after canceling creation.'
+
+    Click-ModelingButton $probe
+    $first = Get-ModelingField $editor $card 0
+    $first.Text = '1000'
+    (Get-ModelingField $editor $card 5).Text = '35'
+    Invoke-ModelingKey $first Enter
+    $created = $code.Text
+    Assert ($created -match 'CreateBlock\(1000, 300, 500, Placement3D\(Point3D\(0, 0, 35\)' -and
+        $created -match 'geometry:AddSolid\(body\)' -and $created -match 'Style.SetDetailedGeometry\(geometry\)' -and
+        $root.Items.Count -eq 1 -and $tree.SelectedItem.Node.Name -eq 'body' -and -not $card.IsVisible -and -not $preview.Content -and
+        $viewport.Content.Children.Count -eq 1 -and $viewport.Content.Bounds.SizeX -eq 1000 -and
+        $viewport.Content.Bounds.Z -eq 35 -and [IO.File]::ReadAllText($lua) -ceq $original) 'Enter did not publish exactly one block to the buffer, tree and scene.'
+    $id = $root.Items[0].Node.Id
+
+    [void]$edit.Invoke($editor, @($id))
+    (Get-ModelingField $editor $card 0).Text = '760'
+    Click-ModelingButton $cancel
+    Assert ($root.Items[0].Node.Id -eq $id -and $tree.SelectedItem.Node.Id -eq $id -and
+        $viewport.Content.Bounds.SizeX -eq 1000 -and $code.Text -ceq $created -and
+        -not $preview.Content -and -not $card.IsVisible) 'Cancel did not restore the accepted size and selection.'
+
+    [void]$edit.Invoke($editor, @($id))
+    (Get-ModelingField $editor $card 0).Text = '870'
+    $newer = "-- Соседний комментарий`r`n" + $created
+    $code.Text = $newer
+    Click-ModelingButton $apply
+    Assert ($card.IsVisible -and $card.FindName('DraftError').Text -match 'Lua изменился' -and
+        $code.Text -ceq $newer -and $preview.Content.Bounds.SizeX -eq 870) 'A Lua conflict closed the card, discarded the draft or overwrote Lua.'
+    Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
+    Assert ($code.Text -ceq $newer -and $viewport.Content.Bounds.SizeX -eq 1000) 'Escape overwrote manual Lua edits.'
+
+    [void]$edit.Invoke($editor, @($id))
+    (Get-ModelingField $editor $card 0).Text = '640'
+    Click-ModelingButton $apply
+    $updated = $newer.Replace('CreateBlock(1000,', 'CreateBlock(640,')
+    Assert ($code.Text -ceq $updated -and $root.Items.Count -eq 1 -and $root.Items[0].Node.Id -eq $id -and
+        $viewport.Content.Bounds.SizeX -eq 640 -and $viewport.Content.Bounds.Z -eq 35) 'Editing did not preserve the node, placement and adjacent Lua.'
+
+    Click-ModelingButton $probe
+    Click-ModelingButton $apply
+    $final = $code.Text
+    Assert ($root.Items.Count -eq 2 -and $viewport.Content.Children.Count -eq 2 -and
+        $final -match 'local body2 = CreateBlock' -and @([regex]::Matches($final, 'ModelGeometry\(\)')).Count -eq 1 -and
+        $final.IndexOf('geometry:AddSolid(body2)') -lt $final.IndexOf('Style.SetDetailedGeometry(geometry)')) 'The second block did not reuse the existing publication.'
+    Assert ([IO.File]::ReadAllText($lua) -ceq $original -and
+        (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Applying a draft wrote the template files.'
+    Save-Source $luaView
+    Assert ([IO.File]::ReadAllText($lua) -ceq $final) 'The existing Save command did not persist the generated Lua.'
+    $code.Text = $original
+    Save-Source $luaView
+    [void]$sync.Invoke($sources, $null)
+}
