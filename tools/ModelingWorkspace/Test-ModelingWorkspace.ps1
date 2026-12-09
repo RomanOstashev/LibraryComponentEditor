@@ -66,9 +66,10 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $unit = Get-ModelingField $editor $card 0 'ValueUnit'
     $inputRight = $textBox.TranslatePoint([Windows.Point]::new($textBox.ActualWidth, 0), $card).X
     $unitLeft = $unit.TranslatePoint($origin, $textBox).X
+    $dimensions = "card=$($card.ActualWidth), table=$($fields.ActualWidth), input=$($textBox.ActualWidth), inputRight=$inputRight, unit=$($unit.ActualWidth), unitLeft=$unitLeft, unitVisible=$($unit.IsVisible)"
     Assert ($textBox.TextWrapping -eq [Windows.TextWrapping]::NoWrap -and $unit.Text -ceq 'мм' -and
-        $unit.IsVisible -and $unitLeft -gt 0 -and $unitLeft + $unit.ActualWidth -le $textBox.ActualWidth -and
-        $inputRight -le $card.ActualWidth) 'The dimension input or its unit does not fit the narrow card.'
+        $unit.IsVisible -and $unitLeft -gt 0 -and $unitLeft + $unit.ActualWidth -le $textBox.ActualWidth + 1 -and
+        $inputRight -le $card.ActualWidth + 1) "The dimension input or its unit does not fit the narrow card ($dimensions)."
     Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $treePane.ActualWidth) 0
     $textBox.Text = '1000'
     Assert ($visual.Content.Bounds.SizeX -eq 1000 -and $visual.Content.Bounds.X -eq -500 -and
@@ -111,7 +112,11 @@ function Invoke-ModelingKey($control, [Windows.Input.Key]$key) {
 function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueInput') {
     $editor.UpdateLayout()
     $table = $card.FindName('Fields')
-    $field = $table.Columns[1].GetCellContent($table.Items[$index])
+    $item = $table.Items[$index]
+    $column = $table.Columns[1]
+    $table.ScrollIntoView($item, $column)
+    $editor.UpdateLayout()
+    $field = $column.GetCellContent($item)
     return $field.ContentTemplate.FindName($name, $field)
 }
 

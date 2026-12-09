@@ -16,6 +16,7 @@ namespace LibraryComponentEditor
     public partial class EditorWindow : Window
     {
         private const double DraftPaneMinimumWidth = 190;
+        private const double DraftPaneMinimumHeight = 150;
         private const uint NoZOrder = 0x0004;
         private const uint NoActivate = 0x0010;
         private WindowState _stateBeforeMinimize = WindowState.Normal;
@@ -153,7 +154,7 @@ namespace LibraryComponentEditor
                 if (open)
                 {
                     ModelingDraftRow.Height = _draftRowHeight;
-                    ModelingDraftRow.MinHeight = 90;
+                    ModelingDraftRow.MinHeight = DraftPaneMinimumHeight;
                 }
                 else
                 {
