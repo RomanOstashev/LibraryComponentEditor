@@ -62,6 +62,7 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
         $fields.RowHeight -eq 24) 'The body parameters do not use the shared entry table.'
     $treeWidth = $treePane.ActualWidth
     Move-PaneSplitter $editor 'ConstructionSplitter' -1000 0
+    [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     $textBox = Get-ModelingField $editor $card 0
     $unit = Get-ModelingField $editor $card 0 'ValueUnit'
     $inputRight = $textBox.TranslatePoint([Windows.Point]::new($textBox.ActualWidth, 0), $card).X
@@ -69,7 +70,7 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $dimensions = "card=$($card.ActualWidth), table=$($fields.ActualWidth), input=$($textBox.ActualWidth), inputRight=$inputRight, unit=$($unit.ActualWidth), unitLeft=$unitLeft, unitVisible=$($unit.IsVisible)"
     Assert ($textBox.TextWrapping -eq [Windows.TextWrapping]::NoWrap -and $unit.Text -ceq 'мм' -and
         $unit.IsVisible -and $unitLeft -gt 0 -and $unitLeft + $unit.ActualWidth -le $textBox.ActualWidth + 1 -and
-        $inputRight -le $card.ActualWidth + 1) "The dimension input or its unit does not fit the narrow card ($dimensions)."
+        $inputRight -ge $card.ActualWidth - 32 -and $inputRight -le $card.ActualWidth + 1) "The dimension input or its unit does not fit the narrow card ($dimensions)."
     Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $treePane.ActualWidth) 0
     $textBox.Text = '1000'
     Assert ($visual.Content.Bounds.SizeX -eq 1000 -and $visual.Content.Bounds.X -eq -500 -and

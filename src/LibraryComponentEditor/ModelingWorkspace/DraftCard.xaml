@@ -28,9 +28,9 @@
                       IsReadOnly="True" MinHeight="0" VerticalAlignment="Top"
                       AutomationProperties.Name="Параметры тела">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Параметр" Width="*" Binding="{Binding Label}"
+                    <DataGridTextColumn Header="Параметр" Width="*" MinWidth="72" Binding="{Binding Label}"
                                         ElementStyle="{StaticResource EntryTableText}" />
-                    <DataGridTemplateColumn Header="Значение" Width="*">
+                    <DataGridTemplateColumn Header="Значение" Width="*" MinWidth="64">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Grid ClipToBounds="True">
