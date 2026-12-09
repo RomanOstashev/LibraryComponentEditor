@@ -12,9 +12,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var values = initial ?? new double[] { 800, 300, 500, 0, 0, 0 };
             return new ConstructionDraft(targetId.HasValue ? "Редактировать построение" : "Пробное тело",
                 sourceText, targetId, numbers => Build(numbers, draft: true),
-                new DraftField("Размер X, мм", values[0], true), new DraftField("Размер Y, мм", values[1], true),
-                new DraftField("Размер Z, мм", values[2], true), new DraftField("X основания, мм", values[3], false),
-                new DraftField("Y основания, мм", values[4], false), new DraftField("Z основания, мм", values[5], false));
+                new DraftField("Размер X", values[0], true), new DraftField("Размер Y", values[1], true),
+                new DraftField("Размер Z", values[2], true), new DraftField("X основания", values[3], false),
+                new DraftField("Y основания", values[4], false), new DraftField("Z основания", values[5], false));
         }
 
         internal static GeometryModel3D Build(double[] values, bool draft)
@@ -31,9 +31,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 || double.IsInfinity(maxY) || double.IsInfinity(maxZ))
                 return null;
 
-            var mesh = new MeshBuilder(false, false);
+            var mesh = new MeshBuilder(true, false);
             mesh.AddBox(new Point3D(cx, cy, baseZ + z / 2), x, y, z);
-            var material = new EmissiveMaterial(new SolidColorBrush(Color.FromArgb(draft ? (byte)115 : (byte)255, 69, 156, 222)));
+            var paint = draft ? Color.FromArgb(130, 102, 171, 224) : Color.FromRgb(133, 176, 213);
+            var material = new DiffuseMaterial(new SolidColorBrush(paint));
             var model = new GeometryModel3D(mesh.ToMesh(), material);
             model.Freeze();
             return model;

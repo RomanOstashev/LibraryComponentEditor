@@ -4,6 +4,8 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $card = $editor.FindName('ModelingDraft')
     $scene = $editor.FindName('Scene')
     $visual = $scene.FindName('DraftGeometry')
+    $edges = $scene.FindName('DraftEdges')
+    $lights = $scene.FindName('SceneLights')
     $button = $palette.FindName('PreviewButton')
     $inspector = $editor.FindName('InspectorTabs')
     $sources = $editor.FindName('SourcesPane')
@@ -27,6 +29,8 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $editor.UpdateLayout()
     Assert ($card.IsVisible -and $inspector.IsVisible -and $splitter.IsVisible -and $visual.Content.Bounds.SizeX -eq 800 -and
         $visual.Content.Bounds.X -eq -400 -and $visual.Content.Bounds.Z -eq 0) 'The initial preview does not match the draft.'
+    Assert ($edges.Points.Count -eq 24 -and $lights.Content.Children.Count -gt 0 -and
+        $visual.Content.Material -is [Windows.Media.Media3D.DiffuseMaterial]) 'The draft has no edges or shading.'
     $origin = [Windows.Point]::new(0, 0)
     $treeStart = $treePane.TranslatePoint($origin, $editor)
     $cardStart = $card.TranslatePoint($origin, $editor)
@@ -38,8 +42,9 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $apply = $card.FindName('ApplyButton')
     $cancel = $card.FindName('CancelButton')
     $tab = $card.Items[0]
-    Assert-ActionIcon $apply 'ApplyActionIcon' 16
-    Assert-ActionIcon $cancel 'CancelActionIcon' 16
+    Assert-ActionIcon $apply 'ApplyActionIcon' 24
+    Assert-ActionIcon $cancel 'CancelActionIcon' 24
+    Assert ($tab.Header -ceq 'Параметры тела') 'The draft tab has the wrong label.'
     $tabRight = $tab.TranslatePoint([Windows.Point]::new($tab.ActualWidth, 0), $card).X
     $cancelLeft = $cancel.TranslatePoint($origin, $card).X
     $applyRight = $apply.TranslatePoint([Windows.Point]::new($apply.ActualWidth, 0), $card).X
@@ -51,19 +56,30 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $fields = $card.FindName('Fields')
     $first = $fields.ItemContainerGenerator.ContainerFromIndex(0)
     $textBox = $first.ContentTemplate.FindName('ValueInput', $first)
-    Assert ($textBox -is [Windows.Controls.TextBox]) 'Missing draft dimension input.'
+    $unit = $first.ContentTemplate.FindName('ValueUnit', $first)
+    $treeWidth = $treePane.ActualWidth
+    Move-PaneSplitter $editor 'ConstructionSplitter' -1000 0
+    $inputRight = $textBox.TranslatePoint([Windows.Point]::new($textBox.ActualWidth, 0), $card).X
+    $unitLeft = $unit.TranslatePoint($origin, $textBox).X
+    Assert ($textBox.TextWrapping -eq [Windows.TextWrapping]::NoWrap -and $unit.Text -ceq 'мм' -and
+        $unit.IsVisible -and $unitLeft -gt 0 -and $unitLeft + $unit.ActualWidth -le $textBox.ActualWidth -and
+        $inputRight -le $card.ActualWidth) 'The dimension input or its unit does not fit the narrow card.'
+    Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $treePane.ActualWidth) 0
     $textBox.Text = '1000'
-    Assert ($visual.Content.Bounds.SizeX -eq 1000 -and $visual.Content.Bounds.X -eq -500) 'The mesh did not follow the draft width.'
+    Assert ($visual.Content.Bounds.SizeX -eq 1000 -and $visual.Content.Bounds.X -eq -500 -and
+        $edges.Points[0].X -eq -500 -and $edges.Points[1].X -eq 500) 'The mesh or its edges did not follow the draft width.'
     foreach ($invalid in '0', '-1', 'ошибка', '1e500') {
         $textBox.Text = $invalid
-        Assert (-not $visual.Content -and $card.FindName('DraftError').IsVisible) "Invalid input displayed a stale preview: $invalid."
+        Assert (-not $visual.Content -and $edges.Points.Count -eq 0 -and
+            $card.FindName('DraftError').IsVisible) "Invalid input displayed a stale preview: $invalid."
     }
     $textBox.Text = '450'
     Assert ($visual.Content.Bounds.SizeX -eq 450 -and -not $card.FindName('DraftError').IsVisible) 'The draft did not recover from invalid input.'
 
     Test-SceneCamera $scene.FindName('Viewport')
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-    Assert (-not $card.IsVisible -and $inspector.IsVisible -and -not $visual.Content) 'The preview remained in the scene after closing the card.'
+    Assert (-not $card.IsVisible -and $inspector.IsVisible -and -not $visual.Content -and
+        $edges.Points.Count -eq 0) 'The preview remained in the scene after closing the card.'
     $editor.UpdateLayout()
     Assert (-not $splitter.IsVisible -and [Math]::Abs($fullTreeHeight - $treePane.ActualHeight) -le 1) 'The closed card still takes tree space.'
     Click-ModelingButton $button
@@ -100,6 +116,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $tree = $editor.FindName('Constructions')
     $root = $tree.FindName('TemplateRoot')
     $viewport = $scene.FindName('AcceptedGeometry')
+    $edges = $scene.FindName('AcceptedEdges')
     $preview = $scene.FindName('DraftGeometry')
     $probe = $palette.FindName('PreviewButton')
     $apply = $card.FindName('ApplyButton')
@@ -162,10 +179,20 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
 
     Click-ModelingButton $probe
     Click-ModelingButton $apply
+    Click-ModelingButton $probe
+    Click-ModelingButton $apply
     $final = $code.Text
-    Assert ($root.Items.Count -eq 2 -and $viewport.Content.Children.Count -eq 2 -and
-        $final -match 'local block_2 = CreateBlock' -and @([regex]::Matches($final, 'ModelGeometry\(\)')).Count -eq 1 -and
-        $final.IndexOf('detailedGeometry:AddSolid(block_2)') -lt $final.IndexOf('Style.SetDetailedGeometry(detailedGeometry)')) 'The second block did not reuse the existing publication.'
+    $geometry = $final.IndexOf('local detailedGeometry = ModelGeometry()')
+    $publication = $final.IndexOf('Style.SetDetailedGeometry(detailedGeometry)')
+    Assert ($root.Items.Count -eq 3 -and $viewport.Content.Children.Count -eq 3 -and $edges.Points.Count -eq 72 -and
+        $geometry -ge 0 -and @([regex]::Matches($final, 'ModelGeometry\(\)')).Count -eq 1 -and
+        @([regex]::Matches($final, 'Style\.SetDetailedGeometry\(')).Count -eq 1) 'The blocks do not share a single publication.'
+    foreach ($number in 1..3) {
+        $declaration = $final.IndexOf("local block_$number = CreateBlock")
+        $addSolid = $final.IndexOf("detailedGeometry:AddSolid(block_$number)")
+        Assert ($declaration -ge 0 -and $declaration -lt $geometry -and $geometry -lt $addSolid -and
+            $addSolid -lt $publication -and @([regex]::Matches($final, "detailedGeometry:AddSolid\(block_$number\)")).Count -eq 1) "Block $number was not declared and collected in order."
+    }
     Assert ([IO.File]::ReadAllText($lua) -ceq $original -and
         (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Applying a draft wrote the template files.'
     Save-Source $luaView

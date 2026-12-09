@@ -104,7 +104,7 @@
 
     <Grid Margin="11">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" MinWidth="140" />
+            <ColumnDefinition x:Name="ConstructionColumn" Width="*" MinWidth="140" />
             <ColumnDefinition Width="9" />
             <ColumnDefinition Width="3*" MinWidth="190" />
             <ColumnDefinition Width="9" />

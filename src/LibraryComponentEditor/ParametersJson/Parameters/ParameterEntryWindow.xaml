@@ -8,34 +8,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryForm.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <Style x:Key="Unit" TargetType="TextBlock">
-                <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="HorizontalAlignment" Value="Right" />
-                <Setter Property="Margin" Value="0,0,6,0" />
-                <Setter Property="Foreground" Value="Gray" />
-                <Setter Property="IsHitTestVisible" Value="False" />
-            </Style>
-            <Style x:Key="UnitInput" TargetType="TextBox" BasedOn="{StaticResource Renga.WPF.Style.TextBox}">
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="TextBox">
-                            <Border x:Name="InputBorder" BorderThickness="1"
-                                    Background="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}"
-                                    BorderBrush="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}">
-                                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
-                                              VerticalAlignment="Center" />
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="InputBorder" Property="BorderBrush"
-                                            Value="{DynamicResource Renga.WPF.Styles.Brush.HoveredTextBoxBorder}" />
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="Padding" Value="0,0,25,0" />
-            </Style>
         </ResourceDictionary>
     </Window.Resources>
     <DockPanel>

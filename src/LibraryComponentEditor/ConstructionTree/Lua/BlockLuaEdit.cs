@@ -18,29 +18,35 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var occupied = new HashSet<string>(publication.Identifiers, StringComparer.Ordinal);
             name = GetIndexedName(occupied, "block_", ordinal);
             string newline = text.Contains("\r\n") ? "\r\n" : text.Contains("\n") ? "\n" : Environment.NewLine;
-            var lines = new List<string>
-            {
-                $"local {name} = CreateBlock({Number(values[0])}, {Number(values[1])}, {Number(values[2])}{Placement(values)})"
-            };
+            string solid = $"local {name} = CreateBlock({Number(values[0])}, {Number(values[1])}, {Number(values[2])}{Placement(values)})";
             string geometry = publication.GeometryName;
-            if (geometry == null)
+            if (geometry != null)
             {
-                var available = new HashSet<string>(publication.AvailableSolids, StringComparer.Ordinal);
-                if (results.Any(node => !available.Remove(node.Name)))
-                    return null;
-                geometry = occupied.Add("detailedGeometry") ? "detailedGeometry" : GetIndexedName(occupied, "detailedGeometry", 2);
-                lines.Add($"local {geometry} = ModelGeometry()");
-                lines.AddRange(results.Select(node => $"{geometry}:AddSolid({node.Name})"));
+                string add = $"{geometry}:AddSolid({name})";
+                if (publication.SolidOffset == publication.Offset)
+                    return InsertLines(text, publication.Offset, newline, new[] { solid, add });
+
+                // Apply the later insertion first so the declaration offset still refers to the original text.
+                var withSolid = InsertLines(text, publication.Offset, newline, new[] { add });
+                return InsertLines(withSolid, publication.SolidOffset, newline, new[] { solid });
             }
 
+            var available = new HashSet<string>(publication.AvailableSolids, StringComparer.Ordinal);
+            if (results.Any(node => !available.Remove(node.Name)))
+                return null;
+            geometry = occupied.Add("detailedGeometry") ? "detailedGeometry" : GetIndexedName(occupied, "detailedGeometry", 2);
+            var lines = new List<string> { solid, $"local {geometry} = ModelGeometry()" };
+            lines.AddRange(results.Select(node => $"{geometry}:AddSolid({node.Name})"));
             lines.Add($"{geometry}:AddSolid({name})");
-            if (publication.GeometryName == null)
-                lines.Add($"Style.SetDetailedGeometry({geometry})");
+            lines.Add($"Style.SetDetailedGeometry({geometry})");
+            return InsertLines(text, publication.Offset, newline, lines);
+        }
 
-            int offset = publication.Offset;
+        private static string InsertLines(string text, int offset, string newline, IEnumerable<string> lines)
+        {
             if (offset < text.Length)
             {
-                // Leave leading indentation on the original publication statement.
+                // Leave leading indentation on the original statement.
                 while (offset > 0 && (text[offset - 1] == ' ' || text[offset - 1] == '\t'))
                     offset--;
             }

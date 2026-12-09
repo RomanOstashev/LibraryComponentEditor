@@ -7,17 +7,50 @@ namespace LibraryComponentEditor.Scene3D
 {
     public partial class SceneViewport : UserControl
     {
-        internal void ShowDraft(GeometryModel3D preview) => DraftGeometry.Content = preview;
+        internal void ShowDraft(GeometryModel3D preview)
+        {
+            var edges = new Point3DCollection();
+            if (preview != null)
+                AddBoxEdges(edges, preview.Bounds);
+            edges.Freeze();
+            DraftGeometry.Content = preview;
+            DraftEdges.Points = edges;
+        }
 
         internal void ShowAccepted(IEnumerable<GeometryModel3D> solids)
         {
             var group = new Model3DGroup();
+            var edges = new Point3DCollection();
             foreach (var solid in solids)
-                if (solid != null)
-                    group.Children.Add(solid);
+            {
+                if (solid == null)
+                    continue;
+                group.Children.Add(solid);
+                AddBoxEdges(edges, solid.Bounds);
+            }
 
             group.Freeze();
+            edges.Freeze();
             AcceptedGeometry.Content = group;
+            AcceptedEdges.Points = edges;
+        }
+
+        private static void AddBoxEdges(Point3DCollection edges, Rect3D bounds)
+        {
+            var corners = new Point3D[8];
+            for (int i = 0; i < corners.Length; i++)
+                corners[i] = new Point3D(bounds.X + ((i & 1) != 0 ? bounds.SizeX : 0),
+                    bounds.Y + ((i & 2) != 0 ? bounds.SizeY : 0),
+                    bounds.Z + ((i & 4) != 0 ? bounds.SizeZ : 0));
+
+            // Adjacent corners differ by one coordinate. Emit each of the 12 edges once.
+            for (int axis = 1; axis <= 4; axis <<= 1)
+                for (int i = 0; i < corners.Length; i++)
+                    if ((i & axis) == 0)
+                    {
+                        edges.Add(corners[i]);
+                        edges.Add(corners[i | axis]);
+                    }
         }
 
         public SceneViewport()

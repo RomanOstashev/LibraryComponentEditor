@@ -15,6 +15,7 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow : Window
     {
+        private const double DraftPaneMinimumWidth = 190;
         private const uint NoZOrder = 0x0004;
         private const uint NoActivate = 0x0010;
         private WindowState _stateBeforeMinimize = WindowState.Normal;
@@ -23,11 +24,13 @@ namespace LibraryComponentEditor
         private ConstructionModel _shownConstructionModel;
         private Guid? _selectionBeforeDraft;
         private bool _templateSelectedBeforeDraft;
+        private readonly double _constructionMinWidth;
         private GridLength _draftRowHeight = new GridLength(1, GridUnitType.Star);
 
         public EditorWindow()
         {
             InitializeComponent();
+            _constructionMinWidth = ConstructionColumn.MinWidth;
             SourcesPane.ConstructionsChanged += ShowConstructionModel;
             SourcesPane.ParametersSaved += ReloadInspector;
             ModelingTools.PreviewRequested += ShowPreviewDraft;
@@ -157,6 +160,7 @@ namespace LibraryComponentEditor
                     ModelingDraftRow.MinHeight = 0;
                     ModelingDraftRow.Height = new GridLength(0);
                 }
+                ConstructionColumn.MinWidth = open ? Math.Max(DraftPaneMinimumWidth, _constructionMinWidth) : _constructionMinWidth;
                 ModelingDraftSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             }
             ModelingDraft.ShowDraft(draft);

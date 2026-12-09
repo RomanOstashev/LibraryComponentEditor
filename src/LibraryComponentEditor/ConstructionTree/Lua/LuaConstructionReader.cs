@@ -13,9 +13,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly List<LuaConstruction> _nodes = new List<LuaConstruction>();
         private readonly Dictionary<string, int> _bindings = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly HashSet<string> _locals = new HashSet<string>(StringComparer.Ordinal);
-        private readonly Dictionary<string, List<int>> _geometry = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, (int Offset, List<int> Solids)> _geometry =
+            new Dictionary<string, (int, List<int>)>(StringComparer.Ordinal);
         private int[] _publishedSolids;
         private int _publicationOffset;
+        private int _geometryOffset;
+        private int _publicationCount;
         private string _publicationName;
         private bool _hasUnknownEffects;
 
@@ -26,14 +29,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             foreach (var statement in root.Statements.Statements)
                 ReadStatement(statement);
             LuaPublication publication = null;
-            if (!_hasUnknownEffects && !_locals.Overlaps(new[] { "CreateBlock", "ModelGeometry", "Style" }))
+            if (!_hasUnknownEffects && _publicationCount <= 1 && !_locals.Overlaps(new[] { "CreateBlock", "ModelGeometry", "Style" }))
             {
                 var identifiers = root.DescendantTokens().Where(token => token.Kind() == SyntaxKind.IdentifierToken)
                     .Select(token => token.ValueText).Distinct(StringComparer.Ordinal).ToArray();
                 var availableSolids = _bindings.Where(pair => _nodes[pair.Value].Output == ConstructionOutput.Solid)
                     .Select(pair => pair.Key).ToArray();
-                publication = new LuaPublication(_publicationName == null ? _text.Length : _publicationOffset,
-                    _publicationName, identifiers, availableSolids);
+                int publishAt = _publicationName == null ? _text.Length : _publicationOffset;
+                // Keep old, interleaved declarations in their original order when extending a hand-edited script.
+                bool interleaved = _nodes.Any(node => node.Output == ConstructionOutput.Solid
+                    && node.Start >= _geometryOffset && node.Start < publishAt);
+                int declareAt = _publicationName == null || interleaved ? publishAt : _geometryOffset;
+                publication = new LuaPublication(publishAt, declareAt, _publicationName, identifiers, availableSolids);
             }
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication);
         }
@@ -85,15 +92,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private static bool HasEffects(ExpressionSyntax expression) =>
             !(expression is LiteralExpressionSyntax) && !(expression is IdentifierNameSyntax);
 
-        private void Bind(string name, int node = -1, bool geometry = false)
+        private void Bind(string name, int node = -1, int geometryOffset = -1)
         {
             _locals.Add(name);
             _bindings.Remove(name);
             _geometry.Remove(name);
             if (node >= 0)
                 _bindings.Add(name, node);
-            if (geometry)
-                _geometry.Add(name, new List<int>());
+            if (geometryOffset >= 0)
+                _geometry.Add(name, (geometryOffset, new List<int>()));
         }
 
         private bool TryReadDeclaration(LocalVariableDeclarationStatementSyntax local)
@@ -120,7 +127,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
             if (operation == "ModelGeometry" && arguments.Expressions.Count == 0)
             {
-                Bind(name, geometry: true);
+                Bind(name, geometryOffset: local.Span.Start);
                 return true;
             }
 
@@ -271,7 +278,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && method.Argument is ExpressionListFunctionArgumentSyntax add && add.Expressions.Count == 1
                 && TryReadBody(add.Expressions[0], out int body))
             {
-                bucket.Add(body);
+                bucket.Solids.Add(body);
                 return true;
             }
 
@@ -282,7 +289,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && args.Expressions[0] is IdentifierNameSyntax argument
                 && _geometry.TryGetValue(argument.Identifier.ValueText, out var published))
             {
-                _publishedSolids = published.Distinct().ToArray();
+                _publicationCount++;
+                _publishedSolids = published.Solids.Distinct().ToArray();
+                _geometryOffset = published.Offset;
                 _publicationName = argument.Identifier.ValueText;
                 _publicationOffset = statement.Span.Start;
                 return true;
