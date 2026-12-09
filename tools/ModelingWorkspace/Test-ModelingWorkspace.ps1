@@ -13,6 +13,7 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $initialLua = (Get-FileHash -LiteralPath $lua).Hash
     $constructions = $editor.FindName('Constructions').FindName('TemplateRoot')
     Assert ($palette.IsVisible -and $button.IsVisible -and -not $card.IsVisible -and -not $visual.Content) 'Invalid modeling state on opening a template.'
+    Assert-ActionIcon $button 'PreviewActionIcon' 22
     foreach ($name in 'Tools', 'Actions') {
         $items = $palette.FindName($name)
         $panel = $items.ItemsPanel.LoadContent()
