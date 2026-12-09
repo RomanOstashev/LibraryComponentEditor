@@ -8,7 +8,8 @@ namespace LibraryComponentEditor.ConstructionTree
     {
         Auxiliary,
         Operand,
-        Result
+        Result,
+        Unpublished
     }
 
     internal sealed class ConstructionModel
@@ -16,8 +17,18 @@ namespace LibraryComponentEditor.ConstructionTree
         private readonly Dictionary<Guid, ConstructionNode> _nodesById = new Dictionary<Guid, ConstructionNode>();
         private readonly HashSet<Guid> _consumedSolids = new HashSet<Guid>();
 
-        public ConstructionModel(params ConstructionNode[] nodes)
+        private readonly HashSet<Guid> _publishedSolids;
+
+        public ConstructionModel(params ConstructionNode[] nodes) : this(nodes, null) { }
+
+        internal static ConstructionModel FromPublishedSolids(ConstructionNode[] nodes, IEnumerable<Guid> publishedSolids)
         {
+            return new ConstructionModel(nodes, new HashSet<Guid>(publishedSolids));
+        }
+
+        private ConstructionModel(ConstructionNode[] nodes, HashSet<Guid> publishedSolids)
+        {
+            _publishedSolids = publishedSolids;
             if (nodes == null)
                 throw new ArgumentNullException(nameof(nodes));
             var snapshot = (ConstructionNode[])nodes.Clone();
@@ -69,7 +80,11 @@ namespace LibraryComponentEditor.ConstructionTree
             if (GetNode(id).Output == ConstructionOutput.Auxiliary)
                 return ConstructionRole.Auxiliary;
 
-            return _consumedSolids.Contains(id) ? ConstructionRole.Operand : ConstructionRole.Result;
+            if (_publishedSolids != null && _publishedSolids.Contains(id))
+                return ConstructionRole.Result;
+            if (_consumedSolids.Contains(id))
+                return ConstructionRole.Operand;
+            return _publishedSolids == null ? ConstructionRole.Result : ConstructionRole.Unpublished;
         }
 
         private static IReadOnlyList<ConstructionNode> GetEvaluationOrder(ConstructionNode[] nodes,

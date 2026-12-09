@@ -118,7 +118,11 @@
         <TabControl x:Name="ConstructionTabs" Grid.RowSpan="3" Style="{StaticResource PaneTabs}">
             <TabItem Header="Дерево построений">
                 <Border x:Name="ConstructionPane" Style="{StaticResource PaneSurface}" BorderThickness="0">
-                    <construction:ConstructionTreeView x:Name="Constructions" />
+                    <DockPanel>
+                        <TextBlock x:Name="ConstructionSourceStatus" DockPanel.Dock="Bottom" Margin="6"
+                                   TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        <construction:ConstructionTreeView x:Name="Constructions" />
+                    </DockPanel>
                 </Border>
             </TabItem>
         </TabControl>

@@ -15,11 +15,13 @@ namespace LibraryComponentEditor
         private WindowState _stateBeforeMinimize = WindowState.Normal;
         private string _parametersPath;
         private bool _closingFromHost;
+        private ConstructionModel _shownConstructionModel;
 
         public EditorWindow()
         {
             InitializeComponent();
             SourcesPane.ParametersSaved += ReloadInspector;
+            SourcesPane.ConstructionsChanged += ShowConstructionModel;
         }
 
         private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
@@ -44,8 +46,19 @@ namespace LibraryComponentEditor
             _parametersPath = dialog.CreatedParametersPath;
             ShowInspector(dialog.CreatedMetadata);
             SourcesPane.OpenTemplate(_parametersPath);
-            Constructions.ShowModel(new ConstructionModel());
             InspectorTabs.SelectedItem = MetadataTab;
+        }
+
+        private void ShowConstructionModel(ConstructionModel model, string status)
+        {
+            if (!ReferenceEquals(model, _shownConstructionModel))
+            {
+                _shownConstructionModel = model;
+                Constructions.ShowModel(model);
+            }
+
+            ConstructionSourceStatus.Text = status;
+            ConstructionSourceStatus.Visibility = string.IsNullOrEmpty(status) ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void ShowInspector(StyleMetadata metadata)
