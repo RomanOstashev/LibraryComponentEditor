@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
@@ -20,6 +21,8 @@ namespace LibraryComponentEditor
         {
             InitializeComponent();
             SourcesPane.ParametersSaved += ReloadInspector;
+            ModelingTools.PreviewRequested += ShowPreviewDraft;
+            ModelingDraft.DraftChanged += UpdateDraftPreview;
         }
 
         private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
@@ -46,6 +49,30 @@ namespace LibraryComponentEditor
             SourcesPane.OpenTemplate(_parametersPath);
             Constructions.ShowModel(new ConstructionModel());
             InspectorTabs.SelectedItem = MetadataTab;
+            ShowModelingDraft(null);
+            ModelingTools.Visibility = Visibility.Visible;
+        }
+
+        private void ShowPreviewDraft()
+        {
+            if (ModelingDraft.Draft == null)
+                ShowModelingDraft(BoxPreview.CreateDraft());
+            else
+                ShowModelingDraft(null);
+        }
+
+        private void ShowModelingDraft(ConstructionDraft draft)
+        {
+            InspectorTabs.Visibility = draft == null ? Visibility.Visible : Visibility.Collapsed;
+            ModelingDraft.ShowDraft(draft);
+        }
+
+        private void UpdateDraftPreview()
+        {
+            string error = "";
+            var preview = ModelingDraft.Draft?.BuildPreview(out error);
+            Scene.ShowDraft(preview);
+            ModelingDraft.ShowError(error);
         }
 
         private void ShowInspector(StyleMetadata metadata)

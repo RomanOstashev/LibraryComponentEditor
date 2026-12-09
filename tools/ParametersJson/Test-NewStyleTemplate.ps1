@@ -49,6 +49,7 @@ function Test-NewStyleTemplate($editor) {
     $metadataView = $editor.FindName('StyleMetadataEditor')
     $button = $editor.FindName('NewStyleButton')
     $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+    Assert ($editor.FindName('ModelingTools').Visibility -eq 'Collapsed') 'Modeling tools were shown without a template.'
     Assert ($root.Visibility -eq 'Collapsed') 'The construction root is visible without a template.'
     Assert $button.IsVisible 'Missing new template action.'
     Assert-ActionIcon $button 'AddActionIcon'
@@ -149,6 +150,7 @@ function Test-NewStyleTemplate($editor) {
         $editor.UpdateLayout()
         Assert ($scrollHost.VerticalOffset -gt 0) 'The description cannot scroll to its last line.'
 
+        Test-ModelingWorkspace $editor $json $lua
         Test-SourceEditor $editor $json $lua
         Test-StyleParameterEditing $editor $json
         Test-StylePortEditing $editor $json
