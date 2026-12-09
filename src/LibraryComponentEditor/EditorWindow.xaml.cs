@@ -145,6 +145,7 @@ namespace LibraryComponentEditor
 
         private void ShowModelingDraft(ConstructionDraft draft)
         {
+            var previousTarget = ModelingDraft.Draft?.TargetId;
             bool wasOpen = ModelingDraft.Draft != null;
             bool open = draft != null;
             if (open != wasOpen)
@@ -164,6 +165,8 @@ namespace LibraryComponentEditor
                 ModelingDraftSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             }
             ModelingDraft.ShowDraft(draft);
+            if (previousTarget != draft?.TargetId)
+                RefreshAcceptedGeometry();
         }
 
         private void UpdateDraftPreview()
@@ -181,11 +184,18 @@ namespace LibraryComponentEditor
             {
                 _shownConstructionModel = model;
                 Constructions.ShowModel(model);
-                Scene.ShowAccepted(SourcesPane.ResultBlocks.Select(values => BoxPreview.Build(values, draft: false)));
+                RefreshAcceptedGeometry();
             }
 
             ConstructionSourceStatus.Text = status;
             ConstructionSourceStatus.Visibility = string.IsNullOrEmpty(status) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void RefreshAcceptedGeometry()
+        {
+            var editingId = ModelingDraft.Draft?.TargetId;
+            Scene.ShowAccepted(SourcesPane.ResultBlocks.Where(block => block.Key != editingId)
+                .Select(block => BoxPreview.Build(block.Value)));
         }
 
         private void ShowInspector(StyleMetadata metadata)

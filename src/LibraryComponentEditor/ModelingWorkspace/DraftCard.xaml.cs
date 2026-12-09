@@ -38,6 +38,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             DraftError.Visibility = string.IsNullOrEmpty(error) ? Visibility.Collapsed : Visibility.Visible;
         }
 
+        private void SelectFieldRow(object sender, RoutedEventArgs args) =>
+            Fields.SelectedItem = ((TextBox)sender).DataContext;
+
         private void FieldChanged(object sender, TextChangedEventArgs args)
         {
             if (!_changingDraft && Draft != null && ((TextBox)sender).DataContext is DraftField field)

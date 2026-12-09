@@ -21,29 +21,30 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="8">
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,0,8" TextWrapping="Wrap" />
-                <ItemsControl x:Name="Fields" ItemsSource="{Binding Fields}" Grid.IsSharedSizeScope="True">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Grid Margin="0,0,0,6">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" SharedSizeGroup="ModelingFieldLabels" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding Label}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                           Margin="0,0,6,0" VerticalAlignment="Center" />
-                                <Grid Grid.Column="1" ClipToBounds="True">
-                                    <TextBox x:Name="ValueInput" Style="{StaticResource UnitInput}"
-                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
-                                             TextWrapping="NoWrap" AcceptsReturn="False"
-                                             HorizontalScrollBarVisibility="Hidden" MinWidth="0"
-                                             AutomationProperties.Name="{Binding Label}" TextChanged="FieldChanged" />
-                                    <TextBlock x:Name="ValueUnit" Text="мм" Style="{StaticResource Unit}" />
-                                </Grid>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock x:Name="DraftError" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <DataGrid x:Name="Fields" Style="{StaticResource EntryTable}" ItemsSource="{Binding Fields}"
+                          IsReadOnly="True" AutomationProperties.Name="Параметры тела">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Параметр" Width="*" Binding="{Binding Label}"
+                                            ElementStyle="{StaticResource EntryTableText}" />
+                        <DataGridTemplateColumn Header="Значение" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Grid ClipToBounds="True">
+                                        <TextBox x:Name="ValueInput" Style="{StaticResource EntryTableEditor}"
+                                                 Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Padding="4,0,25,0"
+                                                 TextWrapping="NoWrap" AcceptsReturn="False"
+                                                 HorizontalScrollBarVisibility="Hidden"
+                                                 GotKeyboardFocus="SelectFieldRow"
+                                                 AutomationProperties.Name="{Binding Label}" TextChanged="FieldChanged" />
+                                        <TextBlock x:Name="ValueUnit" Text="мм" Style="{StaticResource Unit}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock x:Name="DraftError" Margin="0,6,0,0" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </ScrollViewer>
     </TabItem>

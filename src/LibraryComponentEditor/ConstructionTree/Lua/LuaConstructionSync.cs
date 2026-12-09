@@ -67,8 +67,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal bool IsCurrent(string text) => _parsedText != null && text == _parsedText;
 
-        internal IEnumerable<double[]> ResultBlocks => Model.ResultSolids
-            .Where(node => _blocks.ContainsKey(node.Id)).Select(node => _blocks[node.Id]);
+        internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks => Model.ResultSolids
+            .Where(node => _blocks.ContainsKey(node.Id))
+            .Select(node => new KeyValuePair<Guid, double[]>(node.Id, _blocks[node.Id]));
 
         internal double[] GetEditableBlock(string text, Guid id)
         {

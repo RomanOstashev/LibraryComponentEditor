@@ -4,6 +4,9 @@
     <Color x:Key="SceneAxisXColor">#FA6660</Color>
     <Color x:Key="SceneAxisYColor">#3A9900</Color>
     <Color x:Key="SceneAxisZColor">#3F82FF</Color>
-    <Color x:Key="SceneSolidEdgeColor">#29445D</Color>
-    <Color x:Key="SceneDraftEdgeColor">#4D89B9</Color>
+    <Color x:Key="SceneSolidColor">#F5F5F5</Color>
+    <Color x:Key="SceneSolidEdgeColor">#303030</Color>
+    <Color x:Key="SceneDraftEdgeColor">#FF36FF</Color>
+    <Color x:Key="SceneAmbientLightColor">#656565</Color>
+    <Color x:Key="SceneKeyLightColor">#C8C8C8</Color>
 </ResourceDictionary>

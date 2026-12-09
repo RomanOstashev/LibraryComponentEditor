@@ -151,5 +151,10 @@ function Test-SceneViewport($editor, [string]$pluginDirectory) {
     Test-GridLayout $grid
     Test-GridProjection $grid $viewport
     Test-SceneAxes $scene
+    $lights = $scene.FindName('SceneLights').Content.Children
+    $key = $lights | Where-Object { $_ -is [Windows.Media.Media3D.DirectionalLight] }
+    Assert ($lights.Count -eq 2 -and $key.Direction -eq $viewport.DefaultCamera.LookDirection -and
+        $key.Direction.Y -gt [Math]::Max([Math]::Abs($key.Direction.X), [Math]::Abs($key.Direction.Z))) 'The key light does not illuminate the negative Y face from the default camera.'
+    Assert-CameraGesture $viewport.CameraController ([HelixToolkit.Wpf.CameraController]::ResetCameraCommand) ([Windows.Input.MouseAction]::MiddleDoubleClick)
     Test-SceneCamera $viewport
 }

@@ -7,17 +7,39 @@ namespace LibraryComponentEditor.Scene3D
 {
     public partial class SceneViewport : UserControl
     {
-        internal void ShowDraft(GeometryModel3D preview)
+        private readonly DiffuseMaterial _solidMaterial;
+        private readonly DiffuseMaterial _draftMaterial;
+
+        public SceneViewport()
+        {
+            InitializeComponent();
+
+            var solidColor = (Color)FindResource("SceneSolidColor");
+            _solidMaterial = CreateMaterial(solidColor, 1);
+            _draftMaterial = CreateMaterial(solidColor, 0.5);
+            KeyLight.Direction = Viewport.DefaultCamera.LookDirection;
+
+            GridLines.SetLineColor((Color)FindResource("SceneGridColor"));
+            GridLines.Refresh(Viewport.Camera);
+            Viewport.CameraChanged += (sender, args) => GridLines.Refresh(Viewport.Camera);
+        }
+
+        internal void ShowDraft(MeshGeometry3D preview)
         {
             var edges = new Point3DCollection();
+            GeometryModel3D model = null;
             if (preview != null)
+            {
                 AddBoxEdges(edges, preview.Bounds);
+                model = new GeometryModel3D(preview, _draftMaterial);
+                model.Freeze();
+            }
             edges.Freeze();
-            DraftGeometry.Content = preview;
+            DraftGeometry.Content = model;
             DraftEdges.Points = edges;
         }
 
-        internal void ShowAccepted(IEnumerable<GeometryModel3D> solids)
+        internal void ShowAccepted(IEnumerable<MeshGeometry3D> solids)
         {
             var group = new Model3DGroup();
             var edges = new Point3DCollection();
@@ -25,7 +47,7 @@ namespace LibraryComponentEditor.Scene3D
             {
                 if (solid == null)
                     continue;
-                group.Children.Add(solid);
+                group.Children.Add(new GeometryModel3D(solid, _solidMaterial));
                 AddBoxEdges(edges, solid.Bounds);
             }
 
@@ -53,13 +75,11 @@ namespace LibraryComponentEditor.Scene3D
                     }
         }
 
-        public SceneViewport()
+        private static DiffuseMaterial CreateMaterial(Color color, double opacity)
         {
-            InitializeComponent();
-
-            GridLines.SetLineColor((Color)FindResource("SceneGridColor"));
-            GridLines.Refresh(Viewport.Camera);
-            Viewport.CameraChanged += (sender, args) => GridLines.Refresh(Viewport.Camera);
+            var material = new DiffuseMaterial(new SolidColorBrush(color) { Opacity = opacity });
+            material.Freeze();
+            return material;
         }
     }
 }

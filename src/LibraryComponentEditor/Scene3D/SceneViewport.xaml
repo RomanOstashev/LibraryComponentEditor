@@ -29,7 +29,14 @@
                                    FieldOfView="45" NearPlaneDistance="10" FarPlaneDistance="1000000" />
             </helix:HelixViewport3D.DefaultCamera>
 
-            <helix:DefaultLights x:Name="SceneLights" />
+            <ModelVisual3D x:Name="SceneLights">
+                <ModelVisual3D.Content>
+                    <Model3DGroup>
+                        <AmbientLight Color="{StaticResource SceneAmbientLightColor}" />
+                        <DirectionalLight x:Name="KeyLight" Color="{StaticResource SceneKeyLightColor}" />
+                    </Model3DGroup>
+                </ModelVisual3D.Content>
+            </ModelVisual3D>
             <helix:LinesVisual3D x:Name="AxisX" Points="0,0,0 1000,0,0" Color="{StaticResource SceneAxisXColor}"
                                  Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
             <helix:LinesVisual3D x:Name="AxisY" Points="0,0,0 0,1000,0" Color="{StaticResource SceneAxisYColor}"

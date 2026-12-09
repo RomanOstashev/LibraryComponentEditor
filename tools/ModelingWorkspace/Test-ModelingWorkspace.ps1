@@ -5,7 +5,6 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $scene = $editor.FindName('Scene')
     $visual = $scene.FindName('DraftGeometry')
     $edges = $scene.FindName('DraftEdges')
-    $lights = $scene.FindName('SceneLights')
     $button = $palette.FindName('PreviewButton')
     $inspector = $editor.FindName('InspectorTabs')
     $sources = $editor.FindName('SourcesPane')
@@ -29,8 +28,11 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $editor.UpdateLayout()
     Assert ($card.IsVisible -and $inspector.IsVisible -and $splitter.IsVisible -and $visual.Content.Bounds.SizeX -eq 800 -and
         $visual.Content.Bounds.X -eq -400 -and $visual.Content.Bounds.Z -eq 0) 'The initial preview does not match the draft.'
-    Assert ($edges.Points.Count -eq 24 -and $lights.Content.Children.Count -gt 0 -and
-        $visual.Content.Material -is [Windows.Media.Media3D.DiffuseMaterial]) 'The draft has no edges or shading.'
+    $solidColor = [Windows.Media.ColorConverter]::ConvertFromString('#F5F5F5')
+    $draftEdgeColor = [Windows.Media.ColorConverter]::ConvertFromString('#FF36FF')
+    Assert ($edges.Points.Count -eq 24 -and $edges.Color -eq $draftEdgeColor -and
+        $visual.Content.Material -is [Windows.Media.Media3D.DiffuseMaterial] -and
+        $visual.Content.Material.Brush.Color -eq $solidColor -and $visual.Content.Material.Brush.Opacity -eq 0.5) 'The draft has incorrect edges or material.'
     $origin = [Windows.Point]::new(0, 0)
     $treeStart = $treePane.TranslatePoint($origin, $editor)
     $cardStart = $card.TranslatePoint($origin, $editor)
@@ -54,11 +56,14 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
         $apply.TranslatePoint($origin, $card).Y -lt $tabBar.ActualHeight) 'The draft actions are not aligned to the right of the tabs.'
 
     $fields = $card.FindName('Fields')
-    $first = $fields.ItemContainerGenerator.ContainerFromIndex(0)
-    $textBox = $first.ContentTemplate.FindName('ValueInput', $first)
-    $unit = $first.ContentTemplate.FindName('ValueUnit', $first)
+    Assert ($fields -is [Windows.Controls.DataGrid] -and $fields.Columns.Count -eq 2 -and $fields.Items.Count -eq 6 -and
+        $fields.Columns[0].Header -ceq 'Параметр' -and $fields.Columns[1].Header -ceq 'Значение' -and
+        $fields.GridLinesVisibility -eq [Windows.Controls.DataGridGridLinesVisibility]::All -and
+        $fields.RowHeight -eq 24) 'The body parameters do not use the shared entry table.'
     $treeWidth = $treePane.ActualWidth
     Move-PaneSplitter $editor 'ConstructionSplitter' -1000 0
+    $textBox = Get-ModelingField $editor $card 0
+    $unit = Get-ModelingField $editor $card 0 'ValueUnit'
     $inputRight = $textBox.TranslatePoint([Windows.Point]::new($textBox.ActualWidth, 0), $card).X
     $unitLeft = $unit.TranslatePoint($origin, $textBox).X
     Assert ($textBox.TextWrapping -eq [Windows.TextWrapping]::NoWrap -and $unit.Text -ceq 'мм' -and
@@ -103,10 +108,11 @@ function Invoke-ModelingKey($control, [Windows.Input.Key]$key) {
     Assert $event.Handled "Modeling did not handle $key."
 }
 
-function Get-ModelingField($editor, $card, [int]$index) {
+function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueInput') {
     $editor.UpdateLayout()
-    $field = $card.FindName('Fields').ItemContainerGenerator.ContainerFromIndex($index)
-    return $field.ContentTemplate.FindName('ValueInput', $field)
+    $table = $card.FindName('Fields')
+    $field = $table.Columns[1].GetCellContent($table.Items[$index])
+    return $field.ContentTemplate.FindName($name, $field)
 }
 
 function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
@@ -118,6 +124,10 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $viewport = $scene.FindName('AcceptedGeometry')
     $edges = $scene.FindName('AcceptedEdges')
     $preview = $scene.FindName('DraftGeometry')
+    $draftEdges = $scene.FindName('DraftEdges')
+    $solidColor = [Windows.Media.ColorConverter]::ConvertFromString('#F5F5F5')
+    $solidEdgeColor = [Windows.Media.ColorConverter]::ConvertFromString('#303030')
+    $draftEdgeColor = [Windows.Media.ColorConverter]::ConvertFromString('#FF36FF')
     $probe = $palette.FindName('PreviewButton')
     $apply = $card.FindName('ApplyButton')
     $cancel = $card.FindName('CancelButton')
@@ -154,11 +164,15 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $id = $root.Items[0].Node.Id
 
     [void]$edit.Invoke($editor, @($id))
+    Assert ($viewport.Content.Children.Count -eq 0 -and $edges.Points.Count -eq 0 -and
+        $preview.Content.Bounds.SizeX -eq 1000 -and $preview.Content.Material.Brush.Opacity -eq 0.5 -and
+        $draftEdges.Color -eq $draftEdgeColor -and $draftEdges.Points.Count -eq 24) 'Editing shows the accepted body together with its draft.'
     (Get-ModelingField $editor $card 0).Text = '760'
     Click-ModelingButton $cancel
     Assert ($root.Items[0].Node.Id -eq $id -and $tree.SelectedItem.Node.Id -eq $id -and
         $viewport.Content.Bounds.SizeX -eq 1000 -and $code.Text -ceq $created -and
-        -not $preview.Content -and -not $card.IsVisible) 'Cancel did not restore the accepted size and selection.'
+        $edges.Points.Count -eq 24 -and $edges.Color -eq $solidEdgeColor -and
+        -not $preview.Content -and $draftEdges.Points.Count -eq 0 -and -not $card.IsVisible) 'Cancel did not restore the accepted size, edges and selection.'
 
     [void]$edit.Invoke($editor, @($id))
     (Get-ModelingField $editor $card 0).Text = '870'
@@ -175,7 +189,10 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     Click-ModelingButton $apply
     $updated = $newer.Replace('CreateBlock(1000,', 'CreateBlock(640,')
     Assert ($code.Text -ceq $updated -and $root.Items.Count -eq 1 -and $root.Items[0].Node.Id -eq $id -and
-        $viewport.Content.Bounds.SizeX -eq 640 -and $viewport.Content.Bounds.Z -eq 35) 'Editing did not preserve the node, placement and adjacent Lua.'
+        $viewport.Content.Bounds.SizeX -eq 640 -and $viewport.Content.Bounds.Z -eq 35 -and
+        $viewport.Content.Children[0].Material.Brush.Color -eq $solidColor -and
+        $viewport.Content.Children[0].Material.Brush.Opacity -eq 1 -and -not $preview.Content -and
+        $edges.Points.Count -eq 24 -and $draftEdges.Points.Count -eq 0) 'Apply did not replace the draft with the opaque body or preserve its node and placement.'
 
     Click-ModelingButton $probe
     Click-ModelingButton $apply
@@ -193,6 +210,13 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
         Assert ($declaration -ge 0 -and $declaration -lt $geometry -and $geometry -lt $addSolid -and
             $addSolid -lt $publication -and @([regex]::Matches($final, "detailedGeometry:AddSolid\(block_$number\)")).Count -eq 1) "Block $number was not declared and collected in order."
     }
+    [void]$edit.Invoke($editor, @($id))
+    Assert ($viewport.Content.Children.Count -eq 2 -and $edges.Points.Count -eq 48 -and
+        $viewport.Content.Bounds.Z -eq 0 -and $preview.Content.Bounds.Z -eq 35 -and
+        $preview.Content.Bounds.SizeX -eq 640) 'Editing one body hid other bodies or kept its original visible.'
+    Click-ModelingButton $cancel
+    Assert ($viewport.Content.Children.Count -eq 3 -and $edges.Points.Count -eq 72 -and
+        -not $preview.Content -and $code.Text -ceq $final) 'Cancel did not restore the whole scene.'
     Assert ([IO.File]::ReadAllText($lua) -ceq $original -and
         (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Applying a draft wrote the template files.'
     Save-Source $luaView

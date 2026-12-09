@@ -28,10 +28,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
     internal sealed class ConstructionDraft
     {
-        private readonly Func<double[], GeometryModel3D> _createPreview;
+        private readonly Func<double[], MeshGeometry3D> _createPreview;
 
         public ConstructionDraft(string title, string sourceText, Guid? targetId,
-            Func<double[], GeometryModel3D> createPreview, params DraftField[] fields)
+            Func<double[], MeshGeometry3D> createPreview, params DraftField[] fields)
         {
             Title = title;
             SourceText = sourceText;
@@ -45,9 +45,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal Guid? TargetId { get; }
         public IReadOnlyList<DraftField> Fields { get; }
 
-        internal GeometryModel3D BuildPreview(out string error) => BuildPreview(out _, out error);
+        internal MeshGeometry3D BuildPreview(out string error) => BuildPreview(out _, out error);
 
-        internal GeometryModel3D BuildPreview(out double[] values, out string error)
+        internal MeshGeometry3D BuildPreview(out double[] values, out string error)
         {
             values = new double[Fields.Count];
             for (int i = 0; i < Fields.Count; i++)
