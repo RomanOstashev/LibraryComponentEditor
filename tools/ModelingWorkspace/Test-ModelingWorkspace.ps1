@@ -103,8 +103,10 @@ function Click-ModelingButton($button) {
 }
 
 function Invoke-ModelingKey($control, [Windows.Input.Key]$key) {
+    $inputSource = [Windows.PresentationSource]::FromVisual($control)
+    Assert ($null -ne $inputSource) "The field for $key is no longer in the visible table."
     $event = [Windows.Input.KeyEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice,
-        [Windows.PresentationSource]::FromVisual($control), [Environment]::TickCount, $key)
+        $inputSource, [Environment]::TickCount, $key)
     $event.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
     $control.RaiseEvent($event)
     Assert $event.Handled "Modeling did not handle $key."
@@ -159,8 +161,9 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     Click-ModelingButton $probe
     $first = Get-ModelingField $editor $card 0
     $first.Text = '1000'
-    (Get-ModelingField $editor $card 5).Text = '35'
-    Invoke-ModelingKey $first Enter
+    $baseZ = Get-ModelingField $editor $card 5
+    $baseZ.Text = '35'
+    Invoke-ModelingKey $baseZ Enter
     $created = $code.Text
     Assert ($created -cmatch 'local block_1 = CreateBlock\(1000, 300, 500, Placement3D\(Point3D\(0, 0, 35\)' -and
         $created -match 'detailedGeometry:AddSolid\(block_1\)' -and $created -match 'Style.SetDetailedGeometry\(detailedGeometry\)' -and
