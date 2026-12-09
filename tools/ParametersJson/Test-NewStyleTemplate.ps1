@@ -131,6 +131,8 @@ function Test-NewStyleTemplate($editor) {
         Assert ($metadataView.FindName('MetadataAuthorInput').Text -eq [Environment]::UserName -and
             $parameters.metadata.author -eq [Environment]::UserName) 'Unexpected default author.'
 
+        Test-LuaConstructionSync $editor $lua
+
         $description = $metadataView.FindName('MetadataDescriptionInput')
         $description.Text = 'Первая строка'
         $editor.UpdateLayout()
@@ -149,7 +151,6 @@ function Test-NewStyleTemplate($editor) {
         $editor.UpdateLayout()
         Assert ($scrollHost.VerticalOffset -gt 0) 'The description cannot scroll to its last line.'
 
-        Test-LuaConstructionSync $editor $lua
         Test-SourceEditor $editor $json $lua
         Test-StyleParameterEditing $editor $json
         Test-StylePortEditing $editor $json

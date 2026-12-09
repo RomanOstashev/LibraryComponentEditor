@@ -20,8 +20,8 @@ namespace LibraryComponentEditor
         public EditorWindow()
         {
             InitializeComponent();
-            SourcesPane.ParametersSaved += ReloadInspector;
             SourcesPane.ConstructionsChanged += ShowConstructionModel;
+            SourcesPane.ParametersSaved += ReloadInspector;
         }
 
         private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
