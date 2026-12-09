@@ -117,6 +117,7 @@ function Invoke-ConfirmationDialog(
 . "$PSScriptRoot/ParametersJson/Test-StylePortEditing.ps1"
 . "$PSScriptRoot/SourceEditor/Test-SourceEditor.ps1"
 . "$PSScriptRoot/Scene3D/Test-SceneViewport.ps1"
+. "$PSScriptRoot/ConstructionTree/Test-ConstructionTree.ps1"
 
 function Move-PaneSplitter($editor, $splitterName, [double]$dx, [double]$dy) {
     $splitter = $editor.FindName($splitterName)
@@ -275,6 +276,7 @@ try {
     Assert-PaneTabs $editor
     Test-ParametersTab $editor
     Test-NewStyleTemplate $editor
+    Test-ConstructionTree $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'
     $secondEditor = Get-Editors | Where-Object { $_ -ne $editor }

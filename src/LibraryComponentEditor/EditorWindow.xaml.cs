@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
@@ -43,6 +44,7 @@ namespace LibraryComponentEditor
             _parametersPath = dialog.CreatedParametersPath;
             ShowInspector(dialog.CreatedMetadata);
             SourcesPane.OpenTemplate(_parametersPath);
+            Constructions.ShowModel(new ConstructionModel());
             InspectorTabs.SelectedItem = MetadataTab;
         }
 

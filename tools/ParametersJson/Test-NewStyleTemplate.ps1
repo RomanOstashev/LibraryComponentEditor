@@ -48,6 +48,8 @@ function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
 function Test-NewStyleTemplate($editor) {
     $metadataView = $editor.FindName('StyleMetadataEditor')
     $button = $editor.FindName('NewStyleButton')
+    $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+    Assert ($root.Visibility -eq 'Collapsed') 'The construction root is visible without a template.'
     Assert $button.IsVisible 'Missing new template action.'
     Assert-ActionIcon $button 'AddActionIcon'
     Assert ($button.ToolTip -eq 'Создать новый шаблон стиля') 'Unexpected command tooltip.'
@@ -117,6 +119,8 @@ function Test-NewStyleTemplate($editor) {
             $create.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
             Assert ($dialog.DialogResult -eq $true) 'Creation did not complete the dialog.'
         }
+        $editor.UpdateLayout()
+        Assert ($root.IsVisible -and $root.Header -eq 'Шаблон стиля' -and $root.IsExpanded -and $root.Items.Count -eq 0) 'A new style must show a single empty construction root.'
         $parameters = [IO.File]::ReadAllText($json) | ConvertFrom-Json
         Assert ($parameters.metadata.defaultName -ceq $name) 'The JSON did not preserve the style name.'
         Assert ([IO.File]::Exists($lua) -and [IO.Directory]::GetFileSystemEntries($temp).Length -eq 2) 'Expected both template files in the chosen folder.'

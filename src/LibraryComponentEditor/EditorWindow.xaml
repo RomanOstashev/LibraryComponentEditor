@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:LibraryComponentEditor"
         xmlns:scene="clr-namespace:LibraryComponentEditor.Scene3D"
+        xmlns:construction="clr-namespace:LibraryComponentEditor.ConstructionTree"
         xmlns:source="clr-namespace:LibraryComponentEditor.SourceEditor"
         Title="Library Component Editor" Language="ru-RU"
         Icon="/LibraryComponentEditor;component/Resources/Icons/LceLogo.png"
@@ -116,7 +117,9 @@
 
         <TabControl x:Name="ConstructionTabs" Grid.RowSpan="3" Style="{StaticResource PaneTabs}">
             <TabItem Header="Дерево построений">
-                <Border x:Name="ConstructionPane" Style="{StaticResource PaneSurface}" BorderThickness="0" />
+                <Border x:Name="ConstructionPane" Style="{StaticResource PaneSurface}" BorderThickness="0">
+                    <construction:ConstructionTreeView x:Name="Constructions" />
+                </Border>
             </TabItem>
         </TabControl>
 
