@@ -3,8 +3,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Remoting;
+using LibraryComponentEditor.ConstructionTree.Lua;
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
+using Loretta.CodeAnalysis.Lua.Syntax;
 
 namespace LibraryComponentEditor.SourceEditor
 {
@@ -12,9 +14,16 @@ namespace LibraryComponentEditor.SourceEditor
     {
         private static readonly string AssemblyPath = typeof(LuaDiagnostics).Assembly.Location;
         private AppDomain _domain;
+        private string _lastText;
+        private LuaAnalysis _lastAnalysis;
 
-        internal string Check(string text)
+        internal string Check(string text) => Analyze(text).Diagnostic;
+
+        internal LuaAnalysis Analyze(string text)
         {
+            if (_lastAnalysis != null && text == _lastText)
+                return _lastAnalysis;
+
             try
             {
                 if (_domain == null)
@@ -25,12 +34,14 @@ namespace LibraryComponentEditor.SourceEditor
                 _domain.CreateInstanceFrom(AssemblyPath, typeof(LuaParser).FullName, ignoreCase: false,
                     bindingAttr: BindingFlags.Public | BindingFlags.Instance, binder: null, args: new object[] { text },
                     culture: null, activationAttributes: null);
-                return (string)_domain.GetData(LuaParser.ResultKey);
+                _lastAnalysis = LuaAnalysis.Deserialize((byte[])_domain.GetData(LuaParser.ResultKey));
+                _lastText = text;
+                return _lastAnalysis;
             }
             catch (Exception error) when (IsParserUnavailable(error.GetBaseException()))
             {
                 Dispose();
-                return "Не удалось проверить синтаксис Lua. " + error.GetBaseException().Message;
+                return LuaAnalysis.FromError("Не удалось проверить синтаксис Lua. " + error.GetBaseException().Message);
             }
         }
 
@@ -56,6 +67,8 @@ namespace LibraryComponentEditor.SourceEditor
 
         public void Dispose()
         {
+            _lastText = null;
+            _lastAnalysis = null;
             var domain = _domain;
             _domain = null;
             if (domain != null)
@@ -71,18 +84,19 @@ namespace LibraryComponentEditor.SourceEditor
 
         public LuaParser(string text)
         {
-            AppDomain.CurrentDomain.SetData(ResultKey, GetDiagnostic(text));
+            AppDomain.CurrentDomain.SetData(ResultKey, Analyze(text).Serialize());
         }
 
-        private static string GetDiagnostic(string text)
+        private static LuaAnalysis Analyze(string text)
         {
-            var problem = LuaSyntaxTree.ParseText(text, Options).GetDiagnostics()
+            var tree = LuaSyntaxTree.ParseText(text, Options);
+            var problem = tree.GetDiagnostics()
                 .FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
             if (problem == null)
-                return null;
+                return new LuaConstructionReader(text).Read((CompilationUnitSyntax)tree.GetRoot());
 
             int line = problem.Location.GetLineSpan().StartLinePosition.Line + 1;
-            return $"Строка {line}: {problem.GetMessage()}";
+            return LuaAnalysis.FromError($"Строка {line}: {problem.GetMessage()}");
         }
     }
 }

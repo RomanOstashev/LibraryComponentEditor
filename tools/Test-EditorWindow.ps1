@@ -116,8 +116,10 @@ function Invoke-ConfirmationDialog(
 . "$PSScriptRoot/ParametersJson/Test-StyleParameterEditing.ps1"
 . "$PSScriptRoot/ParametersJson/Test-StylePortEditing.ps1"
 . "$PSScriptRoot/SourceEditor/Test-SourceEditor.ps1"
+. "$PSScriptRoot/SourceEditor/Test-LuaConstructionSync.ps1"
 . "$PSScriptRoot/Scene3D/Test-SceneViewport.ps1"
 . "$PSScriptRoot/ConstructionTree/Test-ConstructionTree.ps1"
+. "$PSScriptRoot/ModelingWorkspace/Test-ModelingWorkspace.ps1"
 
 function Move-PaneSplitter($editor, $splitterName, [double]$dx, [double]$dy) {
     $splitter = $editor.FindName($splitterName)

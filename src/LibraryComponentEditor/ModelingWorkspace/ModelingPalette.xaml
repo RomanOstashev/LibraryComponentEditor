@@ -1,0 +1,28 @@
+<UserControl x:Class="LibraryComponentEditor.ModelingWorkspace.ModelingPalette"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Visibility="Collapsed">
+    <UserControl.Resources>
+        <ItemsPanelTemplate x:Key="ModelingButtonRows">
+            <UniformGrid Columns="5" />
+        </ItemsPanelTemplate>
+    </UserControl.Resources>
+    <Border Padding="6,3" Width="150"
+            Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
+            BorderBrush="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}"
+            BorderThickness="1" CornerRadius="2">
+        <StackPanel>
+            <TextBlock Text="Инструменты" />
+            <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}">
+                <Button x:Name="PreviewButton" Width="26" Height="26" Padding="1"
+                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                        ToolTip="Пробное тело" AutomationProperties.Name="Пробное тело"
+                        Click="OpenPreview">
+                    <Image Width="22" Height="22" Source="{DynamicResource PreviewActionIcon}" />
+                </Button>
+            </ItemsControl>
+            <TextBlock Text="Действия" Margin="0,3,0,0" />
+            <ItemsControl x:Name="Actions" ItemsPanel="{StaticResource ModelingButtonRows}" />
+        </StackPanel>
+    </Border>
+</UserControl>

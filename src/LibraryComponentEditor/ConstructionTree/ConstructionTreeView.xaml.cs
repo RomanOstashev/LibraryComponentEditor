@@ -36,6 +36,7 @@ namespace LibraryComponentEditor.ConstructionTree
             {
                 case ConstructionRole.Auxiliary: label = "Вспомогательное"; break;
                 case ConstructionRole.Operand: label = "Операнд"; break;
+                case ConstructionRole.Unpublished: label = "Вне геометрии"; break;
                 default: label = "Результат"; break;
             }
 
@@ -47,7 +48,7 @@ namespace LibraryComponentEditor.ConstructionTree
             internal ConstructionRow(ConstructionNode node, string role, IReadOnlyList<ConstructionRow> inputs)
             {
                 Node = node;
-                Caption = $"{node.Name} · {role}";
+                Caption = node.Name == "Фрагмент Lua" ? node.Name : $"{node.Name} · {role}";
                 Inputs = inputs;
             }
 

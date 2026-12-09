@@ -12,7 +12,7 @@ if ($expectedLicense.Hash -ne $installedLicense.Hash) { throw "Installed license
 $resourceRoot = '/LibraryComponentEditor;component/Resources/Icons'
 $uri = [Uri]::new("$resourceRoot/ActionIcons.xaml", [UriKind]::Relative)
 $icons = [Windows.Application]::LoadComponent($uri)
-foreach ($action in 'Add', 'Copy', 'Edit', 'Delete', 'Save') {
+foreach ($action in 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Preview') {
     $key = "${action}ActionIcon"
     $icon = $icons[$key]
     if ($icon -isnot [Windows.Media.DrawingImage] -or $icon.Width -ne 24 -or $icon.Height -ne 24) {
@@ -29,4 +29,4 @@ try {
 } finally {
     $logo.Stream.Dispose()
 }
-Write-Output 'Verified the five vector icons, LCE logo, and Obra license in the installed plugin.'
+Write-Output 'Verified the vector icons, LCE logo, and Obra license in the installed plugin.'

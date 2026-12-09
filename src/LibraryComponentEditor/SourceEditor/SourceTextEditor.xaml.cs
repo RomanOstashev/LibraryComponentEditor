@@ -20,13 +20,20 @@ namespace LibraryComponentEditor.SourceEditor
         private Func<string, string> _diagnostic;
 
         internal bool HasChanges => _savedText != null && Code.Text != _savedText;
+        internal string Text => Code.Text;
+        internal bool IsEditing => _savedText != null && !Code.IsReadOnly;
         internal event Action SourceSaved;
+        internal event Action TextChanged;
 
         public SourceTextEditor()
         {
             InitializeComponent();
             Code.Options.ConvertTabsToSpaces = true;
-            Code.TextChanged += (sender, args) => UpdateStatus();
+            Code.TextChanged += (sender, args) =>
+            {
+                UpdateStatus();
+                TextChanged?.Invoke();
+            };
             UpdateStatus();
         }
 
@@ -41,6 +48,11 @@ namespace LibraryComponentEditor.SourceEditor
             _write = write;
             _diagnostic = diagnostic;
             Reload();
+        }
+
+        internal void ReplaceText(int offset, int length, string replacement)
+        {
+            Code.Document.Replace(offset, length, replacement);
         }
 
         internal void Refresh(string path = null)

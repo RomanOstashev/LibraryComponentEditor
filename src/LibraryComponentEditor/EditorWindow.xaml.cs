@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
@@ -15,11 +16,15 @@ namespace LibraryComponentEditor
         private WindowState _stateBeforeMinimize = WindowState.Normal;
         private string _parametersPath;
         private bool _closingFromHost;
+        private ConstructionModel _shownConstructionModel;
 
         public EditorWindow()
         {
             InitializeComponent();
+            SourcesPane.ConstructionsChanged += ShowConstructionModel;
             SourcesPane.ParametersSaved += ReloadInspector;
+            ModelingTools.PreviewRequested += ShowPreviewDraft;
+            ModelingDraft.DraftChanged += UpdateDraftPreview;
         }
 
         private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
@@ -44,8 +49,43 @@ namespace LibraryComponentEditor
             _parametersPath = dialog.CreatedParametersPath;
             ShowInspector(dialog.CreatedMetadata);
             SourcesPane.OpenTemplate(_parametersPath);
-            Constructions.ShowModel(new ConstructionModel());
             InspectorTabs.SelectedItem = MetadataTab;
+            ShowModelingDraft(null);
+            ModelingTools.Visibility = Visibility.Visible;
+        }
+
+        private void ShowPreviewDraft()
+        {
+            if (ModelingDraft.Draft == null)
+                ShowModelingDraft(BoxPreview.CreateDraft());
+            else
+                ShowModelingDraft(null);
+        }
+
+        private void ShowModelingDraft(ConstructionDraft draft)
+        {
+            InspectorTabs.Visibility = draft == null ? Visibility.Visible : Visibility.Collapsed;
+            ModelingDraft.ShowDraft(draft);
+        }
+
+        private void UpdateDraftPreview()
+        {
+            string error = "";
+            var preview = ModelingDraft.Draft?.BuildPreview(out error);
+            Scene.ShowDraft(preview);
+            ModelingDraft.ShowError(error);
+        }
+
+        private void ShowConstructionModel(ConstructionModel model, string status)
+        {
+            if (!ReferenceEquals(model, _shownConstructionModel))
+            {
+                _shownConstructionModel = model;
+                Constructions.ShowModel(model);
+            }
+
+            ConstructionSourceStatus.Text = status;
+            ConstructionSourceStatus.Visibility = string.IsNullOrEmpty(status) ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void ShowInspector(StyleMetadata metadata)
