@@ -9,14 +9,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal static class BlockLuaEdit
     {
         internal static string Create(string text, LuaPublication publication, IReadOnlyList<ConstructionNode> results,
-            double[] values, out string name)
+            int ordinal, double[] values, out string name)
         {
             name = null;
             if (publication == null)
                 return null;
 
             var occupied = new HashSet<string>(publication.Identifiers, StringComparer.Ordinal);
-            name = GetName(occupied, "body");
+            name = GetIndexedName(occupied, "block_", ordinal);
             string newline = text.Contains("\r\n") ? "\r\n" : text.Contains("\n") ? "\n" : Environment.NewLine;
             var lines = new List<string>
             {
@@ -28,7 +28,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var available = new HashSet<string>(publication.AvailableSolids, StringComparer.Ordinal);
                 if (results.Any(node => !available.Remove(node.Name)))
                     return null;
-                geometry = GetName(occupied, "geometry");
+                geometry = occupied.Add("detailedGeometry") ? "detailedGeometry" : GetIndexedName(occupied, "detailedGeometry", 2);
                 lines.Add($"local {geometry} = ModelGeometry()");
                 lines.AddRange(results.Select(node => $"{geometry}:AddSolid({node.Name})"));
             }
@@ -71,12 +71,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return next.ToString();
         }
 
-        private static string GetName(HashSet<string> occupied, string prefix)
+        private static string GetIndexedName(HashSet<string> occupied, string prefix, int start)
         {
-            if (occupied.Add(prefix))
-                return prefix;
-
-            for (int i = 2; ; i++)
+            for (int i = start; ; i++)
             {
                 string name = prefix + i.ToString(CultureInfo.InvariantCulture);
                 if (occupied.Add(name))

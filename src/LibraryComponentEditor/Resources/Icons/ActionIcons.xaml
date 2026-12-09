@@ -75,4 +75,24 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
+    <DrawingImage x:Key="ApplyActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M4 12L9.33333 18L20 6" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="CancelActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M18.0001 6L6.00012 18" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M6.00012 6L18.0001 18" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
 </ResourceDictionary>

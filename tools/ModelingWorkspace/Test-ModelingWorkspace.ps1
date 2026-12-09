@@ -11,6 +11,9 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $initialText = $luaBuffer.Text
     $initialJson = (Get-FileHash -LiteralPath $json).Hash
     $initialLua = (Get-FileHash -LiteralPath $lua).Hash
+    $treePane = $editor.FindName('ConstructionPane')
+    $splitter = $editor.FindName('ModelingDraftSplitter')
+    $fullTreeHeight = $treePane.ActualHeight
     $constructions = $editor.FindName('Constructions').FindName('TemplateRoot')
     Assert ($palette.IsVisible -and $button.IsVisible -and -not $card.IsVisible -and -not $visual.Content) 'Invalid modeling state on opening a template.'
     Assert-ActionIcon $button 'PreviewActionIcon' 22
@@ -22,11 +25,28 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
 
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $editor.UpdateLayout()
-    Assert ($card.IsVisible -and -not $inspector.IsVisible -and $visual.Content.Bounds.SizeX -eq 800 -and
+    Assert ($card.IsVisible -and $inspector.IsVisible -and $splitter.IsVisible -and $visual.Content.Bounds.SizeX -eq 800 -and
         $visual.Content.Bounds.X -eq -400 -and $visual.Content.Bounds.Z -eq 0) 'The initial preview does not match the draft.'
-    $paletteRight = $palette.TranslatePoint([Windows.Point]::new($palette.ActualWidth, 0), $editor).X
-    $cardLeft = $card.TranslatePoint([Windows.Point]::new(0, 0), $editor).X
-    Assert ($paletteRight -lt $cardLeft) 'The modeling palette overlaps the draft card.'
+    $origin = [Windows.Point]::new(0, 0)
+    $treeStart = $treePane.TranslatePoint($origin, $editor)
+    $cardStart = $card.TranslatePoint($origin, $editor)
+    Assert ([Math]::Abs($treeStart.X - $cardStart.X) -le 1 -and $cardStart.Y -ge $treeStart.Y + $treePane.ActualHeight -and
+        $splitter.Cursor -eq [Windows.Input.Cursors]::SizeNS) 'The resizable draft card is not below the tree.'
+    Assert-PaneResize $editor 'ModelingDraftSplitter' 'ModelingDraft' 'ActualHeight' 0 -12
+    $resizedHeight = $card.ActualHeight
+
+    $apply = $card.FindName('ApplyButton')
+    $cancel = $card.FindName('CancelButton')
+    $tab = $card.Items[0]
+    Assert-ActionIcon $apply 'ApplyActionIcon' 16
+    Assert-ActionIcon $cancel 'CancelActionIcon' 16
+    $tabRight = $tab.TranslatePoint([Windows.Point]::new($tab.ActualWidth, 0), $card).X
+    $cancelLeft = $cancel.TranslatePoint($origin, $card).X
+    $applyRight = $apply.TranslatePoint([Windows.Point]::new($apply.ActualWidth, 0), $card).X
+    $tabBar = $card.Template.FindName('TabStripBackground', $card)
+    Assert ($cancel.IsVisible -and $apply.IsVisible -and $cancelLeft -ge $tabRight - 1 -and
+        $applyRight -le $card.ActualWidth + 1 -and
+        $apply.TranslatePoint($origin, $card).Y -lt $tabBar.ActualHeight) 'The draft actions are not aligned to the right of the tabs.'
 
     $fields = $card.FindName('Fields')
     $first = $fields.ItemContainerGenerator.ContainerFromIndex(0)
@@ -44,6 +64,12 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     Test-SceneCamera $scene.FindName('Viewport')
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     Assert (-not $card.IsVisible -and $inspector.IsVisible -and -not $visual.Content) 'The preview remained in the scene after closing the card.'
+    $editor.UpdateLayout()
+    Assert (-not $splitter.IsVisible -and [Math]::Abs($fullTreeHeight - $treePane.ActualHeight) -le 1) 'The closed card still takes tree space.'
+    Click-ModelingButton $button
+    $editor.UpdateLayout()
+    Assert ([Math]::Abs($card.ActualHeight - $resizedHeight) -le 1) 'Reopening the card lost its resized height.'
+    Click-ModelingButton $button
     Assert ($luaBuffer.Text -ceq $initialText -and $constructions.Items.Count -eq 0 -and
         (Get-FileHash -LiteralPath $json).Hash -eq $initialJson -and
         (Get-FileHash -LiteralPath $lua).Hash -eq $initialLua) 'Editing the draft changed the template.'
@@ -103,9 +129,9 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     (Get-ModelingField $editor $card 5).Text = '35'
     Invoke-ModelingKey $first Enter
     $created = $code.Text
-    Assert ($created -match 'CreateBlock\(1000, 300, 500, Placement3D\(Point3D\(0, 0, 35\)' -and
-        $created -match 'geometry:AddSolid\(body\)' -and $created -match 'Style.SetDetailedGeometry\(geometry\)' -and
-        $root.Items.Count -eq 1 -and $tree.SelectedItem.Node.Name -eq 'body' -and -not $card.IsVisible -and -not $preview.Content -and
+    Assert ($created -cmatch 'local block_1 = CreateBlock\(1000, 300, 500, Placement3D\(Point3D\(0, 0, 35\)' -and
+        $created -match 'detailedGeometry:AddSolid\(block_1\)' -and $created -match 'Style.SetDetailedGeometry\(detailedGeometry\)' -and
+        $root.Items.Count -eq 1 -and $tree.SelectedItem.Node.Name -ceq 'block_1' -and -not $card.IsVisible -and -not $preview.Content -and
         $viewport.Content.Children.Count -eq 1 -and $viewport.Content.Bounds.SizeX -eq 1000 -and
         $viewport.Content.Bounds.Z -eq 35 -and [IO.File]::ReadAllText($lua) -ceq $original) 'Enter did not publish exactly one block to the buffer, tree and scene.'
     $id = $root.Items[0].Node.Id
@@ -138,12 +164,24 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     Click-ModelingButton $apply
     $final = $code.Text
     Assert ($root.Items.Count -eq 2 -and $viewport.Content.Children.Count -eq 2 -and
-        $final -match 'local body2 = CreateBlock' -and @([regex]::Matches($final, 'ModelGeometry\(\)')).Count -eq 1 -and
-        $final.IndexOf('geometry:AddSolid(body2)') -lt $final.IndexOf('Style.SetDetailedGeometry(geometry)')) 'The second block did not reuse the existing publication.'
+        $final -match 'local block_2 = CreateBlock' -and @([regex]::Matches($final, 'ModelGeometry\(\)')).Count -eq 1 -and
+        $final.IndexOf('detailedGeometry:AddSolid(block_2)') -lt $final.IndexOf('Style.SetDetailedGeometry(detailedGeometry)')) 'The second block did not reuse the existing publication.'
     Assert ([IO.File]::ReadAllText($lua) -ceq $original -and
         (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Applying a draft wrote the template files.'
     Save-Source $luaView
     Assert ([IO.File]::ReadAllText($lua) -ceq $final) 'The existing Save command did not persist the generated Lua.'
+    $existing = @(
+        'local legacy = CreateBlock(800, 300, 500)',
+        'local globe = CreateSphere(20)',
+        'local block_2 = 42'
+    ) -join "`r`n"
+    $code.Text = $existing
+    [void]$sync.Invoke($sources, $null)
+    Click-ModelingButton $probe
+    Click-ModelingButton $apply
+    Assert ($code.Text.StartsWith($existing) -and $code.Text -cmatch 'local block_3 = CreateBlock' -and
+        $code.Text -cmatch 'detailedGeometry:AddSolid\(legacy\)' -and
+        $code.Text -cmatch 'detailedGeometry:AddSolid\(globe\)') 'Manual names, primitive numbering or existing solids were lost.'
     $code.Text = $original
     Save-Source $luaView
     [void]$sync.Invoke($sources, $null)

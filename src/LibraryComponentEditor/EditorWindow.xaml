@@ -116,17 +116,30 @@
             <RowDefinition Height="*" MinHeight="90" />
         </Grid.RowDefinitions>
 
-        <TabControl x:Name="ConstructionTabs" Grid.RowSpan="3" Style="{StaticResource PaneTabs}">
-            <TabItem Header="Дерево построений">
-                <Border x:Name="ConstructionPane" Style="{StaticResource PaneSurface}" BorderThickness="0">
-                    <DockPanel>
-                        <TextBlock x:Name="ConstructionSourceStatus" DockPanel.Dock="Bottom" Margin="6"
-                                   TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        <construction:ConstructionTreeView x:Name="Constructions" />
-                    </DockPanel>
-                </Border>
-            </TabItem>
-        </TabControl>
+        <Grid Grid.RowSpan="3">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="90" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition x:Name="ModelingDraftRow" Height="0" />
+            </Grid.RowDefinitions>
+
+            <TabControl x:Name="ConstructionTabs" Style="{StaticResource PaneTabs}">
+                <TabItem Header="Дерево построений">
+                    <Border x:Name="ConstructionPane" Style="{StaticResource PaneSurface}" BorderThickness="0">
+                        <DockPanel>
+                            <TextBlock x:Name="ConstructionSourceStatus" DockPanel.Dock="Bottom" Margin="6"
+                                       TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                            <construction:ConstructionTreeView x:Name="Constructions" />
+                        </DockPanel>
+                    </Border>
+                </TabItem>
+            </TabControl>
+
+            <GridSplitter x:Name="ModelingDraftSplitter" Grid.Row="1" Height="9" Visibility="Collapsed"
+                          Style="{StaticResource PaneSplitter}" ResizeDirection="Rows"
+                          AutomationProperties.Name="Изменить высоту дерева и параметров построения" />
+            <modeling:DraftCard x:Name="ModelingDraft" Grid.Row="2" Style="{StaticResource PaneTabs}" />
+        </Grid>
 
         <TabControl x:Name="WorkTabs" Grid.Column="2" Style="{StaticResource PaneTabs}">
             <TabItem Header="3D-вид">
@@ -158,20 +171,17 @@
         <source:SourceEditorPane x:Name="SourcesPane" Grid.Column="2" Grid.Row="2" Style="{StaticResource PaneTabs}" />
 
         <Border x:Name="ParametersPane" Grid.Column="4" Grid.RowSpan="3" Style="{StaticResource PaneSurface}" BorderThickness="0">
-            <Grid>
-                <TabControl x:Name="InspectorTabs" Style="{StaticResource PaneTabs}">
-                    <TabItem x:Name="MetadataTab" Header="Метаданные">
-                        <local:MetadataView x:Name="StyleMetadataEditor" />
-                    </TabItem>
-                    <TabItem Header="Параметры">
-                        <local:ParametersView x:Name="ParameterLists" />
-                    </TabItem>
-                    <TabItem Header="Порты">
-                        <local:PortsView x:Name="Ports" />
-                    </TabItem>
-                </TabControl>
-                <modeling:DraftCard x:Name="ModelingDraft" />
-            </Grid>
+            <TabControl x:Name="InspectorTabs" Style="{StaticResource PaneTabs}">
+                <TabItem x:Name="MetadataTab" Header="Метаданные">
+                    <local:MetadataView x:Name="StyleMetadataEditor" />
+                </TabItem>
+                <TabItem Header="Параметры">
+                    <local:ParametersView x:Name="ParameterLists" />
+                </TabItem>
+                <TabItem Header="Порты">
+                    <local:PortsView x:Name="Ports" />
+                </TabItem>
+            </TabControl>
         </Border>
 
         <GridSplitter x:Name="ConstructionSplitter" Grid.Column="1" Grid.RowSpan="3"

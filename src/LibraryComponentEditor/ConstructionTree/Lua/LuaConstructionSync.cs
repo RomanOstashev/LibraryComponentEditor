@@ -84,7 +84,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
 
             if (!id.HasValue)
-                return BlockLuaEdit.Create(source, _publication, Model.ResultSolids, values, out name);
+            {
+                if (_publication == null)
+                    return null;
+                int ordinal = Model.Nodes.Count(node => _blocks.ContainsKey(node.Id)
+                    && node.Source.Start < _publication.Offset) + 1;
+                return BlockLuaEdit.Create(source, _publication, Model.ResultSolids, ordinal, values, out name);
+            }
 
             if (!_constructions.TryGetValue(id.Value, out var entry) || entry.Operation != "CreateBlock")
                 return null;

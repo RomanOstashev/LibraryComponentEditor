@@ -9,6 +9,8 @@
 | Редактировать | `EditActionIcon` | Obra `edit` |
 | Удалить / сбросить правки | `DeleteActionIcon` | Obra `add`, поворот на 45° |
 | Пробное тело | `PreviewActionIcon` | Obra `box-3d` |
+| Применить построение | `ApplyActionIcon` | Obra `check` |
+| Отменить построение | `CancelActionIcon` | Obra `close` |
 | Сохранить | `SaveActionIcon` | Значок LCE с пропорциями и обводкой Obra |
 
 [Каталог Obra Icons](https://icons.obra.studio/). Готовая геометрия взята из [SVG Obra, ревизия 57ed906](https://github.com/Obra-Studio/obra-icons-mr/tree/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs). Установщик копирует [лицензию Obra Icons (MIT)](../../../../third-party/Obra.Icons.LICENSE.txt) рядом с DLL плагина.

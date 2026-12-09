@@ -23,6 +23,7 @@ namespace LibraryComponentEditor
         private ConstructionModel _shownConstructionModel;
         private Guid? _selectionBeforeDraft;
         private bool _templateSelectedBeforeDraft;
+        private GridLength _draftRowHeight = new GridLength(1, GridUnitType.Star);
 
         public EditorWindow()
         {
@@ -141,7 +142,23 @@ namespace LibraryComponentEditor
 
         private void ShowModelingDraft(ConstructionDraft draft)
         {
-            InspectorTabs.Visibility = draft == null ? Visibility.Visible : Visibility.Collapsed;
+            bool wasOpen = ModelingDraft.Draft != null;
+            bool open = draft != null;
+            if (open != wasOpen)
+            {
+                if (open)
+                {
+                    ModelingDraftRow.Height = _draftRowHeight;
+                    ModelingDraftRow.MinHeight = 90;
+                }
+                else
+                {
+                    _draftRowHeight = ModelingDraftRow.Height;
+                    ModelingDraftRow.MinHeight = 0;
+                    ModelingDraftRow.Height = new GridLength(0);
+                }
+                ModelingDraftSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            }
             ModelingDraft.ShowDraft(draft);
         }
 

@@ -4,7 +4,7 @@ using System.Windows.Controls;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
-    public partial class DraftCard : UserControl
+    public partial class DraftCard : TabControl
     {
         private bool _changingDraft;
         internal ConstructionDraft Draft { get; private set; }
