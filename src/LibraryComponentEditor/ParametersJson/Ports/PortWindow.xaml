@@ -5,7 +5,12 @@
         Title="Порт" Style="{DynamicResource EntryDialog}" WindowStartupLocation="CenterOwner"
         FocusManager.FocusedElement="{Binding ElementName=NameInput}">
     <Window.Resources>
-        <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryForm.xaml" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryForm.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryTable.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Window.Resources>
     <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
