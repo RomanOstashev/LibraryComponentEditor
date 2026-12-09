@@ -33,7 +33,9 @@
                 <ModelVisual3D.Content>
                     <Model3DGroup>
                         <AmbientLight Color="{StaticResource SceneAmbientLightColor}" />
-                        <DirectionalLight x:Name="KeyLight" Color="{StaticResource SceneKeyLightColor}" />
+                        <DirectionalLight x:Name="KeyLight" Color="{StaticResource SceneKeyLightColor}"
+                                          Direction="-4400,7600,-6100" />
+                        <DirectionalLight x:Name="FillLight" Color="{StaticResource SceneFillLightColor}" />
                     </Model3DGroup>
                 </ModelVisual3D.Content>
             </ModelVisual3D>

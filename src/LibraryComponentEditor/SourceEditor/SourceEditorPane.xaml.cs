@@ -109,18 +109,8 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
             }
 
-            // One document edit gives AvalonEdit one undo step. Keep the existing save flow.
-            if (candidate != source)
-            {
-                int start = 0, end = 0;
-                while (start < source.Length && start < candidate.Length && source[start] == candidate[start])
-                    start++;
-                while (end < source.Length - start && end < candidate.Length - start
-                    && source[source.Length - 1 - end] == candidate[candidate.Length - 1 - end])
-                    end++;
-                LuaSource.ReplaceText(start, source.Length - start - end,
-                    candidate.Substring(start, candidate.Length - start - end));
-            }
+            if (!LuaSource.TrySaveText(candidate, out error))
+                return false;
             SynchronizeLua();
 
             resultId = _luaSync.Model.Nodes.First(node => node.Name == name && node.Output == ConstructionOutput.Solid).Id;

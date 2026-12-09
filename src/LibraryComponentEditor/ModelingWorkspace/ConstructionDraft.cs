@@ -30,17 +30,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         private readonly Func<double[], MeshGeometry3D> _createPreview;
 
-        public ConstructionDraft(string title, string sourceText, Guid? targetId,
+        public ConstructionDraft(string sourceText, Guid? targetId,
             Func<double[], MeshGeometry3D> createPreview, params DraftField[] fields)
         {
-            Title = title;
             SourceText = sourceText;
             TargetId = targetId;
             Fields = Array.AsReadOnly(fields);
             _createPreview = createPreview;
         }
 
-        public string Title { get; }
         internal string SourceText { get; }
         internal Guid? TargetId { get; }
         public IReadOnlyList<DraftField> Fields { get; }

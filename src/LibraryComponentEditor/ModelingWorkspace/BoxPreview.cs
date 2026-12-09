@@ -9,8 +9,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal static ConstructionDraft CreateDraft(string sourceText, Guid? targetId = null, double[] initial = null)
         {
             var values = initial ?? new double[] { 800, 300, 500, 0, 0, 0 };
-            return new ConstructionDraft(targetId.HasValue ? "Редактировать построение" : "Пробное тело",
-                sourceText, targetId, Build,
+            return new ConstructionDraft(sourceText, targetId, Build,
                 new DraftField("Размер X", values[0], true), new DraftField("Размер Y", values[1], true),
                 new DraftField("Размер Z", values[2], true), new DraftField("X основания", values[3], false),
                 new DraftField("Y основания", values[4], false), new DraftField("Z основания", values[5], false));

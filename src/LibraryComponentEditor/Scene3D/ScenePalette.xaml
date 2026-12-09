@@ -7,6 +7,7 @@
     <Color x:Key="SceneSolidColor">#F5F5F5</Color>
     <Color x:Key="SceneSolidEdgeColor">#303030</Color>
     <Color x:Key="SceneDraftEdgeColor">#FF36FF</Color>
-    <Color x:Key="SceneAmbientLightColor">#656565</Color>
-    <Color x:Key="SceneKeyLightColor">#C8C8C8</Color>
+    <Color x:Key="SceneAmbientLightColor">#777777</Color>
+    <Color x:Key="SceneKeyLightColor">#C0C0C0</Color>
+    <Color x:Key="SceneFillLightColor">#626262</Color>
 </ResourceDictionary>

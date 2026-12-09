@@ -59,7 +59,11 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     Assert ($fields -is [Windows.Controls.DataGrid] -and $fields.Columns.Count -eq 2 -and $fields.Items.Count -eq 6 -and
         $fields.Columns[0].Header -ceq 'Параметр' -and $fields.Columns[1].Header -ceq 'Значение' -and
         $fields.GridLinesVisibility -eq [Windows.Controls.DataGridGridLinesVisibility]::All -and
-        $fields.RowHeight -eq 24) 'The body parameters do not use the shared entry table.'
+        $fields.RowHeight -eq 24 -and $fields.CanUserResizeColumns) 'The body parameters do not use the shared entry table.'
+    $tableStart = $fields.TranslatePoint($origin, $tab.Content)
+    Assert ($tableStart -eq $origin -and [Math]::Abs($fields.ActualWidth - $tab.Content.ActualWidth) -le 1 -and
+        [Math]::Abs($fields.ActualHeight - $tab.Content.ActualHeight) -le 1) 'The table does not fill the tab content.'
+    Test-ModelingColumnResize $editor $fields
     $treeWidth = $treePane.ActualWidth
     Move-PaneSplitter $editor 'ConstructionSplitter' -1000 0
     [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
@@ -123,6 +127,38 @@ function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueIn
     return $field.ContentTemplate.FindName($name, $field)
 }
 
+function Test-ModelingColumnResize($editor, $table) {
+    $pending = [Collections.Generic.Queue[Windows.DependencyObject]]::new()
+    $pending.Enqueue($table)
+    $header = $null
+    while ($pending.Count -gt 0 -and -not $header) {
+        $visual = $pending.Dequeue()
+        if ($visual -is [Windows.Controls.Primitives.DataGridColumnHeader] -and $visual.Column -eq $table.Columns[0]) {
+            $header = $visual
+            break
+        }
+        for ($i = 0; $i -lt [Windows.Media.VisualTreeHelper]::GetChildrenCount($visual); $i++) {
+            $pending.Enqueue([Windows.Media.VisualTreeHelper]::GetChild($visual, $i))
+        }
+    }
+    Assert ($null -ne $header) 'The first table header is missing.'
+    $grip = $header.Template.FindName('PART_RightHeaderGripper', $header)
+    Assert ($grip.IsVisible -and $grip.Cursor -eq [Windows.Input.Cursors]::SizeWE) 'The shared column resize handle is missing.'
+    $label = $table.Columns[0]
+    $value = $table.Columns[1]
+    $labelWidth = $label.Width
+    $valueWidth = $value.Width
+    $before = $label.ActualWidth
+    $grip.RaiseEvent([Windows.Controls.Primitives.DragStartedEventArgs]::new(0, 0))
+    $grip.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(12, 0))
+    $grip.RaiseEvent([Windows.Controls.Primitives.DragCompletedEventArgs]::new(12, 0, $false))
+    $editor.UpdateLayout()
+    Assert ($label.ActualWidth -gt $before) 'Dragging the column separator did not move it.'
+    $label.Width = $labelWidth
+    $value.Width = $valueWidth
+    [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+}
+
 function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $palette = $editor.FindName('ModelingTools')
     $card = $editor.FindName('ModelingDraft')
@@ -169,7 +205,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
         $created -match 'detailedGeometry:AddSolid\(block_1\)' -and $created -match 'Style.SetDetailedGeometry\(detailedGeometry\)' -and
         $root.Items.Count -eq 1 -and $tree.SelectedItem.Node.Name -ceq 'block_1' -and -not $card.IsVisible -and -not $preview.Content -and
         $viewport.Content.Children.Count -eq 1 -and $viewport.Content.Bounds.SizeX -eq 1000 -and
-        $viewport.Content.Bounds.Z -eq 35 -and [IO.File]::ReadAllText($lua) -ceq $original) 'Enter did not publish exactly one block to the buffer, tree and scene.'
+        $viewport.Content.Bounds.Z -eq 35 -and [IO.File]::ReadAllText($lua) -ceq $created) 'Enter did not publish and save exactly one block.'
     $id = $root.Items[0].Node.Id
 
     [void]$edit.Invoke($editor, @($id))
@@ -179,7 +215,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     (Get-ModelingField $editor $card 0).Text = '760'
     Click-ModelingButton $cancel
     Assert ($root.Items[0].Node.Id -eq $id -and $tree.SelectedItem.Node.Id -eq $id -and
-        $viewport.Content.Bounds.SizeX -eq 1000 -and $code.Text -ceq $created -and
+        $viewport.Content.Bounds.SizeX -eq 1000 -and $code.Text -ceq $created -and [IO.File]::ReadAllText($lua) -ceq $created -and
         $edges.Points.Count -eq 24 -and $edges.Color -eq $solidEdgeColor -and
         -not $preview.Content -and $draftEdges.Points.Count -eq 0 -and -not $card.IsVisible) 'Cancel did not restore the accepted size, edges and selection.'
 
@@ -195,9 +231,17 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
 
     [void]$edit.Invoke($editor, @($id))
     (Get-ModelingField $editor $card 0).Text = '640'
+    $external = "-- Внешняя правка`r`n" + $created
+    [IO.File]::WriteAllText($lua, $external)
+    Click-ModelingButton $apply
+    Assert ($card.IsVisible -and $card.FindName('DraftError').Text -match 'Не удалось сохранить' -and
+        $code.Text -ceq $newer -and [IO.File]::ReadAllText($lua) -ceq $external -and
+        $preview.Content.Bounds.SizeX -eq 640 -and $root.Items[0].Node.Id -eq $id) 'A failed save changed the file or lost the draft.'
+    [IO.File]::WriteAllText($lua, $created)
     Click-ModelingButton $apply
     $updated = $newer.Replace('CreateBlock(1000,', 'CreateBlock(640,')
-    Assert ($code.Text -ceq $updated -and $root.Items.Count -eq 1 -and $root.Items[0].Node.Id -eq $id -and
+    Assert ($code.Text -ceq $updated -and [IO.File]::ReadAllText($lua) -ceq $updated -and
+        $root.Items.Count -eq 1 -and $root.Items[0].Node.Id -eq $id -and
         $viewport.Content.Bounds.SizeX -eq 640 -and $viewport.Content.Bounds.Z -eq 35 -and
         $viewport.Content.Children[0].Material.Brush.Color -eq $solidColor -and
         $viewport.Content.Children[0].Material.Brush.Opacity -eq 1 -and -not $preview.Content -and
@@ -205,6 +249,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
 
     Click-ModelingButton $probe
     Click-ModelingButton $apply
+    Assert ([IO.File]::ReadAllText($lua) -ceq $code.Text -and $code.Text -cmatch 'local block_2 = CreateBlock') 'Apply did not save the second block.'
     Click-ModelingButton $probe
     Click-ModelingButton $apply
     $final = $code.Text
@@ -226,10 +271,8 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     Click-ModelingButton $cancel
     Assert ($viewport.Content.Children.Count -eq 3 -and $edges.Points.Count -eq 72 -and
         -not $preview.Content -and $code.Text -ceq $final) 'Cancel did not restore the whole scene.'
-    Assert ([IO.File]::ReadAllText($lua) -ceq $original -and
-        (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Applying a draft wrote the template files.'
-    Save-Source $luaView
-    Assert ([IO.File]::ReadAllText($lua) -ceq $final) 'The existing Save command did not persist the generated Lua.'
+    Assert ([IO.File]::ReadAllText($lua) -ceq $final -and
+        (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Applying the draft did not save only the Lua file.'
     $existing = @(
         'local legacy = CreateBlock(800, 300, 500)',
         'local globe = CreateSphere(20)',

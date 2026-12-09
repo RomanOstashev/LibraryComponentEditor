@@ -116,28 +116,46 @@ namespace LibraryComponentEditor.SourceEditor
             TrySave();
         }
 
-        internal bool TrySave()
-        {
-            if (!HasChanges)
-                return true;
+        internal bool TrySave() => !HasChanges || TrySaveText(Text, out _);
 
-            string text = Code.Text;
+        internal bool TrySaveText(string text, out string message)
+        {
+            string diagnostic;
             try
             {
-                string diagnostic = _diagnostic?.Invoke(text);
+                diagnostic = _diagnostic?.Invoke(text);
                 _write(_path, _savedText, text);
-                _savedText = text;
-                _status = diagnostic ?? "";
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
-                _status = "Не удалось сохранить. " + error.Message;
+                _status = message = "Не удалось сохранить. " + error.Message;
                 UpdateStatus();
                 return false;
             }
+
+            _savedText = text;
+            _status = diagnostic ?? "";
+            ReplaceChangedText(text);
             UpdateStatus();
             SourceSaved?.Invoke();
+            message = "";
             return true;
+        }
+
+        private void ReplaceChangedText(string text)
+        {
+            string previous = Code.Text;
+            if (previous == text)
+                return;
+
+            // A single replacement preserves the surrounding text and gives AvalonEdit one undo step.
+            int start = 0, end = 0;
+            while (start < previous.Length && start < text.Length && previous[start] == text[start])
+                start++;
+            while (end < previous.Length - start && end < text.Length - start
+                && previous[previous.Length - 1 - end] == text[text.Length - 1 - end])
+                end++;
+            ReplaceText(start, previous.Length - start - end, text.Substring(start, text.Length - start - end));
         }
 
         private void DiscardChanges(object sender, ExecutedRoutedEventArgs args)

@@ -17,7 +17,7 @@ namespace LibraryComponentEditor.Scene3D
             var solidColor = (Color)FindResource("SceneSolidColor");
             _solidMaterial = CreateMaterial(solidColor, 1);
             _draftMaterial = CreateMaterial(solidColor, 0.5);
-            KeyLight.Direction = Viewport.DefaultCamera.LookDirection;
+            FillLight.Direction = -KeyLight.Direction;
 
             GridLines.SetLineColor((Color)FindResource("SceneGridColor"));
             GridLines.Refresh(Viewport.Camera);
