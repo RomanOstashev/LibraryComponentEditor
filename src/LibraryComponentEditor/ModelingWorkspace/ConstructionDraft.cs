@@ -10,7 +10,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         public DraftField(string label, double initial, bool positive)
         {
             Label = label;
-            Text = initial.ToString("G", CultureInfo.CurrentCulture);
+            Text = initial.ToString("R", CultureInfo.InvariantCulture);
             Positive = positive;
         }
 
@@ -20,9 +20,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal bool TryRead(out double value)
         {
-            return double.TryParse(Text, NumberStyles.Float, CultureInfo.CurrentCulture, out value)
-                && !double.IsNaN(value) && !double.IsInfinity(value)
-                && (!Positive || value > 0);
+            return NumberInput.TryReadReal(Text, out value) && (!Positive || value > 0);
         }
     }
 

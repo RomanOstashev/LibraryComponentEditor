@@ -29,8 +29,7 @@ namespace LibraryComponentEditor
             if (type == "Integer")
                 return long.TryParse(text, NumberStyles.Integer, Invariant, out var integer)
                     ? integer.ToString(Invariant) : null;
-            if (!double.TryParse(text.Replace(',', '.'), NumberStyles.Float, Invariant, out var real)
-                || double.IsNaN(real) || double.IsInfinity(real))
+            if (!NumberInput.TryReadReal(text, out var real))
                 return null;
 
             string number = real.ToString("R", Invariant);

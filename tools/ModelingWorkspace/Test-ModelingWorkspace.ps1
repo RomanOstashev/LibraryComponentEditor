@@ -69,17 +69,25 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     $textBox = Get-ModelingField $editor $card 0
     $unit = Get-ModelingField $editor $card 0 'ValueUnit'
-    $inputRight = $textBox.TranslatePoint([Windows.Point]::new($textBox.ActualWidth, 0), $card).X
+    $unitRight = $unit.TranslatePoint([Windows.Point]::new($unit.ActualWidth, 0), $card).X
     $unitLeft = $unit.TranslatePoint($origin, $textBox).X
-    $dimensions = "card=$($card.ActualWidth), table=$($fields.ActualWidth), input=$($textBox.ActualWidth), inputRight=$inputRight, unit=$($unit.ActualWidth), unitLeft=$unitLeft, unitVisible=$($unit.IsVisible)"
+    $unitGap = $unitLeft - $textBox.ActualWidth
+    $dimensions = "card=$($card.ActualWidth), table=$($fields.ActualWidth), input=$($textBox.ActualWidth), unitRight=$unitRight, unitGap=$unitGap"
     Assert ($textBox.TextWrapping -eq [Windows.TextWrapping]::NoWrap -and $unit.Text -ceq 'мм' -and
-        $unit.IsVisible -and $unitLeft -gt 0 -and $unitLeft + $unit.ActualWidth -le $textBox.ActualWidth + 1 -and
-        $inputRight -ge $card.ActualWidth - 32 -and $inputRight -le $card.ActualWidth + 1) "The dimension input or its unit does not fit the narrow card ($dimensions)."
+        $unit.IsVisible -and $unitGap -ge -1 -and $unitGap -le 3 -and $textBox.Padding.Right -eq 0 -and
+        $unitRight -ge $card.ActualWidth - 32 -and $unitRight -le $card.ActualWidth + 1) "The narrow card does not leave a compact space for the unit ($dimensions)."
+    foreach ($decimal in '0.6', '0,6') {
+        $textBox.Text = $decimal
+        Assert ($textBox.Text -ceq $decimal -and $visual.Content -and
+            [Math]::Abs($visual.Content.Bounds.SizeX - 0.6) -lt 0.00001 -and $apply.IsEnabled) "Decimal preview did not accept $decimal."
+    }
+    $textBox.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.UIElement]::LostFocusEvent))
+    Assert ($textBox.Text -ceq '0.6' -and $apply.IsEnabled) 'Finishing decimal input did not normalize the separator to a dot.'
     Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $treePane.ActualWidth) 0
     $textBox.Text = '1000'
     Assert ($visual.Content.Bounds.SizeX -eq 1000 -and $visual.Content.Bounds.X -eq -500 -and
         $edges.Points[0].X -eq -500 -and $edges.Points[1].X -eq 500) 'The mesh or its edges did not follow the draft width.'
-    foreach ($invalid in '0', '-1', 'ошибка', '1e500') {
+    foreach ($invalid in '0', '-1', 'ошибка', '1e500', '1,2.3', '1,2,3') {
         $textBox.Text = $invalid
         Assert (-not $visual.Content -and $edges.Points.Count -eq 0 -and
             $card.FindName('DraftError').IsVisible) "Invalid input displayed a stale preview: $invalid."
@@ -198,14 +206,14 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $first = Get-ModelingField $editor $card 0
     $first.Text = '1000'
     $baseZ = Get-ModelingField $editor $card 5
-    $baseZ.Text = '35'
+    $baseZ.Text = '35,25'
     Invoke-ModelingKey $baseZ Enter
     $created = $code.Text
-    Assert ($created -cmatch 'local block_1 = CreateBlock\(1000, 300, 500, Placement3D\(Point3D\(0, 0, 35\)' -and
+    Assert ($created -cmatch 'local block_1 = CreateBlock\(1000, 300, 500, Placement3D\(Point3D\(0, 0, 35\.25\)' -and
         $created -match 'detailedGeometry:AddSolid\(block_1\)' -and $created -match 'Style.SetDetailedGeometry\(detailedGeometry\)' -and
         $root.Items.Count -eq 1 -and $tree.SelectedItem.Node.Name -ceq 'block_1' -and -not $card.IsVisible -and -not $preview.Content -and
         $viewport.Content.Children.Count -eq 1 -and $viewport.Content.Bounds.SizeX -eq 1000 -and
-        $viewport.Content.Bounds.Z -eq 35 -and [IO.File]::ReadAllText($lua) -ceq $created) 'Enter did not publish and save exactly one block.'
+        $viewport.Content.Bounds.Z -eq 35.25 -and [IO.File]::ReadAllText($lua) -ceq $created) 'Enter did not publish and save the block with a decimal point.'
     $id = $root.Items[0].Node.Id
 
     [void]$edit.Invoke($editor, @($id))
@@ -242,7 +250,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $updated = $newer.Replace('CreateBlock(1000,', 'CreateBlock(640,')
     Assert ($code.Text -ceq $updated -and [IO.File]::ReadAllText($lua) -ceq $updated -and
         $root.Items.Count -eq 1 -and $root.Items[0].Node.Id -eq $id -and
-        $viewport.Content.Bounds.SizeX -eq 640 -and $viewport.Content.Bounds.Z -eq 35 -and
+        $viewport.Content.Bounds.SizeX -eq 640 -and $viewport.Content.Bounds.Z -eq 35.25 -and
         $viewport.Content.Children[0].Material.Brush.Color -eq $solidColor -and
         $viewport.Content.Children[0].Material.Brush.Opacity -eq 1 -and -not $preview.Content -and
         $edges.Points.Count -eq 24 -and $draftEdges.Points.Count -eq 0) 'Apply did not replace the draft with the opaque body or preserve its node and placement.'
@@ -266,7 +274,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     }
     [void]$edit.Invoke($editor, @($id))
     Assert ($viewport.Content.Children.Count -eq 2 -and $edges.Points.Count -eq 48 -and
-        $viewport.Content.Bounds.Z -eq 0 -and $preview.Content.Bounds.Z -eq 35 -and
+        $viewport.Content.Bounds.Z -eq 0 -and $preview.Content.Bounds.Z -eq 35.25 -and
         $preview.Content.Bounds.SizeX -eq 640) 'Editing one body hid other bodies or kept its original visible.'
     Click-ModelingButton $cancel
     Assert ($viewport.Content.Children.Count -eq 3 -and $edges.Points.Count -eq 72 -and

@@ -41,6 +41,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private void SelectFieldRow(object sender, RoutedEventArgs args) =>
             Fields.SelectedItem = ((TextBox)sender).DataContext;
 
+        private void NormalizeField(object sender, RoutedEventArgs args)
+        {
+            var input = (TextBox)sender;
+            if (!_changingDraft && Draft != null && input.Text.IndexOf(',') >= 0
+                && input.DataContext is DraftField field && field.TryRead(out _))
+                input.SetCurrentValue(TextBox.TextProperty, NumberInput.NormalizeDecimalSeparator(input.Text));
+        }
+
         private void FieldChanged(object sender, TextChangedEventArgs args)
         {
             if (!_changingDraft && Draft != null && ((TextBox)sender).DataContext is DraftField field)

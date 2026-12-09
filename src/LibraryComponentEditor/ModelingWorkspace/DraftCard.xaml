@@ -37,15 +37,17 @@
                     <DataGridTemplateColumn Header="Значение" Width="*" MinWidth="64">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Grid ClipToBounds="True">
+                                <DockPanel ClipToBounds="True"
+                                           Background="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}">
+                                    <TextBlock x:Name="ValueUnit" DockPanel.Dock="Right" Text="мм"
+                                               Style="{StaticResource Unit}" Margin="2,0,3,0" />
                                     <TextBox x:Name="ValueInput" Style="{StaticResource EntryTableEditor}"
-                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Padding="4,0,25,0"
+                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Padding="4,0,0,0"
                                              TextWrapping="NoWrap" AcceptsReturn="False"
                                              HorizontalScrollBarVisibility="Hidden"
-                                             GotKeyboardFocus="SelectFieldRow"
+                                             GotKeyboardFocus="SelectFieldRow" LostFocus="NormalizeField"
                                              AutomationProperties.Name="{Binding Label}" TextChanged="FieldChanged" />
-                                    <TextBlock x:Name="ValueUnit" Text="мм" Style="{StaticResource Unit}" />
-                                </Grid>
+                                </DockPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
