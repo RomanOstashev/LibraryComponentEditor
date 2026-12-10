@@ -22,7 +22,21 @@
                 </Button>
             </ItemsControl>
             <ItemsControl x:Name="Actions" ItemsPanel="{StaticResource ModelingButtonRows}"
-                          AutomationProperties.Name="Действия" />
+                          AutomationProperties.Name="Действия">
+                <Button x:Name="RemoveConstructionButton" Width="26" Height="26" Padding="1" IsEnabled="False"
+                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                        ToolTip="Удалить построение" AutomationProperties.Name="Удалить построение"
+                        Click="RequestRemoval">
+                    <Image Width="22" Height="22" Source="{DynamicResource RemoveConstructionIcon}" />
+                </Button>
+                <Button x:Name="UndoModelingButton" Width="26" Height="26" Padding="1" IsEnabled="False"
+                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                        ToolTip="Отменить последнее изменение (Ctrl+Z)"
+                        AutomationProperties.Name="Отменить последнее изменение"
+                        Click="RequestUndo">
+                    <Image Width="22" Height="22" Source="{DynamicResource UndoModelingIcon}" />
+                </Button>
+            </ItemsControl>
         </StackPanel>
     </Border>
 </UserControl>

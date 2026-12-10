@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using ICSharpCode.AvalonEdit.Highlighting;
 using LibraryComponentEditor.Files;
 
@@ -22,6 +23,8 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool HasChanges => _savedText != null && Code.Text != _savedText;
         internal string Text => Code.Text;
         internal bool IsEditing => _savedText != null && !Code.IsReadOnly;
+        internal bool ContainsTextInput(object origin) =>
+            origin is Visual visual && (ReferenceEquals(Code, visual) || Code.IsAncestorOf(visual));
         internal event Action SourceSaved;
         internal event Action TextChanged;
 
@@ -116,7 +119,7 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal bool TrySave() => !HasChanges || TrySaveText(Text, out _);
 
-        internal bool TrySaveText(string text, out string message)
+        internal bool TrySaveText(string text, out string message, bool resetTextUndo = false)
         {
             string diagnostic;
             try
@@ -133,7 +136,13 @@ namespace LibraryComponentEditor.SourceEditor
 
             _savedText = text;
             _status = diagnostic ?? "";
-            ReplaceChangedText(text);
+            if (Code.Text != text)
+            {
+                ReplaceChangedText(text);
+                // Changes saved by modeling commands have their own history.
+                if (resetTextUndo)
+                    Code.Document.UndoStack.ClearAll();
+            }
             UpdateStatus();
             SourceSaved?.Invoke();
             message = "";
@@ -143,9 +152,6 @@ namespace LibraryComponentEditor.SourceEditor
         private void ReplaceChangedText(string text)
         {
             string previous = Code.Text;
-            if (previous == text)
-                return;
-
             // A single replacement preserves the surrounding text and gives AvalonEdit one undo step.
             int start = 0, end = 0;
             while (start < previous.Length && start < text.Length && previous[start] == text[start])

@@ -336,6 +336,131 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     [void]$sync.Invoke($sources, $null)
 }
 
+function Test-ModelingActions($editor, [string]$json, [string]$lua) {
+    $tree = $editor.FindName('Constructions')
+    $root = $tree.FindName('TemplateRoot')
+    $status = $editor.FindName('ConstructionSourceStatus')
+    $palette = $editor.FindName('ModelingTools')
+    $remove = $palette.FindName('RemoveConstructionButton')
+    $undo = $palette.FindName('UndoModelingButton')
+    $card = $editor.FindName('ModelingDraft')
+    $geometry = $editor.FindName('Scene').FindName('AcceptedGeometry')
+    $sources = $editor.FindName('SourcesPane')
+    $view = $sources.FindName('LuaSource')
+    $code = $view.FindName('Code')
+    $parameters = $sources.FindName('ParametersSource').FindName('Code')
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $sync = $sources.GetType().GetMethod('SynchronizeLua', $flags)
+    $undoFrom = $editor.GetType().GetMethod('CanUndoModelingFrom', $flags)
+    $original = $code.Text
+    $jsonText = $parameters.Text
+    $jsonHash = (Get-FileHash -LiteralPath $json).Hash
+    $newline = [Environment]::NewLine
+    $neighbor = "-- Соседний комментарий$newline"
+    $code.Text = $neighbor
+    Save-Source $view
+    [void]$sync.Invoke($sources, $null)
+    Assert-ActionIcon $remove 'RemoveConstructionIcon' 22
+    Assert-ActionIcon $undo 'UndoModelingIcon' 22
+    Assert (-not $remove.IsEnabled -and -not $undo.IsEnabled) 'An empty model exposes delete or undo.'
+
+    Click-ModelingButton $palette.FindName('CreateBlockButton')
+    Click-ModelingButton $card.FindName('ApplyButton')
+    $created = $code.Text
+    Assert ($undo.IsEnabled -and $remove.IsEnabled -and -not $code.Document.UndoStack.CanUndo) 'An accepted modeling change entered the local text undo stack.'
+    $root.IsSelected = $true
+    Select-ModelingNode $editor $root 'block_1'
+    $width = Get-ModelingField $editor $card 0
+    $width.Text = '260'
+    Assert (-not $undo.IsEnabled -and -not $remove.IsEnabled) 'A modeling action could discard an edited draft.'
+    Invoke-ModelingKey $width Enter
+    $edited = $code.Text
+    Assert ($edited -cmatch 'CreateBlock\(260,' -and $undo.IsEnabled) 'The accepted edit did not become undoable.'
+
+    $sources.SelectedIndex = 1
+    Update-SourceLayout $sources
+    Assert (-not $undoFrom.Invoke($editor, @($code.TextArea)) -and $undoFrom.Invoke($editor, @($root))) 'Ctrl+Z did not distinguish Lua input from the modeling tree.'
+    $code.Document.Insert($code.Document.TextLength, '-- локальный ввод')
+    Assert (-not $undo.IsEnabled -and $code.Document.UndoStack.CanUndo) 'Modeling undo can overwrite manual Lua.'
+    $code.Document.UndoStack.Undo()
+    Assert ($undo.IsEnabled -and $code.Text -ceq $edited) 'Local text undo did not stop at the committed model.'
+
+    $sources.SelectedIndex = 0
+    Update-SourceLayout $sources
+    $parameters.Document.Insert($parameters.Document.TextLength, ' ')
+    $pending = $parameters.Text
+    Assert (-not $undoFrom.Invoke($editor, @($parameters.TextArea))) 'Ctrl+Z captured the parameters editor.'
+    [IO.File]::WriteAllText($lua, $edited + '-- внешняя правка')
+    Click-ModelingButton $undo
+    Assert ($undo.IsEnabled -and $code.Text -ceq $edited -and $status.Text -match 'Не удалось сохранить') 'A failed undo consumed the history or changed the buffer.'
+    [IO.File]::WriteAllText($lua, $edited)
+    Click-ModelingButton $undo
+    Assert ($code.Text -ceq $created -and [IO.File]::ReadAllText($lua) -ceq $created -and
+        $geometry.Content.Bounds.SizeX -eq 100 -and $parameters.Text -ceq $pending -and
+        (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Undo did not restore the accepted width while preserving unsaved JSON.'
+    $parameters.Document.UndoStack.Undo()
+    Assert ($parameters.Text -ceq $jsonText) 'Modeling undo corrupted the local JSON undo stack.'
+
+    Click-ModelingButton $remove
+    Assert (-not $card.IsVisible -and -not $remove.IsEnabled -and $root.Items.Count -eq 0 -and
+        $geometry.Content.Children.Count -eq 0 -and $code.Text.StartsWith($neighbor) -and
+        $code.Text -cnotmatch 'block_1' -and [IO.File]::ReadAllText($lua) -ceq $code.Text) 'Deleting a lone body left geometry, references or changed nearby Lua.'
+    Click-ModelingButton $undo
+    Assert ($code.Text -ceq $created -and $geometry.Content.Children.Count -eq 1) 'Undo did not restore the deleted body.'
+    Click-ModelingButton $undo
+    Assert ($code.Text -ceq $neighbor -and -not $undo.IsEnabled -and
+        $geometry.Content.Children.Count -eq 0) 'Undo popped more than one modeling operation.'
+
+    $boolean = (@(
+        'local width = 450',
+        'local left = CreateBlock(width, 20, 30)',
+        'local right = CreateBlock(4, 5, 6)',
+        'local note = 7',
+        'local function keep() return note end',
+        'local result = Subtract(left, right)',
+        'local g = ModelGeometry()',
+        'g:AddSolid(right)',
+        'g:AddSolid(result) -- оставить комментарий',
+        'g:AddSolid(result)',
+        'Style.SetDetailedGeometry(g)'
+    ) -join $newline) + $newline
+    $code.Text = $boolean
+    Save-Source $view
+    [void]$sync.Invoke($sources, $null)
+    foreach ($case in @(@{Name = 'width'; Dependent = 'left'}, @{Name = 'left'; Dependent = 'result'},
+        @{Name = 'note'; Dependent = 'фрагменте Lua'})) {
+        Select-ModelingNode $editor $root $case.Name
+        Assert $remove.IsEnabled 'The selected node cannot report why it is used.'
+        Click-ModelingButton $remove
+        Assert ($status.Text.Contains($case.Dependent) -and $code.Text -ceq $boolean -and
+            [IO.File]::ReadAllText($lua) -ceq $boolean -and -not $undo.IsEnabled) 'Deleting a used node changed Lua or failed to name its reference.'
+    }
+
+    Select-ModelingNode $editor $root 'result'
+    Click-ModelingButton $remove
+    $expected = $boolean.Replace("local result = Subtract(left, right)$newline", '')
+    $expected = $expected.Replace('g:AddSolid(result) -- оставить комментарий', 'g:AddSolid(left) -- оставить комментарий')
+    $expected = $expected.Replace("g:AddSolid(result)$newline", '')
+    Assert ($code.Text -ceq $expected -and [IO.File]::ReadAllText($lua) -ceq $expected -and
+        $geometry.Content.Children.Count -eq 2 -and $root.Items.Node.Name -cnotcontains 'result') 'Deleting a result lost its operands or touched adjacent Lua.'
+    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
+    $arguments = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    Assert ($open.Invoke($editor, $arguments) -and -not $undo.IsEnabled -and $code.Text -ceq $expected -and
+        $geometry.Content.Children.Count -eq 2) 'Reopening did not restore the deletion or reset modeling history.'
+    $code.Text = $original
+    Save-Source $view
+    [void]$sync.Invoke($sources, $null)
+}
+
+function Select-ModelingNode($editor, $root, [string]$name) {
+    $editor.UpdateLayout()
+    $row = $root.Items | Where-Object { $_.Node.Name -ceq $name }
+    Assert ($null -ne $row) "No row for $name."
+    $item = $root.ItemContainerGenerator.ContainerFromItem($row)
+    Assert ($null -ne $item) "No tree container for $name."
+    $item.IsSelected = $true
+}
+
 function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) {
     $tree = $editor.FindName('Constructions')
     $root = $tree.FindName('TemplateRoot')

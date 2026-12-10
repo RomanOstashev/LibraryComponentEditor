@@ -12,8 +12,9 @@ if ($expectedLicense.Hash -ne $installedLicense.Hash) { throw "Installed license
 $resourceRoot = '/LibraryComponentEditor;component/Resources/Icons'
 $uri = [Uri]::new("$resourceRoot/ActionIcons.xaml", [UriKind]::Relative)
 $icons = [Windows.Application]::LoadComponent($uri)
-foreach ($action in 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Apply', 'Cancel') {
-    $key = "${action}ActionIcon"
+$actionIcons = 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Apply', 'Cancel' |
+    ForEach-Object { "${_}ActionIcon" }
+foreach ($key in ($actionIcons + 'RemoveConstructionIcon' + 'UndoModelingIcon')) {
     $icon = $icons[$key]
     if ($icon -isnot [Windows.Media.DrawingImage] -or $icon.Width -ne 24 -or $icon.Height -ne 24) {
         throw "Missing or incorrectly sized installed drawing: $key."

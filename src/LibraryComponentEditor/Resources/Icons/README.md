@@ -8,6 +8,8 @@
 | Копировать | `CopyActionIcon` | Obra `copy` |
 | Редактировать | `EditActionIcon` | Obra `edit` |
 | Удалить / сбросить правки | `DeleteActionIcon` | Obra `add`, поворот на 45° |
+| Удалить построение | `RemoveConstructionIcon` | Obra `delete` |
+| Отменить последнее изменение | `UndoModelingIcon` | Значок LCE с пропорциями и обводкой Obra |
 | Параллелепипед | `BlockActionIcon` | Obra `box-3d` |
 | Открыть шаблон | `OpenActionIcon` | Obra `folder` |
 | Вписать модель | `FitActionIcon` | Obra `box-3d` в угловой рамке LCE |

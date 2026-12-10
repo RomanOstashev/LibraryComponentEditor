@@ -9,8 +9,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         private string _parsedText;
         private LuaPublication _publication;
+        private LuaAnalysis _analysis;
         private Dictionary<Guid, double[]> _blocks = new Dictionary<Guid, double[]>();
         private Dictionary<Guid, LuaConstruction> _constructions = new Dictionary<Guid, LuaConstruction>();
+        private Dictionary<Guid, int> _indexes = new Dictionary<Guid, int>();
         private Dictionary<(string Name, string Operation), Guid> _ids = new Dictionary<(string, string), Guid>();
 
         internal ConstructionModel Model { get; private set; } = new ConstructionModel();
@@ -31,6 +33,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var ids = new Guid[entries.Length];
             var nextIds = new Dictionary<(string, string), Guid>();
             var editable = new Dictionary<Guid, LuaConstruction>();
+            var indexes = new Dictionary<Guid, int>();
             var nodes = new ConstructionNode[entries.Length];
             var blocks = new Dictionary<Guid, double[]>();
             for (int i = 0; i < entries.Length; i++)
@@ -46,6 +49,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     editable.Add(id, entry);
                 }
                 ids[i] = id;
+                indexes.Add(id, i);
                 if (GetBlockValues(entry) is double[] values)
                     blocks.Add(id, values);
 
@@ -61,6 +65,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _publication = analysis.Publication;
             _ids = nextIds;
             _constructions = editable;
+            _indexes = indexes;
+            _analysis = analysis;
             _parsedText = text;
             Status = entries.Any(entry => entry.IsFragment) ? "В дереве есть фрагменты Lua." : "";
         }
@@ -75,6 +81,58 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             return IsCurrent(text) && _constructions.TryGetValue(id, out var entry)
                 ? GetBlockValues(entry) : null;
+        }
+
+        internal bool CanRemove(string text, Guid id) => IsCurrent(text) && _constructions.ContainsKey(id);
+
+        internal string MakeRemoval(string text, Guid id, out string error)
+        {
+            error = "Выберите распознанное построение в актуальном дереве.";
+            if (!CanRemove(text, id))
+                return null;
+
+            var entry = _constructions[id];
+            var dependents = Model.Nodes.Where(node => node.Inputs.Any(input => input.NodeId == id))
+                .Select(node => $"«{node.Name}»").ToArray();
+            if (dependents.Length != 0)
+            {
+                error = $"Построение «{entry.Name}» используется в построениях {string.Join(", ", dependents)}.";
+                return null;
+            }
+            int index = _indexes[id];
+            if (_analysis.OtherReferences.Contains(index))
+            {
+                error = $"Построение «{entry.Name}» используется во фрагменте Lua.";
+                return null;
+            }
+
+            error = "Исходные тела операции недоступны в месте публикации геометрии.";
+            var released = ReleasedInputs(id).Select(input => _indexes[input]).ToArray();
+            return ConstructionLuaRemoval.Apply(text, entry, index, released, _analysis);
+        }
+
+        internal bool MatchesRemoval(Guid id, LuaAnalysis candidate)
+        {
+            if (candidate.Diagnostic != null || !Model.Nodes.Where(node => node.Id != id)
+                .Select(node => (node.Name, node.Operation))
+                .SequenceEqual(candidate.Constructions.Select(node => (node.Name, node.Operation))))
+                return false;
+
+            var expected = Model.ResultSolids.Where(node => node.Id != id).Select(node => node.Id);
+            if (Model.GetRole(id) == ConstructionRole.Result)
+                expected = expected.Union(ReleasedInputs(id));
+            var proposed = new LuaConstructionSync();
+            proposed.Refresh("", candidate);
+            return expected.Select(Model.GetNode).Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal)
+                .SequenceEqual(proposed.Model.ResultSolids.Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal));
+        }
+
+        private IEnumerable<Guid> ReleasedInputs(Guid id)
+        {
+            var stillConsumed = new HashSet<Guid>(Model.Nodes.Where(node => node.Id != id)
+                .SelectMany(node => node.Inputs).Where(input => input.ConsumesSolid).Select(input => input.NodeId));
+            return Model.GetNode(id).Inputs.Where(input => input.ConsumesSolid && !stillConsumed.Contains(input.NodeId))
+                .Select(input => input.NodeId);
         }
 
         internal string MakeBlockEdit(string source, Guid? id, double[] values, out string name)

@@ -40,8 +40,11 @@ namespace LibraryComponentEditor
             InitializeComponent();
             _constructionMinWidth = ConstructionColumn.MinWidth;
             SourcesPane.ConstructionsChanged += ShowConstructionModel;
+            SourcesPane.ModelingAvailabilityChanged += UpdateModelingActions;
             SourcesPane.ParametersSaved += ReloadInspector;
             ModelingTools.BlockRequested += ShowBlockDraft;
+            ModelingTools.RemovalRequested += RemoveSelectedConstruction;
+            ModelingTools.UndoRequested += UndoModeling;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
@@ -170,12 +173,14 @@ namespace LibraryComponentEditor
             Scene.SelectBody(id);
             if (id.HasValue)
                 EditBlock(id.Value);
+            UpdateModelingActions();
         }
 
         private void RestoreConstructionSelection(Guid? id, bool templateSelected = false)
         {
             Constructions.RestoreSelection(id, templateSelected);
             Scene.SelectBody(Constructions.SelectedNodeId);
+            UpdateModelingActions();
         }
 
         private void OpenModelingDraft(ConstructionDraft draft)
@@ -218,6 +223,14 @@ namespace LibraryComponentEditor
         protected override void OnPreviewKeyDown(KeyEventArgs args)
         {
             base.OnPreviewKeyDown(args);
+
+            if (!args.Handled && args.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control
+                && CanUndoModelingFrom(args.OriginalSource))
+            {
+                args.Handled = true;
+                UndoModeling();
+                return;
+            }
 
             if (args.Handled || ModelingDraft.Draft == null || Keyboard.Modifiers != ModifierKeys.None)
                 return;
@@ -270,6 +283,7 @@ namespace LibraryComponentEditor
             Scene.ShowDraft(preview);
             ModelingDraft.SetCanApply(preview != null);
             ModelingDraft.ShowError(error);
+            UpdateModelingActions();
         }
 
         private void ShowConstructionModel(ConstructionModel model, string status)
@@ -282,8 +296,8 @@ namespace LibraryComponentEditor
                 Scene.SelectBody(Constructions.SelectedNodeId);
             }
 
-            ConstructionSourceStatus.Text = status;
-            ConstructionSourceStatus.Visibility = string.IsNullOrEmpty(status) ? Visibility.Collapsed : Visibility.Visible;
+            ShowConstructionStatus(status);
+            UpdateModelingActions();
         }
 
         private void RefreshAcceptedGeometry()

@@ -14,6 +14,8 @@ namespace LibraryComponentEditor.SourceEditor
     public partial class SourceEditorPane : TabControl
     {
         private readonly LuaDiagnostics _luaDiagnostics = new LuaDiagnostics();
+        private readonly Stack<(string Before, string After, string Selection)> _modelingHistory =
+            new Stack<(string, string, string)>();
         private readonly DispatcherTimer _syncTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
             Interval = TimeSpan.FromMilliseconds(250)
@@ -25,7 +27,11 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal event Action ParametersSaved;
         internal event Action<ConstructionModel, string> ConstructionsChanged;
+        internal event Action ModelingAvailabilityChanged;
         internal string LuaText => LuaSource.Text;
+        internal bool ContainsTextInput(object origin) => Editors.Any(editor => editor.ContainsTextInput(origin));
+        internal bool CanUndoModeling => LuaSource.IsEditing && _modelingHistory.Count > 0
+            && LuaText == _modelingHistory.Peek().After;
         internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks =>
             _luaSync?.ResultBlocks ?? Enumerable.Empty<KeyValuePair<Guid, double[]>>();
 
@@ -41,6 +47,7 @@ namespace LibraryComponentEditor.SourceEditor
         {
             _syncTimer.Stop();
             _luaSync = new LuaConstructionSync();
+            _modelingHistory.Clear();
             ParametersSource.Open(template.ParametersPath, template.Parameters, SourceLanguages.JsonHighlighting, ParametersDocument.SaveSource);
             LuaSource.Open(template.ScriptPath, template.Script, SourceLanguages.LuaHighlighting,
                 AtomicFile.ReplaceText, _luaDiagnostics.Check);
@@ -54,6 +61,7 @@ namespace LibraryComponentEditor.SourceEditor
             _syncTimer.Stop();
             if (_luaSync != null)
                 _syncTimer.Start();
+            ModelingAvailabilityChanged?.Invoke();
         }
 
         private void SynchronizeLua()
@@ -66,6 +74,12 @@ namespace LibraryComponentEditor.SourceEditor
             var analysis = LuaSource.IsEditing
                 ? _luaDiagnostics.Analyze(source)
                 : LuaAnalysis.FromError("Исходник Lua недоступен.");
+            ShowLuaAnalysis(source, analysis);
+        }
+
+        private void ShowLuaAnalysis(string source, LuaAnalysis analysis)
+        {
+            _syncTimer.Stop();
             _luaSync.Refresh(source, analysis);
             ConstructionsChanged?.Invoke(_luaSync.Model, _luaSync.Status);
         }
@@ -110,12 +124,71 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
             }
 
-            if (!LuaSource.TrySaveText(candidate, out error))
+            if (!TryCommitModelingChange(source, candidate, analysis, id.HasValue ? name : null, out error))
                 return false;
-            SynchronizeLua();
 
             resultId = _luaSync.Model.Nodes.First(node => node.Name == name && node.Output == ConstructionOutput.Solid).Id;
             error = "";
+            return true;
+        }
+
+        internal bool CanRemoveConstruction(Guid id) =>
+            LuaSource.IsEditing && _luaSync?.CanRemove(LuaText, id) == true;
+
+        internal bool TryRemoveConstruction(Guid id, out string error)
+        {
+            string source = LuaText;
+            error = "Выберите распознанное построение в актуальном дереве.";
+            if (!CanRemoveConstruction(id))
+                return false;
+
+            var candidate = _luaSync.MakeRemoval(source, id, out error);
+            if (candidate == null)
+                return false;
+
+            var analysis = _luaDiagnostics.Analyze(candidate);
+            if (!_luaSync.MatchesRemoval(id, analysis))
+            {
+                error = "Удаление изменит связанные построения. Проверьте Lua и публикацию геометрии.";
+                return false;
+            }
+
+            return TryCommitModelingChange(source, candidate, analysis, _luaSync.Model.GetNode(id).Name, out error);
+        }
+
+        private bool TryCommitModelingChange(string source, string candidate, LuaAnalysis analysis, string selection, out string error)
+        {
+            if (!LuaSource.TrySaveText(candidate, out error, resetTextUndo: true))
+                return false;
+            if (source != candidate)
+            {
+                if (_modelingHistory.Count > 0 && source != _modelingHistory.Peek().After)
+                    _modelingHistory.Clear();
+                _modelingHistory.Push((source, candidate, selection));
+            }
+            ShowLuaAnalysis(candidate, analysis);
+            return true;
+        }
+
+        internal bool TryUndoModeling(out Guid? selection, out string error)
+        {
+            selection = null;
+            error = "Нет принятой правки, которую можно отменить для текущего текста Lua.";
+            if (!CanUndoModeling)
+                return false;
+
+            var change = _modelingHistory.Peek();
+            var analysis = _luaDiagnostics.Analyze(change.Before);
+            if (analysis.Diagnostic != null)
+            {
+                error = analysis.Diagnostic;
+                return false;
+            }
+            if (!LuaSource.TrySaveText(change.Before, out error, resetTextUndo: true))
+                return false;
+            _modelingHistory.Pop();
+            ShowLuaAnalysis(change.Before, analysis);
+            selection = _luaSync.Model.Nodes.FirstOrDefault(node => node.Name == change.Selection)?.Id;
             return true;
         }
 
@@ -177,6 +250,7 @@ namespace LibraryComponentEditor.SourceEditor
             ParametersDocument.Saved -= ParametersFileSaved;
             _syncTimer.Stop();
             _luaSync = null;
+            _modelingHistory.Clear();
             _luaDiagnostics.Dispose();
         }
 

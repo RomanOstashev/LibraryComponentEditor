@@ -11,6 +11,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         private readonly string _text;
         private readonly List<LuaConstruction> _nodes = new List<LuaConstruction>();
+        private readonly List<LuaSolidAddition> _additions = new List<LuaSolidAddition>();
+        private readonly HashSet<int> _additionArguments = new HashSet<int>();
         private readonly Dictionary<string, int> _bindings = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly HashSet<string> _locals = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, (int Offset, List<int> Solids)> _geometry =
@@ -42,7 +44,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 int declareAt = _publicationName == null || interleaved ? publishAt : _geometryOffset;
                 publication = new LuaPublication(publishAt, declareAt, _publicationName, identifiers, availableSolids);
             }
-            return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication);
+            var otherUses = root.DescendantNodes().OfType<IdentifierNameSyntax>()
+                .Where(name => !_additionArguments.Contains(name.Span.Start))
+                .ToLookup(name => name.Identifier.ValueText, StringComparer.Ordinal);
+            var otherReferences = Enumerable.Range(0, _nodes.Count).Where(i => !_nodes[i].IsFragment
+                && otherUses[_nodes[i].Name].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
+            return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
+                otherReferences.ToArray());
         }
 
         private void ReadStatement(StatementSyntax statement)
@@ -171,9 +179,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             int index = _nodes.Count;
             _nodes.Add(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
-                inputs, numbers, consumesInputs, placementOffset));
+                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement)));
             return index;
         }
+
+        private static string[] GetInternalComments(StatementSyntax statement) =>
+            statement.DescendantTrivia().Where(trivia => trivia.Span.Start >= statement.Span.Start
+                && trivia.Span.End <= statement.Span.End
+                && (trivia.Kind() == SyntaxKind.SingleLineCommentTrivia || trivia.Kind() == SyntaxKind.MultiLineCommentTrivia))
+                .Select(trivia => trivia.ToString()).ToArray();
 
         private static int PrimitiveArgumentCount(string operation)
         {
@@ -279,6 +293,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && TryReadBody(add.Expressions[0], out int body))
             {
                 bucket.Solids.Add(body);
+                var entry = _nodes[body];
+                var visibleInputs = entry.ConsumesInputs
+                    ? entry.Inputs.Where(input => _bindings.TryGetValue(_nodes[input].Name, out int visible)
+                        && visible == input).ToArray()
+                    : Array.Empty<int>();
+                _additions.Add(new LuaSolidAddition(body, bucket.Offset, model.Identifier.ValueText,
+                    statement.Span.Start, statement.Span.Length, visibleInputs, GetInternalComments(statement)));
+                _additionArguments.Add(add.Expressions[0].Span.Start);
                 return true;
             }
 

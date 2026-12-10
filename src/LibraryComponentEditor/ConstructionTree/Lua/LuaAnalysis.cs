@@ -8,12 +8,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     [DataContract]
     internal sealed class LuaAnalysis
     {
-        internal LuaAnalysis(string diagnostic, LuaConstruction[] constructions, int[] publishedSolids = null, LuaPublication publication = null)
+        internal LuaAnalysis(string diagnostic, LuaConstruction[] constructions, int[] publishedSolids = null,
+            LuaPublication publication = null, LuaSolidAddition[] additions = null, int[] otherReferences = null)
         {
             Diagnostic = diagnostic;
             Constructions = constructions;
             PublishedSolids = publishedSolids;
             Publication = publication;
+            Additions = additions;
+            OtherReferences = otherReferences;
         }
 
         [DataMember]
@@ -24,6 +27,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public int[] PublishedSolids { get; private set; }
         [DataMember]
         public LuaPublication Publication { get; private set; }
+
+        [DataMember]
+        public LuaSolidAddition[] Additions { get; private set; }
+        [DataMember]
+        public int[] OtherReferences { get; private set; }
 
         internal byte[] Serialize()
         {
@@ -71,7 +79,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed class LuaConstruction
     {
         internal LuaConstruction(string name, string operation, ConstructionOutput output, int start, int length,
-            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1)
+            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1,
+            string[] comments = null)
         {
             Name = name;
             Operation = operation;
@@ -82,6 +91,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             Numbers = numbers;
             ConsumesInputs = consumesInputs;
             PlacementOffset = placementOffset;
+            Comments = comments;
         }
 
         [DataMember]
@@ -102,8 +112,41 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public bool ConsumesInputs { get; private set; }
         [DataMember]
         public int PlacementOffset { get; private set; }
+        [DataMember]
+        public string[] Comments { get; private set; }
 
         internal bool IsFragment => Operation == null;
+    }
+
+    [DataContract]
+    internal sealed class LuaSolidAddition
+    {
+        internal LuaSolidAddition(int body, int geometryOffset, string geometryName, int start, int length,
+            int[] visibleInputs, string[] comments)
+        {
+            Body = body;
+            GeometryOffset = geometryOffset;
+            GeometryName = geometryName;
+            Start = start;
+            Length = length;
+            VisibleInputs = visibleInputs;
+            Comments = comments;
+        }
+
+        [DataMember]
+        public int Body { get; private set; }
+        [DataMember]
+        public int GeometryOffset { get; private set; }
+        [DataMember]
+        public string GeometryName { get; private set; }
+        [DataMember]
+        public int Start { get; private set; }
+        [DataMember]
+        public int Length { get; private set; }
+        [DataMember]
+        public int[] VisibleInputs { get; private set; }
+        [DataMember]
+        public string[] Comments { get; private set; }
     }
 
     [DataContract]
