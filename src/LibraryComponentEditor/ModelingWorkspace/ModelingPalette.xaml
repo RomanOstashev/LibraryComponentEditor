@@ -11,32 +11,14 @@
             Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
             BorderBrush="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}"
             BorderThickness="1" CornerRadius="2">
-        <StackPanel>
-            <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}"
-                          AutomationProperties.Name="Инструменты">
-                <Button x:Name="CreateBlockButton" Width="26" Height="26" Padding="1"
-                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
-                        ToolTip="Параллелепипед" AutomationProperties.Name="Параллелепипед"
-                        Click="RequestBlock">
-                    <Image Width="22" Height="22" Source="{DynamicResource BlockActionIcon}" />
-                </Button>
-            </ItemsControl>
-            <ItemsControl x:Name="Actions" ItemsPanel="{StaticResource ModelingButtonRows}"
-                          AutomationProperties.Name="Действия">
-                <Button x:Name="RemoveConstructionButton" Width="26" Height="26" Padding="1" IsEnabled="False"
-                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
-                        ToolTip="Удалить построение" AutomationProperties.Name="Удалить построение"
-                        Click="RequestRemoval">
-                    <Image Width="22" Height="22" Source="{DynamicResource RemoveConstructionIcon}" />
-                </Button>
-                <Button x:Name="UndoModelingButton" Width="26" Height="26" Padding="1" IsEnabled="False"
-                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
-                        ToolTip="Отменить последнее изменение (Ctrl+Z)"
-                        AutomationProperties.Name="Отменить последнее изменение"
-                        Click="RequestUndo">
-                    <Image Width="22" Height="22" Source="{DynamicResource UndoModelingIcon}" />
-                </Button>
-            </ItemsControl>
-        </StackPanel>
+        <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}"
+                      AutomationProperties.Name="Инструменты">
+            <Button x:Name="CreateBlockButton" Width="26" Height="26" Padding="1"
+                    Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                    ToolTip="Параллелепипед" AutomationProperties.Name="Параллелепипед"
+                    Click="RequestBlock">
+                <Image Width="22" Height="22" Source="{DynamicResource BlockActionIcon}" />
+            </Button>
+        </ItemsControl>
     </Border>
 </UserControl>

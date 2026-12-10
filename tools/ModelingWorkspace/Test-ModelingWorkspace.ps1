@@ -25,12 +25,10 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     Assert ($fit.Parent.HorizontalAlignment -eq 'Left' -and $fit.Parent.VerticalAlignment -eq 'Bottom' -and
         $null -eq $palette.FindName('FitModelButton')) 'Fit is not in the camera controls.'
     Assert (-not $fit.IsEnabled) 'Fit is enabled without visible geometry.'
-    Assert (@($palette.Content.Child.Children | Where-Object { $_ -is [Windows.Controls.TextBlock] }).Count -eq 0) 'The modeling palette displays group headings.'
-    foreach ($name in 'Tools', 'Actions') {
-        $items = $palette.FindName($name)
-        $panel = $items.ItemsPanel.LoadContent()
-        Assert ($panel -is [Windows.Controls.Primitives.UniformGrid] -and $panel.Columns -eq 5) "$name does not use a five-column palette."
-    }
+    $tools = $palette.FindName('Tools')
+    $panel = $tools.ItemsPanel.LoadContent()
+    Assert ($palette.Content.Child -eq $tools -and $tools.Items.Count -eq 1 -and $tools.Items[0] -eq $button -and
+        $panel -is [Windows.Controls.Primitives.UniformGrid] -and $panel.Columns -eq 5) 'The 3D palette should contain only creation tools in its five-column grid.'
 
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $editor.UpdateLayout()
@@ -341,8 +339,9 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $root = $tree.FindName('TemplateRoot')
     $status = $editor.FindName('ConstructionSourceStatus')
     $palette = $editor.FindName('ModelingTools')
-    $remove = $palette.FindName('RemoveConstructionButton')
-    $undo = $palette.FindName('UndoModelingButton')
+    $tabs = $editor.FindName('ConstructionTabs')
+    $remove = $editor.FindName('RemoveConstructionButton')
+    $undo = $editor.FindName('UndoModelingButton')
     $card = $editor.FindName('ModelingDraft')
     $geometry = $editor.FindName('Scene').FindName('AcceptedGeometry')
     $sources = $editor.FindName('SourcesPane')
@@ -360,8 +359,18 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $code.Text = $neighbor
     Save-Source $view
     [void]$sync.Invoke($sources, $null)
-    Assert-ActionIcon $remove 'RemoveConstructionIcon' 22
-    Assert-ActionIcon $undo 'UndoModelingIcon' 22
+    Assert-ActionIcon $remove 'RemoveConstructionIcon'
+    Assert-ActionIcon $undo 'UndoModelingIcon'
+    $treeWidth = $tabs.ActualWidth
+    Move-PaneSplitter $editor 'ConstructionSplitter' -1000 0
+    $tab = $tabs.Items[0]
+    $tabRight = $tab.TranslatePoint([Windows.Point]::new($tab.ActualWidth, 0), $tabs).X
+    $removeLeft = $remove.TranslatePoint([Windows.Point]::new(0, 0), $tabs).X
+    $undoRight = $undo.TranslatePoint([Windows.Point]::new($undo.ActualWidth, 0), $tabs)
+    Assert ($remove.IsVisible -and $undo.IsVisible -and $remove.Parent -eq $tabs.Tag -and $undo.Parent -eq $tabs.Tag -and
+        $removeLeft -ge $tabRight - 1 -and [Math]::Abs($undoRight.X - $tabs.ActualWidth) -le 1 -and
+        $undoRight.Y -lt $tab.ActualHeight) 'The modeling actions are not aligned to the right of the tree tab at minimum width.'
+    Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $tabs.ActualWidth) 0
     Assert (-not $remove.IsEnabled -and -not $undo.IsEnabled) 'An empty model exposes delete or undo.'
 
     Click-ModelingButton $palette.FindName('CreateBlockButton')

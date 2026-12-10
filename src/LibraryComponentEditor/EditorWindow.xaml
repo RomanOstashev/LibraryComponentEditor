@@ -17,7 +17,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EditorTheme.xaml" />
-                <ResourceDictionary Source="/LibraryComponentEditor;component/Resources/Icons/ActionIcons.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryLists.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="PaneSurface" TargetType="Border">
                 <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}" />
@@ -104,7 +104,7 @@
 
     <Grid Margin="11">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="ConstructionColumn" Width="*" MinWidth="140" />
+            <ColumnDefinition Width="*" MinWidth="190" />
             <ColumnDefinition Width="9" />
             <ColumnDefinition Width="3*" MinWidth="190" />
             <ColumnDefinition Width="9" />
@@ -124,6 +124,18 @@
             </Grid.RowDefinitions>
 
             <TabControl x:Name="ConstructionTabs" Style="{StaticResource PaneTabs}">
+                <TabControl.Tag>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="RemoveConstructionButton" Style="{StaticResource EntryActionButton}"
+                                ToolTip="Удалить построение" IsEnabled="False" Click="RequestConstructionRemoval">
+                            <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource RemoveConstructionIcon}" />
+                        </Button>
+                        <Button x:Name="UndoModelingButton" Style="{StaticResource EntryActionButton}"
+                                ToolTip="Отменить последнее изменение (Ctrl+Z)" IsEnabled="False" Click="RequestModelingUndo">
+                            <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource UndoModelingIcon}" />
+                        </Button>
+                    </StackPanel>
+                </TabControl.Tag>
                 <TabItem Header="Дерево построений">
                     <Border x:Name="ConstructionPane" Style="{StaticResource PaneSurface}" BorderThickness="0">
                         <DockPanel>

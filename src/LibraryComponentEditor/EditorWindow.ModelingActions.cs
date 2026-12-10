@@ -10,11 +10,11 @@ namespace LibraryComponentEditor
         private void UpdateModelingActions()
         {
             var id = Constructions.SelectedNodeId;
-            ModelingTools.SetActions(CanRunModelingAction && id.HasValue && SourcesPane.CanRemoveConstruction(id.Value),
-                CanRunModelingAction && SourcesPane.CanUndoModeling);
+            RemoveConstructionButton.IsEnabled = CanRunModelingAction && id.HasValue && SourcesPane.CanRemoveConstruction(id.Value);
+            UndoModelingButton.IsEnabled = CanRunModelingAction && SourcesPane.CanUndoModeling;
         }
 
-        private void RemoveSelectedConstruction()
+        private void RequestConstructionRemoval(object sender, RoutedEventArgs args)
         {
             var id = Constructions.SelectedNodeId;
             if (!CanRunModelingAction || !id.HasValue)
@@ -32,6 +32,8 @@ namespace LibraryComponentEditor
         private bool CanUndoModelingFrom(object origin) =>
             CanRunModelingAction && SourcesPane.CanUndoModeling && !(origin is TextBoxBase)
             && !SourcesPane.ContainsTextInput(origin);
+
+        private void RequestModelingUndo(object sender, RoutedEventArgs args) => UndoModeling();
 
         private void UndoModeling()
         {
