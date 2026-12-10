@@ -14,7 +14,6 @@ namespace LibraryComponentEditor.SourceEditor
     public partial class SourceEditorPane : TabControl
     {
         private readonly LuaDiagnostics _luaDiagnostics = new LuaDiagnostics();
-        private readonly TemplateHistory _history = new TemplateHistory();
         private readonly DispatcherTimer _syncTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
             Interval = TimeSpan.FromMilliseconds(250)
@@ -81,6 +80,12 @@ namespace LibraryComponentEditor.SourceEditor
             ShowLuaAnalysis(source, analysis);
         }
 
+        private void SynchronizeLuaIfChanged(string source)
+        {
+            if (!_luaSync.IsCurrent(source))
+                SynchronizeLua();
+        }
+
         private void ShowLuaAnalysis(string source, LuaAnalysis analysis)
         {
             _syncTimer.Stop();
@@ -92,8 +97,7 @@ namespace LibraryComponentEditor.SourceEditor
         {
             if (_luaSync == null || !LuaSource.IsEditing)
                 return null;
-            if (!_luaSync.IsCurrent(LuaText))
-                SynchronizeLua();
+            SynchronizeLuaIfChanged(LuaText);
             return _luaSync.GetEditableBlock(LuaText, id);
         }
 
@@ -107,8 +111,7 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
             }
 
-            if (!_luaSync.IsCurrent(source))
-                SynchronizeLua();
+            SynchronizeLuaIfChanged(source);
 
             string candidate = _luaSync.MakeBlockEdit(source, id, values, out var name);
             if (candidate == null)
@@ -173,63 +176,8 @@ namespace LibraryComponentEditor.SourceEditor
             return true;
         }
 
-        internal void RecordParametersChange(string before, string after, TemplateSelection? undoSelection,
-            TemplateSelection? redoSelection)
-        {
-            _history.Record(TemplateFile.Parameters, before, after, undoSelection, redoSelection);
-            ParametersSource.Refresh();
-            ModelingAvailabilityChanged?.Invoke();
-        }
-
-        private void DiscardRedo()
-        {
-            _history.DiscardRedo();
-            ModelingAvailabilityChanged?.Invoke();
-        }
-
-        internal bool HistoryChangesGeometry(bool redo) => (redo ? _history.NextFile : _history.LastFile) == TemplateFile.Script;
-
-        internal bool CanMoveHistory(bool redo)
-        {
-            var file = redo ? _history.NextFile : _history.LastFile;
-            if (!file.HasValue)
-                return false;
-            var editor = file == TemplateFile.Script ? LuaSource : ParametersSource;
-            return editor.IsEditing && !editor.HasChanges
-                && (redo ? _history.CanRedo(file.Value, editor.Text) : _history.CanUndo(file.Value, editor.Text));
-        }
-
         internal Guid? FindConstruction(string name) =>
             _luaSync.Model.Nodes.FirstOrDefault(node => node.Name == name)?.Id;
-
-        internal bool TryMoveHistory(bool redo, out TemplateSelection? selection, out string error)
-        {
-            selection = null;
-            error = "История недоступна для текущего состояния шаблона.";
-            if (!CanMoveHistory(redo))
-                return false;
-
-            var change = _history.GetChange(redo);
-            bool script = change.File == TemplateFile.Script;
-            var analysis = script ? _luaDiagnostics.Analyze(change.Text) : null;
-            if (analysis?.Diagnostic != null)
-            {
-                error = analysis.Diagnostic;
-                return false;
-            }
-
-            var editor = script ? LuaSource : ParametersSource;
-            if (!editor.TrySaveText(change.Text, out error, resetTextUndo: true))
-                return false;
-
-            _history.MoveChange(redo);
-            if (script)
-                ShowLuaAnalysis(change.Text, analysis);
-            else
-                ModelingAvailabilityChanged?.Invoke();
-            selection = change.Selection;
-            return true;
-        }
 
         internal bool TryEditLuaNumber(string expectedText, Guid nodeId, int argumentIndex, double value)
         {
