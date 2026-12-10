@@ -76,13 +76,10 @@ namespace LibraryComponentEditor
         private void Change(Func<StyleEntryCatalog, StyleEntry> action)
         {
             var selection = CurrentSelection;
-            (string Before, string After) texts = default;
-            var result = StyleEntryList.Update(_path, true, action, StatusText,
-                () => LoadPorts(SelectedPort?.Name), (before, after) => texts = (before, after));
-            ShowPorts(result.Catalog, result.Changed?.Name);
-            StatusText.Text = "";
-            if (texts.Before != null)
-                ChangeSaved?.Invoke(texts.Before, texts.After, selection, CurrentSelection);
+            StyleEntryList.CommitChange(_path, true, action, StatusText,
+                () => LoadPorts(SelectedPort?.Name),
+                (catalog, changed) => ShowPorts(catalog, changed?.Name),
+                (before, after) => ChangeSaved?.Invoke(before, after, selection, CurrentSelection));
         }
     }
 }

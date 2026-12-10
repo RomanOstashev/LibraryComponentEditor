@@ -94,14 +94,11 @@ namespace LibraryComponentEditor
         private void Change(StyleEntry parent, Func<StyleEntryCatalog, StyleEntry> action)
         {
             var selection = CurrentSelection;
-            (string Before, string After) texts = default;
-            var result = StyleEntryList.Update(_path, false, action, StatusText,
-                () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name), (before, after) => texts = (before, after));
-            string changedName = result.Changed?.Name;
-            ShowCatalog(result.Catalog, parent == null ? changedName : parent.Name, parent == null ? null : changedName);
-            StatusText.Text = "";
-            if (texts.Before != null)
-                ChangeSaved?.Invoke(texts.Before, texts.After, selection, CurrentSelection);
+            StyleEntryList.CommitChange(_path, false, action, StatusText,
+                () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name),
+                (catalog, changed) => ShowCatalog(catalog, parent == null ? changed?.Name : parent.Name,
+                    parent == null ? null : changed?.Name),
+                (before, after) => ChangeSaved?.Invoke(before, after, selection, CurrentSelection));
         }
     }
 }
