@@ -190,6 +190,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $root = $tree.FindName('TemplateRoot')
     $viewport = $scene.FindName('AcceptedGeometry')
     $edges = $scene.FindName('AcceptedEdges')
+    $selectedEdges = $scene.FindName('SelectedEdges')
     $preview = $scene.FindName('DraftGeometry')
     $draftEdges = $scene.FindName('DraftEdges')
     $solidColor = [Windows.Media.ColorConverter]::ConvertFromString('#F5F5F5')
@@ -243,14 +244,14 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $id = $root.Items[0].Node.Id
 
     [void]$edit.Invoke($editor, @($id))
-    Assert ($viewport.Content.Children.Count -eq 0 -and $edges.Points.Count -eq 0 -and
+    Assert ($viewport.Content.Children.Count -eq 0 -and $edges.Points.Count -eq 0 -and $selectedEdges.Points.Count -eq 0 -and
         $preview.Content.Bounds.SizeX -eq 1000 -and $preview.Content.Material.Brush.Opacity -eq 0.5 -and
         $draftEdges.Color -eq $draftEdgeColor -and $draftEdges.Points.Count -eq 24) 'Editing shows the accepted body together with its draft.'
     (Get-ModelingField $editor $card 0).Text = '760'
     Click-ModelingButton $cancel
     Assert ($root.Items[0].Node.Id -eq $id -and $tree.SelectedItem.Node.Id -eq $id -and
         $viewport.Content.Bounds.SizeX -eq 1000 -and $code.Text -ceq $created -and [IO.File]::ReadAllText($lua) -ceq $created -and
-        $edges.Points.Count -eq 24 -and $edges.Color -eq $solidEdgeColor -and
+        $edges.Points.Count -eq 0 -and $selectedEdges.Points.Count -eq 24 -and
         -not $preview.Content -and $draftEdges.Points.Count -eq 0 -and -not $card.IsVisible) 'Cancel did not restore the accepted size, edges and selection.'
 
     [void]$edit.Invoke($editor, @($id))
@@ -272,14 +273,17 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
         $code.Text -ceq $newer -and [IO.File]::ReadAllText($lua) -ceq $external -and
         $preview.Content.Bounds.SizeX -eq 640 -and $root.Items[0].Node.Id -eq $id) 'A failed save changed the file or lost the draft.'
     [IO.File]::WriteAllText($lua, $created)
-    Click-ModelingButton $apply
+    Invoke-ModelingKey (Get-ModelingField $editor $card 0) Enter
     $updated = $newer.Replace('CreateBlock(1000,', 'CreateBlock(640,')
     Assert ($code.Text -ceq $updated -and [IO.File]::ReadAllText($lua) -ceq $updated -and
         $root.Items.Count -eq 1 -and $root.Items[0].Node.Id -eq $id -and
         $viewport.Content.Bounds.SizeX -eq 640 -and $viewport.Content.Bounds.Z -eq 35.25 -and
         $viewport.Content.Children[0].Material.Brush.Color -eq $solidColor -and
-        $viewport.Content.Children[0].Material.Brush.Opacity -eq 1 -and -not $preview.Content -and
-        $edges.Points.Count -eq 24 -and $draftEdges.Points.Count -eq 0) 'Apply did not replace the draft with the opaque body or preserve its node and placement.'
+        $viewport.Content.Children[0].Material.Brush.Opacity -eq 1 -and -not $preview.Content) 'Enter did not replace the draft with the opaque body or preserve its node and placement.'
+    Assert ($tree.SelectedItem.Node.Id -eq $id -and $edges.Points.Count -eq 0 -and $draftEdges.Points.Count -eq 0 -and
+        $selectedEdges.Points.Count -eq 24 -and $selectedEdges.Color -eq $draftEdgeColor -and
+        $selectedEdges.Thickness -eq 1.25 -and $selectedEdges.Thickness -eq $edges.Thickness -and
+        $selectedEdges.Thickness -eq $draftEdges.Thickness) 'Enter did not leave a single magenta outline with the standard edge thickness.'
 
     Click-ModelingButton $blockButton
     (Get-ModelingField $editor $card 3).Text = '2500'
@@ -290,9 +294,11 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $final = $code.Text
     $geometry = $final.IndexOf('local detailedGeometry = ModelGeometry()')
     $publication = $final.IndexOf('Style.SetDetailedGeometry(detailedGeometry)')
-    Assert ($root.Items.Count -eq 3 -and $viewport.Content.Children.Count -eq 3 -and $edges.Points.Count -eq 72 -and
+    Assert ($root.Items.Count -eq 3 -and $viewport.Content.Children.Count -eq 3 -and
         $geometry -ge 0 -and @([regex]::Matches($final, 'ModelGeometry\(\)')).Count -eq 1 -and
         @([regex]::Matches($final, 'Style\.SetDetailedGeometry\(')).Count -eq 1) 'The blocks do not share a single publication.'
+    Assert ($edges.Points.Count -eq 48 -and $edges.Color -eq $solidEdgeColor -and
+        $selectedEdges.Points.Count -eq 24) 'Selecting the new block did not leave the other two blocks with their usual edges.'
     foreach ($number in 1..3) {
         $declaration = $final.IndexOf("local block_$number = CreateBlock")
         $addSolid = $final.IndexOf("detailedGeometry:AddSolid(block_$number)")
@@ -300,11 +306,11 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
             $addSolid -lt $publication -and @([regex]::Matches($final, "detailedGeometry:AddSolid\(block_$number\)")).Count -eq 1) "Block $number was not declared and collected in order."
     }
     [void]$edit.Invoke($editor, @($id))
-    Assert ($viewport.Content.Children.Count -eq 2 -and $edges.Points.Count -eq 48 -and
+    Assert ($viewport.Content.Children.Count -eq 2 -and $edges.Points.Count -eq 24 -and $selectedEdges.Points.Count -eq 24 -and
         $viewport.Content.Bounds.Z -eq 0 -and $preview.Content.Bounds.Z -eq 35.25 -and
         $preview.Content.Bounds.SizeX -eq 640) 'Editing one body hid other bodies or kept its original visible.'
     Click-ModelingButton $cancel
-    Assert ($viewport.Content.Children.Count -eq 3 -and $edges.Points.Count -eq 72 -and
+    Assert ($viewport.Content.Children.Count -eq 3 -and $edges.Points.Count -eq 48 -and $selectedEdges.Points.Count -eq 24 -and
         -not $preview.Content -and $code.Text -ceq $final) 'Cancel did not restore the whole scene.'
     Assert ([IO.File]::ReadAllText($lua) -ceq $final -and
         (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Applying the draft did not save only the Lua file.'
@@ -338,6 +344,7 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
     $scene = $editor.FindName('Scene')
     $viewport = $scene.FindName('Viewport')
     $geometry = $scene.FindName('AcceptedGeometry')
+    $edges = $scene.FindName('AcceptedEdges')
     $outline = $scene.FindName('SelectedEdges')
     $draftEdges = $scene.FindName('DraftEdges')
     $draft = $scene.FindName('DraftGeometry')
@@ -353,7 +360,8 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
         $draftEdges.Points.Count -eq 24 -and $draftEdges.Color -eq $editColor -and
         $outline.Points.Count -eq 0) 'Tree selection did not open the body editor and highlight its preview.'
     $root.IsSelected = $true
-    Assert ($inspector.IsVisible -and -not $card.IsVisible -and $geometry.Content.Children.Count -eq 3) 'Selecting the root did not restore the accepted scene.'
+    Assert ($inspector.IsVisible -and -not $card.IsVisible -and $geometry.Content.Children.Count -eq 3 -and
+        $edges.Points.Count -eq 72 -and $outline.Points.Count -eq 0) 'Selecting the root did not restore the accepted scene and its usual edges.'
 
     $code.Text = $saved + "`r`n-- несохранённый комментарий"
     $pending = $code.Text

@@ -52,7 +52,6 @@ namespace LibraryComponentEditor.Scene3D
         internal void ShowAccepted(IEnumerable<KeyValuePair<Guid, MeshGeometry3D>> solids)
         {
             var group = new Model3DGroup();
-            var edges = new Point3DCollection();
             _bodyIds.Clear();
             foreach (var solid in solids)
             {
@@ -61,15 +60,12 @@ namespace LibraryComponentEditor.Scene3D
                 var model = new GeometryModel3D(solid.Value, _solidMaterial);
                 group.Children.Add(model);
                 _bodyIds.Add(model, solid.Key);
-                AddBoxEdges(edges, model.Bounds);
             }
 
             group.Freeze();
-            edges.Freeze();
             AcceptedGeometry.Content = group;
-            AcceptedEdges.Points = edges;
             FitModelButton.IsEnabled = HasVisibleGeometry;
-            HighlightSelection();
+            UpdateAcceptedEdges();
         }
 
         internal void SelectBody(Guid? id)
@@ -77,24 +73,19 @@ namespace LibraryComponentEditor.Scene3D
             if (_selectedBody == id)
                 return;
             _selectedBody = id;
-            HighlightSelection();
+            UpdateAcceptedEdges();
         }
 
-        private void HighlightSelection()
+        private void UpdateAcceptedEdges()
         {
-            var edges = new Point3DCollection();
-            if (_selectedBody.HasValue)
-            {
-                foreach (var body in _bodyIds)
-                {
-                    if (body.Value != _selectedBody.Value)
-                        continue;
-                    AddBoxEdges(edges, body.Key.Bounds);
-                    break;
-                }
-            }
-            edges.Freeze();
-            SelectedEdges.Points = edges;
+            var regularEdges = new Point3DCollection();
+            var selectedEdges = new Point3DCollection();
+            foreach (var body in _bodyIds)
+                AddBoxEdges(body.Value == _selectedBody ? selectedEdges : regularEdges, body.Key.Bounds);
+            regularEdges.Freeze();
+            selectedEdges.Freeze();
+            AcceptedEdges.Points = regularEdges;
+            SelectedEdges.Points = selectedEdges;
         }
 
         private void SelectFromScene(object sender, MouseButtonEventArgs args) =>
