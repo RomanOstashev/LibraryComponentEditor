@@ -33,12 +33,16 @@ function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
     $code.Text = $written
 
     $missing = [IO.Directory]::CreateDirectory((Join-Path $folder 'missing-script')).FullName
-    Copy-Item -LiteralPath $json -Destination (Join-Path $missing 'parameters.json')
-    Invoke-OpenStyleDialog $editor {
-        param($dialog)
-        $dialog.FindName('FolderInput').Text = $missing
-        Click-ModelingButton $dialog.FindName('OpenButton')
-        Assert ($dialog.IsVisible -and $dialog.FindName('ErrorText').Text.Contains((Join-Path $missing 'script.lua'))) 'A missing Lua file did not show its path.'
+    try {
+        Copy-Item -LiteralPath $json -Destination (Join-Path $missing 'parameters.json')
+        Invoke-OpenStyleDialog $editor {
+            param($dialog)
+            $dialog.FindName('FolderInput').Text = $missing
+            Click-ModelingButton $dialog.FindName('OpenButton')
+            Assert ($dialog.IsVisible -and $dialog.FindName('ErrorText').Text.Contains((Join-Path $missing 'script.lua'))) 'A missing Lua file did not show its path.'
+        }
+    } finally {
+        [IO.Directory]::Delete($missing, $true)
     }
     Assert ($code.Text -ceq $written -and $root.Items.Count -eq 3 -and $geometry.Content.Children.Count -eq 3) 'Opening an incomplete template replaced the current model.'
 
@@ -52,16 +56,20 @@ function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
 function Test-OpenEmptyStyleTemplate($editor, [string]$json, [string]$lua) {
     $folder = [IO.Path]::GetDirectoryName($json)
     $empty = [IO.Directory]::CreateDirectory((Join-Path $folder 'empty-template')).FullName
-    [IO.File]::WriteAllText((Join-Path $empty 'parameters.json'), '{"metadata":{"defaultName":"Пустой шаблон"}}')
-    [IO.File]::WriteAllText((Join-Path $empty 'script.lua'), '')
-    Open-TestStyleTemplate $editor $empty
-    $metadata = $editor.FindName('StyleMetadataEditor').FindName('MetadataNameInput')
-    $root = $editor.FindName('Constructions').FindName('TemplateRoot')
-    $code = $editor.FindName('SourcesPane').FindName('LuaSource').FindName('Code')
-    Assert ($metadata.Text -ceq 'Пустой шаблон' -and $root.IsSelected -and $root.Items.Count -eq 0 -and
-        $code.Text -ceq '' -and -not $code.IsReadOnly) 'A template with empty Lua did not open as an editable document.'
-    Open-TestStyleTemplate $editor $folder
-    Assert ($code.Text -ceq [IO.File]::ReadAllText($lua)) 'The original template did not reopen.'
+    try {
+        [IO.File]::WriteAllText((Join-Path $empty 'parameters.json'), '{"metadata":{"defaultName":"Пустой шаблон"}}')
+        [IO.File]::WriteAllText((Join-Path $empty 'script.lua'), '')
+        Open-TestStyleTemplate $editor $empty
+        $metadata = $editor.FindName('StyleMetadataEditor').FindName('MetadataNameInput')
+        $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+        $code = $editor.FindName('SourcesPane').FindName('LuaSource').FindName('Code')
+        Assert ($metadata.Text -ceq 'Пустой шаблон' -and $root.IsSelected -and $root.Items.Count -eq 0 -and
+            $code.Text -ceq '' -and -not $code.IsReadOnly) 'A template with empty Lua did not open as an editable document.'
+        Open-TestStyleTemplate $editor $folder
+        Assert ($code.Text -ceq [IO.File]::ReadAllText($lua)) 'The original template did not reopen.'
+    } finally {
+        [IO.Directory]::Delete($empty, $true)
+    }
 }
 
 function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
