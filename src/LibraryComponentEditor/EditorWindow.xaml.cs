@@ -39,6 +39,9 @@ namespace LibraryComponentEditor
             SourcesPane.ConstructionsChanged += ShowConstructionModel;
             SourcesPane.ModelingAvailabilityChanged += UpdateModelingActions;
             SourcesPane.ParametersSaved += ReloadInspector;
+            StyleMetadataEditor.ChangeSaved += SourcesPane.RecordParametersChange;
+            ParameterLists.ChangeSaved += SourcesPane.RecordParametersChange;
+            Ports.ChangeSaved += SourcesPane.RecordParametersChange;
             ModelingTools.BlockRequested += ShowBlockDraft;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;

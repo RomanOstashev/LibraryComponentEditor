@@ -220,6 +220,7 @@ function Test-NewStyleTemplate($editor) {
         Test-ConstructionCommit $editor $json $lua
         Test-ModelingActions $editor $json $lua
         Test-OpenEmptyStyleTemplate $editor $json $lua
+        Test-TemplateUndo $editor $json $lua
         Test-SourceEditor $editor $json $lua
         Test-StyleParameterEditing $editor $json
         Test-StylePortEditing $editor $json

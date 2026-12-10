@@ -7,7 +7,6 @@ using System.Windows.Threading;
 using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.Files;
-using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.SourceEditor
@@ -15,7 +14,7 @@ namespace LibraryComponentEditor.SourceEditor
     public partial class SourceEditorPane : TabControl
     {
         private readonly LuaDiagnostics _luaDiagnostics = new LuaDiagnostics();
-        private readonly ModelingHistory _modelingHistory = new ModelingHistory();
+        private readonly TemplateHistory _history = new TemplateHistory();
         private readonly DispatcherTimer _syncTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
             Interval = TimeSpan.FromMilliseconds(250)
@@ -30,14 +29,23 @@ namespace LibraryComponentEditor.SourceEditor
         internal event Action ModelingAvailabilityChanged;
         internal string LuaText => LuaSource.Text;
         internal bool ContainsTextInput(object origin) => Editors.Any(editor => editor.ContainsTextInput(origin));
-        internal bool CanUndoModeling => LuaSource.IsEditing && _modelingHistory.CanUndo(LuaText);
+        internal bool UndoChangesGeometry => _history.LastFile == TemplateFile.Script;
+        internal bool CanUndoTemplate => UndoChangesGeometry
+            ? LuaSource.IsEditing && _history.CanUndo(TemplateFile.Script, LuaText)
+            : ParametersSource.IsEditing && !ParametersSource.HasChanges
+                && _history.CanUndo(TemplateFile.Parameters, ParametersSource.Text);
         internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks =>
             _luaSync?.ResultBlocks ?? Enumerable.Empty<KeyValuePair<Guid, double[]>>();
 
         public SourceEditorPane()
         {
             InitializeComponent();
-            ParametersSource.SourceSaved += () => ParametersSaved?.Invoke();
+            ParametersSource.SourceSaved += () =>
+            {
+                ParametersSaved?.Invoke();
+                ModelingAvailabilityChanged?.Invoke();
+            };
+            ParametersSource.TextChanged += () => ModelingAvailabilityChanged?.Invoke();
             LuaSource.TextChanged += ScheduleLuaSync;
             _syncTimer.Tick += (sender, args) => SynchronizeLua();
         }
@@ -46,7 +54,7 @@ namespace LibraryComponentEditor.SourceEditor
         {
             _syncTimer.Stop();
             _luaSync = new LuaConstructionSync();
-            _modelingHistory.Clear();
+            _history.Clear();
             ParametersSource.Open(template.ParametersPath, template.Parameters, SourceLanguages.JsonHighlighting, ParametersDocument.SaveSource);
             LuaSource.Open(template.ScriptPath, template.Script, SourceLanguages.LuaHighlighting,
                 AtomicFile.ReplaceText, _luaDiagnostics.Check);
@@ -159,19 +167,35 @@ namespace LibraryComponentEditor.SourceEditor
         {
             if (!LuaSource.TrySaveText(candidate, out error, resetTextUndo: true))
                 return false;
-            _modelingHistory.Record(source, candidate, selection);
+            _history.Record(TemplateFile.Script, source, candidate, selection);
             ShowLuaAnalysis(candidate, analysis);
             return true;
         }
 
-        internal bool TryUndoModeling(out Guid? selection, out string error)
+        internal void RecordParametersChange(string before, string after)
+        {
+            _history.Record(TemplateFile.Parameters, before, after);
+            ParametersSource.Refresh();
+            ModelingAvailabilityChanged?.Invoke();
+        }
+
+        internal bool TryUndoTemplate(out Guid? selection, out string error)
         {
             selection = null;
-            error = "Нет принятой правки, которую можно отменить для текущего текста Lua.";
-            if (!CanUndoModeling)
+            error = "Нет принятой правки, которую можно отменить для текущего состояния шаблона.";
+            if (!CanUndoTemplate)
                 return false;
 
-            var change = _modelingHistory.LastChange;
+            var change = _history.LastChange;
+            if (change.File == TemplateFile.Parameters)
+            {
+                if (!ParametersSource.TrySaveText(change.Before, out error, resetTextUndo: true))
+                    return false;
+                _history.RemoveLast();
+                ModelingAvailabilityChanged?.Invoke();
+                return true;
+            }
+
             var analysis = _luaDiagnostics.Analyze(change.Before);
             if (analysis.Diagnostic != null)
             {
@@ -180,7 +204,7 @@ namespace LibraryComponentEditor.SourceEditor
             }
             if (!LuaSource.TrySaveText(change.Before, out error, resetTextUndo: true))
                 return false;
-            _modelingHistory.RemoveLast();
+            _history.RemoveLast();
             ShowLuaAnalysis(change.Before, analysis);
             selection = _luaSync.Model.Nodes.FirstOrDefault(node => node.Name == change.Selection)?.Id;
             return true;
@@ -244,7 +268,7 @@ namespace LibraryComponentEditor.SourceEditor
             ParametersDocument.Saved -= ParametersFileSaved;
             _syncTimer.Stop();
             _luaSync = null;
-            _modelingHistory.Clear();
+            _history.Clear();
             _luaDiagnostics.Dispose();
         }
 

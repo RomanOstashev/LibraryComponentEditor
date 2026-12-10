@@ -103,7 +103,7 @@ namespace LibraryComponentEditor.ParametersJson
             return parametersPath;
         }
 
-        public static void UpdateMetadata(string path, StyleMetadata metadata)
+        internal static void UpdateMetadata(string path, StyleMetadata metadata, Action<string, string> committed)
         {
             ParametersDocument.Update(path, document =>
             {
@@ -119,7 +119,7 @@ namespace LibraryComponentEditor.ParametersJson
                 ParametersDocument.SetField(block, "version", metadata.Version);
                 ParametersDocument.SetField(block, "author", metadata.Author);
                 return document;
-            });
+            }, committed);
         }
 
         private static FileStream OpenNew(string path)

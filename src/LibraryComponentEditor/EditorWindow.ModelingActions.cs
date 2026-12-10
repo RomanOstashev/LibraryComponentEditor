@@ -6,12 +6,14 @@ namespace LibraryComponentEditor
     public partial class EditorWindow
     {
         private bool CanRunModelingAction => !_closing && !_closed && ModelingDraft.Draft?.HasChanges != true;
+        private bool CanUndoTemplate => !_closing && !_closed && SourcesPane.CanUndoTemplate
+            && (!SourcesPane.UndoChangesGeometry || CanRunModelingAction);
 
         private void UpdateModelingActions()
         {
             var id = Constructions.SelectedNodeId;
             RemoveConstructionButton.IsEnabled = CanRunModelingAction && id.HasValue && SourcesPane.CanRemoveConstruction(id.Value);
-            UndoModelingButton.IsEnabled = CanRunModelingAction && SourcesPane.CanUndoModeling;
+            UndoModelingButton.IsEnabled = CanUndoTemplate;
         }
 
         private void RequestConstructionRemoval(object sender, RoutedEventArgs args)
@@ -30,23 +32,27 @@ namespace LibraryComponentEditor
         }
 
         private bool CanUndoModelingFrom(object origin) =>
-            CanRunModelingAction && SourcesPane.CanUndoModeling && !(origin is TextBoxBase)
+            CanUndoTemplate && !(origin is TextBoxBase)
             && !SourcesPane.ContainsTextInput(origin);
 
         private void RequestModelingUndo(object sender, RoutedEventArgs args) => UndoModeling();
 
         private void UndoModeling()
         {
-            if (!CanRunModelingAction || !SourcesPane.CanUndoModeling)
+            if (!CanUndoTemplate)
                 return;
-            if (!SourcesPane.TryUndoModeling(out var selection, out string error))
+            bool geometryChanged = SourcesPane.UndoChangesGeometry;
+            if (!SourcesPane.TryUndoTemplate(out var selection, out string error))
             {
                 ShowConstructionStatus(error);
                 return;
             }
 
-            ShowModelingDraft(null);
-            RestoreConstructionSelection(selection, templateSelected: !selection.HasValue);
+            if (geometryChanged)
+            {
+                ShowModelingDraft(null);
+                RestoreConstructionSelection(selection, templateSelected: !selection.HasValue);
+            }
         }
 
         private void ShowConstructionStatus(string status)

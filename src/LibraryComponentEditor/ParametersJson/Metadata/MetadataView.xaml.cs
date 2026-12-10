@@ -8,6 +8,7 @@ namespace LibraryComponentEditor
     public partial class MetadataView : UserControl
     {
         private string _parametersPath;
+        internal event Action<string, string> ChangeSaved;
 
         public MetadataView()
         {
@@ -40,7 +41,7 @@ namespace LibraryComponentEditor
             };
             try
             {
-                StyleTemplateFiles.UpdateMetadata(_parametersPath, metadata);
+                StyleTemplateFiles.UpdateMetadata(_parametersPath, metadata, ChangeSaved);
                 MetadataStatus.Text = "";
             }
             catch (Exception error) when (FileErrors.IsExpected(error))

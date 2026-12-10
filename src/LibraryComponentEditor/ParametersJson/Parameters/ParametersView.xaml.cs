@@ -11,6 +11,7 @@ namespace LibraryComponentEditor
         private StyleEntryCatalog _catalog;
         private StyleEntry SelectedGroup => (StyleEntry)GroupList.SelectedItem;
         private StyleEntry SelectedParameter => (StyleEntry)ParameterList.SelectedItem;
+        internal event Action<string, string> ChangeSaved;
 
         public ParametersView()
         {
@@ -88,7 +89,7 @@ namespace LibraryComponentEditor
         private void Change(StyleEntry parent, Func<StyleEntryCatalog, StyleEntry> action)
         {
             var result = StyleEntryList.Update(_path, false, action, StatusText,
-                () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name));
+                () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name), ChangeSaved);
             string changedName = result.Changed?.Name;
             ShowCatalog(result.Catalog, parent == null ? changedName : parent.Name, parent == null ? null : changedName);
             StatusText.Text = "";

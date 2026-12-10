@@ -72,7 +72,7 @@
                         <ControlTemplate TargetType="TabControl">
                             <Grid KeyboardNavigation.TabNavigation="Local">
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" MinHeight="28" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
@@ -96,16 +96,6 @@
                                 </Border>
                             </Grid>
                         </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-            <Style x:Key="WorkspacePaneTabs" TargetType="TabControl" BasedOn="{StaticResource PaneTabs}">
-                <Setter Property="ItemContainerStyle">
-                    <Setter.Value>
-                        <Style TargetType="TabItem" BasedOn="{StaticResource PaneTab}">
-                            <Setter Property="MinHeight" Value="28" />
-                            <Setter Property="Padding" Value="8,6" />
-                        </Style>
                     </Setter.Value>
                 </Setter>
             </Style>
@@ -133,7 +123,7 @@
                 <RowDefinition x:Name="ModelingDraftRow" Height="0" />
             </Grid.RowDefinitions>
 
-            <TabControl x:Name="ConstructionTabs" Style="{StaticResource WorkspacePaneTabs}">
+            <TabControl x:Name="ConstructionTabs" Style="{StaticResource PaneTabs}">
                 <TabControl.Tag>
                     <Button x:Name="RemoveConstructionButton" Style="{StaticResource EntryActionButton}"
                             ToolTip="Удалить построение" IsEnabled="False" Click="RequestConstructionRemoval">
@@ -157,7 +147,7 @@
             <modeling:DraftCard x:Name="ModelingDraft" Grid.Row="2" Style="{StaticResource PaneTabs}" />
         </Grid>
 
-        <TabControl x:Name="WorkTabs" Grid.Column="2" Style="{StaticResource WorkspacePaneTabs}">
+        <TabControl x:Name="WorkTabs" Grid.Column="2" Style="{StaticResource PaneTabs}">
             <TabItem Header="3D-вид">
                 <Border x:Name="WorkSurface" Style="{StaticResource PaneSurface}" BorderThickness="0">
                     <Grid>
@@ -197,7 +187,7 @@
         <source:SourceEditorPane x:Name="SourcesPane" Grid.Column="2" Grid.Row="2" Style="{StaticResource PaneTabs}" />
 
         <Border x:Name="ParametersPane" Grid.Column="4" Grid.RowSpan="3" Style="{StaticResource PaneSurface}" BorderThickness="0">
-            <TabControl x:Name="InspectorTabs" Style="{StaticResource WorkspacePaneTabs}">
+            <TabControl x:Name="InspectorTabs" Style="{StaticResource PaneTabs}">
                     <TabItem x:Name="MetadataTab" Header="Метаданные">
                         <local:MetadataView x:Name="StyleMetadataEditor" />
                     </TabItem>

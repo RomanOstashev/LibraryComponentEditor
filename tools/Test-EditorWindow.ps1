@@ -183,6 +183,8 @@ function Assert-PaneTabs($editor) {
             $tab.ActualHeight -eq $inspector.Items[0].ActualHeight) 'The upper tab headers do not line up.'
     }
     $paneTop = $construction.Template.FindName('PaneContentBorder', $construction).TranslatePoint($origin, $editor).Y
+    Assert ($top -gt $construction.TranslatePoint($origin, $editor).Y -and
+        $construction.Items[0].ActualHeight -eq $sources.Items[0].ActualHeight) 'The top spacing increased tab height instead of leaving space above the tabs.'
     foreach ($pane in $work, $inspector) {
         $paneBorder = $pane.Template.FindName('PaneContentBorder', $pane)
         Assert ($paneBorder.TranslatePoint($origin, $editor).Y -eq $paneTop) 'The upper pane content borders do not line up.'

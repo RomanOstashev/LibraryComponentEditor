@@ -27,11 +27,12 @@ namespace LibraryComponentEditor.ParametersJson
         }
 
         internal static (StyleEntryCatalog Catalog, StyleEntry Changed) Update(
-            string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change, TextBlock status, Action reload)
+            string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change, TextBlock status, Action reload,
+            Action<string, string> committed)
         {
             try
             {
-                return StyleEntryCatalog.Update(path, ports, change);
+                return StyleEntryCatalog.Update(path, ports, change, committed);
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {

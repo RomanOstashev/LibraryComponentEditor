@@ -10,6 +10,7 @@ namespace LibraryComponentEditor
         private string _path;
         private StyleEntryCatalog _catalog;
         private StyleEntry SelectedPort => (StyleEntry)PortList.SelectedItem;
+        internal event Action<string, string> ChangeSaved;
 
         public PortsView()
         {
@@ -71,7 +72,7 @@ namespace LibraryComponentEditor
         private void Change(Func<StyleEntryCatalog, StyleEntry> action)
         {
             var result = StyleEntryList.Update(_path, true, action, StatusText,
-                () => LoadPorts(SelectedPort?.Name));
+                () => LoadPorts(SelectedPort?.Name), ChangeSaved);
             ShowPorts(result.Catalog, result.Changed?.Name);
             StatusText.Text = "";
         }

@@ -57,13 +57,13 @@ namespace LibraryComponentEditor.ParametersJson
         }
 
         internal static (StyleEntryCatalog Catalog, StyleEntry Changed) Update(
-            string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change)
+            string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change, Action<string, string> committed)
         {
             return ParametersDocument.Update(path, document =>
             {
                 var catalog = new StyleEntryCatalog(document, ports);
                 return (catalog, change(catalog));
-            });
+            }, committed);
         }
 
         internal IEnumerable<StyleEntry> RootEntries => Entries(_root);

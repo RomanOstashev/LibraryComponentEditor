@@ -371,9 +371,10 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $tabRight = $tab.TranslatePoint([Windows.Point]::new($tab.ActualWidth, 0), $tabs).X
     $removeLeft = $remove.TranslatePoint([Windows.Point]::new(0, 0), $tabs).X
     $removeRight = $remove.TranslatePoint([Windows.Point]::new($remove.ActualWidth, 0), $tabs)
+    $strip = $tabs.Template.FindName('TabStripBackground', $tabs)
     Assert ($remove.IsVisible -and $tabs.Tag -eq $remove -and $removeLeft -ge $tabRight - 1 -and
-        [Math]::Abs($removeRight.X - $tabs.ActualWidth) -le 1 -and $remove.ActualHeight -le $tab.ActualHeight -and
-        $removeRight.Y -lt $tab.ActualHeight) 'Delete is not aligned to the right of the tree tab at minimum width.'
+        [Math]::Abs($removeRight.X - $tabs.ActualWidth) -le 1 -and
+        $removeRight.Y + $remove.ActualHeight -le $strip.ActualHeight + 1) 'Delete is not aligned to the right of the tree tab at minimum width.'
     Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $tabs.ActualWidth) 0
     Assert (-not $remove.IsEnabled -and -not $undo.IsEnabled) 'An empty model exposes delete or undo.'
 
@@ -463,11 +464,14 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $code.Text = $original
     Save-Source $view
     [void]$sync.Invoke($sources, $null)
-    Test-ModelingHistory ($editor.GetType().Assembly)
+    Test-TemplateHistory ($editor.GetType().Assembly)
 }
 
-function Test-ModelingHistory([Reflection.Assembly]$assembly) {
-    $type = $assembly.GetType('LibraryComponentEditor.ModelingWorkspace.ModelingHistory', $true)
+function Test-TemplateHistory([Reflection.Assembly]$assembly) {
+    $type = $assembly.GetType('LibraryComponentEditor.Files.TemplateHistory', $true)
+    $fileType = $assembly.GetType('LibraryComponentEditor.Files.TemplateFile', $true)
+    $scriptFile = [Enum]::Parse($fileType, 'Script')
+    $parametersFile = [Enum]::Parse($fileType, 'Parameters')
     $history = [Activator]::CreateInstance($type, $true)
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $record = $type.GetMethod('Record', $flags)
@@ -478,31 +482,116 @@ function Test-ModelingHistory([Reflection.Assembly]$assembly) {
     $current = 'Lua 0'
     foreach ($step in 1..101) {
         $next = "Lua $step"
-        [void]$record.Invoke($history, @($current, $next, 'body'))
+        [void]$record.Invoke($history, @($scriptFile, $current, $next, 'body'))
         $current = $next
     }
     for ($step = 101; $step -gt 1; $step--) {
-        Assert ($canUndo.Invoke($history, @($current))) "History lost step $step before reaching 100 undos."
+        Assert ($canUndo.Invoke($history, @($scriptFile, $current))) "History lost step $step before reaching 100 undos."
         $change = $last.GetValue($history)
-        Assert ($change.Item1 -ceq "Lua $($step - 1)" -and $change.Item2 -ceq 'body') 'Undo did not retain the most recent steps in order.'
+        Assert ($change.Item1 -eq $scriptFile -and $change.Item2 -ceq "Lua $($step - 1)" -and
+            $change.Item3 -ceq 'body') 'Undo did not retain the most recent steps in order.'
         [void]$undo.Invoke($history, $null)
-        $current = $change.Item1
+        $current = $change.Item2
     }
-    Assert (-not $canUndo.Invoke($history, @($current))) 'History retained more than 100 steps.'
+    Assert (-not $canUndo.Invoke($history, @($scriptFile, $current))) 'History retained more than 100 steps.'
 
     # Each string occupies 24 MiB in UTF-16. Two steps with three states need 72 MiB.
     $first = [string]::new([char]'a', 12MB)
     $second = [string]::new([char]'b', 12MB)
     $third = [string]::new([char]'c', 12MB)
-    [void]$record.Invoke($history, @($first, $second, 'body'))
-    [void]$record.Invoke($history, @($second, $third, 'body'))
-    Assert ($canUndo.Invoke($history, @($third)) -and [object]::ReferenceEquals($last.GetValue($history).Item1, $second)) 'The memory limit discarded the latest undoable step.'
+    [void]$record.Invoke($history, @($scriptFile, $first, $second, 'body'))
+    [void]$record.Invoke($history, @($scriptFile, $second, $third, 'body'))
+    Assert ($canUndo.Invoke($history, @($scriptFile, $third)) -and
+        [object]::ReferenceEquals($last.GetValue($history).Item2, $second)) 'The memory limit discarded the latest undoable step.'
     [void]$undo.Invoke($history, $null)
-    Assert (-not $canUndo.Invoke($history, @($second))) 'History retained the oldest step above 64 MiB.'
+    Assert (-not $canUndo.Invoke($history, @($scriptFile, $second))) 'History retained the oldest step above 64 MiB.'
+
+    [void]$record.Invoke($history, @($scriptFile, $first, $second, 'body'))
+    [void]$record.Invoke($history, @($parametersFile, $second, $third, $null))
+    Assert ($canUndo.Invoke($history, @($parametersFile, $third))) 'The latest parameters edit did not fit the joint budget.'
+    [void]$undo.Invoke($history, $null)
+    Assert (-not $canUndo.Invoke($history, @($scriptFile, $second))) 'The two sources used separate memory budgets.'
 
     $tooLarge = [string]::new([char]'d', 21MB)
-    [void]$record.Invoke($history, @($third, $tooLarge, 'body'))
-    Assert (-not $canUndo.Invoke($history, @($tooLarge))) 'A single step exceeded the 64 MiB history budget.'
+    [void]$record.Invoke($history, @($scriptFile, $third, $tooLarge, 'body'))
+    Assert (-not $canUndo.Invoke($history, @($scriptFile, $tooLarge))) 'A single step exceeded the 64 MiB history budget.'
+}
+
+function Test-TemplateUndo($editor, [string]$json, [string]$lua) {
+    $undo = $editor.FindName('UndoModelingButton')
+    $tabs = $editor.FindName('InspectorTabs')
+    $description = $editor.FindName('StyleMetadataEditor').FindName('MetadataDescriptionInput')
+    $metaBefore = $description.Text
+    $parameters = $editor.FindName('ParameterLists')
+    $groups = $parameters.FindName('GroupList')
+    $ports = $editor.FindName('Ports')
+    $portList = $ports.FindName('PortList')
+    $sources = $editor.FindName('SourcesPane')
+    $jsonCode = $sources.FindName('ParametersSource').FindName('Code')
+    $luaCode = $sources.FindName('LuaSource').FindName('Code')
+    $initialJson = [IO.File]::ReadAllText($json)
+    $initialLua = [IO.File]::ReadAllText($lua)
+    Assert (-not $undo.IsEnabled) 'A reopened template kept stale history.'
+
+    $description.Text = 'Проверка отмены метаданных'
+    $metadataJson = [IO.File]::ReadAllText($json)
+    Assert ($undo.IsEnabled -and $jsonCode.Text -ceq $metadataJson -and $metadataJson -cne $initialJson) 'The metadata edit did not become undoable or refresh JSON.'
+
+    $palette = $editor.FindName('ModelingTools')
+    $card = $editor.FindName('ModelingDraft')
+    Click-ModelingButton $palette.FindName('CreateBlockButton')
+    Click-ModelingButton $card.FindName('ApplyButton')
+    $modeledLua = [IO.File]::ReadAllText($lua)
+
+    $tabs.SelectedIndex = 1
+    $editor.UpdateLayout()
+    $groupActions = $parameters.FindName('GroupActions')
+    $addGroup = $groupActions.Template.FindName('ActionRow', $groupActions).Children[0]
+    Invoke-EntryDialog $editor $addGroup {
+        param($dialog)
+        $dialog.FindName('NameInput').Text = 'UndoGroup'
+        $dialog.FindName('DisplayNameInput').Text = 'Группа для отмены'
+        Invoke-ParameterButton $dialog.FindName('SaveButton')
+    }
+    $groupJson = [IO.File]::ReadAllText($json)
+    Assert ($groups.Items.Count -eq 1 -and $groupJson -cne $metadataJson) 'The group edit was not saved.'
+
+    $tabs.SelectedIndex = 2
+    $editor.UpdateLayout()
+    $portActions = $ports.FindName('PortActions')
+    $addPort = $portActions.Template.FindName('ActionRow', $portActions).Children[0]
+    Invoke-EditorDialog $editor $addPort 'LibraryComponentEditor.PortWindow' {
+        param($dialog)
+        $dialog.FindName('NameInput').Text = 'UndoPort'
+        $dialog.FindName('DisplayNameInput').Text = 'Порт для отмены'
+        Invoke-ParameterButton $dialog.FindName('AddCategoryButton')
+        (Get-CategoryControl $dialog 0 'CategoryInput').SelectedValue = 'DomesticColdWater'
+        Invoke-ParameterButton $dialog.FindName('SaveButton')
+    }
+    $portJson = [IO.File]::ReadAllText($json)
+    Assert ($undo.IsEnabled -and $portList.Items.Count -eq 1 -and $portJson -cne $groupJson) 'The port edit did not become the latest undoable action.'
+
+    $jsonCode.Document.Insert($jsonCode.Document.TextLength, ' ')
+    Assert (-not $undo.IsEnabled -and [IO.File]::ReadAllText($json) -ceq $portJson) 'Undo could overwrite unsaved JSON.'
+    $jsonCode.Document.UndoStack.Undo()
+    $external = $portJson + ' '
+    [IO.File]::WriteAllText($json, $external)
+    Click-ModelingButton $undo
+    Assert ($undo.IsEnabled -and $portList.Items.Count -eq 1 -and [IO.File]::ReadAllText($json) -ceq $external) 'Undo overwrote an external change or consumed the step on failure.'
+    [IO.File]::WriteAllText($json, $portJson)
+    Click-ModelingButton $undo
+    Assert ($portList.Items.Count -eq 0 -and $tabs.SelectedIndex -eq 2 -and $jsonCode.Text -ceq $groupJson -and
+        [IO.File]::ReadAllText($json) -ceq $groupJson -and $luaCode.Text -ceq $modeledLua) 'Undo did not restore the port list and exact JSON while preserving Lua.'
+    Click-ModelingButton $undo
+    Assert ($groups.Items.Count -eq 0 -and $jsonCode.Text -ceq $metadataJson -and
+        [IO.File]::ReadAllText($json) -ceq $metadataJson) 'Undo did not restore the parameters tab.'
+    Click-ModelingButton $undo
+    Assert ($luaCode.Text -ceq $initialLua -and [IO.File]::ReadAllText($lua) -ceq $initialLua -and
+        [IO.File]::ReadAllText($json) -ceq $metadataJson) 'Undo did not return to the preceding Lua step.'
+    Click-ModelingButton $undo
+    Assert (-not $undo.IsEnabled -and $description.Text -ceq $metaBefore -and $jsonCode.Text -ceq $initialJson -and
+        [IO.File]::ReadAllText($json) -ceq $initialJson) 'Undo did not restore the metadata and exhaust the shared history.'
+    $tabs.SelectedIndex = 0
 }
 
 function Select-ModelingNode($editor, $root, [string]$name) {
