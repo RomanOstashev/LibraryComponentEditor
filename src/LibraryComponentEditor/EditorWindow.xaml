@@ -126,17 +126,27 @@
             <TabControl x:Name="ConstructionTabs" Style="{StaticResource PaneTabs}">
                 <TabControl.Tag>
                     <StackPanel Orientation="Horizontal">
-                        <Button x:Name="RemoveConstructionButton" Style="{StaticResource EntryActionButton}"
+                        <StackPanel.Resources>
+                            <Style x:Key="ConstructionActionButton" TargetType="Button"
+                                   BasedOn="{StaticResource EntryActionButton}">
+                                <Setter Property="Height" Value="{Binding ActualHeight, ElementName=ConstructionTreeTab}" />
+                            </Style>
+                            <Style x:Key="ConstructionActionIcon" TargetType="Image">
+                                <Setter Property="Width" Value="18" />
+                                <Setter Property="Height" Value="18" />
+                            </Style>
+                        </StackPanel.Resources>
+                        <Button x:Name="RemoveConstructionButton" Style="{StaticResource ConstructionActionButton}"
                                 ToolTip="Удалить построение" IsEnabled="False" Click="RequestConstructionRemoval">
-                            <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource RemoveConstructionIcon}" />
+                            <Image Style="{StaticResource ConstructionActionIcon}" Source="{StaticResource RemoveConstructionIcon}" />
                         </Button>
-                        <Button x:Name="UndoModelingButton" Style="{StaticResource EntryActionButton}"
+                        <Button x:Name="UndoModelingButton" Style="{StaticResource ConstructionActionButton}"
                                 ToolTip="Отменить последнее изменение (Ctrl+Z)" IsEnabled="False" Click="RequestModelingUndo">
-                            <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource UndoModelingIcon}" />
+                            <Image Style="{StaticResource ConstructionActionIcon}" Source="{StaticResource UndoModelingIcon}" />
                         </Button>
                     </StackPanel>
                 </TabControl.Tag>
-                <TabItem Header="Дерево построений">
+                <TabItem x:Name="ConstructionTreeTab" Header="Дерево построений">
                     <Border x:Name="ConstructionPane" Style="{StaticResource PaneSurface}" BorderThickness="0">
                         <DockPanel>
                             <TextBlock x:Name="ConstructionSourceStatus" DockPanel.Dock="Bottom" Margin="6"

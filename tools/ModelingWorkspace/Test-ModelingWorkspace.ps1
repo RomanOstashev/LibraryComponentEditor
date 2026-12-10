@@ -359,8 +359,8 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $code.Text = $neighbor
     Save-Source $view
     [void]$sync.Invoke($sources, $null)
-    Assert-ActionIcon $remove 'RemoveConstructionIcon'
-    Assert-ActionIcon $undo 'UndoModelingIcon'
+    Assert-ActionIcon $remove 'RemoveConstructionIcon' 18
+    Assert-ActionIcon $undo 'UndoModelingIcon' 18
     $treeWidth = $tabs.ActualWidth
     Move-PaneSplitter $editor 'ConstructionSplitter' -1000 0
     $tab = $tabs.Items[0]
@@ -368,6 +368,7 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $removeLeft = $remove.TranslatePoint([Windows.Point]::new(0, 0), $tabs).X
     $undoRight = $undo.TranslatePoint([Windows.Point]::new($undo.ActualWidth, 0), $tabs)
     Assert ($remove.IsVisible -and $undo.IsVisible -and $remove.Parent -eq $tabs.Tag -and $undo.Parent -eq $tabs.Tag -and
+        $remove.ActualHeight -eq $tab.ActualHeight -and $undo.ActualHeight -eq $tab.ActualHeight -and
         $removeLeft -ge $tabRight - 1 -and [Math]::Abs($undoRight.X - $tabs.ActualWidth) -le 1 -and
         $undoRight.Y -lt $tab.ActualHeight) 'The modeling actions are not aligned to the right of the tree tab at minimum width.'
     Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $tabs.ActualWidth) 0
