@@ -51,7 +51,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
                 var inputs = entry.Inputs.Select(index => new ConstructionInput(ids[index], entry.ConsumesInputs)).ToArray();
                 var source = new LuaSourceRange(entry.Start, entry.Length);
-                nodes[i] = new ConstructionNode(id, entry.Name, entry.Output, source, inputs);
+                nodes[i] = new ConstructionNode(id, entry.Name, entry.Operation, entry.Output, source, inputs);
             }
 
             Model = analysis.PublishedSolids == null

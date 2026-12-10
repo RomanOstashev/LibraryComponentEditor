@@ -26,7 +26,8 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
     $outside = $root.Items | Where-Object { $_.Node.Name -eq 'extra' }
     Assert ($root.Items.Count -eq 6 -and $block.Inputs[0].Node.Name -eq 'width' -and
         $result.Inputs.Count -eq 2 -and $result.Caption -ceq 'result · Результат' -and
-        $outside.Caption -ceq 'extra · Вне геометрии' -and $block.Caption -ceq 'solid · Операнд') 'The Lua program was not represented in the tree.'
+        $outside.Caption -ceq 'extra · Вне геометрии' -and $block.Caption -ceq 'Параллелепипед' -and
+        $result.Inputs[0].Caption -ceq 'Параллелепипед') 'The Lua program was not represented in the tree.'
     Assert ($source.Substring($fragment.Node.Source.Start, $fragment.Node.Source.Length) -ceq 'local function keep(x) return x + 1 end') 'The Lua fragment lost its original text range.'
     Assert ($status.Text -match 'фрагменты Lua') 'Unsupported Lua is not indicated.'
     $id = $block.Node.Id

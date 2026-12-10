@@ -12,8 +12,8 @@
             BorderBrush="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}"
             BorderThickness="1" CornerRadius="2">
         <StackPanel>
-            <TextBlock Text="Инструменты" />
-            <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}">
+            <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}"
+                          AutomationProperties.Name="Инструменты">
                 <Button x:Name="CreateBlockButton" Width="26" Height="26" Padding="1"
                         Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
                         ToolTip="Параллелепипед" AutomationProperties.Name="Параллелепипед"
@@ -21,8 +21,8 @@
                     <Image Width="22" Height="22" Source="{DynamicResource BlockActionIcon}" />
                 </Button>
             </ItemsControl>
-            <TextBlock Text="Действия" Margin="0,3,0,0" />
-            <ItemsControl x:Name="Actions" ItemsPanel="{StaticResource ModelingButtonRows}" />
+            <ItemsControl x:Name="Actions" ItemsPanel="{StaticResource ModelingButtonRows}"
+                          AutomationProperties.Name="Действия" />
         </StackPanel>
     </Border>
 </UserControl>

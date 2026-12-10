@@ -90,7 +90,8 @@ namespace LibraryComponentEditor.ConstructionTree
             internal ConstructionRow(ConstructionNode node, string role, IReadOnlyList<ConstructionRow> inputs)
             {
                 Node = node;
-                Caption = node.Name == "Фрагмент Lua" ? node.Name : $"{node.Name} · {role}";
+                Caption = node.Operation == "CreateBlock" ? "Параллелепипед"
+                    : node.Name == "Фрагмент Lua" ? node.Name : $"{node.Name} · {role}";
                 Inputs = inputs;
             }
 

@@ -20,6 +20,7 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
         -not $visual.Content) 'The block tool is not available in the 3D view of the open template.'
     Assert ($button.ToolTip -ceq 'Параллелепипед' -and [Windows.Automation.AutomationProperties]::GetName($button) -ceq 'Параллелепипед') 'The block tool has the wrong label.'
     Assert-ActionIcon $button 'BlockActionIcon' 22
+    Assert (@($palette.Content.Child.Children | Where-Object { $_ -is [Windows.Controls.TextBlock] }).Count -eq 0) 'The modeling palette displays group headings.'
     foreach ($name in 'Tools', 'Actions') {
         $items = $palette.FindName($name)
         $panel = $items.ItemsPanel.LoadContent()
@@ -30,8 +31,8 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $editor.UpdateLayout()
     $bounds = $visual.Content.Bounds
     Assert ($card.IsVisible -and $inspector.IsVisible -and $splitter.IsVisible -and
-        $bounds.X -eq -400 -and $bounds.SizeX -eq 800 -and $bounds.Y -eq -150 -and $bounds.SizeY -eq 300 -and
-        $bounds.Z -eq 0 -and $bounds.SizeZ -eq 500) 'The default 800 × 300 × 500 block is not centered on its lower face.'
+        $bounds.X -eq -50 -and $bounds.SizeX -eq 100 -and $bounds.Y -eq -50 -and $bounds.SizeY -eq 100 -and
+        $bounds.Z -eq 0 -and $bounds.SizeZ -eq 100) 'The default 100 × 100 × 100 block is not centered on its lower face.'
     $solidColor = [Windows.Media.ColorConverter]::ConvertFromString('#F5F5F5')
     $draftEdgeColor = [Windows.Media.ColorConverter]::ConvertFromString('#FF36FF')
     Assert ($edges.Points.Count -eq 24 -and $edges.Color -eq $draftEdgeColor -and
@@ -139,19 +140,24 @@ function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueIn
     return $field.ContentTemplate.FindName($name, $field)
 }
 
-function Test-ModelingColumnResize($editor, $table) {
+function Find-ModelingVisual($root, [scriptblock]$matches) {
     $pending = [Collections.Generic.Queue[Windows.DependencyObject]]::new()
-    $pending.Enqueue($table)
-    $header = $null
-    while ($pending.Count -gt 0 -and -not $header) {
+    $pending.Enqueue($root)
+    while ($pending.Count -gt 0) {
         $visual = $pending.Dequeue()
-        if ($visual -is [Windows.Controls.Primitives.DataGridColumnHeader] -and $visual.Column -eq $table.Columns[0]) {
-            $header = $visual
-            break
+        if (& $matches $visual) {
+            return $visual
         }
         for ($i = 0; $i -lt [Windows.Media.VisualTreeHelper]::GetChildrenCount($visual); $i++) {
             $pending.Enqueue([Windows.Media.VisualTreeHelper]::GetChild($visual, $i))
         }
+    }
+}
+
+function Test-ModelingColumnResize($editor, $table) {
+    $header = Find-ModelingVisual $table {
+        param($element)
+        $element -is [Windows.Controls.Primitives.DataGridColumnHeader] -and $element.Column -eq $table.Columns[0]
     }
     Assert ($null -ne $header) 'The first table header is missing.'
     $grip = $header.Template.FindName('PART_RightHeaderGripper', $header)
@@ -209,6 +215,8 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     Click-ModelingButton $blockButton
     $first = Get-ModelingField $editor $card 0
     $first.Text = '1000'
+    (Get-ModelingField $editor $card 1).Text = '300'
+    (Get-ModelingField $editor $card 2).Text = '500'
     $baseZ = Get-ModelingField $editor $card 5
     $baseZ.Text = '35,25'
     Invoke-ModelingKey $baseZ Enter
@@ -217,7 +225,16 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
         $created -match 'detailedGeometry:AddSolid\(block_1\)' -and $created -match 'Style.SetDetailedGeometry\(detailedGeometry\)' -and
         $root.Items.Count -eq 1 -and $tree.SelectedItem.Node.Name -ceq 'block_1' -and -not $card.IsVisible -and -not $preview.Content -and
         $viewport.Content.Children.Count -eq 1 -and $viewport.Content.Bounds.SizeX -eq 1000 -and
+        $viewport.Content.Bounds.SizeY -eq 300 -and $viewport.Content.Bounds.SizeZ -eq 500 -and
         $viewport.Content.Bounds.Z -eq 35.25 -and [IO.File]::ReadAllText($lua) -ceq $created) 'Enter did not publish and save the block with a decimal point.'
+    $editor.UpdateLayout()
+    $item = $root.ItemContainerGenerator.ContainerFromIndex(0)
+    $icon = Find-ModelingVisual $item {
+        param($element)
+        $element -is [Windows.Controls.Image] -and $element.Name -eq 'ToolIcon'
+    }
+    Assert ($root.Items[0].Caption -ceq 'Параллелепипед' -and $icon.IsVisible -and
+        $icon.Source -eq $blockButton.Content.Source -and $icon.Parent.ToolTip -ceq 'block_1') 'The block row does not show the modeling icon and caption.'
     $id = $root.Items[0].Node.Id
 
     [void]$edit.Invoke($editor, @($id))
@@ -285,7 +302,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
         -not $preview.Content -and $code.Text -ceq $final) 'Cancel did not restore the whole scene.'
     Assert ([IO.File]::ReadAllText($lua) -ceq $final -and
         (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Applying the draft did not save only the Lua file.'
-    Assert (@([regex]::Matches($final, 'CreateBlock\(800, 300, 500\)')).Count -eq 2) 'The two default blocks do not use the unplaced STDL call.'
+    Assert (@([regex]::Matches($final, 'CreateBlock\(100, 100, 100\)')).Count -eq 2) 'The two default blocks do not use the new default dimensions.'
 
     $openTemplate = $sources.GetType().GetMethod('OpenTemplate', $flags)
     [void]$openTemplate.Invoke($sources, @($json))

@@ -6,7 +6,18 @@
     <TreeViewItem x:Name="TemplateRoot" Header="Шаблон стиля" IsExpanded="True" Visibility="Collapsed">
         <TreeViewItem.ItemTemplate>
             <HierarchicalDataTemplate ItemsSource="{Binding Inputs}">
-                <TextBlock Text="{Binding Caption}" />
+                <StackPanel x:Name="RowHeader" Orientation="Horizontal">
+                    <Image x:Name="ToolIcon" Width="16" Height="16" Margin="0,0,4,0"
+                           Visibility="Collapsed" />
+                    <TextBlock Text="{Binding Caption}" VerticalAlignment="Center" />
+                </StackPanel>
+                <HierarchicalDataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Node.Operation}" Value="CreateBlock">
+                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource BlockActionIcon}" />
+                        <Setter TargetName="ToolIcon" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="RowHeader" Property="ToolTip" Value="{Binding Node.Name}" />
+                    </DataTrigger>
+                </HierarchicalDataTemplate.Triggers>
             </HierarchicalDataTemplate>
         </TreeViewItem.ItemTemplate>
     </TreeViewItem>

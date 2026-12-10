@@ -47,6 +47,10 @@ namespace LibraryComponentEditor.ConstructionTree
     {
         public ConstructionNode(Guid id, string name, ConstructionOutput output, LuaSourceRange source,
             params ConstructionInput[] inputs)
+            : this(id, name, null, output, source, inputs) { }
+
+        internal ConstructionNode(Guid id, string name, string operation, ConstructionOutput output, LuaSourceRange source,
+            params ConstructionInput[] inputs)
         {
             if (id == Guid.Empty)
                 throw new ArgumentException("Ожидался идентификатор построения.", nameof(id));
@@ -61,6 +65,7 @@ namespace LibraryComponentEditor.ConstructionTree
 
             Id = id;
             Name = name;
+            Operation = operation;
             Output = output;
             Source = source;
             Inputs = Array.AsReadOnly((ConstructionInput[])inputs.Clone());
@@ -68,6 +73,7 @@ namespace LibraryComponentEditor.ConstructionTree
 
         public Guid Id { get; }
         public string Name { get; }
+        public string Operation { get; }
         public ConstructionOutput Output { get; }
         public LuaSourceRange Source { get; }
         public IReadOnlyList<ConstructionInput> Inputs { get; }
