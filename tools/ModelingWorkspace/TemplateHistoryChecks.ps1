@@ -1,4 +1,4 @@
-function Test-TemplateHistory([Reflection.Assembly]$assembly) {
+﻿function Test-TemplateHistory([Reflection.Assembly]$assembly) {
     $type = $assembly.GetType('LibraryComponentEditor.Files.TemplateHistory', $true)
     $fileType = $assembly.GetType('LibraryComponentEditor.Files.TemplateFile', $true)
     $scriptFile = [Enum]::Parse($fileType, 'Script')

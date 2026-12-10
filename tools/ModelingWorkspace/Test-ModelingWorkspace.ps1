@@ -1,4 +1,4 @@
-. (Join-Path $PSScriptRoot 'TemplateHistoryChecks.ps1')
+﻿. (Join-Path $PSScriptRoot 'TemplateHistoryChecks.ps1')
 
 # Loaded by Test-EditorWindow.ps1 against the installed plugin and its WPF window.
 function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
