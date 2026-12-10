@@ -359,18 +359,21 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $code.Text = $neighbor
     Save-Source $view
     [void]$sync.Invoke($sources, $null)
-    Assert-ActionIcon $remove 'RemoveConstructionIcon' 18
-    Assert-ActionIcon $undo 'UndoModelingIcon' 18
+    Assert-ActionIcon $remove 'RemoveConstructionIcon'
+    Assert-ActionIcon $undo 'UndoModelingIcon'
+    $new = $editor.FindName('NewStyleButton')
+    $openButton = $editor.FindName('OpenStyleButton')
+    Assert ($undo.IsVisible -and $undo.Parent -eq $new.Parent -and $undo.Parent -eq $openButton.Parent -and
+        $undo.Parent.Children[0] -eq $undo) 'Undo is not the first command in the top toolbar.'
     $treeWidth = $tabs.ActualWidth
     Move-PaneSplitter $editor 'ConstructionSplitter' -1000 0
     $tab = $tabs.Items[0]
     $tabRight = $tab.TranslatePoint([Windows.Point]::new($tab.ActualWidth, 0), $tabs).X
     $removeLeft = $remove.TranslatePoint([Windows.Point]::new(0, 0), $tabs).X
-    $undoRight = $undo.TranslatePoint([Windows.Point]::new($undo.ActualWidth, 0), $tabs)
-    Assert ($remove.IsVisible -and $undo.IsVisible -and $remove.Parent -eq $tabs.Tag -and $undo.Parent -eq $tabs.Tag -and
-        $remove.ActualHeight -eq $tab.ActualHeight -and $undo.ActualHeight -eq $tab.ActualHeight -and
-        $removeLeft -ge $tabRight - 1 -and [Math]::Abs($undoRight.X - $tabs.ActualWidth) -le 1 -and
-        $undoRight.Y -lt $tab.ActualHeight) 'The modeling actions are not aligned to the right of the tree tab at minimum width.'
+    $removeRight = $remove.TranslatePoint([Windows.Point]::new($remove.ActualWidth, 0), $tabs)
+    Assert ($remove.IsVisible -and $tabs.Tag -eq $remove -and $removeLeft -ge $tabRight - 1 -and
+        [Math]::Abs($removeRight.X - $tabs.ActualWidth) -le 1 -and $remove.ActualHeight -le $tab.ActualHeight -and
+        $removeRight.Y -lt $tab.ActualHeight) 'Delete is not aligned to the right of the tree tab at minimum width.'
     Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $tabs.ActualWidth) 0
     Assert (-not $remove.IsEnabled -and -not $undo.IsEnabled) 'An empty model exposes delete or undo.'
 
@@ -460,6 +463,46 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $code.Text = $original
     Save-Source $view
     [void]$sync.Invoke($sources, $null)
+    Test-ModelingHistory ($editor.GetType().Assembly)
+}
+
+function Test-ModelingHistory([Reflection.Assembly]$assembly) {
+    $type = $assembly.GetType('LibraryComponentEditor.ModelingWorkspace.ModelingHistory', $true)
+    $history = [Activator]::CreateInstance($type, $true)
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $record = $type.GetMethod('Record', $flags)
+    $canUndo = $type.GetMethod('CanUndo', $flags)
+    $last = $type.GetProperty('LastChange', $flags)
+    $undo = $type.GetMethod('RemoveLast', $flags)
+
+    $current = 'Lua 0'
+    foreach ($step in 1..101) {
+        $next = "Lua $step"
+        [void]$record.Invoke($history, @($current, $next, 'body'))
+        $current = $next
+    }
+    for ($step = 101; $step -gt 1; $step--) {
+        Assert ($canUndo.Invoke($history, @($current))) "History lost step $step before reaching 100 undos."
+        $change = $last.GetValue($history)
+        Assert ($change.Item1 -ceq "Lua $($step - 1)" -and $change.Item2 -ceq 'body') 'Undo did not retain the most recent steps in order.'
+        [void]$undo.Invoke($history, $null)
+        $current = $change.Item1
+    }
+    Assert (-not $canUndo.Invoke($history, @($current))) 'History retained more than 100 steps.'
+
+    # Each string occupies 24 MiB in UTF-16. Two steps with three states need 72 MiB.
+    $first = [string]::new([char]'a', 12MB)
+    $second = [string]::new([char]'b', 12MB)
+    $third = [string]::new([char]'c', 12MB)
+    [void]$record.Invoke($history, @($first, $second, 'body'))
+    [void]$record.Invoke($history, @($second, $third, 'body'))
+    Assert ($canUndo.Invoke($history, @($third)) -and [object]::ReferenceEquals($last.GetValue($history).Item1, $second)) 'The memory limit discarded the latest undoable step.'
+    [void]$undo.Invoke($history, $null)
+    Assert (-not $canUndo.Invoke($history, @($second))) 'History retained the oldest step above 64 MiB.'
+
+    $tooLarge = [string]::new([char]'d', 21MB)
+    [void]$record.Invoke($history, @($third, $tooLarge, 'body'))
+    Assert (-not $canUndo.Invoke($history, @($tooLarge))) 'A single step exceeded the 64 MiB history budget.'
 }
 
 function Select-ModelingNode($editor, $root, [string]$name) {

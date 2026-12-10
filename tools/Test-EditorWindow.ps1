@@ -182,6 +182,11 @@ function Assert-PaneTabs($editor) {
         Assert ($tab.TranslatePoint($origin, $editor).Y -eq $top -and
             $tab.ActualHeight -eq $inspector.Items[0].ActualHeight) 'The upper tab headers do not line up.'
     }
+    $paneTop = $construction.Template.FindName('PaneContentBorder', $construction).TranslatePoint($origin, $editor).Y
+    foreach ($pane in $work, $inspector) {
+        $paneBorder = $pane.Template.FindName('PaneContentBorder', $pane)
+        Assert ($paneBorder.TranslatePoint($origin, $editor).Y -eq $paneTop) 'The upper pane content borders do not line up.'
+    }
 
     foreach ($index in 0..2) {
         $inspector.SelectedIndex = $index
