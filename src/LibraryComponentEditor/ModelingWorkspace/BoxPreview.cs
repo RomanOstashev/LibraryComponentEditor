@@ -12,7 +12,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 CreateFields(initial ?? new double[] { 100, 100, 100, 0, 0, 0 }));
         }
 
-        internal static DraftField[] CreateFields(double[] values) => new[]
+        private static DraftField[] CreateFields(double[] values) => new[]
         {
             new DraftField("Размер X", values[0], true), new DraftField("Размер Y", values[1], true),
             new DraftField("Размер Z", values[2], true), new DraftField("X основания", values[3], false),

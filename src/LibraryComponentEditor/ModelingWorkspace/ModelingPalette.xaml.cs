@@ -7,7 +7,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
     public partial class ModelingPalette : UserControl
     {
         internal event Action BlockRequested;
-        internal event Action FitRequested;
 
         public ModelingPalette()
         {
@@ -19,8 +18,5 @@ namespace LibraryComponentEditor.ModelingWorkspace
             BlockRequested?.Invoke();
         }
 
-        private void RequestFit(object sender, RoutedEventArgs args) => FitRequested?.Invoke();
-
-        internal void SetCanFit(bool canFit) => FitModelButton.IsEnabled = canFit;
     }
 }

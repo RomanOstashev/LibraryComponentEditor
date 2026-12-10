@@ -17,7 +17,7 @@ namespace LibraryComponentEditor.Scene3D
         private Guid? _selectedBody;
 
         internal event Action<Guid?> SelectionRequested;
-        internal bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null;
+        private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null;
 
         public SceneViewport()
         {
@@ -46,6 +46,7 @@ namespace LibraryComponentEditor.Scene3D
             edges.Freeze();
             DraftGeometry.Content = model;
             DraftEdges.Points = edges;
+            FitModelButton.IsEnabled = HasVisibleGeometry;
         }
 
         internal void ShowAccepted(IEnumerable<KeyValuePair<Guid, MeshGeometry3D>> solids)
@@ -67,6 +68,7 @@ namespace LibraryComponentEditor.Scene3D
             edges.Freeze();
             AcceptedGeometry.Content = group;
             AcceptedEdges.Points = edges;
+            FitModelButton.IsEnabled = HasVisibleGeometry;
             HighlightSelection();
         }
 
@@ -118,7 +120,7 @@ namespace LibraryComponentEditor.Scene3D
             SelectionRequested?.Invoke(null);
         }
 
-        internal void FitModel()
+        private void FitView(object sender, RoutedEventArgs args)
         {
             if (!HasVisibleGeometry || !(Viewport.Camera is PerspectiveCamera camera)
                 || Viewport.Viewport.ActualWidth <= 0 || Viewport.Viewport.ActualHeight <= 0)

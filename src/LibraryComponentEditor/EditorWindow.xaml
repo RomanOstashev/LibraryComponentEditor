@@ -177,8 +177,7 @@
         <source:SourceEditorPane x:Name="SourcesPane" Grid.Column="2" Grid.Row="2" Style="{StaticResource PaneTabs}" />
 
         <Border x:Name="ParametersPane" Grid.Column="4" Grid.RowSpan="3" Style="{StaticResource PaneSurface}" BorderThickness="0">
-            <Grid>
-                <TabControl x:Name="InspectorTabs" Style="{StaticResource PaneTabs}">
+            <TabControl x:Name="InspectorTabs" Style="{StaticResource PaneTabs}">
                     <TabItem x:Name="MetadataTab" Header="Метаданные">
                         <local:MetadataView x:Name="StyleMetadataEditor" />
                     </TabItem>
@@ -188,9 +187,7 @@
                     <TabItem Header="Порты">
                         <local:PortsView x:Name="Ports" />
                     </TabItem>
-                </TabControl>
-                <modeling:ConstructionProperties x:Name="SelectionProperties" Style="{StaticResource PaneTabs}" />
-            </Grid>
+            </TabControl>
         </Border>
 
         <GridSplitter x:Name="ConstructionSplitter" Grid.Column="1" Grid.RowSpan="3"

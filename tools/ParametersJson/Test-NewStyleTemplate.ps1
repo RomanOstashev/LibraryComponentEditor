@@ -3,17 +3,11 @@ function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
     Invoke-EditorDialog $editor $editor.FindName('NewStyleButton') 'LibraryComponentEditor.NewStyleTemplateWindow' $check
 }
 
-function Invoke-OpenStyleDialog($editor, [scriptblock]$check) {
-    Invoke-EditorDialog $editor $editor.FindName('OpenStyleButton') 'LibraryComponentEditor.OpenStyleTemplateWindow' $check
-}
-
 function Open-TestStyleTemplate($editor, [string]$folder) {
-    Invoke-OpenStyleDialog $editor {
-        param($dialog)
-        $dialog.FindName('FolderInput').Text = $folder
-        Click-ModelingButton $dialog.FindName('OpenButton')
-        Assert ($dialog.DialogResult -eq $true) "The template did not open: $($dialog.FindName('ErrorText').Text)"
-    }
+    $method = $editor.GetType().GetMethod('TryOpenTemplate', [Reflection.BindingFlags]'Instance, NonPublic')
+    $arguments = [object[]]@($folder, '')
+    $opened = $method.Invoke($editor, $arguments)
+    Assert $opened "The template did not open: $($arguments[1])"
 }
 
 function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
@@ -35,18 +29,15 @@ function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
     $missing = [IO.Directory]::CreateDirectory((Join-Path $folder 'missing-script')).FullName
     try {
         Copy-Item -LiteralPath $json -Destination (Join-Path $missing 'parameters.json')
-        Invoke-OpenStyleDialog $editor {
-            param($dialog)
-            $dialog.FindName('FolderInput').Text = $missing
-            Click-ModelingButton $dialog.FindName('OpenButton')
-            Assert ($dialog.IsVisible -and $dialog.FindName('ErrorText').Text.Contains((Join-Path $missing 'script.lua'))) 'A missing Lua file did not show its path.'
-        }
+        $method = $editor.GetType().GetMethod('TryOpenTemplate', [Reflection.BindingFlags]'Instance, NonPublic')
+        $arguments = [object[]]@($missing, '')
+        Assert (-not $method.Invoke($editor, $arguments) -and $arguments[1].Contains((Join-Path $missing 'script.lua'))) 'A missing Lua file did not report its path.'
     } finally {
         [IO.Directory]::Delete($missing, $true)
     }
     Assert ($code.Text -ceq $written -and $root.Items.Count -eq 3 -and $geometry.Content.Children.Count -eq 3) 'Opening an incomplete template replaced the current model.'
 
-    Open-TestStyleTemplate $editor $folder
+    Invoke-FolderPicker $editor 1 { Click-ModelingButton $open }
     Assert ($code.Text -ceq $written -and ($root.Items.Node.Name -join '|') -ceq 'block_1|block_2|block_3' -and
         $geometry.Content.Children.Count -eq 3 -and $geometry.Content.Children[0].Bounds.Z -eq 35.25 -and
         $geometry.Content.Children[0].Bounds.SizeX -eq 640 -and $geometry.Content.Children[1].Bounds.SizeX -eq 175 -and
@@ -122,6 +113,7 @@ function Test-NewStyleTemplate($editor) {
     $openTemplate = $editor.FindName('OpenStyleButton')
     Assert ($openTemplate.IsVisible -and $openTemplate.IsEnabled) 'The open template command is unavailable at startup.'
     Assert-ActionIcon $openTemplate 'OpenActionIcon'
+    Invoke-FolderPicker $editor 2 { Click-ModelingButton $openTemplate }
     Assert ($root.Visibility -eq 'Collapsed') 'The construction root is visible without a template.'
     Assert $button.IsVisible 'Missing new template action.'
     Assert-ActionIcon $button 'AddActionIcon'

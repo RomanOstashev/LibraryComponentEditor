@@ -6,7 +6,7 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $visual = $scene.FindName('DraftGeometry')
     $edges = $scene.FindName('DraftEdges')
     $button = $palette.FindName('CreateBlockButton')
-    $fit = $palette.FindName('FitModelButton')
+    $fit = $scene.FindName('FitModelButton')
     $inspector = $editor.FindName('InspectorTabs')
     $sources = $editor.FindName('SourcesPane')
     $luaBuffer = $sources.FindName('LuaSource').FindName('Code')
@@ -22,6 +22,8 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     Assert ($button.ToolTip -ceq 'Параллелепипед' -and [Windows.Automation.AutomationProperties]::GetName($button) -ceq 'Параллелепипед') 'The block tool has the wrong label.'
     Assert-ActionIcon $button 'BlockActionIcon' 22
     Assert-ActionIcon $fit 'FitActionIcon' 22
+    Assert ($fit.Parent.HorizontalAlignment -eq 'Left' -and $fit.Parent.VerticalAlignment -eq 'Bottom' -and
+        $null -eq $palette.FindName('FitModelButton')) 'Fit is not in the camera controls.'
     Assert (-not $fit.IsEnabled) 'Fit is enabled without visible geometry.'
     Assert (@($palette.Content.Child.Children | Where-Object { $_ -is [Windows.Controls.TextBlock] }).Count -eq 0) 'The modeling palette displays group headings.'
     foreach ($name in 'Tools', 'Actions') {
@@ -331,22 +333,27 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
 function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) {
     $tree = $editor.FindName('Constructions')
     $root = $tree.FindName('TemplateRoot')
-    $properties = $editor.FindName('SelectionProperties')
-    $rows = $properties.FindName('PropertyRows')
     $inspector = $editor.FindName('InspectorTabs')
+    $card = $editor.FindName('ModelingDraft')
     $scene = $editor.FindName('Scene')
     $viewport = $scene.FindName('Viewport')
     $geometry = $scene.FindName('AcceptedGeometry')
     $outline = $scene.FindName('SelectedEdges')
-    $fit = $editor.FindName('ModelingTools').FindName('FitModelButton')
+    $draftEdges = $scene.FindName('DraftEdges')
+    $draft = $scene.FindName('DraftGeometry')
+    $fit = $scene.FindName('FitModelButton')
+    $editColor = [Windows.Media.ColorConverter]::ConvertFromString('#FF36FF')
     $luaView = $editor.FindName('SourcesPane').FindName('LuaSource')
     $code = $luaView.FindName('Code')
     $saved = $code.Text
     $jsonHash = (Get-FileHash -LiteralPath $json).Hash
     $editor.UpdateLayout()
     $root.ItemContainerGenerator.ContainerFromIndex(0).IsSelected = $true
-    Assert ($properties.IsVisible -and -not $inspector.IsVisible -and
-        $outline.Points.Count -eq 24 -and $rows.Items[1].Value -ceq 'block_1') 'Tree selection did not open the right properties and highlight the body.'
+    Assert ($card.IsVisible -and $inspector.IsVisible -and $draft.Content.Bounds.SizeX -eq 640 -and
+        $draftEdges.Points.Count -eq 24 -and $draftEdges.Color -eq $editColor -and
+        $outline.Points.Count -eq 0) 'Tree selection did not open the body editor and highlight its preview.'
+    $root.IsSelected = $true
+    Assert ($inspector.IsVisible -and -not $card.IsVisible -and $geometry.Content.Children.Count -eq 3) 'Selecting the root did not restore the accepted scene.'
 
     $code.Text = $saved + "`r`n-- несохранённый комментарий"
     $pending = $code.Text
@@ -359,7 +366,7 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
     Test-FitAcceptedBodies $fit $viewport $geometry
     Move-PaneSplitter $editor 'ConstructionSplitter' ($paneWidth - $pane.ActualWidth) 0
     Test-FitAcceptedBodies $fit $viewport $geometry
-    Assert ($tree.SelectedItem.Node.Name -ceq 'block_1' -and $code.Text -ceq $pending -and
+    Assert ($root.IsSelected -and $code.Text -ceq $pending -and
         [IO.File]::ReadAllText($lua) -ceq $saved -and (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Fit changed selection, source text or template files.'
 
     $target = [Windows.Media.Media3D.Point3D]::new(2500, 0, 50)
@@ -367,28 +374,26 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
     $pick = $scene.GetType().GetMethod('SelectAt', [Reflection.BindingFlags]'Instance, NonPublic')
     [void]$pick.Invoke($scene, @($pickPoint))
     $editor.UpdateLayout()
-    $selectedX = @($outline.Points | ForEach-Object X | Sort-Object -Unique)
-    Assert ($tree.SelectedItem.Node.Name -ceq 'block_2' -and $properties.IsVisible -and
-        $rows.Items[1].Value -ceq 'block_2' -and $rows.Items[2].Value -ceq '100 мм' -and
-        $outline.Points.Count -eq 24 -and ($selectedX -join '|') -ceq '2450|2550') 'Scene selection did not select and highlight only the second body.'
-    $root.IsSelected = $true
-    Assert ($inspector.IsVisible -and -not $properties.IsVisible -and $outline.Points.Count -eq 0 -and
-        $code.Text -ceq $pending) 'Selecting the template root lost the source draft or retained body properties.'
+    $selectedX = @($draftEdges.Points | ForEach-Object X | Sort-Object -Unique)
+    Assert ($tree.SelectedItem.Node.Name -ceq 'block_2' -and $card.IsVisible -and $inspector.IsVisible -and
+        $geometry.Content.Children.Count -eq 2 -and $draftEdges.Points.Count -eq 24 -and
+        $draftEdges.Color -eq $editColor -and $outline.Points.Count -eq 0 -and
+        ($selectedX -join '|') -ceq '2450|2550') 'Scene selection did not open the second body for editing directly.'
 
-    [void]$pick.Invoke($scene, @($pickPoint))
-    $card = $editor.FindName('ModelingDraft')
-    Click-ModelingButton $properties.FindName('EditButton')
     $field = Get-ModelingField $editor $card 0
     $field.Text = '120'
+    Invoke-ConfirmationDialog $editor { $root.IsSelected = $true } 'Несохранённое построение' 'CancelButton' 'Отбросить'
+    Assert ($tree.SelectedItem.Node.Name -ceq 'block_2' -and $card.IsVisible -and
+        $field.Text -ceq '120' -and $code.Text -ceq $pending) 'Declining to change selection lost the edit draft.'
     Invoke-ModelingKey $field Escape
-    Assert ($tree.SelectedItem.Node.Name -ceq 'block_2' -and $code.Text -ceq $pending -and
-        $rows.Items[2].Value -ceq '100 мм') 'Cancel did not return to the selected body and preserve Lua.'
-    Click-ModelingButton $properties.FindName('EditButton')
+    Assert ($tree.SelectedItem.Node.Name -ceq 'block_2' -and $code.Text -ceq $pending -and -not $card.IsVisible -and
+        $geometry.Content.Children[1].Bounds.SizeX -eq 100 -and $outline.Color -eq $editColor) 'Cancel did not restore the selected body and preserve Lua.'
+    [void]$pick.Invoke($scene, @($pickPoint))
     (Get-ModelingField $editor $card 0).Text = '160'
     Click-ModelingButton $card.FindName('ApplyButton')
     $edited = $pending.Replace('local block_2 = CreateBlock(100,', 'local block_2 = CreateBlock(160,')
     Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -ceq $edited -and
-        $geometry.Content.Children[1].Bounds.SizeX -eq 160 -and $rows.Items[2].Value -ceq '160 мм') 'Editing selection modified the wrong Lua call or left stale properties.'
+        $geometry.Content.Children[1].Bounds.SizeX -eq 160 -and -not $card.IsVisible) 'Editing selection modified the wrong Lua call.'
 
     $code.Text = $edited.Replace('local block_2 = CreateBlock(160,', 'local block_2 = CreateBlock(175,')
     Save-Source $luaView

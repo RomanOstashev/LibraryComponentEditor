@@ -9,16 +9,15 @@ namespace LibraryComponentEditor.ConstructionTree
 {
     public partial class ConstructionTreeView : TreeView
     {
-        internal ConstructionNode SelectedNode => (SelectedItem as ConstructionRow)?.Node;
-        internal string SelectedCaption => (SelectedItem as ConstructionRow)?.Caption;
-        internal Guid? SelectedNodeId => SelectedNode?.Id;
+        private bool _restoringSelection;
+
+        internal Guid? SelectedNodeId => (SelectedItem as ConstructionRow)?.Node.Id;
         internal bool IsTemplateSelected => ReferenceEquals(SelectedItem, TemplateRoot);
-        internal event Action<Guid> EditRequested;
+        internal event Action SelectionRequested;
 
         public ConstructionTreeView()
         {
             InitializeComponent();
-            PreviewMouseDoubleClick += OpenConstruction;
         }
 
         internal void ShowModel(ConstructionModel model)
@@ -28,13 +27,34 @@ namespace LibraryComponentEditor.ConstructionTree
 
             Guid? selection = SelectedNodeId;
             bool templateSelected = IsTemplateSelected;
-            TemplateRoot.ItemsSource = model.EvaluationOrder.Select(node => CreateRow(model, node)).ToArray();
-            TemplateRoot.Visibility = Visibility.Visible;
-            TemplateRoot.IsExpanded = true;
-            RestoreSelection(selection, templateSelected);
+            _restoringSelection = true;
+            try
+            {
+                TemplateRoot.ItemsSource = model.EvaluationOrder.Select(node => CreateRow(model, node)).ToArray();
+                TemplateRoot.Visibility = Visibility.Visible;
+                TemplateRoot.IsExpanded = true;
+                SelectRow(selection, templateSelected);
+            }
+            finally
+            {
+                _restoringSelection = false;
+            }
         }
 
         internal void RestoreSelection(Guid? id, bool templateSelected = false)
+        {
+            _restoringSelection = true;
+            try
+            {
+                SelectRow(id, templateSelected);
+            }
+            finally
+            {
+                _restoringSelection = false;
+            }
+        }
+
+        private void SelectRow(Guid? id, bool templateSelected)
         {
             if (id.HasValue)
             {
@@ -59,12 +79,17 @@ namespace LibraryComponentEditor.ConstructionTree
             }
         }
 
-        private void OpenConstruction(object sender, MouseButtonEventArgs args)
+        protected override void OnSelectedItemChanged(RoutedPropertyChangedEventArgs<object> args)
         {
-            if (args.ChangedButton == MouseButton.Left && args.OriginalSource is DependencyObject origin
-                && ItemsControl.ContainerFromElement(null, origin) is TreeViewItem item
-                && item.DataContext is ConstructionRow row)
-                EditRequested?.Invoke(row.Node.Id);
+            base.OnSelectedItemChanged(args);
+            if (!_restoringSelection)
+                SelectionRequested?.Invoke();
+        }
+
+        private void ActivateSelectedRow(object sender, MouseButtonEventArgs args)
+        {
+            if (((FrameworkElement)sender).DataContext is ConstructionRow row && ReferenceEquals(row, SelectedItem))
+                SelectionRequested?.Invoke();
         }
 
         private static ConstructionRow CreateRow(ConstructionModel model, ConstructionNode node)

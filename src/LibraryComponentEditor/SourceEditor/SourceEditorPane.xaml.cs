@@ -19,6 +19,7 @@ namespace LibraryComponentEditor.SourceEditor
             Interval = TimeSpan.FromMilliseconds(250)
         };
         private LuaConstructionSync _luaSync;
+        private bool _closed;
         private IEnumerable<SourceTextEditor> Editors => Items.Cast<TabItem>().Select(tab => (SourceTextEditor)tab.Content);
         private bool HasChanges => Editors.Any(editor => editor.HasChanges);
 
@@ -78,8 +79,6 @@ namespace LibraryComponentEditor.SourceEditor
             return _luaSync.GetEditableBlock(LuaText, id);
         }
 
-        internal double[] GetBlockProperties(Guid id) => _luaSync?.GetBlockProperties(id);
-
         internal bool TryApplyBlock(string expectedText, Guid? id, double[] values, out Guid? resultId, out string error)
         {
             resultId = null;
@@ -134,6 +133,8 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal void Refresh()
         {
+            if (_closed)
+                return;
             foreach (var editor in Editors)
                 editor.Refresh();
         }
@@ -170,6 +171,9 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal void Close()
         {
+            if (_closed)
+                return;
+            _closed = true;
             ParametersDocument.Saved -= ParametersFileSaved;
             _syncTimer.Stop();
             _luaSync = null;
@@ -178,13 +182,19 @@ namespace LibraryComponentEditor.SourceEditor
 
         private void ParametersFileSaved(string path)
         {
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => ParametersSource.Refresh(path)));
+            if (_closed || Dispatcher.HasShutdownStarted)
+                return;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                if (!_closed)
+                    ParametersSource.Refresh(path);
+            }));
         }
 
         protected override void OnSelectionChanged(SelectionChangedEventArgs args)
         {
             base.OnSelectionChanged(args);
-            if (!ReferenceEquals(this, args.OriginalSource))
+            if (_closed || !ReferenceEquals(this, args.OriginalSource))
                 return;
 
             (SelectedContent as SourceTextEditor)?.Refresh();

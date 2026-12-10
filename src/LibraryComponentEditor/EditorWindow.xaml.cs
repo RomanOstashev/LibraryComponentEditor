@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -9,7 +10,9 @@ using System.Windows.Input;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using System.Windows.Threading;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
 
@@ -24,6 +27,8 @@ namespace LibraryComponentEditor
         private WindowState _stateBeforeMinimize = WindowState.Normal;
         private string _parametersPath;
         private bool _closingFromHost;
+        private bool _closing;
+        private bool _closed;
         private ConstructionModel _shownConstructionModel;
         private Guid? _selectionBeforeDraft;
         private bool _templateSelectedBeforeDraft;
@@ -37,14 +42,11 @@ namespace LibraryComponentEditor
             SourcesPane.ConstructionsChanged += ShowConstructionModel;
             SourcesPane.ParametersSaved += ReloadInspector;
             ModelingTools.BlockRequested += ShowBlockDraft;
-            ModelingTools.FitRequested += Scene.FitModel;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
-            Constructions.EditRequested += EditBlock;
-            Constructions.SelectedItemChanged += (sender, args) => RefreshConstructionSelection();
-            SelectionProperties.EditRequested += EditSelectedBlock;
-            Scene.SelectionRequested += id => Constructions.RestoreSelection(id, templateSelected: !id.HasValue);
+            Constructions.SelectionRequested += ActivateConstructionSelection;
+            Scene.SelectionRequested += SelectSceneBody;
         }
 
         private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
@@ -74,9 +76,42 @@ namespace LibraryComponentEditor
             if (!SourcesPane.ConfirmTemplateChange())
                 return;
 
-            var dialog = new OpenStyleTemplateWindow(_parametersPath) { Owner = this };
-            if (dialog.ShowDialog() == true)
-                ShowTemplate(dialog.Template);
+            string folder;
+            try
+            {
+                string initialFolder = _parametersPath == null ? null : Path.GetDirectoryName(_parametersPath);
+                folder = FolderPicker.Show(new WindowInteropHelper(this).Handle, initialFolder);
+            }
+            catch (Exception error) when (error is COMException || FileErrors.IsExpected(error))
+            {
+                ShowTemplateOpenError("Не удалось выбрать папку. " + error.Message);
+                return;
+            }
+
+            if (folder != null && !TryOpenTemplate(folder, out string message))
+                ShowTemplateOpenError(message);
+        }
+
+        private void ShowTemplateOpenError(string message)
+        {
+            MessageBox.Show(this, message, "Открытие шаблона стиля", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        internal bool TryOpenTemplate(string folder, out string message)
+        {
+            StyleTemplate template;
+            try
+            {
+                template = StyleTemplateFiles.Load(folder);
+            }
+            catch (Exception error) when (FileErrors.IsExpected(error) || error is ArgumentException || error is NotSupportedException)
+            {
+                message = "Не удалось открыть шаблон. " + error.Message;
+                return false;
+            }
+            ShowTemplate(template);
+            message = "";
+            return true;
         }
 
         private void ShowTemplate(StyleTemplate template)
@@ -85,7 +120,7 @@ namespace LibraryComponentEditor
             _parametersPath = template.ParametersPath;
             ShowInspector(template.Metadata);
             SourcesPane.OpenTemplate(template);
-            Constructions.RestoreSelection(null, templateSelected: true);
+            RestoreConstructionSelection(null, templateSelected: true);
             InspectorTabs.SelectedItem = MetadataTab;
             ModelingTools.Visibility = Visibility.Visible;
         }
@@ -107,10 +142,40 @@ namespace LibraryComponentEditor
                 OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, values));
         }
 
-        private void EditSelectedBlock()
+        private void SelectSceneBody(Guid? id)
         {
-            if (Constructions.SelectedNodeId is Guid id)
-                EditBlock(id);
+            Constructions.RestoreSelection(id, templateSelected: !id.HasValue);
+            ActivateConstructionSelection();
+        }
+
+        private void ActivateConstructionSelection()
+        {
+            if (_closing || _closed)
+                return;
+
+            var id = Constructions.SelectedNodeId;
+            var draft = ModelingDraft.Draft;
+            if (draft != null)
+            {
+                if (draft.TargetId == id)
+                    return;
+                if (draft.HasChanges && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
+                    "Отбросить изменения в параметрах тела и сменить выбор?", "Отбросить"))
+                {
+                    RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft);
+                    return;
+                }
+                ShowModelingDraft(null);
+            }
+            Scene.SelectBody(id);
+            if (id.HasValue)
+                EditBlock(id.Value);
+        }
+
+        private void RestoreConstructionSelection(Guid? id, bool templateSelected = false)
+        {
+            Constructions.RestoreSelection(id, templateSelected);
+            Scene.SelectBody(Constructions.SelectedNodeId);
         }
 
         private void OpenModelingDraft(ConstructionDraft draft)
@@ -139,7 +204,7 @@ namespace LibraryComponentEditor
             }
 
             ShowModelingDraft(null);
-            Constructions.RestoreSelection(id);
+            RestoreConstructionSelection(id);
         }
 
         private void CancelModelingDraft()
@@ -147,7 +212,7 @@ namespace LibraryComponentEditor
             if (ModelingDraft.Draft == null)
                 return;
             ShowModelingDraft(null);
-            Constructions.RestoreSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft);
+            RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft);
         }
 
         protected override void OnPreviewKeyDown(KeyEventArgs args)
@@ -196,7 +261,6 @@ namespace LibraryComponentEditor
             ModelingDraft.ShowDraft(draft);
             if (previousTarget != draft?.TargetId)
                 RefreshAcceptedGeometry();
-            RefreshConstructionSelection();
         }
 
         private void UpdateDraftPreview()
@@ -204,7 +268,6 @@ namespace LibraryComponentEditor
             string error = "";
             var preview = ModelingDraft.Draft?.BuildPreview(out error);
             Scene.ShowDraft(preview);
-            ModelingTools.SetCanFit(Scene.HasVisibleGeometry);
             ModelingDraft.SetCanApply(preview != null);
             ModelingDraft.ShowError(error);
         }
@@ -216,7 +279,7 @@ namespace LibraryComponentEditor
                 _shownConstructionModel = model;
                 Constructions.ShowModel(model);
                 RefreshAcceptedGeometry();
-                RefreshConstructionSelection();
+                Scene.SelectBody(Constructions.SelectedNodeId);
             }
 
             ConstructionSourceStatus.Text = status;
@@ -228,16 +291,6 @@ namespace LibraryComponentEditor
             var editingId = ModelingDraft.Draft?.TargetId;
             Scene.ShowAccepted(SourcesPane.ResultBlocks.Where(block => block.Key != editingId)
                 .Select(block => new KeyValuePair<Guid, MeshGeometry3D>(block.Key, BoxPreview.Build(block.Value))));
-            ModelingTools.SetCanFit(Scene.HasVisibleGeometry);
-        }
-
-        private void RefreshConstructionSelection()
-        {
-            var node = Constructions.SelectedNode;
-            Scene.SelectBody(node?.Id);
-            InspectorTabs.Visibility = node == null ? Visibility.Visible : Visibility.Collapsed;
-            SelectionProperties.ShowSelection(node, Constructions.SelectedCaption,
-                node == null ? null : SourcesPane.GetBlockProperties(node.Id), ModelingDraft.Draft == null);
         }
 
         private void ShowInspector(StyleMetadata metadata)
@@ -255,26 +308,53 @@ namespace LibraryComponentEditor
         protected override void OnActivated(EventArgs args)
         {
             base.OnActivated(args);
-            SourcesPane.Refresh();
+            if (!_closing && !_closed)
+                SourcesPane.Refresh();
         }
 
         internal void CloseFromHost()
         {
+            if (!Dispatcher.CheckAccess())
+            {
+                if (!Dispatcher.HasShutdownStarted)
+                    Dispatcher.BeginInvoke(DispatcherPriority.Send, new Action(CloseFromHost));
+                return;
+            }
+
             _closingFromHost = true;
-            Close();
+            if (!_closing && !_closed && !Dispatcher.HasShutdownStarted)
+                Close();
         }
 
         protected override void OnClosing(CancelEventArgs args)
         {
-            base.OnClosing(args);
-            if (!args.Cancel && !_closingFromHost)
-                args.Cancel = !SourcesPane.ConfirmClose();
+            _closing = true;
+            try
+            {
+                base.OnClosing(args);
+                if (!args.Cancel && !_closingFromHost)
+                {
+                    bool canClose = SourcesPane.ConfirmClose();
+                    args.Cancel = !_closingFromHost && !canClose;
+                }
+            }
+            finally
+            {
+                _closing = false;
+            }
         }
 
         protected override void OnClosed(EventArgs args)
         {
-            SourcesPane.Close();
-            base.OnClosed(args);
+            _closed = true;
+            try
+            {
+                SourcesPane.Close();
+            }
+            finally
+            {
+                base.OnClosed(args);
+            }
         }
 
         internal void ShowOnHostMonitor(IntPtr hostWindow)

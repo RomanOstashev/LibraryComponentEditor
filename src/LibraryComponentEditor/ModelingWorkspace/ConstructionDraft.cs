@@ -1,21 +1,25 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Windows.Media.Media3D;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
     internal sealed class DraftField
     {
+        private readonly string _initialText;
+
         public DraftField(string label, double initial, bool positive)
         {
             Label = label;
-            Text = initial.ToString("R", CultureInfo.InvariantCulture);
+            Text = _initialText = initial.ToString("R", CultureInfo.InvariantCulture);
             Positive = positive;
         }
 
         public string Label { get; }
         public string Text { get; set; }
+        internal bool HasChanges => Text != _initialText;
         private bool Positive { get; }
 
         internal bool TryRead(out double value)
@@ -40,6 +44,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal string SourceText { get; }
         internal Guid? TargetId { get; }
         public IReadOnlyList<DraftField> Fields { get; }
+        internal bool HasChanges => Fields.Any(field => field.HasChanges);
 
         internal MeshGeometry3D BuildPreview(out string error) => BuildPreview(out _, out error);
 

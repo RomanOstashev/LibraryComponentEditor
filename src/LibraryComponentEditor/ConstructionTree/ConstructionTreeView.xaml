@@ -6,7 +6,7 @@
     <TreeViewItem x:Name="TemplateRoot" Header="Шаблон стиля" IsExpanded="True" Visibility="Collapsed">
         <TreeViewItem.ItemTemplate>
             <HierarchicalDataTemplate ItemsSource="{Binding Inputs}">
-                <StackPanel x:Name="RowHeader" Orientation="Horizontal">
+                <StackPanel x:Name="RowHeader" Orientation="Horizontal" MouseLeftButtonDown="ActivateSelectedRow">
                     <Image x:Name="ToolIcon" Width="16" Height="16" Margin="0,0,4,0"
                            Visibility="Collapsed" />
                     <TextBlock Text="{Binding Caption}" VerticalAlignment="Center" />

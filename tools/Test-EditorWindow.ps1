@@ -15,6 +15,19 @@ public static extern bool PostMessage(IntPtr window, uint message, IntPtr first,
 public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr first, IntPtr second);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)]
 public static extern int GetWindowLong(IntPtr window, int index);
+public static void StopOnWorker(object plugin)
+{
+    Exception failure = null;
+    var worker = new System.Threading.Thread(() =>
+    {
+        try { plugin.GetType().GetMethod("Stop").Invoke(plugin, null); }
+        catch (Exception error) { failure = error.GetBaseException(); }
+    });
+    worker.Start();
+    worker.Join();
+    if (failure != null)
+        throw new InvalidOperationException("The plug-in could not stop from a worker thread.", failure);
+}
 '@
 $directory = (Resolve-Path -LiteralPath $PluginDirectory).ProviderPath
 $powershell = Join-Path $PSHOME 'powershell.exe'
@@ -289,8 +302,10 @@ try {
     Test-CloseWithSourceChanges $editor $false
     $open.Invoke($first, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Closing without saving prevented reopening.'
-    $first.Stop()
-    Assert (@(Get-Editors).Count -eq 1) 'Stopping the first instance affected the second.'
+    [LceTests.NativeWindow]::StopOnWorker($first)
+    [LceTests.NativeWindow]::StopOnWorker($first)
+    [void]$hostWindow.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    Assert (@(Get-Editors).Count -eq 1) 'Stopping from a worker thread did not close only the first editor.'
     $second.Stop()
     Assert (@(Get-Editors).Count -eq 0) 'An editor remained open after shutdown.'
     Write-Output 'Editor window checks passed.'

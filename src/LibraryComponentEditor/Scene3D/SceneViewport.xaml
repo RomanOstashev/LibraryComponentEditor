@@ -49,11 +49,21 @@
             <ModelVisual3D x:Name="AcceptedGeometry" />
             <helix:LinesVisual3D x:Name="AcceptedEdges" Color="{StaticResource SceneSolidEdgeColor}"
                                  Thickness="1.25" DepthOffset="0.000001" />
-            <helix:LinesVisual3D x:Name="SelectedEdges" Color="{StaticResource SceneSelectedEdgeColor}"
+            <helix:LinesVisual3D x:Name="SelectedEdges" Color="{StaticResource SceneDraftEdgeColor}"
                                  Thickness="2.5" DepthOffset="0.000002" />
             <ModelVisual3D x:Name="DraftGeometry" />
             <helix:LinesVisual3D x:Name="DraftEdges" Color="{StaticResource SceneDraftEdgeColor}"
                                  Thickness="1.25" DepthOffset="0.000001" />
         </helix:HelixViewport3D>
+        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" Padding="2"
+                Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
+                BorderBrush="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}"
+                BorderThickness="1" CornerRadius="2">
+            <Button x:Name="FitModelButton" Width="26" Height="26" Padding="1" IsEnabled="False"
+                    Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                    ToolTip="Вписать модель" AutomationProperties.Name="Вписать модель" Click="FitView">
+                <Image Width="22" Height="22" Source="{DynamicResource FitActionIcon}" />
+            </Button>
+        </Border>
     </Grid>
 </UserControl>

@@ -22,13 +22,7 @@
                 </Button>
             </ItemsControl>
             <ItemsControl x:Name="Actions" ItemsPanel="{StaticResource ModelingButtonRows}"
-                          AutomationProperties.Name="Действия">
-                <Button x:Name="FitModelButton" Width="26" Height="26" Padding="1" IsEnabled="False"
-                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
-                        ToolTip="Вписать модель" AutomationProperties.Name="Вписать модель" Click="RequestFit">
-                    <Image Width="22" Height="22" Source="{DynamicResource FitActionIcon}" />
-                </Button>
-            </ItemsControl>
+                          AutomationProperties.Name="Действия" />
         </StackPanel>
     </Border>
 </UserControl>
