@@ -34,7 +34,7 @@ namespace LibraryComponentEditor
             _constructionMinWidth = ConstructionColumn.MinWidth;
             SourcesPane.ConstructionsChanged += ShowConstructionModel;
             SourcesPane.ParametersSaved += ReloadInspector;
-            ModelingTools.PreviewRequested += ShowPreviewDraft;
+            ModelingTools.BlockRequested += ShowBlockDraft;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
@@ -68,7 +68,7 @@ namespace LibraryComponentEditor
             ModelingTools.Visibility = Visibility.Visible;
         }
 
-        private void ShowPreviewDraft()
+        private void ShowBlockDraft()
         {
             if (ModelingDraft.Draft == null)
                 OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText));

@@ -5,7 +5,7 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $scene = $editor.FindName('Scene')
     $visual = $scene.FindName('DraftGeometry')
     $edges = $scene.FindName('DraftEdges')
-    $button = $palette.FindName('PreviewButton')
+    $button = $palette.FindName('CreateBlockButton')
     $inspector = $editor.FindName('InspectorTabs')
     $sources = $editor.FindName('SourcesPane')
     $luaBuffer = $sources.FindName('LuaSource').FindName('Code')
@@ -16,8 +16,10 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $splitter = $editor.FindName('ModelingDraftSplitter')
     $fullTreeHeight = $treePane.ActualHeight
     $constructions = $editor.FindName('Constructions').FindName('TemplateRoot')
-    Assert ($palette.IsVisible -and $button.IsVisible -and -not $card.IsVisible -and -not $visual.Content) 'Invalid modeling state on opening a template.'
-    Assert-ActionIcon $button 'PreviewActionIcon' 22
+    Assert ($palette.IsVisible -and $button.IsVisible -and $button.IsEnabled -and -not $card.IsVisible -and
+        -not $visual.Content) 'The block tool is not available in the 3D view of the open template.'
+    Assert ($button.ToolTip -ceq 'Параллелепипед' -and [Windows.Automation.AutomationProperties]::GetName($button) -ceq 'Параллелепипед') 'The block tool has the wrong label.'
+    Assert-ActionIcon $button 'BlockActionIcon' 22
     foreach ($name in 'Tools', 'Actions') {
         $items = $palette.FindName($name)
         $panel = $items.ItemsPanel.LoadContent()
@@ -26,8 +28,10 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
 
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $editor.UpdateLayout()
-    Assert ($card.IsVisible -and $inspector.IsVisible -and $splitter.IsVisible -and $visual.Content.Bounds.SizeX -eq 800 -and
-        $visual.Content.Bounds.X -eq -400 -and $visual.Content.Bounds.Z -eq 0) 'The initial preview does not match the draft.'
+    $bounds = $visual.Content.Bounds
+    Assert ($card.IsVisible -and $inspector.IsVisible -and $splitter.IsVisible -and
+        $bounds.X -eq -400 -and $bounds.SizeX -eq 800 -and $bounds.Y -eq -150 -and $bounds.SizeY -eq 300 -and
+        $bounds.Z -eq 0 -and $bounds.SizeZ -eq 500) 'The default 800 × 300 × 500 block is not centered on its lower face.'
     $solidColor = [Windows.Media.ColorConverter]::ConvertFromString('#F5F5F5')
     $draftEdgeColor = [Windows.Media.ColorConverter]::ConvertFromString('#FF36FF')
     Assert ($edges.Points.Count -eq 24 -and $edges.Color -eq $draftEdgeColor -and
@@ -180,7 +184,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $solidColor = [Windows.Media.ColorConverter]::ConvertFromString('#F5F5F5')
     $solidEdgeColor = [Windows.Media.ColorConverter]::ConvertFromString('#303030')
     $draftEdgeColor = [Windows.Media.ColorConverter]::ConvertFromString('#FF36FF')
-    $probe = $palette.FindName('PreviewButton')
+    $blockButton = $palette.FindName('CreateBlockButton')
     $apply = $card.FindName('ApplyButton')
     $cancel = $card.FindName('CancelButton')
     $sources = $editor.FindName('SourcesPane')
@@ -192,7 +196,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $original = $code.Text
     $jsonHash = (Get-FileHash -LiteralPath $json).Hash
 
-    Click-ModelingButton $probe
+    Click-ModelingButton $blockButton
     $first = Get-ModelingField $editor $card 0
     $first.Text = '0'
     Assert (-not $apply.IsEnabled) 'Apply remained active for an invalid width.'
@@ -202,7 +206,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     Assert (-not $card.IsVisible -and -not $preview.Content -and $root.Items.Count -eq 0 -and
         $code.Text -ceq $original) 'Escape left a construction after canceling creation.'
 
-    Click-ModelingButton $probe
+    Click-ModelingButton $blockButton
     $first = Get-ModelingField $editor $card 0
     $first.Text = '1000'
     $baseZ = Get-ModelingField $editor $card 5
@@ -255,10 +259,10 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
         $viewport.Content.Children[0].Material.Brush.Opacity -eq 1 -and -not $preview.Content -and
         $edges.Points.Count -eq 24 -and $draftEdges.Points.Count -eq 0) 'Apply did not replace the draft with the opaque body or preserve its node and placement.'
 
-    Click-ModelingButton $probe
+    Click-ModelingButton $blockButton
     Click-ModelingButton $apply
     Assert ([IO.File]::ReadAllText($lua) -ceq $code.Text -and $code.Text -cmatch 'local block_2 = CreateBlock') 'Apply did not save the second block.'
-    Click-ModelingButton $probe
+    Click-ModelingButton $blockButton
     Click-ModelingButton $apply
     $final = $code.Text
     $geometry = $final.IndexOf('local detailedGeometry = ModelGeometry()')
@@ -281,6 +285,14 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
         -not $preview.Content -and $code.Text -ceq $final) 'Cancel did not restore the whole scene.'
     Assert ([IO.File]::ReadAllText($lua) -ceq $final -and
         (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Applying the draft did not save only the Lua file.'
+    Assert (@([regex]::Matches($final, 'CreateBlock\(800, 300, 500\)')).Count -eq 2) 'The two default blocks do not use the unplaced STDL call.'
+
+    $openTemplate = $sources.GetType().GetMethod('OpenTemplate', $flags)
+    [void]$openTemplate.Invoke($sources, @($json))
+    Assert ($code.Text -ceq $final -and ($root.Items.Node.Name -join '|') -ceq 'block_1|block_2|block_3' -and
+        $viewport.Content.Children.Count -eq 3 -and $viewport.Content.Children[0].Bounds.Z -eq 35.25 -and
+        $viewport.Content.Children[0].Bounds.SizeX -eq 640 -and $edges.Points.Count -eq 72) 'Loading the saved template did not restore the blocks in Lua, the tree and the scene.'
+
     $existing = @(
         'local legacy = CreateBlock(800, 300, 500)',
         'local globe = CreateSphere(20)',
@@ -288,7 +300,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     ) -join "`r`n"
     $code.Text = $existing
     [void]$sync.Invoke($sources, $null)
-    Click-ModelingButton $probe
+    Click-ModelingButton $blockButton
     Click-ModelingButton $apply
     Assert ($code.Text.StartsWith($existing) -and $code.Text -cmatch 'local block_3 = CreateBlock' -and
         $code.Text -cmatch 'detailedGeometry:AddSolid\(legacy\)' -and

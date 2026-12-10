@@ -8,7 +8,7 @@
 | Копировать | `CopyActionIcon` | Obra `copy` |
 | Редактировать | `EditActionIcon` | Obra `edit` |
 | Удалить / сбросить правки | `DeleteActionIcon` | Obra `add`, поворот на 45° |
-| Пробное тело | `PreviewActionIcon` | Obra `box-3d` |
+| Параллелепипед | `BlockActionIcon` | Obra `box-3d` |
 | Применить построение | `ApplyActionIcon` | Obra `check` |
 | Отменить построение | `CancelActionIcon` | Obra `close` |
 | Сохранить | `SaveActionIcon` | Значок LCE с пропорциями и обводкой Obra |

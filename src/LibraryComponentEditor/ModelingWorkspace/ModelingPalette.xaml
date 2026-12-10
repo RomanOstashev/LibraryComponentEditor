@@ -14,11 +14,11 @@
         <StackPanel>
             <TextBlock Text="Инструменты" />
             <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}">
-                <Button x:Name="PreviewButton" Width="26" Height="26" Padding="1"
+                <Button x:Name="CreateBlockButton" Width="26" Height="26" Padding="1"
                         Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
-                        ToolTip="Пробное тело" AutomationProperties.Name="Пробное тело"
-                        Click="OpenPreview">
-                    <Image Width="22" Height="22" Source="{DynamicResource PreviewActionIcon}" />
+                        ToolTip="Параллелепипед" AutomationProperties.Name="Параллелепипед"
+                        Click="RequestBlock">
+                    <Image Width="22" Height="22" Source="{DynamicResource BlockActionIcon}" />
                 </Button>
             </ItemsControl>
             <TextBlock Text="Действия" Margin="0,3,0,0" />

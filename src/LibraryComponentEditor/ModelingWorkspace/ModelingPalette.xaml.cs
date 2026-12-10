@@ -6,16 +6,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     public partial class ModelingPalette : UserControl
     {
-        internal event Action PreviewRequested;
+        internal event Action BlockRequested;
 
         public ModelingPalette()
         {
             InitializeComponent();
         }
 
-        private void OpenPreview(object sender, RoutedEventArgs args)
+        private void RequestBlock(object sender, RoutedEventArgs args)
         {
-            PreviewRequested?.Invoke();
+            BlockRequested?.Invoke();
         }
     }
 }

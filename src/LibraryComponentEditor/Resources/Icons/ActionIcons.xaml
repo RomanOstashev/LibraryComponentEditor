@@ -62,7 +62,7 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
-    <DrawingImage x:Key="PreviewActionIcon">
+    <DrawingImage x:Key="BlockActionIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>
                 <StaticResource ResourceKey="ActionIconCanvas" />
