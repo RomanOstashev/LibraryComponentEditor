@@ -7,21 +7,12 @@ using Loretta.CodeAnalysis.Lua.Syntax;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
-    internal sealed class LuaConstructionReader
+    internal sealed partial class LuaConstructionReader
     {
         private readonly string _text;
         private readonly List<LuaConstruction> _nodes = new List<LuaConstruction>();
-        private readonly List<LuaSolidAddition> _additions = new List<LuaSolidAddition>();
-        private readonly HashSet<int> _additionArguments = new HashSet<int>();
         private readonly Dictionary<string, int> _bindings = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly HashSet<string> _locals = new HashSet<string>(StringComparer.Ordinal);
-        private readonly Dictionary<string, (int Offset, List<int> Solids)> _geometry =
-            new Dictionary<string, (int, List<int>)>(StringComparer.Ordinal);
-        private int[] _publishedSolids;
-        private int _publicationOffset;
-        private int _geometryOffset;
-        private int _publicationCount;
-        private string _publicationName;
         private bool _hasUnknownEffects;
 
         internal LuaConstructionReader(string text) => _text = text;
@@ -30,20 +21,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             foreach (var statement in root.Statements.Statements)
                 ReadStatement(statement);
-            LuaPublication publication = null;
-            if (!_hasUnknownEffects && _publicationCount <= 1 && !_locals.Overlaps(new[] { "CreateBlock", "ModelGeometry", "Style" }))
-            {
-                var identifiers = root.DescendantTokens().Where(token => token.Kind() == SyntaxKind.IdentifierToken)
-                    .Select(token => token.ValueText).Distinct(StringComparer.Ordinal).ToArray();
-                var availableSolids = _bindings.Where(pair => _nodes[pair.Value].Output == ConstructionOutput.Solid)
-                    .Select(pair => pair.Key).ToArray();
-                int publishAt = _publicationName == null ? _text.Length : _publicationOffset;
-                // Keep old, interleaved declarations in their original order when extending a hand-edited script.
-                bool interleaved = _nodes.Any(node => node.Output == ConstructionOutput.Solid
-                    && node.Start >= _geometryOffset && node.Start < publishAt);
-                int declareAt = _publicationName == null || interleaved ? publishAt : _geometryOffset;
-                publication = new LuaPublication(publishAt, declareAt, _publicationName, identifiers, availableSolids);
-            }
+            var publication = ReadPublication(root);
             var otherUses = root.DescendantNodes().OfType<IdentifierNameSyntax>()
                 .Where(name => !_additionArguments.Contains(name.Span.Start))
                 .ToLookup(name => name.Identifier.ValueText, StringComparer.Ordinal);
@@ -73,7 +51,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 Bind(simple.Name.ValueText);
             }
-            else if (IsGeometryStatement(statement) || statement.Kind() == SyntaxKind.EmptyStatement)
+            else if (TryReadGeometryStatement(statement) || statement.Kind() == SyntaxKind.EmptyStatement)
             {
                 return;
             }
@@ -126,12 +104,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
-            if (!(expression is FunctionCallExpressionSyntax call) || !(call.Expression is IdentifierNameSyntax callee)
-                || !(call.Argument is ExpressionListFunctionArgumentSyntax arguments))
-                return false;
-
-            string operation = callee.Identifier.ValueText;
-            if (_locals.Contains(operation))
+            if (!TryReadSimpleCall(expression, out string operation, out var arguments))
                 return false;
             if (operation == "ModelGeometry" && arguments.Expressions.Count == 0)
             {
@@ -143,10 +116,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             bool hasPlacement = operation == "CreateBlock" && arguments.Expressions.Count == 4;
             if (count != 0 && (arguments.Expressions.Count == count || hasPlacement))
             {
-                var numbers = new LuaNumber[count];
-                for (int i = 0; i < count; i++)
-                    if (!TryReadNumber(arguments.Expressions[i], out numbers[i]))
-                        return false;
+                if (!TryReadNumbers(arguments, count, out var numbers))
+                    return false;
 
                 if (hasPlacement)
                 {
@@ -189,137 +160,5 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && (trivia.Kind() == SyntaxKind.SingleLineCommentTrivia || trivia.Kind() == SyntaxKind.MultiLineCommentTrivia))
                 .Select(trivia => trivia.ToString()).ToArray();
 
-        private static int PrimitiveArgumentCount(string operation)
-        {
-            switch (operation)
-            {
-                case "CreateBlock": return 3;
-                case "CreateSphere": return 1;
-                case "CreateRightCircularCylinder": return 2;
-                default: return 0;
-            }
-        }
-
-        private bool TryReadPlacement(ExpressionSyntax expression, out LuaNumber[] origin)
-        {
-            origin = null;
-            return TryReadCall(expression, "Placement3D", out var args)
-                && IsAxis(args.Expressions[1], 0, 0, 1)
-                && IsAxis(args.Expressions[2], 1, 0, 0)
-                && TryReadTriple(args.Expressions[0], "Point3D", out origin);
-        }
-
-        private bool IsAxis(ExpressionSyntax expression, double x, double y, double z)
-        {
-            return TryReadTriple(expression, "Vector3D", out var axis)
-                && axis.All(number => number.Dependency < 0)
-                && axis[0].Value == x && axis[1].Value == y && axis[2].Value == z;
-        }
-
-        private bool TryReadTriple(ExpressionSyntax expression, string function, out LuaNumber[] numbers)
-        {
-            numbers = null;
-            if (!TryReadCall(expression, function, out var args))
-                return false;
-
-            var values = new LuaNumber[3];
-            for (int i = 0; i < values.Length; i++)
-                if (!TryReadNumber(args.Expressions[i], out values[i]))
-                    return false;
-
-            numbers = values;
-            return true;
-        }
-
-        private bool TryReadCall(ExpressionSyntax expression, string function, out ExpressionListFunctionArgumentSyntax args)
-        {
-            args = null;
-            if (_locals.Contains(function)
-                || !(expression is FunctionCallExpressionSyntax call)
-                || !(call.Expression is IdentifierNameSyntax name) || name.Identifier.ValueText != function
-                || !(call.Argument is ExpressionListFunctionArgumentSyntax arguments) || arguments.Expressions.Count != 3)
-                return false;
-            args = arguments;
-            return true;
-        }
-
-        private bool TryReadNumber(ExpressionSyntax expression, out LuaNumber number)
-        {
-            if (expression is IdentifierNameSyntax name
-                && _bindings.TryGetValue(name.Identifier.ValueText, out int dependency)
-                && _nodes[dependency].Operation == "number")
-            {
-                number = new LuaNumber(_nodes[dependency].Numbers[0].Value, -1, 0, dependency);
-                return true;
-            }
-
-            bool negative = expression is UnaryExpressionSyntax minus && minus.Kind() == SyntaxKind.UnaryMinusExpression;
-            var operand = negative ? ((UnaryExpressionSyntax)expression).Operand : expression;
-            if (operand is LiteralExpressionSyntax literal && literal.Kind() == SyntaxKind.NumericalLiteralExpression)
-            {
-                var value = literal.Token.Value;
-                if (value is long || value is ulong || value is double || value is int)
-                {
-                    double numeric = Convert.ToDouble(value);
-                    if (!double.IsNaN(numeric) && !double.IsInfinity(numeric))
-                    {
-                        // A comment within a signed literal must survive; leave such a field read-only.
-                        int start = expression.Span.Start, length = expression.Span.Length;
-                        bool editable = !negative || !_text.Substring(start, length).Contains("--");
-                        number = new LuaNumber(negative ? -numeric : numeric, editable ? start : -1, editable ? length : 0);
-                        return true;
-                    }
-                }
-            }
-
-            number = null;
-            return false;
-        }
-
-        private bool TryReadBody(ExpressionSyntax expression, out int body)
-        {
-            body = -1;
-            return expression is IdentifierNameSyntax name && _bindings.TryGetValue(name.Identifier.ValueText, out body)
-                && _nodes[body].Output == ConstructionOutput.Solid;
-        }
-
-        private bool IsGeometryStatement(StatementSyntax statement)
-        {
-            if (!(statement is ExpressionStatementSyntax command))
-                return false;
-            if (command.Expression is MethodCallExpressionSyntax method && method.Expression is IdentifierNameSyntax model
-                && _geometry.TryGetValue(model.Identifier.ValueText, out var bucket) && method.Identifier.ValueText == "AddSolid"
-                && method.Argument is ExpressionListFunctionArgumentSyntax add && add.Expressions.Count == 1
-                && TryReadBody(add.Expressions[0], out int body))
-            {
-                bucket.Solids.Add(body);
-                var entry = _nodes[body];
-                var visibleInputs = entry.ConsumesInputs
-                    ? entry.Inputs.Where(input => _bindings.TryGetValue(_nodes[input].Name, out int visible)
-                        && visible == input).ToArray()
-                    : Array.Empty<int>();
-                _additions.Add(new LuaSolidAddition(body, bucket.Offset, model.Identifier.ValueText,
-                    statement.Span.Start, statement.Span.Length, visibleInputs, GetInternalComments(statement)));
-                _additionArguments.Add(add.Expressions[0].Span.Start);
-                return true;
-            }
-
-            if (command.Expression is FunctionCallExpressionSyntax call
-                && call.Expression is MemberAccessExpressionSyntax access && access.MemberName.ValueText == "SetDetailedGeometry"
-                && access.Expression is IdentifierNameSyntax style && style.Identifier.ValueText == "Style" && !_locals.Contains("Style")
-                && call.Argument is ExpressionListFunctionArgumentSyntax args && args.Expressions.Count == 1
-                && args.Expressions[0] is IdentifierNameSyntax argument
-                && _geometry.TryGetValue(argument.Identifier.ValueText, out var published))
-            {
-                _publicationCount++;
-                _publishedSolids = published.Solids.Distinct().ToArray();
-                _geometryOffset = published.Offset;
-                _publicationName = argument.Identifier.ValueText;
-                _publicationOffset = statement.Span.Start;
-                return true;
-            }
-
-            return false;
-        }
     }
 }
