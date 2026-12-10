@@ -12,7 +12,7 @@ if ($expectedLicense.Hash -ne $installedLicense.Hash) { throw "Installed license
 $resourceRoot = '/LibraryComponentEditor;component/Resources/Icons'
 $uri = [Uri]::new("$resourceRoot/ActionIcons.xaml", [UriKind]::Relative)
 $icons = [Windows.Application]::LoadComponent($uri)
-foreach ($action in 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Preview', 'Apply', 'Cancel') {
+foreach ($action in 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Block', 'Apply', 'Cancel') {
     $key = "${action}ActionIcon"
     $icon = $icons[$key]
     if ($icon -isnot [Windows.Media.DrawingImage] -or $icon.Width -ne 24 -or $icon.Height -ne 24) {
