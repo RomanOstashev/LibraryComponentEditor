@@ -302,10 +302,23 @@ try {
     Test-CloseWithSourceChanges $editor $false
     $open.Invoke($first, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Closing without saving prevented reopening.'
-    [LceTests.NativeWindow]::StopOnWorker($first)
-    [LceTests.NativeWindow]::StopOnWorker($first)
-    [void]$hostWindow.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
-    Assert (@(Get-Editors).Count -eq 1) 'Stopping from a worker thread did not close only the first editor.'
+    $shutdownFolder = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
+    try {
+        $editor = Get-Editors | Where-Object { $_ -ne $secondEditor }
+        [IO.File]::WriteAllText((Join-Path $shutdownFolder 'parameters.json'), '{"metadata":{"defaultName":"Stop test"}}')
+        $script = Join-Path $shutdownFolder 'script.lua'
+        [IO.File]::WriteAllText($script, 'local block = CreateBlock(100, 100, 100)')
+        Open-TestStyleTemplate $editor $shutdownFolder
+        $editor.FindName('StyleMetadataEditor').FindName('MetadataNameInput').Text = 'Pending refresh'
+        $editor.FindName('SourcesPane').FindName('LuaSource').FindName('Code').Text = '-- pending Lua'
+        [LceTests.NativeWindow]::StopOnWorker($first)
+        [LceTests.NativeWindow]::StopOnWorker($first)
+        [void]$hostWindow.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        Assert (@(Get-Editors).Count -eq 1 -and (-not $editor.IsVisible) -and
+            [IO.File]::ReadAllText($script) -ceq 'local block = CreateBlock(100, 100, 100)') 'Stopping with pending editor updates did not preserve the saved source and close only the first editor.'
+    } finally {
+        [IO.Directory]::Delete($shutdownFolder, $true)
+    }
     $second.Stop()
     Assert (@(Get-Editors).Count -eq 0) 'An editor remained open after shutdown.'
     Write-Output 'Editor window checks passed.'

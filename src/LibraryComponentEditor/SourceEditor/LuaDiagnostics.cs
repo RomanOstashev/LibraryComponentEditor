@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Remoting;
+using System.Threading;
+using System.Threading.Tasks;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
@@ -26,15 +28,9 @@ namespace LibraryComponentEditor.SourceEditor
 
             try
             {
-                if (_domain == null)
-                    _domain = OpenParserDomain();
-
-                // Renga can load the plug-in into a different assembly context. Keep the
-                // parser instance in its own domain and marshal only the source and result.
-                _domain.CreateInstanceFrom(AssemblyPath, typeof(LuaParser).FullName, ignoreCase: false,
-                    bindingAttr: BindingFlags.Public | BindingFlags.Instance, binder: null, args: new object[] { text },
-                    culture: null, activationAttributes: null);
-                _lastAnalysis = LuaAnalysis.Deserialize((byte[])_domain.GetData(LuaParser.ResultKey));
+                byte[] result = null;
+                RunParserWork(() => result = AnalyzeInParserDomain(text)).GetAwaiter().GetResult();
+                _lastAnalysis = LuaAnalysis.Deserialize(result);
                 _lastText = text;
                 return _lastAnalysis;
             }
@@ -43,6 +39,27 @@ namespace LibraryComponentEditor.SourceEditor
                 Dispose();
                 return LuaAnalysis.FromError("Не удалось проверить синтаксис Lua. " + error.GetBaseException().Message);
             }
+        }
+
+        private byte[] AnalyzeInParserDomain(string text)
+        {
+            if (_domain == null)
+                _domain = OpenParserDomain();
+
+            // Renga loads the plug-in in its own binding context. Marshal only source and result.
+            _domain.CreateInstanceFrom(AssemblyPath, typeof(LuaParser).FullName, ignoreCase: false,
+                bindingAttr: BindingFlags.Public | BindingFlags.Instance, binder: null, args: new object[] { text },
+                culture: null, activationAttributes: null);
+            return (byte[])_domain.GetData(LuaParser.ResultKey);
+        }
+
+        private static Task RunParserWork(Action action)
+        {
+            // Do not carry the host's dispatcher context across the parser-domain boundary.
+            if (ExecutionContext.IsFlowSuppressed())
+                return Task.Run(action);
+            using (ExecutionContext.SuppressFlow())
+                return Task.Run(action);
         }
 
         private static bool IsParserUnavailable(Exception error)
@@ -71,8 +88,8 @@ namespace LibraryComponentEditor.SourceEditor
             _lastAnalysis = null;
             var domain = _domain;
             _domain = null;
-            if (domain != null)
-                AppDomain.Unload(domain);
+            if (domain != null && !Environment.HasShutdownStarted && !AppDomain.CurrentDomain.IsFinalizingForUnload())
+                RunParserWork(() => AppDomain.Unload(domain)).GetAwaiter().GetResult();
         }
     }
 
