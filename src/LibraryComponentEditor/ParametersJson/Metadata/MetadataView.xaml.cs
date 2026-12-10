@@ -8,7 +8,7 @@ namespace LibraryComponentEditor
     public partial class MetadataView : UserControl
     {
         private string _parametersPath;
-        internal event Action<string, string> ChangeSaved;
+        internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
 
         public MetadataView()
         {
@@ -41,7 +41,8 @@ namespace LibraryComponentEditor
             };
             try
             {
-                StyleTemplateFiles.UpdateMetadata(_parametersPath, metadata, ChangeSaved);
+                StyleTemplateFiles.UpdateMetadata(_parametersPath, metadata,
+                    (before, after) => ChangeSaved?.Invoke(before, after, null, null));
                 MetadataStatus.Text = "";
             }
             catch (Exception error) when (FileErrors.IsExpected(error))

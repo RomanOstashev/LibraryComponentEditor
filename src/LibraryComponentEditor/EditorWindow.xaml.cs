@@ -222,11 +222,12 @@ namespace LibraryComponentEditor
         {
             base.OnPreviewKeyDown(args);
 
-            if (!args.Handled && args.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control
-                && CanUndoModelingFrom(args.OriginalSource))
+            bool redo = args.Key == Key.Y;
+            if (!args.Handled && (args.Key == Key.Z || redo) && Keyboard.Modifiers == ModifierKeys.Control
+                && CanMoveHistoryFrom(args.OriginalSource, redo))
             {
                 args.Handled = true;
-                UndoModeling();
+                MoveHistory(redo);
                 return;
             }
 

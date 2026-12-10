@@ -342,6 +342,7 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $tabs = $editor.FindName('ConstructionTabs')
     $remove = $editor.FindName('RemoveConstructionButton')
     $undo = $editor.FindName('UndoModelingButton')
+    $redo = $editor.FindName('RedoModelingButton')
     $card = $editor.FindName('ModelingDraft')
     $geometry = $editor.FindName('Scene').FindName('AcceptedGeometry')
     $sources = $editor.FindName('SourcesPane')
@@ -350,7 +351,7 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $parameters = $sources.FindName('ParametersSource').FindName('Code')
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $sync = $sources.GetType().GetMethod('SynchronizeLua', $flags)
-    $undoFrom = $editor.GetType().GetMethod('CanUndoModelingFrom', $flags)
+    $historyFrom = $editor.GetType().GetMethod('CanMoveHistoryFrom', $flags)
     $original = $code.Text
     $jsonText = $parameters.Text
     $jsonHash = (Get-FileHash -LiteralPath $json).Hash
@@ -361,10 +362,11 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     [void]$sync.Invoke($sources, $null)
     Assert-ActionIcon $remove 'RemoveConstructionIcon'
     Assert-ActionIcon $undo 'UndoModelingIcon'
+    Assert-ActionIcon $redo 'RedoModelingIcon'
     $new = $editor.FindName('NewStyleButton')
     $openButton = $editor.FindName('OpenStyleButton')
     Assert ($undo.IsVisible -and $undo.Parent -eq $new.Parent -and $undo.Parent -eq $openButton.Parent -and
-        $undo.Parent.Children[0] -eq $undo) 'Undo is not the first command in the top toolbar.'
+        $undo.Parent.Children[0] -eq $undo -and $undo.Parent.Children[1] -eq $redo) 'Undo and redo are not the first commands in the top toolbar.'
     $treeWidth = $tabs.ActualWidth
     Move-PaneSplitter $editor 'ConstructionSplitter' -1000 0
     $tab = $tabs.Items[0]
@@ -376,7 +378,7 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
         [Math]::Abs($removeRight.X - $tabs.ActualWidth) -le 1 -and
         $removeRight.Y + $remove.ActualHeight -le $strip.ActualHeight + 1) 'Delete is not aligned to the right of the tree tab at minimum width.'
     Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $tabs.ActualWidth) 0
-    Assert (-not $remove.IsEnabled -and -not $undo.IsEnabled) 'An empty model exposes delete or undo.'
+    Assert (-not $remove.IsEnabled -and -not $undo.IsEnabled -and -not $redo.IsEnabled) 'An empty model exposes a history or deletion command.'
 
     Click-ModelingButton $palette.FindName('CreateBlockButton')
     Click-ModelingButton $card.FindName('ApplyButton')
@@ -393,7 +395,8 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
 
     $sources.SelectedIndex = 1
     Update-SourceLayout $sources
-    Assert (-not $undoFrom.Invoke($editor, @($code.TextArea)) -and $undoFrom.Invoke($editor, @($root))) 'Ctrl+Z did not distinguish Lua input from the modeling tree.'
+    Assert (-not $historyFrom.Invoke($editor, @($code.TextArea, $false)) -and
+        $historyFrom.Invoke($editor, @($root, $false))) 'Ctrl+Z did not distinguish Lua input from the modeling tree.'
     $code.Document.Insert($code.Document.TextLength, '-- локальный ввод')
     Assert (-not $undo.IsEnabled -and $code.Document.UndoStack.CanUndo) 'Modeling undo can overwrite manual Lua.'
     $code.Document.UndoStack.Undo()
@@ -403,7 +406,7 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     Update-SourceLayout $sources
     $parameters.Document.Insert($parameters.Document.TextLength, ' ')
     $pending = $parameters.Text
-    Assert (-not $undoFrom.Invoke($editor, @($parameters.TextArea))) 'Ctrl+Z captured the parameters editor.'
+    Assert (-not $historyFrom.Invoke($editor, @($parameters.TextArea, $false))) 'Ctrl+Z captured the parameters editor.'
     [IO.File]::WriteAllText($lua, $edited + '-- внешняя правка')
     Click-ModelingButton $undo
     Assert ($undo.IsEnabled -and $code.Text -ceq $edited -and $status.Text -match 'Не удалось сохранить') 'A failed undo consumed the history or changed the buffer.'
@@ -415,8 +418,15 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $parameters.Document.UndoStack.Undo()
     Assert ($parameters.Text -ceq $jsonText) 'Modeling undo corrupted the local JSON undo stack.'
 
+    Assert ($redo.IsEnabled -and $historyFrom.Invoke($editor, @($root, $true)) -and
+        -not $historyFrom.Invoke($editor, @($parameters.TextArea, $true))) 'Ctrl+Y did not distinguish the source editor from the modeling tree.'
+    Click-ModelingButton $redo
+    Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -ceq $edited -and
+        $geometry.Content.Bounds.SizeX -eq 260 -and $tree.SelectedItem.Node.Name -ceq 'block_1') 'Redo did not restore the accepted size and selected body.'
+    Click-ModelingButton $undo
     Click-ModelingButton $remove
-    Assert (-not $card.IsVisible -and -not $remove.IsEnabled -and $root.Items.Count -eq 0 -and
+    $deleted = $code.Text
+    Assert (-not $redo.IsEnabled -and -not $card.IsVisible -and -not $remove.IsEnabled -and $root.Items.Count -eq 0 -and
         $geometry.Content.Children.Count -eq 0 -and $code.Text.StartsWith($neighbor) -and
         $code.Text -cnotmatch 'block_1' -and [IO.File]::ReadAllText($lua) -ceq $code.Text) 'Deleting a lone body left geometry, references or changed nearby Lua.'
     Click-ModelingButton $undo
@@ -424,6 +434,20 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     Click-ModelingButton $undo
     Assert ($code.Text -ceq $neighbor -and -not $undo.IsEnabled -and
         $geometry.Content.Children.Count -eq 0) 'Undo popped more than one modeling operation.'
+
+    [IO.File]::WriteAllText($lua, $neighbor + '-- внешняя правка')
+    Click-ModelingButton $redo
+    Assert ($redo.IsEnabled -and $code.Text -ceq $neighbor -and
+        $status.Text -match 'Не удалось сохранить') 'A failed redo consumed its history or changed the Lua buffer.'
+    [IO.File]::WriteAllText($lua, $neighbor)
+    Click-ModelingButton $redo
+    Assert ($code.Text -ceq $created -and [IO.File]::ReadAllText($lua) -ceq $created -and
+        $tree.SelectedItem.Node.Name -ceq 'block_1' -and $geometry.Content.Children.Count -eq 1) 'The first redo did not restore creation.'
+    Click-ModelingButton $redo
+    Assert ($code.Text -ceq $deleted -and [IO.File]::ReadAllText($lua) -ceq $deleted -and
+        $root.IsSelected -and $geometry.Content.Children.Count -eq 0 -and -not $redo.IsEnabled) 'The second redo did not replay deletion.'
+    Click-ModelingButton $undo
+    Click-ModelingButton $undo
 
     $boolean = (@(
         'local width = 450',
@@ -441,6 +465,7 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $code.Text = $boolean
     Save-Source $view
     [void]$sync.Invoke($sources, $null)
+    Assert (-not $redo.IsEnabled) 'Saving manual Lua did not clear the redo branch.'
     foreach ($case in @(@{Name = 'width'; Dependent = 'left'}, @{Name = 'left'; Dependent = 'result'},
         @{Name = 'note'; Dependent = 'фрагменте Lua'})) {
         Select-ModelingNode $editor $root $case.Name
@@ -457,9 +482,14 @@ function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $expected = $expected.Replace("g:AddSolid(result)$newline", '')
     Assert ($code.Text -ceq $expected -and [IO.File]::ReadAllText($lua) -ceq $expected -and
         $geometry.Content.Children.Count -eq 2 -and $root.Items.Node.Name -cnotcontains 'result') 'Deleting a result lost its operands or touched adjacent Lua.'
+    Click-ModelingButton $undo
+    Assert ($tree.SelectedItem.Node.Name -ceq 'result' -and $tree.SelectedItem.Inputs.Count -eq 2) 'Undo did not restore the operands and selection.'
+    Click-ModelingButton $redo
+    Assert ($root.IsSelected -and $code.Text -ceq $expected -and [IO.File]::ReadAllText($lua) -ceq $expected -and
+        $geometry.Content.Children.Count -eq 2) 'Redo did not restore the published operands after deleting their operation.'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $arguments = [object[]]@([IO.Path]::GetDirectoryName($json), '')
-    Assert ($open.Invoke($editor, $arguments) -and -not $undo.IsEnabled -and $code.Text -ceq $expected -and
+    Assert ($open.Invoke($editor, $arguments) -and -not $undo.IsEnabled -and -not $redo.IsEnabled -and $code.Text -ceq $expected -and
         $geometry.Content.Children.Count -eq 2) 'Reopening did not restore the deletion or reset modeling history.'
     $code.Text = $original
     Save-Source $view
@@ -476,49 +506,58 @@ function Test-TemplateHistory([Reflection.Assembly]$assembly) {
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $record = $type.GetMethod('Record', $flags)
     $canUndo = $type.GetMethod('CanUndo', $flags)
-    $last = $type.GetProperty('LastChange', $flags)
-    $undo = $type.GetMethod('RemoveLast', $flags)
+    $canRedo = $type.GetMethod('CanRedo', $flags)
+    $changeAt = $type.GetMethod('GetChange', $flags)
+    $move = $type.GetMethod('MoveChange', $flags)
 
     $current = 'Lua 0'
     foreach ($step in 1..101) {
         $next = "Lua $step"
-        [void]$record.Invoke($history, @($scriptFile, $current, $next, 'body'))
+        [void]$record.Invoke($history, @($scriptFile, $current, $next, $null, $null))
         $current = $next
     }
     for ($step = 101; $step -gt 1; $step--) {
         Assert ($canUndo.Invoke($history, @($scriptFile, $current))) "History lost step $step before reaching 100 undos."
-        $change = $last.GetValue($history)
-        Assert ($change.Item1 -eq $scriptFile -and $change.Item2 -ceq "Lua $($step - 1)" -and
-            $change.Item3 -ceq 'body') 'Undo did not retain the most recent steps in order.'
-        [void]$undo.Invoke($history, $null)
+        $change = $changeAt.Invoke($history, @($false))
+        Assert ($change.Item1 -eq $scriptFile -and $change.Item2 -ceq "Lua $($step - 1)") 'Undo did not retain the most recent steps in order.'
+        [void]$move.Invoke($history, @($false))
         $current = $change.Item2
     }
     Assert (-not $canUndo.Invoke($history, @($scriptFile, $current))) 'History retained more than 100 steps.'
+    foreach ($step in 2..101) {
+        Assert ($canRedo.Invoke($history, @($scriptFile, $current))) "History lost redo step $step."
+        $change = $changeAt.Invoke($history, @($true))
+        Assert ($change.Item2 -ceq "Lua $step") 'Redo did not replay the retained steps in order.'
+        [void]$move.Invoke($history, @($true))
+        $current = $change.Item2
+    }
+    Assert (-not $canRedo.Invoke($history, @($scriptFile, $current))) 'History retained a step beyond the latest change.'
 
     # Each string occupies 24 MiB in UTF-16. Two steps with three states need 72 MiB.
     $first = [string]::new([char]'a', 12MB)
     $second = [string]::new([char]'b', 12MB)
     $third = [string]::new([char]'c', 12MB)
-    [void]$record.Invoke($history, @($scriptFile, $first, $second, 'body'))
-    [void]$record.Invoke($history, @($scriptFile, $second, $third, 'body'))
+    [void]$record.Invoke($history, @($scriptFile, $first, $second, $null, $null))
+    [void]$record.Invoke($history, @($scriptFile, $second, $third, $null, $null))
     Assert ($canUndo.Invoke($history, @($scriptFile, $third)) -and
-        [object]::ReferenceEquals($last.GetValue($history).Item2, $second)) 'The memory limit discarded the latest undoable step.'
-    [void]$undo.Invoke($history, $null)
+        [object]::ReferenceEquals($changeAt.Invoke($history, @($false)).Item2, $second)) 'The memory limit discarded the latest undoable step.'
+    [void]$move.Invoke($history, @($false))
     Assert (-not $canUndo.Invoke($history, @($scriptFile, $second))) 'History retained the oldest step above 64 MiB.'
 
-    [void]$record.Invoke($history, @($scriptFile, $first, $second, 'body'))
-    [void]$record.Invoke($history, @($parametersFile, $second, $third, $null))
+    [void]$record.Invoke($history, @($scriptFile, $first, $second, $null, $null))
+    [void]$record.Invoke($history, @($parametersFile, $second, $third, $null, $null))
     Assert ($canUndo.Invoke($history, @($parametersFile, $third))) 'The latest parameters edit did not fit the joint budget.'
-    [void]$undo.Invoke($history, $null)
+    [void]$move.Invoke($history, @($false))
     Assert (-not $canUndo.Invoke($history, @($scriptFile, $second))) 'The two sources used separate memory budgets.'
 
     $tooLarge = [string]::new([char]'d', 21MB)
-    [void]$record.Invoke($history, @($scriptFile, $third, $tooLarge, 'body'))
+    [void]$record.Invoke($history, @($scriptFile, $third, $tooLarge, $null, $null))
     Assert (-not $canUndo.Invoke($history, @($scriptFile, $tooLarge))) 'A single step exceeded the 64 MiB history budget.'
 }
 
 function Test-TemplateUndo($editor, [string]$json, [string]$lua) {
     $undo = $editor.FindName('UndoModelingButton')
+    $redo = $editor.FindName('RedoModelingButton')
     $tabs = $editor.FindName('InspectorTabs')
     $description = $editor.FindName('StyleMetadataEditor').FindName('MetadataDescriptionInput')
     $metaBefore = $description.Text
@@ -591,6 +630,20 @@ function Test-TemplateUndo($editor, [string]$json, [string]$lua) {
     Click-ModelingButton $undo
     Assert (-not $undo.IsEnabled -and $description.Text -ceq $metaBefore -and $jsonCode.Text -ceq $initialJson -and
         [IO.File]::ReadAllText($json) -ceq $initialJson) 'Undo did not restore the metadata and exhaust the shared history.'
+    Click-ModelingButton $redo
+    Assert ($jsonCode.Text -ceq $metadataJson -and $luaCode.Text -ceq $initialLua) 'Redo did not start with the metadata edit.'
+    Click-ModelingButton $redo
+    Assert ($luaCode.Text -ceq $modeledLua -and [IO.File]::ReadAllText($lua) -ceq $modeledLua) 'Redo skipped the model creation.'
+    Click-ModelingButton $redo
+    Assert ($groups.SelectedItem.Name -ceq 'UndoGroup' -and [IO.File]::ReadAllText($json) -ceq $groupJson) 'Redo did not restore the group and its selection.'
+    Click-ModelingButton $redo
+    Assert ($portList.SelectedItem.Name -ceq 'UndoPort' -and $jsonCode.Text -ceq $portJson -and
+        [IO.File]::ReadAllText($json) -ceq $portJson -and -not $redo.IsEnabled) 'Redo did not restore the port and its selection.'
+    foreach ($step in 1..4) { Click-ModelingButton $undo }
+    Assert ($jsonCode.Text -ceq $initialJson -and $luaCode.Text -ceq $initialLua) 'Undo did not restore the files after replaying all steps.'
+    $description.Text = 'Новая ветка'
+    Assert (-not $redo.IsEnabled) 'A new metadata edit did not clear the redo branch.'
+    Click-ModelingButton $undo
     $tabs.SelectedIndex = 0
 }
 

@@ -29,11 +29,6 @@ namespace LibraryComponentEditor.SourceEditor
         internal event Action ModelingAvailabilityChanged;
         internal string LuaText => LuaSource.Text;
         internal bool ContainsTextInput(object origin) => Editors.Any(editor => editor.ContainsTextInput(origin));
-        internal bool UndoChangesGeometry => _history.LastFile == TemplateFile.Script;
-        internal bool CanUndoTemplate => UndoChangesGeometry
-            ? LuaSource.IsEditing && _history.CanUndo(TemplateFile.Script, LuaText)
-            : ParametersSource.IsEditing && !ParametersSource.HasChanges
-                && _history.CanUndo(TemplateFile.Parameters, ParametersSource.Text);
         internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks =>
             _luaSync?.ResultBlocks ?? Enumerable.Empty<KeyValuePair<Guid, double[]>>();
 
@@ -46,6 +41,8 @@ namespace LibraryComponentEditor.SourceEditor
                 ModelingAvailabilityChanged?.Invoke();
             };
             ParametersSource.TextChanged += () => ModelingAvailabilityChanged?.Invoke();
+            ParametersSource.ManualSaveCompleted += DiscardRedo;
+            LuaSource.ManualSaveCompleted += DiscardRedo;
             LuaSource.TextChanged += ScheduleLuaSync;
             _syncTimer.Tick += (sender, args) => SynchronizeLua();
         }
@@ -131,7 +128,9 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
             }
 
-            if (!TryCommitModelingChange(source, candidate, analysis, id.HasValue ? name : null, out error))
+            var selection = new TemplateSelection(TemplateSelectionKind.Construction, name);
+            if (!TryCommitModelingChange(source, candidate, analysis, id.HasValue ? selection : (TemplateSelection?)null,
+                selection, out error))
                 return false;
 
             resultId = _luaSync.Model.Nodes.First(node => node.Name == name && node.Output == ConstructionOutput.Solid).Id;
@@ -160,53 +159,75 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
             }
 
-            return TryCommitModelingChange(source, candidate, analysis, _luaSync.Model.GetNode(id).Name, out error);
+            var selection = new TemplateSelection(TemplateSelectionKind.Construction, _luaSync.Model.GetNode(id).Name);
+            return TryCommitModelingChange(source, candidate, analysis, selection, null, out error);
         }
 
-        private bool TryCommitModelingChange(string source, string candidate, LuaAnalysis analysis, string selection, out string error)
+        private bool TryCommitModelingChange(string source, string candidate, LuaAnalysis analysis,
+            TemplateSelection? undoSelection, TemplateSelection? redoSelection, out string error)
         {
             if (!LuaSource.TrySaveText(candidate, out error, resetTextUndo: true))
                 return false;
-            _history.Record(TemplateFile.Script, source, candidate, selection);
+            _history.Record(TemplateFile.Script, source, candidate, undoSelection, redoSelection);
             ShowLuaAnalysis(candidate, analysis);
             return true;
         }
 
-        internal void RecordParametersChange(string before, string after)
+        internal void RecordParametersChange(string before, string after, TemplateSelection? undoSelection,
+            TemplateSelection? redoSelection)
         {
-            _history.Record(TemplateFile.Parameters, before, after);
+            _history.Record(TemplateFile.Parameters, before, after, undoSelection, redoSelection);
             ParametersSource.Refresh();
             ModelingAvailabilityChanged?.Invoke();
         }
 
-        internal bool TryUndoTemplate(out Guid? selection, out string error)
+        private void DiscardRedo()
+        {
+            _history.DiscardRedo();
+            ModelingAvailabilityChanged?.Invoke();
+        }
+
+        internal bool HistoryChangesGeometry(bool redo) => (redo ? _history.NextFile : _history.LastFile) == TemplateFile.Script;
+
+        internal bool CanMoveHistory(bool redo)
+        {
+            var file = redo ? _history.NextFile : _history.LastFile;
+            if (!file.HasValue)
+                return false;
+            var editor = file == TemplateFile.Script ? LuaSource : ParametersSource;
+            return editor.IsEditing && !editor.HasChanges
+                && (redo ? _history.CanRedo(file.Value, editor.Text) : _history.CanUndo(file.Value, editor.Text));
+        }
+
+        internal Guid? FindConstruction(string name) =>
+            _luaSync.Model.Nodes.FirstOrDefault(node => node.Name == name)?.Id;
+
+        internal bool TryMoveHistory(bool redo, out TemplateSelection? selection, out string error)
         {
             selection = null;
-            error = "Нет принятой правки, которую можно отменить для текущего состояния шаблона.";
-            if (!CanUndoTemplate)
+            error = "История недоступна для текущего состояния шаблона.";
+            if (!CanMoveHistory(redo))
                 return false;
 
-            var change = _history.LastChange;
-            if (change.File == TemplateFile.Parameters)
-            {
-                if (!ParametersSource.TrySaveText(change.Before, out error, resetTextUndo: true))
-                    return false;
-                _history.RemoveLast();
-                ModelingAvailabilityChanged?.Invoke();
-                return true;
-            }
-
-            var analysis = _luaDiagnostics.Analyze(change.Before);
-            if (analysis.Diagnostic != null)
+            var change = _history.GetChange(redo);
+            bool script = change.File == TemplateFile.Script;
+            var analysis = script ? _luaDiagnostics.Analyze(change.Text) : null;
+            if (analysis?.Diagnostic != null)
             {
                 error = analysis.Diagnostic;
                 return false;
             }
-            if (!LuaSource.TrySaveText(change.Before, out error, resetTextUndo: true))
+
+            var editor = script ? LuaSource : ParametersSource;
+            if (!editor.TrySaveText(change.Text, out error, resetTextUndo: true))
                 return false;
-            _history.RemoveLast();
-            ShowLuaAnalysis(change.Before, analysis);
-            selection = _luaSync.Model.Nodes.FirstOrDefault(node => node.Name == change.Selection)?.Id;
+
+            _history.MoveChange(redo);
+            if (script)
+                ShowLuaAnalysis(change.Text, analysis);
+            else
+                ModelingAvailabilityChanged?.Invoke();
+            selection = change.Selection;
             return true;
         }
 

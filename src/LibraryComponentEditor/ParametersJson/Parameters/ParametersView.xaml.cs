@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
@@ -11,7 +12,9 @@ namespace LibraryComponentEditor
         private StyleEntryCatalog _catalog;
         private StyleEntry SelectedGroup => (StyleEntry)GroupList.SelectedItem;
         private StyleEntry SelectedParameter => (StyleEntry)ParameterList.SelectedItem;
-        internal event Action<string, string> ChangeSaved;
+        internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
+        private TemplateSelection CurrentSelection =>
+            new TemplateSelection(TemplateSelectionKind.Parameters, SelectedParameter?.Name, SelectedGroup?.Name);
 
         public ParametersView()
         {
@@ -30,6 +33,8 @@ namespace LibraryComponentEditor
         {
             ShowCatalog(StyleEntryCatalog.Load(_path), groupName, parameterName);
         }
+
+        internal void RestoreSelection(TemplateSelection selection) => ShowCatalog(_catalog, selection.Group, selection.Name);
 
         private void ShowCatalog(StyleEntryCatalog catalog, string groupName, string parameterName)
         {
@@ -88,11 +93,15 @@ namespace LibraryComponentEditor
 
         private void Change(StyleEntry parent, Func<StyleEntryCatalog, StyleEntry> action)
         {
+            var selection = CurrentSelection;
+            (string Before, string After) texts = default;
             var result = StyleEntryList.Update(_path, false, action, StatusText,
-                () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name), ChangeSaved);
+                () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name), (before, after) => texts = (before, after));
             string changedName = result.Changed?.Name;
             ShowCatalog(result.Catalog, parent == null ? changedName : parent.Name, parent == null ? null : changedName);
             StatusText.Text = "";
+            if (texts.Before != null)
+                ChangeSaved?.Invoke(texts.Before, texts.After, selection, CurrentSelection);
         }
     }
 }

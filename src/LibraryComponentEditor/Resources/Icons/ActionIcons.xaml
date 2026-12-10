@@ -53,12 +53,26 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
+    <GeometryDrawing x:Key="UndoActionGlyph" Pen="{StaticResource ActionIconPen}"
+                     Geometry="M9 4L4 9L9 14 M4 9H15C18.3137 9 21 11.6863 21 15C21 18.3137 18.3137 21 15 21" />
     <DrawingImage x:Key="UndoModelingIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>
                 <StaticResource ResourceKey="ActionIconCanvas" />
-                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
-                                 Geometry="M9 4L4 9L9 14 M4 9H15C18.3137 9 21 11.6863 21 15C21 18.3137 18.3137 21 15 21" />
+                <StaticResource ResourceKey="UndoActionGlyph" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="RedoModelingIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <DrawingGroup>
+                    <DrawingGroup.Transform>
+                        <ScaleTransform ScaleX="-1" CenterX="12" />
+                    </DrawingGroup.Transform>
+                    <StaticResource ResourceKey="UndoActionGlyph" />
+                </DrawingGroup>
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>

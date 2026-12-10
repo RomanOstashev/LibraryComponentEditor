@@ -163,6 +163,10 @@
                                         ToolTip="Отменить последнее изменение (Ctrl+Z)" IsEnabled="False" Click="RequestModelingUndo">
                                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource UndoModelingIcon}" />
                                 </Button>
+                                <Button x:Name="RedoModelingButton" Style="{StaticResource EntryActionButton}"
+                                        ToolTip="Повторить изменение (Ctrl+Y)" IsEnabled="False" Click="RequestModelingRedo">
+                                    <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource RedoModelingIcon}" />
+                                </Button>
                                 <Button x:Name="NewStyleButton" Width="30" Height="28" Padding="2,0"
                                         Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
                                         ToolTip="Создать новый шаблон стиля"

@@ -10,6 +10,7 @@
 | Удалить / сбросить правки | `DeleteActionIcon` | Obra `add`, поворот на 45° |
 | Удалить построение | `RemoveConstructionIcon` | Obra `delete` |
 | Отменить последнее изменение | `UndoModelingIcon` | Значок LCE с пропорциями и обводкой Obra |
+| Повторить изменение | `RedoModelingIcon` | Зеркальное отражение значка отмены LCE |
 | Параллелепипед | `BlockActionIcon` | Obra `box-3d` |
 | Открыть шаблон | `OpenActionIcon` | Obra `folder` |
 | Вписать модель | `FitActionIcon` | Obra `box-3d` в угловой рамке LCE |

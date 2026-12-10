@@ -26,6 +26,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool ContainsTextInput(object origin) =>
             origin is Visual visual && (ReferenceEquals(Code, visual) || Code.IsAncestorOf(visual));
         internal event Action SourceSaved;
+        internal event Action ManualSaveCompleted;
         internal event Action TextChanged;
 
         public SourceTextEditor()
@@ -117,7 +118,15 @@ namespace LibraryComponentEditor.SourceEditor
             TrySave();
         }
 
-        internal bool TrySave() => !HasChanges || TrySaveText(Text, out _);
+        internal bool TrySave()
+        {
+            if (!HasChanges)
+                return true;
+            if (!TrySaveText(Text, out _))
+                return false;
+            ManualSaveCompleted?.Invoke();
+            return true;
+        }
 
         internal bool TrySaveText(string text, out string message, bool resetTextUndo = false)
         {

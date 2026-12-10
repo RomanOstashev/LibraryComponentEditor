@@ -1,19 +1,21 @@
 using System.Windows;
 using System.Windows.Controls.Primitives;
+using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
         private bool CanRunModelingAction => !_closing && !_closed && ModelingDraft.Draft?.HasChanges != true;
-        private bool CanUndoTemplate => !_closing && !_closed && SourcesPane.CanUndoTemplate
-            && (!SourcesPane.UndoChangesGeometry || CanRunModelingAction);
+        private bool CanMoveHistory(bool redo) => !_closing && !_closed && SourcesPane.CanMoveHistory(redo)
+            && (!SourcesPane.HistoryChangesGeometry(redo) || CanRunModelingAction);
 
         private void UpdateModelingActions()
         {
             var id = Constructions.SelectedNodeId;
             RemoveConstructionButton.IsEnabled = CanRunModelingAction && id.HasValue && SourcesPane.CanRemoveConstruction(id.Value);
-            UndoModelingButton.IsEnabled = CanUndoTemplate;
+            UndoModelingButton.IsEnabled = CanMoveHistory(false);
+            RedoModelingButton.IsEnabled = CanMoveHistory(true);
         }
 
         private void RequestConstructionRemoval(object sender, RoutedEventArgs args)
@@ -31,18 +33,19 @@ namespace LibraryComponentEditor
             RestoreConstructionSelection(null, templateSelected: true);
         }
 
-        private bool CanUndoModelingFrom(object origin) =>
-            CanUndoTemplate && !(origin is TextBoxBase)
+        private bool CanMoveHistoryFrom(object origin, bool redo) =>
+            CanMoveHistory(redo) && !(origin is TextBoxBase)
             && !SourcesPane.ContainsTextInput(origin);
 
-        private void RequestModelingUndo(object sender, RoutedEventArgs args) => UndoModeling();
+        private void RequestModelingUndo(object sender, RoutedEventArgs args) => MoveHistory(false);
+        private void RequestModelingRedo(object sender, RoutedEventArgs args) => MoveHistory(true);
 
-        private void UndoModeling()
+        private void MoveHistory(bool redo)
         {
-            if (!CanUndoTemplate)
+            if (!CanMoveHistory(redo))
                 return;
-            bool geometryChanged = SourcesPane.UndoChangesGeometry;
-            if (!SourcesPane.TryUndoTemplate(out var selection, out string error))
+            bool geometryChanged = SourcesPane.HistoryChangesGeometry(redo);
+            if (!SourcesPane.TryMoveHistory(redo, out var selection, out string error))
             {
                 ShowConstructionStatus(error);
                 return;
@@ -51,8 +54,13 @@ namespace LibraryComponentEditor
             if (geometryChanged)
             {
                 ShowModelingDraft(null);
-                RestoreConstructionSelection(selection, templateSelected: !selection.HasValue);
+                var id = selection.HasValue ? SourcesPane.FindConstruction(selection.Value.Name) : null;
+                RestoreConstructionSelection(id, templateSelected: !id.HasValue);
             }
+            else if (selection?.Kind == TemplateSelectionKind.Parameters)
+                ParameterLists.RestoreSelection(selection.Value);
+            else if (selection?.Kind == TemplateSelectionKind.Port)
+                Ports.RestoreSelection(selection.Value);
         }
 
         private void ShowConstructionStatus(string status)
