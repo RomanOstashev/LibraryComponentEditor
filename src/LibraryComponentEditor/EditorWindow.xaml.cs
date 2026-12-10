@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -7,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
@@ -35,10 +37,14 @@ namespace LibraryComponentEditor
             SourcesPane.ConstructionsChanged += ShowConstructionModel;
             SourcesPane.ParametersSaved += ReloadInspector;
             ModelingTools.BlockRequested += ShowBlockDraft;
+            ModelingTools.FitRequested += Scene.FitModel;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.EditRequested += EditBlock;
+            Constructions.SelectedItemChanged += (sender, args) => RefreshConstructionSelection();
+            SelectionProperties.EditRequested += EditSelectedBlock;
+            Scene.SelectionRequested += id => Constructions.RestoreSelection(id, templateSelected: !id.HasValue);
         }
 
         private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
@@ -60,11 +66,27 @@ namespace LibraryComponentEditor
             if (dialog.ShowDialog() != true)
                 return;
 
-            _parametersPath = dialog.CreatedParametersPath;
-            ShowInspector(dialog.CreatedMetadata);
-            SourcesPane.OpenTemplate(_parametersPath);
-            InspectorTabs.SelectedItem = MetadataTab;
+            ShowTemplate(dialog.Template);
+        }
+
+        private void OpenExistingStyleDialog(object sender, RoutedEventArgs args)
+        {
+            if (!SourcesPane.ConfirmTemplateChange())
+                return;
+
+            var dialog = new OpenStyleTemplateWindow(_parametersPath) { Owner = this };
+            if (dialog.ShowDialog() == true)
+                ShowTemplate(dialog.Template);
+        }
+
+        private void ShowTemplate(StyleTemplate template)
+        {
             ShowModelingDraft(null);
+            _parametersPath = template.ParametersPath;
+            ShowInspector(template.Metadata);
+            SourcesPane.OpenTemplate(template);
+            Constructions.RestoreSelection(null, templateSelected: true);
+            InspectorTabs.SelectedItem = MetadataTab;
             ModelingTools.Visibility = Visibility.Visible;
         }
 
@@ -83,6 +105,12 @@ namespace LibraryComponentEditor
             var values = SourcesPane.GetEditableBlock(id);
             if (values != null)
                 OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, values));
+        }
+
+        private void EditSelectedBlock()
+        {
+            if (Constructions.SelectedNodeId is Guid id)
+                EditBlock(id);
         }
 
         private void OpenModelingDraft(ConstructionDraft draft)
@@ -168,6 +196,7 @@ namespace LibraryComponentEditor
             ModelingDraft.ShowDraft(draft);
             if (previousTarget != draft?.TargetId)
                 RefreshAcceptedGeometry();
+            RefreshConstructionSelection();
         }
 
         private void UpdateDraftPreview()
@@ -175,6 +204,7 @@ namespace LibraryComponentEditor
             string error = "";
             var preview = ModelingDraft.Draft?.BuildPreview(out error);
             Scene.ShowDraft(preview);
+            ModelingTools.SetCanFit(Scene.HasVisibleGeometry);
             ModelingDraft.SetCanApply(preview != null);
             ModelingDraft.ShowError(error);
         }
@@ -186,6 +216,7 @@ namespace LibraryComponentEditor
                 _shownConstructionModel = model;
                 Constructions.ShowModel(model);
                 RefreshAcceptedGeometry();
+                RefreshConstructionSelection();
             }
 
             ConstructionSourceStatus.Text = status;
@@ -196,7 +227,17 @@ namespace LibraryComponentEditor
         {
             var editingId = ModelingDraft.Draft?.TargetId;
             Scene.ShowAccepted(SourcesPane.ResultBlocks.Where(block => block.Key != editingId)
-                .Select(block => BoxPreview.Build(block.Value)));
+                .Select(block => new KeyValuePair<Guid, MeshGeometry3D>(block.Key, BoxPreview.Build(block.Value))));
+            ModelingTools.SetCanFit(Scene.HasVisibleGeometry);
+        }
+
+        private void RefreshConstructionSelection()
+        {
+            var node = Constructions.SelectedNode;
+            Scene.SelectBody(node?.Id);
+            InspectorTabs.Visibility = node == null ? Visibility.Visible : Visibility.Collapsed;
+            SelectionProperties.ShowSelection(node, Constructions.SelectedCaption,
+                node == null ? null : SourcesPane.GetBlockProperties(node.Id), ModelingDraft.Draft == null);
         }
 
         private void ShowInspector(StyleMetadata metadata)

@@ -1,0 +1,32 @@
+<TabControl x:Class="LibraryComponentEditor.ModelingWorkspace.ConstructionProperties"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:system="clr-namespace:System;assembly=mscorlib"
+            Visibility="Collapsed">
+    <TabControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryLists.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryTable.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </TabControl.Resources>
+    <TabControl.Tag>
+        <Button x:Name="EditButton" Style="{StaticResource EntryActionButton}" Visibility="Collapsed"
+                ToolTip="Редактировать построение" Click="RequestEdit">
+            <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource EditActionIcon}" />
+        </Button>
+    </TabControl.Tag>
+    <TabItem Header="Свойства построения">
+        <DataGrid x:Name="PropertyRows" Style="{StaticResource EntryTable}" IsReadOnly="True"
+                  MaxHeight="{x:Static system:Double.PositiveInfinity}" BorderThickness="0"
+                  AutomationProperties.Name="Свойства построения">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Параметр" Width="*" Binding="{Binding Key}"
+                                    ElementStyle="{StaticResource EntryTableText}" />
+                <DataGridTextColumn Header="Значение" Width="*" Binding="{Binding Value}"
+                                    ElementStyle="{StaticResource EntryTableText}" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </TabItem>
+</TabControl>

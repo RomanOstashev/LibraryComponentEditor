@@ -22,6 +22,7 @@
                                RotateGesture="RightClick" PanGesture="MiddleClick" PanGesture2="{x:Null}"
                                ZoomGesture="{x:Null}" IsInertiaEnabled="False"
                                RotateCursor="Arrow" PanCursor="Arrow" ZoomCursor="Arrow"
+                               PreviewMouseLeftButtonDown="SelectFromScene"
                                ZoomRectangleCursor="Arrow" ChangeFieldOfViewCursor="Arrow"
                                ShowCoordinateSystem="False" ShowViewCube="False" ShowCameraTarget="False">
             <helix:HelixViewport3D.DefaultCamera>
@@ -48,6 +49,8 @@
             <ModelVisual3D x:Name="AcceptedGeometry" />
             <helix:LinesVisual3D x:Name="AcceptedEdges" Color="{StaticResource SceneSolidEdgeColor}"
                                  Thickness="1.25" DepthOffset="0.000001" />
+            <helix:LinesVisual3D x:Name="SelectedEdges" Color="{StaticResource SceneSelectedEdgeColor}"
+                                 Thickness="2.5" DepthOffset="0.000002" />
             <ModelVisual3D x:Name="DraftGeometry" />
             <helix:LinesVisual3D x:Name="DraftEdges" Color="{StaticResource SceneDraftEdgeColor}"
                                  Thickness="1.25" DepthOffset="0.000001" />

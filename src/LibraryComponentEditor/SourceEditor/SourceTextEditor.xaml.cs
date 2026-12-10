@@ -37,17 +37,15 @@ namespace LibraryComponentEditor.SourceEditor
             UpdateStatus();
         }
 
-        internal void Open(string path, IHighlightingDefinition highlighting, Action<string, string, string> write,
+        internal void Open(string path, string text, IHighlightingDefinition highlighting, Action<string, string, string> write,
             Func<string, string> diagnostic = null)
         {
             _path = path;
-            _savedText = null;
-            Code.Text = "";
             Code.SyntaxHighlighting = highlighting;
-            Code.IsReadOnly = true;
             _write = write;
             _diagnostic = diagnostic;
-            Reload();
+            ShowText(text);
+            Code.Document.UndoStack.ClearAll();
         }
 
         internal void ReplaceText(int offset, int length, string replacement)

@@ -6,6 +6,7 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $visual = $scene.FindName('DraftGeometry')
     $edges = $scene.FindName('DraftEdges')
     $button = $palette.FindName('CreateBlockButton')
+    $fit = $palette.FindName('FitModelButton')
     $inspector = $editor.FindName('InspectorTabs')
     $sources = $editor.FindName('SourcesPane')
     $luaBuffer = $sources.FindName('LuaSource').FindName('Code')
@@ -20,6 +21,8 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
         -not $visual.Content) 'The block tool is not available in the 3D view of the open template.'
     Assert ($button.ToolTip -ceq 'Параллелепипед' -and [Windows.Automation.AutomationProperties]::GetName($button) -ceq 'Параллелепипед') 'The block tool has the wrong label.'
     Assert-ActionIcon $button 'BlockActionIcon' 22
+    Assert-ActionIcon $fit 'FitActionIcon' 22
+    Assert (-not $fit.IsEnabled) 'Fit is enabled without visible geometry.'
     Assert (@($palette.Content.Child.Children | Where-Object { $_ -is [Windows.Controls.TextBlock] }).Count -eq 0) 'The modeling palette displays group headings.'
     foreach ($name in 'Tools', 'Actions') {
         $items = $palette.FindName($name)
@@ -30,7 +33,7 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $editor.UpdateLayout()
     $bounds = $visual.Content.Bounds
-    Assert ($card.IsVisible -and $inspector.IsVisible -and $splitter.IsVisible -and
+    Assert ($card.IsVisible -and $inspector.IsVisible -and $splitter.IsVisible -and $fit.IsEnabled -and
         $bounds.X -eq -50 -and $bounds.SizeX -eq 100 -and $bounds.Y -eq -50 -and $bounds.SizeY -eq 100 -and
         $bounds.Z -eq 0 -and $bounds.SizeZ -eq 100) 'The default 100 × 100 × 100 block is not centered on its lower face.'
     $solidColor = [Windows.Media.ColorConverter]::ConvertFromString('#F5F5F5')
@@ -102,7 +105,7 @@ function Test-ModelingWorkspace($editor, [string]$json, [string]$lua) {
 
     Test-SceneCamera $scene.FindName('Viewport')
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-    Assert (-not $card.IsVisible -and $inspector.IsVisible -and -not $visual.Content -and
+    Assert (-not $card.IsVisible -and $inspector.IsVisible -and -not $visual.Content -and -not $fit.IsEnabled -and
         $edges.Points.Count -eq 0) 'The preview remained in the scene after closing the card.'
     $editor.UpdateLayout()
     Assert (-not $splitter.IsVisible -and [Math]::Abs($fullTreeHeight - $treePane.ActualHeight) -le 1) 'The closed card still takes tree space.'
@@ -277,6 +280,7 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
         $edges.Points.Count -eq 24 -and $draftEdges.Points.Count -eq 0) 'Apply did not replace the draft with the opaque body or preserve its node and placement.'
 
     Click-ModelingButton $blockButton
+    (Get-ModelingField $editor $card 3).Text = '2500'
     Click-ModelingButton $apply
     Assert ([IO.File]::ReadAllText($lua) -ceq $code.Text -and $code.Text -cmatch 'local block_2 = CreateBlock') 'Apply did not save the second block.'
     Click-ModelingButton $blockButton
@@ -302,13 +306,10 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
         -not $preview.Content -and $code.Text -ceq $final) 'Cancel did not restore the whole scene.'
     Assert ([IO.File]::ReadAllText($lua) -ceq $final -and
         (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Applying the draft did not save only the Lua file.'
-    Assert (@([regex]::Matches($final, 'CreateBlock\(100, 100, 100\)')).Count -eq 2) 'The two default blocks do not use the new default dimensions.'
+    Assert (@([regex]::Matches($final, 'CreateBlock\(100, 100, 100\)')).Count -eq 1) 'The default block does not use the unplaced STDL call.'
 
-    $openTemplate = $sources.GetType().GetMethod('OpenTemplate', $flags)
-    [void]$openTemplate.Invoke($sources, @($json))
-    Assert ($code.Text -ceq $final -and ($root.Items.Node.Name -join '|') -ceq 'block_1|block_2|block_3' -and
-        $viewport.Content.Children.Count -eq 3 -and $viewport.Content.Children[0].Bounds.Z -eq 35.25 -and
-        $viewport.Content.Children[0].Bounds.SizeX -eq 640 -and $edges.Points.Count -eq 72) 'Loading the saved template did not restore the blocks in Lua, the tree and the scene.'
+    Test-ConstructionSelectionAndFit $editor $json $lua
+    Test-ReopenStyleTemplate $editor $json $lua
 
     $existing = @(
         'local legacy = CreateBlock(800, 300, 500)',
@@ -325,4 +326,94 @@ function Test-ConstructionCommit($editor, [string]$json, [string]$lua) {
     $code.Text = $original
     Save-Source $luaView
     [void]$sync.Invoke($sources, $null)
+}
+
+function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) {
+    $tree = $editor.FindName('Constructions')
+    $root = $tree.FindName('TemplateRoot')
+    $properties = $editor.FindName('SelectionProperties')
+    $rows = $properties.FindName('PropertyRows')
+    $inspector = $editor.FindName('InspectorTabs')
+    $scene = $editor.FindName('Scene')
+    $viewport = $scene.FindName('Viewport')
+    $geometry = $scene.FindName('AcceptedGeometry')
+    $outline = $scene.FindName('SelectedEdges')
+    $fit = $editor.FindName('ModelingTools').FindName('FitModelButton')
+    $luaView = $editor.FindName('SourcesPane').FindName('LuaSource')
+    $code = $luaView.FindName('Code')
+    $saved = $code.Text
+    $jsonHash = (Get-FileHash -LiteralPath $json).Hash
+    $editor.UpdateLayout()
+    $root.ItemContainerGenerator.ContainerFromIndex(0).IsSelected = $true
+    Assert ($properties.IsVisible -and -not $inspector.IsVisible -and
+        $outline.Points.Count -eq 24 -and $rows.Items[1].Value -ceq 'block_1') 'Tree selection did not open the right properties and highlight the body.'
+
+    $code.Text = $saved + "`r`n-- несохранённый комментарий"
+    $pending = $code.Text
+    $pane = $editor.FindName('ConstructionPane')
+    $paneWidth = $pane.ActualWidth
+    Test-FitAcceptedBodies $fit $viewport $geometry
+    $wide = $viewport.ActualWidth
+    Move-PaneSplitter $editor 'ConstructionSplitter' 1000 0
+    Assert ($viewport.ActualWidth -lt $wide - 20) 'The fit test did not reach a narrow viewport.'
+    Test-FitAcceptedBodies $fit $viewport $geometry
+    Move-PaneSplitter $editor 'ConstructionSplitter' ($paneWidth - $pane.ActualWidth) 0
+    Test-FitAcceptedBodies $fit $viewport $geometry
+    Assert ($tree.SelectedItem.Node.Name -ceq 'block_1' -and $code.Text -ceq $pending -and
+        [IO.File]::ReadAllText($lua) -ceq $saved -and (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Fit changed selection, source text or template files.'
+
+    $target = [Windows.Media.Media3D.Point3D]::new(2500, 0, 50)
+    $pickPoint = [HelixToolkit.Wpf.Viewport3DHelper]::Point3DtoPoint2D($viewport.Viewport, $target)
+    $pick = $scene.GetType().GetMethod('SelectAt', [Reflection.BindingFlags]'Instance, NonPublic')
+    [void]$pick.Invoke($scene, @($pickPoint))
+    $editor.UpdateLayout()
+    $selectedX = @($outline.Points | ForEach-Object X | Sort-Object -Unique)
+    Assert ($tree.SelectedItem.Node.Name -ceq 'block_2' -and $properties.IsVisible -and
+        $rows.Items[1].Value -ceq 'block_2' -and $rows.Items[2].Value -ceq '100 мм' -and
+        $outline.Points.Count -eq 24 -and ($selectedX -join '|') -ceq '2450|2550') 'Scene selection did not select and highlight only the second body.'
+    $root.IsSelected = $true
+    Assert ($inspector.IsVisible -and -not $properties.IsVisible -and $outline.Points.Count -eq 0 -and
+        $code.Text -ceq $pending) 'Selecting the template root lost the source draft or retained body properties.'
+
+    [void]$pick.Invoke($scene, @($pickPoint))
+    $card = $editor.FindName('ModelingDraft')
+    Click-ModelingButton $properties.FindName('EditButton')
+    $field = Get-ModelingField $editor $card 0
+    $field.Text = '120'
+    Invoke-ModelingKey $field Escape
+    Assert ($tree.SelectedItem.Node.Name -ceq 'block_2' -and $code.Text -ceq $pending -and
+        $rows.Items[2].Value -ceq '100 мм') 'Cancel did not return to the selected body and preserve Lua.'
+    Click-ModelingButton $properties.FindName('EditButton')
+    (Get-ModelingField $editor $card 0).Text = '160'
+    Click-ModelingButton $card.FindName('ApplyButton')
+    $edited = $pending.Replace('local block_2 = CreateBlock(100,', 'local block_2 = CreateBlock(160,')
+    Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -ceq $edited -and
+        $geometry.Content.Children[1].Bounds.SizeX -eq 160 -and $rows.Items[2].Value -ceq '160 мм') 'Editing selection modified the wrong Lua call or left stale properties.'
+
+    $code.Text = $edited.Replace('local block_2 = CreateBlock(160,', 'local block_2 = CreateBlock(175,')
+    Save-Source $luaView
+    Reset-SceneCamera $viewport
+}
+
+function Test-FitAcceptedBodies($fit, $viewport, $geometry) {
+    $camera = $viewport.Camera
+    $before = $camera.LookDirection
+    Click-ModelingButton $fit
+    $after = $camera.LookDirection
+    $dot = [Windows.Media.Media3D.Vector3D]::DotProduct($before, $after) / ($before.Length * $after.Length)
+    $bounds = $geometry.Content.Bounds
+    $center = [Windows.Media.Media3D.Point3D]::new(
+        $bounds.X + $bounds.SizeX / 2, $bounds.Y + $bounds.SizeY / 2, $bounds.Z + $bounds.SizeZ / 2)
+    $target = [Windows.Media.Media3D.Point3D]::Add($camera.Position, $after)
+    Assert ($fit.IsEnabled -and $dot -gt 0.999999 -and ($target - $center).Length -lt 0.001) 'Fit changed direction or did not use only model bounds.'
+    foreach ($x in $bounds.X, ($bounds.X + $bounds.SizeX)) {
+        foreach ($y in $bounds.Y, ($bounds.Y + $bounds.SizeY)) {
+            foreach ($z in $bounds.Z, ($bounds.Z + $bounds.SizeZ)) {
+                $corner = [Windows.Media.Media3D.Point3D]::new($x, $y, $z)
+                $point = [HelixToolkit.Wpf.Viewport3DHelper]::Point3DtoPoint2D($viewport.Viewport, $corner)
+                Assert ($point.X -ge 0 -and $point.X -le $viewport.Viewport.ActualWidth -and
+                    $point.Y -ge 0 -and $point.Y -le $viewport.Viewport.ActualHeight) "Fit clipped the model corner $corner."
+            }
+        }
+    }
 }

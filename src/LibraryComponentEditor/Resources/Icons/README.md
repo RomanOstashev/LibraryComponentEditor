@@ -9,6 +9,8 @@
 | Редактировать | `EditActionIcon` | Obra `edit` |
 | Удалить / сбросить правки | `DeleteActionIcon` | Obra `add`, поворот на 45° |
 | Параллелепипед | `BlockActionIcon` | Obra `box-3d` |
+| Открыть шаблон | `OpenActionIcon` | Obra `folder` |
+| Вписать модель | `FitActionIcon` | Obra `expand` |
 | Применить построение | `ApplyActionIcon` | Obra `check` |
 | Отменить построение | `CancelActionIcon` | Obra `close` |
 | Сохранить | `SaveActionIcon` | Значок LCE с пропорциями и обводкой Obra |

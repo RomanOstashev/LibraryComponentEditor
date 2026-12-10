@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Xml.Linq;
+using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor.ParametersJson
 {
@@ -18,9 +19,40 @@ namespace LibraryComponentEditor.ParametersJson
             return !File.Exists(script) && File.Exists(legacy) ? legacy : script;
         }
 
-        internal static StyleMetadata ReadMetadata(string path)
+        internal static StyleTemplate Load(string folder)
         {
-            var block = GetMetadataBlock(ParametersDocument.Read(path));
+            string parametersPath = Path.GetFullPath(Path.Combine(folder, ParametersDocument.FileName));
+            string scriptPath = GetScriptPath(parametersPath);
+            string parameters = ReadFile(parametersPath);
+            StyleMetadata metadata;
+            try
+            {
+                metadata = ReadMetadata(ParametersDocument.ReadSource(parameters));
+            }
+            catch (Exception error) when (FileErrors.IsExpected(error))
+            {
+                throw new IOException($"«{parametersPath}». {error.Message}", error);
+            }
+            return new StyleTemplate(parametersPath, parameters, scriptPath, ReadFile(scriptPath), metadata);
+        }
+
+        private static string ReadFile(string path)
+        {
+            try
+            {
+                return File.ReadAllText(path);
+            }
+            catch (Exception error) when (FileErrors.IsExpected(error))
+            {
+                throw new IOException($"«{path}». {error.Message}", error);
+            }
+        }
+
+        internal static StyleMetadata ReadMetadata(string path) => ReadMetadata(ParametersDocument.Read(path));
+
+        private static StyleMetadata ReadMetadata(XElement document)
+        {
+            var block = GetMetadataBlock(document);
             return new StyleMetadata
             {
                 DefaultName = (string)block?.Element("defaultName") ?? "",
@@ -109,6 +141,24 @@ namespace LibraryComponentEditor.ParametersJson
             [DataMember(Name = "styleParameters", Order = 1)] public object[] StyleParameters = Array.Empty<object>();
             [DataMember(Name = "ports", Order = 2)] public object[] Ports = Array.Empty<object>();
         }
+    }
+
+    internal sealed class StyleTemplate
+    {
+        internal StyleTemplate(string parametersPath, string parameters, string scriptPath, string script, StyleMetadata metadata)
+        {
+            ParametersPath = parametersPath;
+            Parameters = parameters;
+            ScriptPath = scriptPath;
+            Script = script;
+            Metadata = metadata;
+        }
+
+        internal string ParametersPath { get; }
+        internal string Parameters { get; }
+        internal string ScriptPath { get; }
+        internal string Script { get; }
+        internal StyleMetadata Metadata { get; }
     }
 
     [DataContract]

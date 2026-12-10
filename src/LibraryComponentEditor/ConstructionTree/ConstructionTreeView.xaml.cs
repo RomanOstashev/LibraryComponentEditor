@@ -9,7 +9,9 @@ namespace LibraryComponentEditor.ConstructionTree
 {
     public partial class ConstructionTreeView : TreeView
     {
-        internal Guid? SelectedNodeId => (SelectedItem as ConstructionRow)?.Node.Id;
+        internal ConstructionNode SelectedNode => (SelectedItem as ConstructionRow)?.Node;
+        internal string SelectedCaption => (SelectedItem as ConstructionRow)?.Caption;
+        internal Guid? SelectedNodeId => SelectedNode?.Id;
         internal bool IsTemplateSelected => ReferenceEquals(SelectedItem, TemplateRoot);
         internal event Action<Guid> EditRequested;
 
@@ -51,7 +53,7 @@ namespace LibraryComponentEditor.ConstructionTree
                     index++;
                 }
             }
-            else if (templateSelected)
+            else if (templateSelected && TemplateRoot.Visibility == Visibility.Visible)
             {
                 TemplateRoot.IsSelected = true;
             }

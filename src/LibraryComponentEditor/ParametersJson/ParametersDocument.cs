@@ -53,16 +53,22 @@ namespace LibraryComponentEditor.ParametersJson
 
         internal static void SaveSource(string path, string original, string text)
         {
+            ReadSource(text);
+
+            lock (DocumentLock)
+                AtomicFile.ReplaceText(path, original, text);
+            Saved?.Invoke(path);
+        }
+
+        internal static XElement ReadSource(string text)
+        {
             using (var source = new MemoryStream(Encoding.UTF8.GetBytes(text)))
             {
                 var document = Read(source);
                 StyleTemplateFiles.GetMetadataBlock(document);
                 StyleEntryCatalog.ValidateArrays(document);
+                return document;
             }
-
-            lock (DocumentLock)
-                AtomicFile.ReplaceText(path, original, text);
-            Saved?.Invoke(path);
         }
 
         private static void Write(string path, XElement document)

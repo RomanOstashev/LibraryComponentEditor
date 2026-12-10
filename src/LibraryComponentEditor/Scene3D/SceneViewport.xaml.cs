@@ -1,7 +1,11 @@
+using System;
 using System.Collections.Generic;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using HelixToolkit.Wpf;
 
 namespace LibraryComponentEditor.Scene3D
 {
@@ -9,6 +13,11 @@ namespace LibraryComponentEditor.Scene3D
     {
         private readonly DiffuseMaterial _solidMaterial;
         private readonly DiffuseMaterial _draftMaterial;
+        private readonly Dictionary<Model3D, Guid> _bodyIds = new Dictionary<Model3D, Guid>();
+        private Guid? _selectedBody;
+
+        internal event Action<Guid?> SelectionRequested;
+        internal bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null;
 
         public SceneViewport()
         {
@@ -39,22 +48,104 @@ namespace LibraryComponentEditor.Scene3D
             DraftEdges.Points = edges;
         }
 
-        internal void ShowAccepted(IEnumerable<MeshGeometry3D> solids)
+        internal void ShowAccepted(IEnumerable<KeyValuePair<Guid, MeshGeometry3D>> solids)
         {
             var group = new Model3DGroup();
             var edges = new Point3DCollection();
+            _bodyIds.Clear();
             foreach (var solid in solids)
             {
-                if (solid == null)
+                if (solid.Value == null)
                     continue;
-                group.Children.Add(new GeometryModel3D(solid, _solidMaterial));
-                AddBoxEdges(edges, solid.Bounds);
+                var model = new GeometryModel3D(solid.Value, _solidMaterial);
+                group.Children.Add(model);
+                _bodyIds.Add(model, solid.Key);
+                AddBoxEdges(edges, model.Bounds);
             }
 
             group.Freeze();
             edges.Freeze();
             AcceptedGeometry.Content = group;
             AcceptedEdges.Points = edges;
+            HighlightSelection();
+        }
+
+        internal void SelectBody(Guid? id)
+        {
+            if (_selectedBody == id)
+                return;
+            _selectedBody = id;
+            HighlightSelection();
+        }
+
+        private void HighlightSelection()
+        {
+            var edges = new Point3DCollection();
+            if (_selectedBody.HasValue)
+            {
+                foreach (var body in _bodyIds)
+                {
+                    if (body.Value != _selectedBody.Value)
+                        continue;
+                    AddBoxEdges(edges, body.Key.Bounds);
+                    break;
+                }
+            }
+            edges.Freeze();
+            SelectedEdges.Points = edges;
+        }
+
+        private void SelectFromScene(object sender, MouseButtonEventArgs args) =>
+            SelectAt(args.GetPosition(Viewport.Viewport));
+
+        internal void SelectAt(Point point)
+        {
+            var hits = Viewport.Viewport.FindHits(point);
+            if (hits != null)
+            {
+                foreach (var hit in hits)
+                {
+                    // A preview remains owned by the active draft and never selects a body behind it.
+                    if (ReferenceEquals(hit.RayHit.ModelHit, DraftGeometry.Content))
+                        return;
+                    if (_bodyIds.TryGetValue(hit.RayHit.ModelHit, out Guid id))
+                    {
+                        SelectionRequested?.Invoke(id);
+                        return;
+                    }
+                }
+            }
+            SelectionRequested?.Invoke(null);
+        }
+
+        internal void FitModel()
+        {
+            if (!HasVisibleGeometry || !(Viewport.Camera is PerspectiveCamera camera)
+                || Viewport.Viewport.ActualWidth <= 0 || Viewport.Viewport.ActualHeight <= 0)
+                return;
+
+            var bounds = AcceptedGeometry.Content?.Bounds ?? Rect3D.Empty;
+            if (DraftGeometry.Content != null)
+                bounds.Union(DraftGeometry.Content.Bounds);
+            var diagonal = new Vector3D(bounds.SizeX, bounds.SizeY, bounds.SizeZ);
+            double radius = diagonal.Length * 0.5;
+            var center = bounds.Location + diagonal * 0.5;
+            var direction = camera.LookDirection;
+            direction.Normalize();
+
+            // WPF's FieldOfView is horizontal. Fit a bounding sphere to the tighter view dimension.
+            double horizontalTangent = Math.Tan(camera.FieldOfView * Math.PI / 360);
+            double verticalTangent = horizontalTangent * Viewport.Viewport.ActualHeight / Viewport.Viewport.ActualWidth;
+            double distance = Math.Max(1.08 * radius / Math.Sin(Math.Atan(Math.Min(horizontalTangent, verticalTangent))),
+                radius + 1.08 * camera.NearPlaneDistance);
+            double far = distance + 1.08 * radius;
+            if (double.IsInfinity(far) || double.IsNaN(far))
+                return;
+
+            Viewport.CameraController.PushCameraSetting();
+            camera.FarPlaneDistance = Math.Max(camera.FarPlaneDistance, far);
+            camera.Position = center - direction * distance;
+            camera.LookDirection = direction * distance;
         }
 
         private static void AddBoxEdges(Point3DCollection edges, Rect3D bounds)

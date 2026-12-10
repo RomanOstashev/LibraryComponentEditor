@@ -36,12 +36,12 @@ namespace LibraryComponentEditor.SourceEditor
             _syncTimer.Tick += (sender, args) => SynchronizeLua();
         }
 
-        internal void OpenTemplate(string parametersPath)
+        internal void OpenTemplate(StyleTemplate template)
         {
             _syncTimer.Stop();
             _luaSync = new LuaConstructionSync();
-            ParametersSource.Open(parametersPath, SourceLanguages.JsonHighlighting, ParametersDocument.SaveSource);
-            LuaSource.Open(StyleTemplateFiles.GetScriptPath(parametersPath), SourceLanguages.LuaHighlighting,
+            ParametersSource.Open(template.ParametersPath, template.Parameters, SourceLanguages.JsonHighlighting, ParametersDocument.SaveSource);
+            LuaSource.Open(template.ScriptPath, template.Script, SourceLanguages.LuaHighlighting,
                 AtomicFile.ReplaceText, _luaDiagnostics.Check);
             SynchronizeLua();
             ParametersDocument.Saved -= ParametersFileSaved;
@@ -77,6 +77,8 @@ namespace LibraryComponentEditor.SourceEditor
                 SynchronizeLua();
             return _luaSync.GetEditableBlock(LuaText, id);
         }
+
+        internal double[] GetBlockProperties(Guid id) => _luaSync?.GetBlockProperties(id);
 
         internal bool TryApplyBlock(string expectedText, Guid? id, double[] values, out Guid? resultId, out string error)
         {

@@ -77,6 +77,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 ? GetBlockValues(entry) : null;
         }
 
+        internal double[] GetBlockProperties(Guid id) =>
+            _blocks.TryGetValue(id, out var values) ? values : null;
+
         internal string MakeBlockEdit(string source, Guid? id, double[] values, out string name)
         {
             name = null;
