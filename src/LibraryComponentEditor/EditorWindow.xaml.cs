@@ -1,15 +1,9 @@
 using System;
 using System.ComponentModel;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
-using System.Windows.Input;
-using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Threading;
-using LibraryComponentEditor.Files;
-using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
 {
@@ -18,7 +12,6 @@ namespace LibraryComponentEditor
         private const uint NoZOrder = 0x0004;
         private const uint NoActivate = 0x0010;
         private WindowState _stateBeforeMinimize = WindowState.Normal;
-        private string _parametersPath;
         private bool _closingFromHost;
         private bool _closing;
         private bool _closed;
@@ -48,115 +41,6 @@ namespace LibraryComponentEditor
             Thickness border = InspectorTabs.BorderThickness;
             double contentWidth = Math.Max(Math.Ceiling(args.NewSize.Width), ParameterLists.MinWidth);
             InspectorColumn.MinWidth = contentWidth + border.Left + border.Right;
-        }
-
-        private void OpenNewStyleDialog(object sender, RoutedEventArgs args)
-        {
-            if (!SourcesPane.ConfirmTemplateChange())
-                return;
-
-            var dialog = new NewStyleTemplateWindow { Owner = this };
-            if (dialog.ShowDialog() != true)
-                return;
-
-            ShowTemplate(dialog.Template);
-        }
-
-        private void OpenExistingStyleDialog(object sender, RoutedEventArgs args)
-        {
-            if (!SourcesPane.ConfirmTemplateChange())
-                return;
-
-            string folder;
-            try
-            {
-                string initialFolder = _parametersPath == null ? null : Path.GetDirectoryName(_parametersPath);
-                folder = FolderPicker.Show(new WindowInteropHelper(this).Handle, initialFolder);
-            }
-            catch (Exception error) when (error is COMException || FileErrors.IsExpected(error))
-            {
-                ShowTemplateOpenError("Не удалось выбрать папку. " + error.Message);
-                return;
-            }
-
-            if (folder != null && !TryOpenTemplate(folder, out string message))
-                ShowTemplateOpenError(message);
-        }
-
-        private void ShowTemplateOpenError(string message)
-        {
-            MessageBox.Show(this, message, "Открытие шаблона стиля", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-
-        internal bool TryOpenTemplate(string folder, out string message)
-        {
-            StyleTemplate template;
-            try
-            {
-                template = StyleTemplateFiles.Load(folder);
-            }
-            catch (Exception error) when (FileErrors.IsExpected(error) || error is ArgumentException || error is NotSupportedException)
-            {
-                message = "Не удалось открыть шаблон. " + error.Message;
-                return false;
-            }
-            ShowTemplate(template);
-            message = "";
-            return true;
-        }
-
-        private void ShowTemplate(StyleTemplate template)
-        {
-            ShowModelingDraft(null);
-            _parametersPath = template.ParametersPath;
-            ShowInspector(template.Metadata);
-            SourcesPane.OpenTemplate(template);
-            RestoreConstructionSelection(null, templateSelected: true);
-            InspectorTabs.SelectedItem = MetadataTab;
-            ModelingTools.Visibility = Visibility.Visible;
-        }
-
-        protected override void OnPreviewKeyDown(KeyEventArgs args)
-        {
-            base.OnPreviewKeyDown(args);
-
-            bool redo = args.Key == Key.Y;
-            if (!args.Handled && (args.Key == Key.Z || redo) && Keyboard.Modifiers == ModifierKeys.Control
-                && CanMoveHistoryFrom(args.OriginalSource, redo))
-            {
-                args.Handled = true;
-                MoveHistory(redo);
-                return;
-            }
-
-            if (args.Handled || ModelingDraft.Draft == null || Keyboard.Modifiers != ModifierKeys.None)
-                return;
-
-            if (args.Key == Key.Escape)
-            {
-                args.Handled = true;
-                CancelModelingDraft();
-            }
-            else if (args.Key == Key.Enter && args.OriginalSource is Visual origin && ModelingDraft.IsAncestorOf(origin))
-            {
-                // A focused button handles Enter according to its label.
-                if (origin is Button)
-                    return;
-                args.Handled = true;
-                ApplyModelingDraft();
-            }
-        }
-
-        private void ShowInspector(StyleMetadata metadata)
-        {
-            StyleMetadataEditor.SetTemplate(_parametersPath, metadata);
-            ParameterLists.SetTemplate(_parametersPath);
-            Ports.SetTemplate(_parametersPath);
-        }
-
-        private void ReloadInspector()
-        {
-            ShowInspector(StyleTemplateFiles.ReadMetadata(_parametersPath));
         }
 
         protected override void OnActivated(EventArgs args)

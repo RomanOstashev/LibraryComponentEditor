@@ -1,5 +1,8 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
 using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor
@@ -31,6 +34,37 @@ namespace LibraryComponentEditor
 
             ShowModelingDraft(null);
             RestoreConstructionSelection(null, templateSelected: true);
+        }
+
+        protected override void OnPreviewKeyDown(KeyEventArgs args)
+        {
+            base.OnPreviewKeyDown(args);
+
+            bool redo = args.Key == Key.Y;
+            if (!args.Handled && (args.Key == Key.Z || redo) && Keyboard.Modifiers == ModifierKeys.Control
+                && CanMoveHistoryFrom(args.OriginalSource, redo))
+            {
+                args.Handled = true;
+                MoveHistory(redo);
+                return;
+            }
+
+            if (args.Handled || ModelingDraft.Draft == null || Keyboard.Modifiers != ModifierKeys.None)
+                return;
+
+            if (args.Key == Key.Escape)
+            {
+                args.Handled = true;
+                CancelModelingDraft();
+            }
+            else if (args.Key == Key.Enter && args.OriginalSource is Visual origin && ModelingDraft.IsAncestorOf(origin))
+            {
+                // A focused button handles Enter according to its label.
+                if (origin is Button)
+                    return;
+                args.Handled = true;
+                ApplyModelingDraft();
+            }
         }
 
         private bool CanMoveHistoryFrom(object origin, bool redo) =>
