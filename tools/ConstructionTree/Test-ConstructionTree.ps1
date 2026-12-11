@@ -60,6 +60,20 @@ function Test-ConstructionTree($editor) {
     Assert ($model.ResultSolids.Count -eq 1 -and $model.ResultSolids[0].Id -eq $resultId) 'Only the subtraction result should be exported.'
     Assert ($model.GetRole($bodyId).ToString() -eq 'Operand' -and $model.GetRole($planeId).ToString() -eq 'Auxiliary') 'Wrong construction roles.'
     Assert ($model.GetNode($resultId).Source.Start -eq 17 -and $model.GetNode($resultId).Source.Length -eq 23) 'The Lua range was lost.'
+    # A non-consuming reference must not block restoration, but a second consuming operation must.
+    $reference = New-TestNode $planeId 'Reference' $auxiliary @((New-TestInput $bodyId $false))
+    $otherId = [Guid]::NewGuid()
+    $other = New-TestNode $otherId 'Other' $solid @(
+        (New-TestInput $toolId $true), (New-TestInput $toolId $true)
+    )
+    $shared = $modelConstructor.Invoke((, (ConvertTo-TestNodes @($reference, $other, $result, $body, $tool))))
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $dependents = $modelType.GetMethod('GetDependents', $flags)
+    $consumed = $modelType.GetMethod('HasOtherSolidConsumer', $flags)
+    Assert ((@($dependents.Invoke($shared, @($toolId))).Name -join '|') -ceq 'Other|Вычитание') 'Repeated edges duplicated a dependent or changed its order.'
+    Assert (-not $consumed.Invoke($shared, @($bodyId, $resultId)) -and
+        $consumed.Invoke($shared, @($toolId, $resultId))) 'A non-consuming reference or a second consuming operation was treated incorrectly.'
+
     $independent = $modelConstructor.Invoke((, (ConvertTo-TestNodes @($tool, $body))))
     Assert (($independent.ResultSolids.Name -join '|') -ceq 'Резец|Корпус') 'Independent solids lost their input order or export role.'
 

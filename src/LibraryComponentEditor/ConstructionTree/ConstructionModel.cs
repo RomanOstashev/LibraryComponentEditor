@@ -15,6 +15,7 @@ namespace LibraryComponentEditor.ConstructionTree
     internal sealed class ConstructionModel
     {
         private readonly Dictionary<Guid, ConstructionNode> _nodesById = new Dictionary<Guid, ConstructionNode>();
+        private readonly Dictionary<Guid, List<ConstructionNode>> _dependents;
         private readonly HashSet<Guid> _consumedSolids = new HashSet<Guid>();
 
         private readonly HashSet<Guid> _publishedSolids;
@@ -43,7 +44,7 @@ namespace LibraryComponentEditor.ConstructionTree
                 _nodesById.Add(node.Id, node);
             }
 
-            var dependents = snapshot.ToDictionary(node => node.Id, node => new List<ConstructionNode>());
+            _dependents = snapshot.ToDictionary(node => node.Id, node => new List<ConstructionNode>());
             foreach (var node in snapshot)
             {
                 foreach (var input in node.Inputs)
@@ -59,12 +60,12 @@ namespace LibraryComponentEditor.ConstructionTree
                         _consumedSolids.Add(input.NodeId);
                     }
 
-                    dependents[input.NodeId].Add(node);
+                    _dependents[input.NodeId].Add(node);
                 }
             }
 
             Nodes = Array.AsReadOnly(snapshot);
-            EvaluationOrder = GetEvaluationOrder(snapshot, dependents);
+            EvaluationOrder = GetEvaluationOrder(snapshot, _dependents);
             ResultSolids = Array.AsReadOnly(EvaluationOrder.Where(node => GetRole(node.Id) == ConstructionRole.Result).ToArray());
         }
 
@@ -74,6 +75,12 @@ namespace LibraryComponentEditor.ConstructionTree
         public IReadOnlyList<ConstructionNode> ResultSolids { get; }
 
         public ConstructionNode GetNode(Guid id) => _nodesById[id];
+
+        internal IEnumerable<ConstructionNode> GetDependents(Guid id) => _dependents[id].Distinct();
+
+        internal bool HasOtherSolidConsumer(Guid inputId, Guid excludedNodeId) =>
+            _dependents[inputId].Any(node => node.Id != excludedNodeId &&
+                node.Inputs.Any(input => input.NodeId == inputId && input.ConsumesSolid));
 
         public ConstructionRole GetRole(Guid id)
         {

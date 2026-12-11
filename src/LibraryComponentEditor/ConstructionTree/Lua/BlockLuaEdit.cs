@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
@@ -17,12 +16,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             var occupied = new HashSet<string>(publication.Identifiers, StringComparer.Ordinal);
             name = GetIndexedName(occupied, "block_", ordinal);
-            string newline = text.Contains("\r\n") ? "\r\n" : text.Contains("\n") ? "\n" : Environment.NewLine;
-            string solid = $"local {name} = CreateBlock({Number(values[0])}, {Number(values[1])}, {Number(values[2])}{Placement(values)})";
+            string newline = LuaTextEdits.NewlineFor(text);
+            string dimensions = string.Join(", ", values.Take(3).Select(LuaTextEdits.FormatNumber));
+            string solid = $"local {name} = CreateBlock({dimensions}{Placement(values)})";
             string geometry = publication.GeometryName;
             if (geometry != null)
             {
-                string add = $"{geometry}:AddSolid({name})";
+                string add = LuaTextEdits.AddSolid(geometry, name);
                 if (publication.SolidOffset == publication.Offset)
                     return InsertLines(text, publication.Offset, newline, new[] { solid, add });
 
@@ -36,8 +36,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
             geometry = occupied.Add("detailedGeometry") ? "detailedGeometry" : GetIndexedName(occupied, "detailedGeometry", 2);
             var lines = new List<string> { solid, $"local {geometry} = ModelGeometry()" };
-            lines.AddRange(results.Select(node => $"{geometry}:AddSolid({node.Name})"));
-            lines.Add($"{geometry}:AddSolid({name})");
+            lines.AddRange(results.Select(node => LuaTextEdits.AddSolid(geometry, node.Name)));
+            lines.Add(LuaTextEdits.AddSolid(geometry, name));
             lines.Add($"Style.SetDetailedGeometry({geometry})");
             return InsertLines(text, publication.Offset, newline, lines);
         }
@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (offset < text.Length)
             {
                 // Leave leading indentation on the original statement.
-                while (offset > 0 && (text[offset - 1] == ' ' || text[offset - 1] == '\t'))
+                while (offset > 0 && LuaTextEdits.IsHorizontalSpace(text[offset - 1]))
                     offset--;
             }
             string separator = offset > 0 && text[offset - 1] != '\n' && text[offset - 1] != '\r' ? newline : "";
@@ -64,17 +64,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     continue;
                 if (before.Length == 0)
                     return null;
-                edits.Add((before.Start, before.Length, Number(values[i])));
+                edits.Add((before.Start, before.Length, LuaTextEdits.FormatNumber(values[i])));
             }
 
             string placement = Placement(values);
             if (entry.PlacementOffset >= 0 && placement.Length > 0)
                 edits.Add((entry.PlacementOffset, 0, placement));
 
-            var next = new StringBuilder(text);
-            foreach (var edit in edits.OrderByDescending(item => item.Start))
-                next.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.Text);
-            return next.ToString();
+            return LuaTextEdits.Apply(text, edits);
         }
 
         private static string GetIndexedName(HashSet<string> occupied, string prefix, int start)
@@ -87,13 +84,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
         }
 
-        private static string Number(double value) => value.ToString("R", CultureInfo.InvariantCulture);
-
         private static string Placement(double[] values)
         {
             if (values[3] == 0 && values[4] == 0 && values[5] == 0)
                 return "";
-            return $", Placement3D(Point3D({Number(values[3])}, {Number(values[4])}, {Number(values[5])}), Vector3D(0, 0, 1), Vector3D(1, 0, 0))";
+            string origin = string.Join(", ", values.Skip(3).Take(3).Select(LuaTextEdits.FormatNumber));
+            return $", Placement3D(Point3D({origin}), Vector3D(0, 0, 1), Vector3D(1, 0, 0))";
         }
     }
 }

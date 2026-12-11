@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
@@ -10,7 +9,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal static string Apply(string text, LuaConstruction node, int index, int[] releasedInputs,
             LuaAnalysis analysis)
         {
-            string newline = text.Contains("\r\n") ? "\r\n" : text.Contains("\n") ? "\n" : Environment.NewLine;
+            string newline = LuaTextEdits.NewlineFor(text);
             var edits = new List<(int Start, int Length, string Text)>
             {
                 ReplaceStatement(text, node.Start, node.Length, node.Comments, Array.Empty<string>(), newline)
@@ -28,16 +27,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return null;
 
                 var commands = toRestore.Select(input =>
-                    $"{first.GeometryName}:AddSolid({analysis.Constructions[input].Name})").ToArray();
+                    LuaTextEdits.AddSolid(first.GeometryName, analysis.Constructions[input].Name)).ToArray();
                 foreach (var add in group)
                     edits.Add(ReplaceStatement(text, add.Start, add.Length, add.Comments,
                         add == first ? commands : Array.Empty<string>(), newline));
             }
 
-            var result = new StringBuilder(text);
-            foreach (var edit in edits.OrderByDescending(edit => edit.Start))
-                result.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.Text);
-            return result.ToString();
+            return LuaTextEdits.Apply(text, edits);
         }
 
         private static (int Start, int Length, string Text) ReplaceStatement(string text, int start, int length,
@@ -45,13 +41,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             int end = start + length;
             int margin = start;
-            while (margin > 0 && IsHorizontalSpace(text[margin - 1]))
+            while (margin > 0 && LuaTextEdits.IsHorizontalSpace(text[margin - 1]))
                 margin--;
             bool startsLine = margin == 0 || text[margin - 1] == '\r' || text[margin - 1] == '\n';
             if (comments.Length == 0 && commands.Length == 0 && startsLine)
             {
                 int lineEnd = end;
-                while (lineEnd < text.Length && IsHorizontalSpace(text[lineEnd]))
+                while (lineEnd < text.Length && LuaTextEdits.IsHorizontalSpace(text[lineEnd]))
                     lineEnd++;
                 if (lineEnd == text.Length || text[lineEnd] == '\r' || text[lineEnd] == '\n')
                 {
@@ -68,7 +64,5 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 + string.Join(separator, commands);
             return (start, length, replacement);
         }
-
-        private static bool IsHorizontalSpace(char value) => value == ' ' || value == '\t';
     }
 }

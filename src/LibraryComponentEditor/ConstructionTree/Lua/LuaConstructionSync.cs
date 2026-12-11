@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
@@ -8,7 +7,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed class LuaConstructionSync
     {
         private string _parsedText;
-        private LuaPublication _publication;
         private LuaAnalysis _analysis;
         private Dictionary<Guid, double[]> _blocks = new Dictionary<Guid, double[]>();
         private Dictionary<Guid, LuaConstruction> _constructions = new Dictionary<Guid, LuaConstruction>();
@@ -62,7 +60,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 ? new ConstructionModel(nodes)
                 : ConstructionModel.FromPublishedSolids(nodes, analysis.PublishedSolids.Select(i => ids[i]));
             _blocks = blocks;
-            _publication = analysis.Publication;
             _ids = nextIds;
             _constructions = editable;
             _indexes = indexes;
@@ -92,8 +89,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
 
             var entry = _constructions[id];
-            var dependents = Model.Nodes.Where(node => node.Inputs.Any(input => input.NodeId == id))
-                .Select(node => $"«{node.Name}»").ToArray();
+            var dependents = Model.GetDependents(id).Select(node => $"«{node.Name}»").ToArray();
             if (dependents.Length != 0)
             {
                 error = $"Построение «{entry.Name}» используется в построениях {string.Join(", ", dependents)}.";
@@ -127,13 +123,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 .SequenceEqual(proposed.Model.ResultSolids.Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal));
         }
 
-        private IEnumerable<Guid> ReleasedInputs(Guid id)
-        {
-            var stillConsumed = new HashSet<Guid>(Model.Nodes.Where(node => node.Id != id)
-                .SelectMany(node => node.Inputs).Where(input => input.ConsumesSolid).Select(input => input.NodeId));
-            return Model.GetNode(id).Inputs.Where(input => input.ConsumesSolid && !stillConsumed.Contains(input.NodeId))
-                .Select(input => input.NodeId);
-        }
+        private IEnumerable<Guid> ReleasedInputs(Guid id) => Model.GetNode(id).Inputs
+            .Where(input => input.ConsumesSolid && !Model.HasOtherSolidConsumer(input.NodeId, id))
+            .Select(input => input.NodeId);
 
         internal string MakeBlockEdit(string source, Guid? id, double[] values, out string name)
         {
@@ -144,11 +136,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (!id.HasValue)
             {
-                if (_publication == null)
+                var publication = _analysis.Publication;
+                if (publication == null)
                     return null;
                 int ordinal = Model.Nodes.Count(node => _blocks.ContainsKey(node.Id)
-                    && node.Source.Start < _publication.Offset) + 1;
-                return BlockLuaEdit.Create(source, _publication, Model.ResultSolids, ordinal, values, out name);
+                    && node.Source.Start < publication.Offset) + 1;
+                return BlockLuaEdit.Create(source, publication, Model.ResultSolids, ordinal, values, out name);
             }
 
             if (!_constructions.TryGetValue(id.Value, out var entry) || entry.Operation != "CreateBlock")
@@ -174,7 +167,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             range = null;
             replacement = null;
-            if (_parsedText == null || !string.Equals(text, _parsedText, StringComparison.Ordinal)
+            if (!IsCurrent(text)
                 || !_constructions.TryGetValue(id, out var entry) || index < 0 || index >= entry.Numbers.Length
                 || double.IsNaN(value) || double.IsInfinity(value))
                 return false;
@@ -184,7 +177,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
 
             range = new LuaSourceRange(argument.Start, argument.Length);
-            replacement = value.ToString("R", CultureInfo.InvariantCulture);
+            replacement = LuaTextEdits.FormatNumber(value);
             return true;
         }
     }
