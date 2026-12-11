@@ -8,6 +8,8 @@
 
 [Технологический стек и требования к рабочему месту](docs/technology-stack.md)
 
+[Дорожная карта моделирования](docs/ROADMAP.md) · [Горячие клавиши](docs/HOTKEY.md)
+
 Иконки действий основаны на [Obra Icons](https://icons.obra.studio/) и распространяются по [лицензии MIT](third-party/Obra.Icons.LICENSE.txt). [Ресурсы иконок LCE](src/LibraryComponentEditor/Resources/Icons/README.md)
 
 ## Проверка плагина в Renga 9.4.34553
@@ -38,9 +40,13 @@
 ## Структура исходников
 
 - [ParametersJson](src/LibraryComponentEditor/ParametersJson) — создание шаблона, чтение и запись `parameters.json`, вкладки метаданных, групп параметров и портов.
+- [ConstructionTree](src/LibraryComponentEditor/ConstructionTree) — модель построений, зависимости, дерево и [синхронизация с Lua](src/LibraryComponentEditor/ConstructionTree/Lua). [Разбор Lua и конфигурация AppDomain](src/LibraryComponentEditor/ConstructionTree/Lua/Parsing).
+- [ModelingWorkspace](src/LibraryComponentEditor/ModelingWorkspace) — инструменты моделирования, карточка и расчёт предпросмотра.
 - [Scene3D](src/LibraryComponentEditor/Scene3D) — камера и оси в `SceneViewport`, сетка в `WorkPlaneGrid`, проекция и отсечение линий в `ViewportProjection`. [Палитра 3D-вида](src/LibraryComponentEditor/Scene3D/ScenePalette.xaml).
-- [SourceEditor](src/LibraryComponentEditor/SourceEditor) — вкладки JSON и Lua (`SourceEditorPane`), общий текстовый редактор (`SourceTextEditor`), подсветка и диагностика Lua.
-- [UI](src/LibraryComponentEditor/UI) — общие элементы WPF, действия над списками, диалоги и стили.
+- [SourceEditor](src/LibraryComponentEditor/SourceEditor) — вкладки JSON и Lua (`SourceEditorPane`), общий текстовый редактор (`SourceTextEditor`), подсветка и сохранение исходников.
+- [Files](src/LibraryComponentEditor/Files) — атомарная запись и общая история шаблона.
+- [UI](src/LibraryComponentEditor/UI) — общие элементы WPF, действия над списками, диалоги и [стили панелей рабочего пространства](src/LibraryComponentEditor/UI/Themes/WorkspacePanes.xaml).
+- [tools/ConstructionTree](tools/ConstructionTree) и [tools/ModelingWorkspace](tools/ModelingWorkspace) — проверки дерева, Lua и команд моделирования.
 - [tools/ParametersJson](tools/ParametersJson) — проверки создания шаблона и редактирования `parameters.json` через интерфейс.
 - [tools/SourceEditor](tools/SourceEditor) — проверки вкладок исходного кода, сохранения и диагностики Lua.
 - [tools/Scene3D](tools/Scene3D) — проверки 3D-вида и управления камерой.

@@ -1,0 +1,130 @@
+using System;
+using System.Linq;
+
+namespace LibraryComponentEditor.ConstructionTree.Lua
+{
+    internal sealed partial class LuaConstructionDocument
+    {
+        internal Change PrepareBlock(string source, Guid? id, double[] values, out string error)
+        {
+            error = "Для текущего Lua нельзя безопасно применить построение. Проверьте синтаксис и связанные параметры.";
+            string text = MakeBlockEdit(source, id, values, out string name);
+            if (text == null)
+                return null;
+
+            var analysis = _parser.Analyze(text);
+            int index = Array.FindIndex(analysis.Constructions, entry => entry.Name == name && entry.Operation == "CreateBlock");
+            if (analysis.Diagnostic != null || index < 0 ||
+                !values.SequenceEqual(GetBlockValues(analysis.Constructions[index]))
+                || (!id.HasValue && (analysis.PublishedSolids == null || !analysis.PublishedSolids.Contains(index))))
+            {
+                error = "Построение не удалось связать с Lua. Черновик сохранён.";
+                return null;
+            }
+
+            return new Change(text, new LuaConstructionSnapshot(analysis, _snapshot), name);
+        }
+
+        internal Change PrepareRemoval(string source, Guid id, out string error)
+        {
+            string text = MakeRemoval(source, id, out error);
+            if (text == null)
+                return null;
+
+            error = "Удаление изменит связанные построения. Проверьте Lua и публикацию геометрии.";
+            var analysis = _parser.Analyze(text);
+            if (analysis.Diagnostic != null)
+                return null;
+
+            var candidate = new LuaConstructionSnapshot(analysis, _snapshot);
+            return MatchesRemoval(id, candidate) ? new Change(text, candidate, Model.GetNode(id).Name) : null;
+        }
+
+        private string MakeRemoval(string text, Guid id, out string error)
+        {
+            error = "Выберите распознанное построение в актуальном дереве.";
+            if (!CanRemove(text, id))
+                return null;
+
+            var entry = _snapshot.EntryFor(id);
+            var dependents = Model.GetDependents(id).Select(node => $"«{node.Name}»").ToArray();
+            if (dependents.Length != 0)
+            {
+                error = $"Построение «{entry.Name}» используется в построениях {string.Join(", ", dependents)}.";
+                return null;
+            }
+            int index = _snapshot.IndexOf(id);
+            if (_snapshot.Analysis.OtherReferences.Contains(index))
+            {
+                error = $"Построение «{entry.Name}» используется во фрагменте Lua.";
+                return null;
+            }
+
+            error = "Исходные тела операции недоступны в месте публикации геометрии.";
+            var released = ReleasedInputs(id).Select(input => _snapshot.IndexOf(input)).ToArray();
+            return ConstructionLuaRemoval.Apply(text, entry, index, released, _snapshot.Analysis);
+        }
+
+        private bool MatchesRemoval(Guid id, LuaConstructionSnapshot proposed)
+        {
+            if (!Model.Nodes.Where(node => node.Id != id)
+                .Select(node => (node.Name, node.Operation))
+                .SequenceEqual(proposed.Analysis.Constructions.Select(node => (node.Name, node.Operation))))
+                return false;
+
+            var expected = Model.ResultSolids.Where(node => node.Id != id).Select(node => node.Id);
+            if (Model.GetRole(id) == ConstructionRole.Result)
+                expected = expected.Union(ReleasedInputs(id));
+            return expected.Select(Model.GetNode).Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal)
+                .SequenceEqual(proposed.Model.ResultSolids.Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal));
+        }
+
+        private IEnumerable<Guid> ReleasedInputs(Guid id) => Model.GetNode(id).Inputs
+            .Where(input => input.ConsumesSolid && !Model.HasOtherSolidConsumer(input.NodeId, id))
+            .Select(input => input.NodeId);
+
+        private string MakeBlockEdit(string source, Guid? id, double[] values, out string name)
+        {
+            name = null;
+            if (!IsCurrent(source) || values.Length != 6 || values.Any(value => double.IsNaN(value) || double.IsInfinity(value))
+                || values.Take(3).Any(value => value <= 0))
+                return null;
+
+            if (!id.HasValue)
+            {
+                var publication = _snapshot.Analysis.Publication;
+                if (publication == null)
+                    return null;
+                int ordinal = Model.Nodes.Count(node => IsBlock(_snapshot.EntryFor(node.Id))
+                    && node.Source.Start < publication.Offset) + 1;
+                return BlockLuaEdit.Create(source, publication, Model.ResultSolids, ordinal, values, out name);
+            }
+
+            var entry = _snapshot.EditableEntryFor(id.Value);
+            if (entry?.Operation != "CreateBlock")
+                return null;
+
+            name = entry.Name;
+            return BlockLuaEdit.Edit(source, entry, values);
+        }
+
+        internal bool TryGetNumberEdit(string text, Guid id, int index, double value,
+            out LuaSourceRange range, out string replacement)
+        {
+            range = null;
+            replacement = null;
+            var entry = _snapshot.EditableEntryFor(id);
+            if (!IsCurrent(text) || entry == null || index < 0 || index >= entry.Numbers.Length
+                || double.IsNaN(value) || double.IsInfinity(value))
+                return false;
+
+            var argument = entry.Numbers[index];
+            if (argument.Length == 0 || (entry.Output == ConstructionOutput.Solid && value <= 0))
+                return false;
+
+            range = new LuaSourceRange(argument.Start, argument.Length);
+            replacement = LuaTextEdits.FormatNumber(value);
+            return true;
+        }
+    }
+}

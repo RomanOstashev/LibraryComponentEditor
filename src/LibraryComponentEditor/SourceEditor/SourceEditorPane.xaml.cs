@@ -38,7 +38,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal void OpenTemplate(StyleTemplate template)
         {
             _syncTimer.Stop();
-            _luaSync = new LuaConstructionSync();
+            _luaDocument = new LuaConstructionDocument(_luaDiagnostics);
             _history.Clear();
             ParametersSource.Open(template.ParametersPath, template.Parameters, SourceLanguages.JsonHighlighting, ParametersDocument.SaveSource);
             LuaSource.Open(template.ScriptPath, template.Script, SourceLanguages.LuaHighlighting,
@@ -93,7 +93,7 @@ namespace LibraryComponentEditor.SourceEditor
             _closed = true;
             ParametersDocument.Saved -= ParametersFileSaved;
             _syncTimer.Stop();
-            _luaSync = null;
+            _luaDocument = null;
             _history.Clear();
             _luaDiagnostics.Dispose();
         }

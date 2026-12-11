@@ -33,13 +33,24 @@ namespace LibraryComponentEditor
             Scene.SelectionRequested += SelectSceneBody;
         }
 
-        private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
+        private void InspectorTabsLoaded(object sender, RoutedEventArgs args)
         {
-            if (((FrameworkElement)sender).TemplatedParent != InspectorTabs)
+            InspectorTabs.ApplyTemplate();
+            if (!(InspectorTabs.Template.FindName("TabHeaders", InspectorTabs) is FrameworkElement headers))
                 return;
 
+            headers.SizeChanged -= InspectorHeadersSizeChanged;
+            headers.SizeChanged += InspectorHeadersSizeChanged;
+            FitInspectorColumn(headers.ActualWidth);
+        }
+
+        private void InspectorHeadersSizeChanged(object sender, SizeChangedEventArgs args) =>
+            FitInspectorColumn(args.NewSize.Width);
+
+        private void FitInspectorColumn(double headerWidth)
+        {
             Thickness border = InspectorTabs.BorderThickness;
-            double contentWidth = Math.Max(Math.Ceiling(args.NewSize.Width), ParameterLists.MinWidth);
+            double contentWidth = Math.Max(Math.Ceiling(headerWidth), ParameterLists.MinWidth);
             InspectorColumn.MinWidth = contentWidth + border.Left + border.Right;
         }
 

@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 $directory = (Resolve-Path -LiteralPath $PluginDirectory).ProviderPath
 $plugin = Join-Path $directory 'LibraryComponentEditor.dll'
 $assembly = [Reflection.Assembly]::LoadFile($plugin)
-$type = $assembly.GetType('LibraryComponentEditor.SourceEditor.LuaDiagnostics', $true)
+$type = $assembly.GetType('LibraryComponentEditor.ConstructionTree.Lua.LuaDiagnostics', $true)
 $diagnostics = [Activator]::CreateInstance($type, $true)
 $check = $type.GetMethod('Check', [Reflection.BindingFlags]'Instance, NonPublic')
 try {

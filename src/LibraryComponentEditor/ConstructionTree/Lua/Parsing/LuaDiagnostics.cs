@@ -5,12 +5,11 @@ using System.Reflection;
 using System.Runtime.Remoting;
 using System.Threading;
 using System.Threading.Tasks;
-using LibraryComponentEditor.ConstructionTree.Lua;
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
 
-namespace LibraryComponentEditor.SourceEditor
+namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed class LuaDiagnostics : IDisposable
     {

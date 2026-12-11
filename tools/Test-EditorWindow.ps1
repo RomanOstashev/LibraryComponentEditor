@@ -31,7 +31,7 @@ public static void StopOnWorker(object plugin)
 '@
 $directory = (Resolve-Path -LiteralPath $PluginDirectory).ProviderPath
 $powershell = Join-Path $PSHOME 'powershell.exe'
-& $powershell -NoProfile -File "$PSScriptRoot/SourceEditor/Test-LuaDiagnostics.ps1" -PluginDirectory $directory
+& $powershell -NoProfile -File "$PSScriptRoot/ConstructionTree/Test-LuaDiagnostics.ps1" -PluginDirectory $directory
 if ($LASTEXITCODE -ne 0) { throw 'Lua diagnostics failed in the separate plug-in loading test.' }
 [xml]$descriptor = Get-Content -LiteralPath (Join-Path $directory 'LibraryComponentEditor.rndesc') -Raw
 if ($descriptor.RengaPlugin.PluginType -ne 'Net' -or $descriptor.RengaPlugin.RequiredAPIVersion -ne '2.51') {

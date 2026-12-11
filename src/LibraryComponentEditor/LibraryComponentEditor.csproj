@@ -15,7 +15,7 @@
     <PackageReference Include="Loretta.CodeAnalysis.Lua" Version="0.2.12" />
     <None Remove="SourceEditor\*.xshd" />
     <Resource Include="SourceEditor\*.xshd" />
-    <None Update="SourceEditor\LuaDiagnostics.config" CopyToOutputDirectory="PreserveNewest" TargetPath="LuaDiagnostics.config" />
+    <None Update="ConstructionTree\Lua\Parsing\LuaDiagnostics.config" CopyToOutputDirectory="PreserveNewest" TargetPath="LuaDiagnostics.config" />
     <Reference Include="Renga.NET.PluginUtility">
       <HintPath>$(DependenciesDir)\Renga.NET.PluginUtility.dll</HintPath>
     </Reference>
