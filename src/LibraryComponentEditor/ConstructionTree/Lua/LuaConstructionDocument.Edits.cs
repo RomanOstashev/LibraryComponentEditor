@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
