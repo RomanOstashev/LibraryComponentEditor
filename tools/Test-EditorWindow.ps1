@@ -68,7 +68,7 @@ function Test-TransparentCorner($bitmap) {
 function Assert-LceLogo($window) {
     $logo = $window.Icon
     Assert ($logo -and $logo.ToString() -like '*/LceLogo.png' -and
-        $logo.PixelWidth -eq 22 -and $logo.PixelHeight -eq 24) "Missing LCE logo on $($window.Title)."
+        $logo.PixelWidth -eq 24 -and $logo.PixelHeight -eq 24) "Missing LCE logo on $($window.Title)."
     Assert (Test-TransparentCorner $logo) "Opaque logo background on $($window.Title)."
 }
 
