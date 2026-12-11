@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
 
@@ -11,29 +12,46 @@ namespace LibraryComponentEditor.SourceEditor
 {
     public partial class SourceEditorPane : TabControl
     {
-        private readonly LuaDiagnostics _luaDiagnostics = new LuaDiagnostics();
+        private bool _closed;
         private IEnumerable<SourceTextEditor> Editors => Items.Cast<TabItem>().Select(tab => (SourceTextEditor)tab.Content);
         private bool HasChanges => Editors.Any(editor => editor.HasChanges);
 
         internal event Action ParametersSaved;
+        internal event Action ModelingAvailabilityChanged;
+        internal bool ContainsTextInput(object origin) => Editors.Any(editor => editor.ContainsTextInput(origin));
 
         public SourceEditorPane()
         {
             InitializeComponent();
-            ParametersSource.SourceSaved += () => ParametersSaved?.Invoke();
+            ParametersSource.SourceSaved += () =>
+            {
+                ParametersSaved?.Invoke();
+                ModelingAvailabilityChanged?.Invoke();
+            };
+            ParametersSource.TextChanged += () => ModelingAvailabilityChanged?.Invoke();
+            ParametersSource.ManualSaveCompleted += DiscardRedo;
+            LuaSource.ManualSaveCompleted += DiscardRedo;
+            LuaSource.TextChanged += ScheduleLuaSync;
+            _syncTimer.Tick += (sender, args) => SynchronizeLua();
         }
 
-        internal void OpenTemplate(string parametersPath)
+        internal void OpenTemplate(StyleTemplate template)
         {
-            ParametersSource.Open(parametersPath, SourceLanguages.JsonHighlighting, ParametersDocument.SaveSource);
-            LuaSource.Open(StyleTemplateFiles.GetScriptPath(parametersPath), SourceLanguages.LuaHighlighting,
+            _syncTimer.Stop();
+            _luaDocument = new LuaConstructionDocument(_luaDiagnostics);
+            _history.Clear();
+            ParametersSource.Open(template.ParametersPath, template.Parameters, SourceLanguages.JsonHighlighting, ParametersDocument.SaveSource);
+            LuaSource.Open(template.ScriptPath, template.Script, SourceLanguages.LuaHighlighting,
                 AtomicFile.ReplaceText, _luaDiagnostics.Check);
+            SynchronizeLua();
             ParametersDocument.Saved -= ParametersFileSaved;
             ParametersDocument.Saved += ParametersFileSaved;
         }
 
         internal void Refresh()
         {
+            if (_closed)
+                return;
             foreach (var editor in Editors)
                 editor.Refresh();
         }
@@ -70,19 +88,31 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal void Close()
         {
+            if (_closed)
+                return;
+            _closed = true;
             ParametersDocument.Saved -= ParametersFileSaved;
+            _syncTimer.Stop();
+            _luaDocument = null;
+            _history.Clear();
             _luaDiagnostics.Dispose();
         }
 
         private void ParametersFileSaved(string path)
         {
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => ParametersSource.Refresh(path)));
+            if (_closed || Dispatcher.HasShutdownStarted)
+                return;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                if (!_closed)
+                    ParametersSource.Refresh(path);
+            }));
         }
 
         protected override void OnSelectionChanged(SelectionChangedEventArgs args)
         {
             base.OnSelectionChanged(args);
-            if (!ReferenceEquals(this, args.OriginalSource))
+            if (_closed || !ReferenceEquals(this, args.OriginalSource))
                 return;
 
             (SelectedContent as SourceTextEditor)?.Refresh();

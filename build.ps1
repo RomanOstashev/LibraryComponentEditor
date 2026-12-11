@@ -41,7 +41,10 @@ if (Test-Path -LiteralPath $sourceEditor) { Remove-Item -LiteralPath $sourceEdit
 Get-ChildItem -LiteralPath $output -Filter '*.dll' -File |
     Where-Object { $_.Name -notin $runtimeFiles -and -not (Test-Path -LiteralPath (Join-Path $deps $_.Name)) } |
     Copy-Item -Destination $sourceEditor
-Copy-Item -LiteralPath "$output/LuaDiagnostics.config", "$PSScriptRoot/third-party/SourceEditor.NOTICES.txt" -Destination $sourceEditor
+Copy-Item -LiteralPath "$PSScriptRoot/third-party/SourceEditor.NOTICES.txt" -Destination $sourceEditor
+$luaParser = Join-Path $package 'LuaParser'
+if (Test-Path -LiteralPath $luaParser) { Remove-Item -LiteralPath $luaParser -Recurse -Force }
+Copy-Item -LiteralPath "$output/LuaParser" -Destination $luaParser -Recurse
 dotnet build "$PSScriptRoot/tools/Setup/Setup.csproj" -c Release
 if ($LASTEXITCODE -ne 0) { throw "Setup build failed ($LASTEXITCODE)." }
 Copy-Item -LiteralPath "$PSScriptRoot/tools/Setup/bin/Release/net48/Setup.exe" -Destination $package -Force

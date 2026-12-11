@@ -15,10 +15,23 @@ public static extern bool PostMessage(IntPtr window, uint message, IntPtr first,
 public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr first, IntPtr second);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)]
 public static extern int GetWindowLong(IntPtr window, int index);
+public static void StopOnWorker(object plugin)
+{
+    Exception failure = null;
+    var worker = new System.Threading.Thread(() =>
+    {
+        try { plugin.GetType().GetMethod("Stop").Invoke(plugin, null); }
+        catch (Exception error) { failure = error.GetBaseException(); }
+    });
+    worker.Start();
+    worker.Join();
+    if (failure != null)
+        throw new InvalidOperationException("The plug-in could not stop from a worker thread.", failure);
+}
 '@
 $directory = (Resolve-Path -LiteralPath $PluginDirectory).ProviderPath
 $powershell = Join-Path $PSHOME 'powershell.exe'
-& $powershell -NoProfile -File "$PSScriptRoot/SourceEditor/Test-LuaDiagnostics.ps1" -PluginDirectory $directory
+& $powershell -NoProfile -File "$PSScriptRoot/ConstructionTree/Test-LuaDiagnostics.ps1" -PluginDirectory $directory
 if ($LASTEXITCODE -ne 0) { throw 'Lua diagnostics failed in the separate plug-in loading test.' }
 [xml]$descriptor = Get-Content -LiteralPath (Join-Path $directory 'LibraryComponentEditor.rndesc') -Raw
 if ($descriptor.RengaPlugin.PluginType -ne 'Net' -or $descriptor.RengaPlugin.RequiredAPIVersion -ne '2.51') {
@@ -116,7 +129,10 @@ function Invoke-ConfirmationDialog(
 . "$PSScriptRoot/ParametersJson/Test-StyleParameterEditing.ps1"
 . "$PSScriptRoot/ParametersJson/Test-StylePortEditing.ps1"
 . "$PSScriptRoot/SourceEditor/Test-SourceEditor.ps1"
+. "$PSScriptRoot/SourceEditor/Test-LuaConstructionSync.ps1"
 . "$PSScriptRoot/Scene3D/Test-SceneViewport.ps1"
+. "$PSScriptRoot/ConstructionTree/Test-ConstructionTree.ps1"
+. "$PSScriptRoot/ModelingWorkspace/Test-ModelingWorkspace.ps1"
 
 function Move-PaneSplitter($editor, $splitterName, [double]$dx, [double]$dy) {
     $splitter = $editor.FindName($splitterName)
@@ -165,6 +181,13 @@ function Assert-PaneTabs($editor) {
     foreach ($tab in $construction.Items[0], $work.Items[0]) {
         Assert ($tab.TranslatePoint($origin, $editor).Y -eq $top -and
             $tab.ActualHeight -eq $inspector.Items[0].ActualHeight) 'The upper tab headers do not line up.'
+    }
+    $paneTop = $construction.Template.FindName('PaneContentBorder', $construction).TranslatePoint($origin, $editor).Y
+    Assert ($top -gt $construction.TranslatePoint($origin, $editor).Y -and
+        $construction.Items[0].ActualHeight -eq $sources.Items[0].ActualHeight) 'The top spacing increased tab height instead of leaving space above the tabs.'
+    foreach ($pane in $work, $inspector) {
+        $paneBorder = $pane.Template.FindName('PaneContentBorder', $pane)
+        Assert ($paneBorder.TranslatePoint($origin, $editor).Y -eq $paneTop) 'The upper pane content borders do not line up.'
     }
 
     foreach ($index in 0..2) {
@@ -275,6 +298,7 @@ try {
     Assert-PaneTabs $editor
     Test-ParametersTab $editor
     Test-NewStyleTemplate $editor
+    Test-ConstructionTree $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'
     $secondEditor = Get-Editors | Where-Object { $_ -ne $editor }
@@ -285,8 +309,35 @@ try {
     Test-CloseWithSourceChanges $editor $false
     $open.Invoke($first, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Closing without saving prevented reopening.'
-    $first.Stop()
-    Assert (@(Get-Editors).Count -eq 1) 'Stopping the first instance affected the second.'
+    $shutdownFolder = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
+    try {
+        $editor = Get-Editors | Where-Object { $_ -ne $secondEditor }
+        [IO.File]::WriteAllText((Join-Path $shutdownFolder 'parameters.json'), '{"metadata":{"defaultName":"Stop test"}}')
+        $script = Join-Path $shutdownFolder 'script.lua'
+        [IO.File]::WriteAllText($script, 'local block = CreateBlock(100, 100, 100)')
+        Open-TestStyleTemplate $editor $shutdownFolder
+        $tree = $editor.FindName('Constructions').FindName('TemplateRoot')
+        Select-ModelingNode $editor $tree 'block'
+        $draft = $editor.FindName('ModelingDraft')
+        (Get-ModelingField $editor $draft 0).Text = '240'
+        Assert ($draft.IsVisible -and $draft.FindName('ApplyButton').IsEnabled) 'The shutdown check has no unapplied draft.'
+        $editor.Close()
+        $first.Stop()
+        Assert (@(Get-Editors).Count -eq 1 -and
+            [IO.File]::ReadAllText($script) -ceq 'local block = CreateBlock(100, 100, 100)') 'Closing a draft saved it or left an editor open.'
+        $open.Invoke($first, @($handle))
+        $editor = Get-Editors | Where-Object { $_ -ne $secondEditor }
+        Open-TestStyleTemplate $editor $shutdownFolder
+        $editor.FindName('StyleMetadataEditor').FindName('MetadataNameInput').Text = 'Pending refresh'
+        $editor.FindName('SourcesPane').FindName('LuaSource').FindName('Code').Text = '-- pending Lua'
+        [LceTests.NativeWindow]::StopOnWorker($first)
+        [LceTests.NativeWindow]::StopOnWorker($first)
+        [void]$hostWindow.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        Assert (@(Get-Editors).Count -eq 1 -and (-not $editor.IsVisible) -and
+            [IO.File]::ReadAllText($script) -ceq 'local block = CreateBlock(100, 100, 100)') 'Stopping with pending editor updates did not preserve the saved source and close only the first editor.'
+    } finally {
+        [IO.Directory]::Delete($shutdownFolder, $true)
+    }
     $second.Stop()
     Assert (@(Get-Editors).Count -eq 0) 'An editor remained open after shutdown.'
     Write-Output 'Editor window checks passed.'

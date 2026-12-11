@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using ICSharpCode.AvalonEdit.Highlighting;
 using LibraryComponentEditor.Files;
 
@@ -20,27 +21,40 @@ namespace LibraryComponentEditor.SourceEditor
         private Func<string, string> _diagnostic;
 
         internal bool HasChanges => _savedText != null && Code.Text != _savedText;
+        internal string Text => Code.Text;
+        internal bool IsEditing => _savedText != null && !Code.IsReadOnly;
+        internal bool ContainsTextInput(object origin) =>
+            origin is Visual visual && (ReferenceEquals(Code, visual) || Code.IsAncestorOf(visual));
         internal event Action SourceSaved;
+        internal event Action ManualSaveCompleted;
+        internal event Action TextChanged;
 
         public SourceTextEditor()
         {
             InitializeComponent();
             Code.Options.ConvertTabsToSpaces = true;
-            Code.TextChanged += (sender, args) => UpdateStatus();
+            Code.TextChanged += (sender, args) =>
+            {
+                UpdateStatus();
+                TextChanged?.Invoke();
+            };
             UpdateStatus();
         }
 
-        internal void Open(string path, IHighlightingDefinition highlighting, Action<string, string, string> write,
+        internal void Open(string path, string text, IHighlightingDefinition highlighting, Action<string, string, string> write,
             Func<string, string> diagnostic = null)
         {
             _path = path;
-            _savedText = null;
-            Code.Text = "";
             Code.SyntaxHighlighting = highlighting;
-            Code.IsReadOnly = true;
             _write = write;
             _diagnostic = diagnostic;
-            Reload();
+            ShowText(text);
+            Code.Document.UndoStack.ClearAll();
+        }
+
+        internal void ReplaceText(int offset, int length, string replacement)
+        {
+            Code.Document.Replace(offset, length, replacement);
         }
 
         internal void Refresh(string path = null)
@@ -108,24 +122,53 @@ namespace LibraryComponentEditor.SourceEditor
         {
             if (!HasChanges)
                 return true;
+            if (!TrySaveText(Text, out _))
+                return false;
+            ManualSaveCompleted?.Invoke();
+            return true;
+        }
 
-            string text = Code.Text;
+        internal bool TrySaveText(string text, out string message, bool resetTextUndo = false)
+        {
+            string diagnostic;
             try
             {
-                string diagnostic = _diagnostic?.Invoke(text);
+                diagnostic = _diagnostic?.Invoke(text);
                 _write(_path, _savedText, text);
-                _savedText = text;
-                _status = diagnostic ?? "";
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
-                _status = "Не удалось сохранить. " + error.Message;
+                _status = message = "Не удалось сохранить. " + error.Message;
                 UpdateStatus();
                 return false;
             }
+
+            _savedText = text;
+            _status = diagnostic ?? "";
+            if (Code.Text != text)
+            {
+                ReplaceChangedText(text);
+                // Changes saved by modeling commands have their own history.
+                if (resetTextUndo)
+                    Code.Document.UndoStack.ClearAll();
+            }
             UpdateStatus();
             SourceSaved?.Invoke();
+            message = "";
             return true;
+        }
+
+        private void ReplaceChangedText(string text)
+        {
+            string previous = Code.Text;
+            // A single replacement preserves the surrounding text and gives AvalonEdit one undo step.
+            int start = 0, end = 0;
+            while (start < previous.Length && start < text.Length && previous[start] == text[start])
+                start++;
+            while (end < previous.Length - start && end < text.Length - start
+                && previous[previous.Length - 1 - end] == text[text.Length - 1 - end])
+                end++;
+            ReplaceText(start, previous.Length - start - end, text.Substring(start, text.Length - start - end));
         }
 
         private void DiscardChanges(object sender, ExecutedRoutedEventArgs args)

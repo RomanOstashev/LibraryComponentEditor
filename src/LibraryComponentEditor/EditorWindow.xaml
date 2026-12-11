@@ -3,6 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:LibraryComponentEditor"
         xmlns:scene="clr-namespace:LibraryComponentEditor.Scene3D"
+        xmlns:modeling="clr-namespace:LibraryComponentEditor.ModelingWorkspace"
+        xmlns:construction="clr-namespace:LibraryComponentEditor.ConstructionTree"
         xmlns:source="clr-namespace:LibraryComponentEditor.SourceEditor"
         Title="Library Component Editor" Language="ru-RU"
         Icon="/LibraryComponentEditor;component/Resources/Icons/LceLogo.png"
@@ -15,94 +17,16 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EditorTheme.xaml" />
-                <ResourceDictionary Source="/LibraryComponentEditor;component/Resources/Icons/ActionIcons.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryLists.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ViewportTools.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/WorkspacePanes.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <Style x:Key="PaneSurface" TargetType="Border">
-                <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
-                <Setter Property="BorderThickness" Value="1" />
-            </Style>
-            <Style x:Key="PaneSplitter" TargetType="GridSplitter">
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="HorizontalAlignment" Value="Stretch" />
-                <Setter Property="VerticalAlignment" Value="Stretch" />
-                <Setter Property="ResizeBehavior" Value="PreviousAndNext" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="GridSplitter">
-                            <Border Background="{TemplateBinding Background}" />
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-            <Style x:Key="PaneTab" TargetType="TabItem">
-                <Setter Property="Padding" Value="8,4" />
-                <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="TabItem">
-                            <Grid Background="{TemplateBinding Background}">
-                                <Border x:Name="TabEdge" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,1,1,1" />
-                                <ContentPresenter ContentSource="Header" Margin="{TemplateBinding Padding}" />
-                            </Grid>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsSelected" Value="True">
-                                    <Setter TargetName="TabEdge" Property="BorderThickness" Value="0,1,1,0" />
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-                <Style.Triggers>
-                    <Trigger Property="IsSelected" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}" />
-                    </Trigger>
-                </Style.Triggers>
-            </Style>
-            <Style x:Key="PaneTabs" TargetType="TabControl">
-                <Setter Property="ItemContainerStyle" Value="{StaticResource PaneTab}" />
-                <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
-                <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="TabControl">
-                            <Grid KeyboardNavigation.TabNavigation="Local">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Border x:Name="TabStripBackground" Grid.ColumnSpan="2"
-                                        Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
-                                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,0,1" />
-                                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" BorderBrush="{TemplateBinding BorderBrush}"
-                                        BorderThickness="1,0,0,0">
-                                    <StackPanel x:Name="TabHeaders" Orientation="Horizontal" IsItemsHost="True"
-                                                KeyboardNavigation.TabNavigation="Once"
-                                                SizeChanged="PaneTabHeadersSizeChanged" />
-                                </Border>
-                                <ContentPresenter Grid.Column="1" Content="{TemplateBinding Tag}" VerticalAlignment="Center" />
-                                <Border x:Name="PaneContentBorder" Grid.Row="1" Grid.ColumnSpan="2"
-                                        Background="{TemplateBinding Background}"
-                                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1,0,1,1">
-                                    <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" />
-                                </Border>
-                            </Grid>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
         </ResourceDictionary>
     </Window.Resources>
 
     <Grid Margin="11">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" MinWidth="140" />
+            <ColumnDefinition Width="*" MinWidth="190" />
             <ColumnDefinition Width="9" />
             <ColumnDefinition Width="3*" MinWidth="190" />
             <ColumnDefinition Width="9" />
@@ -114,29 +38,67 @@
             <RowDefinition Height="*" MinHeight="90" />
         </Grid.RowDefinitions>
 
-        <TabControl x:Name="ConstructionTabs" Grid.RowSpan="3" Style="{StaticResource PaneTabs}">
-            <TabItem Header="Дерево построений">
-                <Border x:Name="ConstructionPane" Style="{StaticResource PaneSurface}" BorderThickness="0" />
-            </TabItem>
-        </TabControl>
+        <Grid Grid.RowSpan="3">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="90" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition x:Name="ModelingDraftRow" Height="0" />
+            </Grid.RowDefinitions>
+
+            <TabControl x:Name="ConstructionTabs" Style="{StaticResource PaneTabs}">
+                <TabControl.Tag>
+                    <Button x:Name="RemoveConstructionButton" Style="{StaticResource EntryActionButton}"
+                            ToolTip="Удалить построение" IsEnabled="False" Click="RequestConstructionRemoval">
+                        <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource RemoveConstructionIcon}" />
+                    </Button>
+                </TabControl.Tag>
+                <TabItem Header="Дерево построений">
+                    <Border x:Name="ConstructionPane" Style="{StaticResource PaneSurface}" BorderThickness="0">
+                        <DockPanel>
+                            <TextBlock x:Name="ConstructionSourceStatus" DockPanel.Dock="Bottom" Margin="6"
+                                       TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                            <construction:ConstructionTreeView x:Name="Constructions" />
+                        </DockPanel>
+                    </Border>
+                </TabItem>
+            </TabControl>
+
+            <GridSplitter x:Name="ModelingDraftSplitter" Grid.Row="1" Height="9" Visibility="Collapsed"
+                          Style="{StaticResource PaneSplitter}" ResizeDirection="Rows"
+                          AutomationProperties.Name="Изменить высоту дерева и параметров построения" />
+            <modeling:DraftCard x:Name="ModelingDraft" Grid.Row="2" Style="{StaticResource PaneTabs}" />
+        </Grid>
 
         <TabControl x:Name="WorkTabs" Grid.Column="2" Style="{StaticResource PaneTabs}">
             <TabItem Header="3D-вид">
                 <Border x:Name="WorkSurface" Style="{StaticResource PaneSurface}" BorderThickness="0">
                     <Grid>
                         <scene:SceneViewport x:Name="Scene" />
+                        <modeling:ModelingPalette x:Name="ModelingTools" HorizontalAlignment="Right"
+                                                  VerticalAlignment="Top" Margin="6,46,6,6" />
                         <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0" Padding="2"
-                                Background="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}"
-                                BorderBrush="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}"
-                                BorderThickness="1" CornerRadius="2">
+                                Style="{StaticResource ViewportToolFrame}">
                             <StackPanel Orientation="Horizontal">
+                                <Button x:Name="UndoModelingButton" Style="{StaticResource EntryActionButton}"
+                                        ToolTip="Отменить последнее изменение (Ctrl+Z)" IsEnabled="False" Click="RequestModelingUndo">
+                                    <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource UndoModelingIcon}" />
+                                </Button>
+                                <Button x:Name="RedoModelingButton" Style="{StaticResource EntryActionButton}"
+                                        ToolTip="Повторить изменение (Ctrl+Y)" IsEnabled="False" Click="RequestModelingRedo">
+                                    <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource RedoModelingIcon}" />
+                                </Button>
                                 <Button x:Name="NewStyleButton" Width="30" Height="28" Padding="2,0"
                                         Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
                                         ToolTip="Создать новый шаблон стиля"
                                         AutomationProperties.Name="Создать новый шаблон стиля"
                                         Click="OpenNewStyleDialog">
-                                    <Image Width="24" Height="24"
-                                           Source="{StaticResource AddActionIcon}" />
+                                    <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource AddActionIcon}" />
+                                </Button>
+                                <Button x:Name="OpenStyleButton" Width="30" Height="28" Padding="2,0"
+                                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                                        ToolTip="Открыть шаблон стиля" AutomationProperties.Name="Открыть шаблон стиля"
+                                        Click="OpenExistingStyleDialog">
+                                    <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource OpenActionIcon}" />
                                 </Button>
                             </StackPanel>
                         </Border>
@@ -148,16 +110,16 @@
         <source:SourceEditorPane x:Name="SourcesPane" Grid.Column="2" Grid.Row="2" Style="{StaticResource PaneTabs}" />
 
         <Border x:Name="ParametersPane" Grid.Column="4" Grid.RowSpan="3" Style="{StaticResource PaneSurface}" BorderThickness="0">
-            <TabControl x:Name="InspectorTabs" Style="{StaticResource PaneTabs}">
-                <TabItem x:Name="MetadataTab" Header="Метаданные">
-                    <local:MetadataView x:Name="StyleMetadataEditor" />
-                </TabItem>
-                <TabItem Header="Параметры">
-                    <local:ParametersView x:Name="ParameterLists" />
-                </TabItem>
-                <TabItem Header="Порты">
-                    <local:PortsView x:Name="Ports" />
-                </TabItem>
+            <TabControl x:Name="InspectorTabs" Style="{StaticResource PaneTabs}" Loaded="InspectorTabsLoaded">
+                    <TabItem x:Name="MetadataTab" Header="Метаданные">
+                        <local:MetadataView x:Name="StyleMetadataEditor" />
+                    </TabItem>
+                    <TabItem Header="Параметры">
+                        <local:ParametersView x:Name="ParameterLists" />
+                    </TabItem>
+                    <TabItem Header="Порты">
+                        <local:PortsView x:Name="Ports" />
+                    </TabItem>
             </TabControl>
         </Border>
 

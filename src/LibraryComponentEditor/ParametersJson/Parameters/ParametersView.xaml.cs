@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
@@ -11,6 +12,9 @@ namespace LibraryComponentEditor
         private StyleEntryCatalog _catalog;
         private StyleEntry SelectedGroup => (StyleEntry)GroupList.SelectedItem;
         private StyleEntry SelectedParameter => (StyleEntry)ParameterList.SelectedItem;
+        internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
+        private TemplateSelection CurrentSelection =>
+            new TemplateSelection(TemplateSelectionKind.Parameters, SelectedParameter?.Name, SelectedGroup?.Name);
 
         public ParametersView()
         {
@@ -29,6 +33,8 @@ namespace LibraryComponentEditor
         {
             ShowCatalog(StyleEntryCatalog.Load(_path), groupName, parameterName);
         }
+
+        internal void RestoreSelection(TemplateSelection selection) => ShowCatalog(_catalog, selection.Group, selection.Name);
 
         private void ShowCatalog(StyleEntryCatalog catalog, string groupName, string parameterName)
         {
@@ -87,11 +93,12 @@ namespace LibraryComponentEditor
 
         private void Change(StyleEntry parent, Func<StyleEntryCatalog, StyleEntry> action)
         {
-            var result = StyleEntryList.Update(_path, false, action, StatusText,
-                () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name));
-            string changedName = result.Changed?.Name;
-            ShowCatalog(result.Catalog, parent == null ? changedName : parent.Name, parent == null ? null : changedName);
-            StatusText.Text = "";
+            var selection = CurrentSelection;
+            StyleEntryList.CommitChange(_path, false, action, StatusText,
+                () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name),
+                (catalog, changed) => ShowCatalog(catalog, parent == null ? changed?.Name : parent.Name,
+                    parent == null ? null : changed?.Name),
+                (before, after) => ChangeSaved?.Invoke(before, after, selection, CurrentSelection));
         }
     }
 }

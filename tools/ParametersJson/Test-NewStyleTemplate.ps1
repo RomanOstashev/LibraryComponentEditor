@@ -3,6 +3,66 @@ function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
     Invoke-EditorDialog $editor $editor.FindName('NewStyleButton') 'LibraryComponentEditor.NewStyleTemplateWindow' $check
 }
 
+function Open-TestStyleTemplate($editor, [string]$folder) {
+    $method = $editor.GetType().GetMethod('TryOpenTemplate', [Reflection.BindingFlags]'Instance, NonPublic')
+    $arguments = [object[]]@($folder, '')
+    $opened = $method.Invoke($editor, $arguments)
+    Assert $opened "The template did not open: $($arguments[1])"
+}
+
+function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
+    $folder = [IO.Path]::GetDirectoryName($json)
+    $luaView = $editor.FindName('SourcesPane').FindName('LuaSource')
+    $code = $luaView.FindName('Code')
+    $tree = $editor.FindName('Constructions')
+    $root = $tree.FindName('TemplateRoot')
+    $geometry = $editor.FindName('Scene').FindName('AcceptedGeometry')
+    $written = [IO.File]::ReadAllText($lua)
+    $pending = $written + "`r`n-- остался в редакторе"
+    $code.Text = $pending
+    $open = $editor.FindName('OpenStyleButton')
+    Invoke-ConfirmationDialog $editor { Click-ModelingButton $open } 'Несохранённые изменения' 'CancelButton' 'Отбросить'
+    Assert ($code.Text -ceq $pending -and $root.Items.Count -eq 3 -and
+        [IO.File]::ReadAllText($lua) -ceq $written) 'Canceling template change lost unsaved Lua.'
+    $code.Text = $written
+
+    $missing = [IO.Directory]::CreateDirectory((Join-Path $folder 'missing-script')).FullName
+    try {
+        Copy-Item -LiteralPath $json -Destination (Join-Path $missing 'parameters.json')
+        $method = $editor.GetType().GetMethod('TryOpenTemplate', [Reflection.BindingFlags]'Instance, NonPublic')
+        $arguments = [object[]]@($missing, '')
+        Assert (-not $method.Invoke($editor, $arguments) -and $arguments[1].Contains((Join-Path $missing 'script.lua'))) 'A missing Lua file did not report its path.'
+    } finally {
+        [IO.Directory]::Delete($missing, $true)
+    }
+    Assert ($code.Text -ceq $written -and $root.Items.Count -eq 3 -and $geometry.Content.Children.Count -eq 3) 'Opening an incomplete template replaced the current model.'
+
+    Invoke-FolderPicker $editor 1 { Click-ModelingButton $open }
+    Assert ($code.Text -ceq $written -and ($root.Items.Node.Name -join '|') -ceq 'block_1|block_2|block_3' -and
+        $geometry.Content.Children.Count -eq 3 -and $geometry.Content.Children[0].Bounds.Z -eq 35.25 -and
+        $geometry.Content.Children[0].Bounds.SizeX -eq 640 -and $geometry.Content.Children[1].Bounds.SizeX -eq 175 -and
+        $geometry.Content.Children[1].Bounds.X -eq 2412.5 -and $root.IsSelected) 'Reopening did not restore saved sizes, positions, tree and Lua.'
+}
+
+function Test-OpenEmptyStyleTemplate($editor, [string]$json, [string]$lua) {
+    $folder = [IO.Path]::GetDirectoryName($json)
+    $empty = [IO.Directory]::CreateDirectory((Join-Path $folder 'empty-template')).FullName
+    try {
+        [IO.File]::WriteAllText((Join-Path $empty 'parameters.json'), '{"metadata":{"defaultName":"Пустой шаблон"}}')
+        [IO.File]::WriteAllText((Join-Path $empty 'script.lua'), '')
+        Open-TestStyleTemplate $editor $empty
+        $metadata = $editor.FindName('StyleMetadataEditor').FindName('MetadataNameInput')
+        $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+        $code = $editor.FindName('SourcesPane').FindName('LuaSource').FindName('Code')
+        Assert ($metadata.Text -ceq 'Пустой шаблон' -and $root.IsSelected -and $root.Items.Count -eq 0 -and
+            $code.Text -ceq '' -and -not $code.IsReadOnly) 'A template with empty Lua did not open as an editable document.'
+        Open-TestStyleTemplate $editor $folder
+        Assert ($code.Text -ceq [IO.File]::ReadAllText($lua)) 'The original template did not reopen.'
+    } finally {
+        [IO.Directory]::Delete($empty, $true)
+    }
+}
+
 function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
     $owner = [Windows.Interop.WindowInteropHelper]::new($dialog).Handle
     $result = @{ Deadline = $null; Caption = ''; TimedOut = $false; HasIcon = $false; TransparentCorner = $false }
@@ -48,6 +108,13 @@ function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
 function Test-NewStyleTemplate($editor) {
     $metadataView = $editor.FindName('StyleMetadataEditor')
     $button = $editor.FindName('NewStyleButton')
+    $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+    Assert ($editor.FindName('ModelingTools').Visibility -eq 'Collapsed') 'Modeling tools were shown without a template.'
+    $openTemplate = $editor.FindName('OpenStyleButton')
+    Assert ($openTemplate.IsVisible -and $openTemplate.IsEnabled) 'The open template command is unavailable at startup.'
+    Assert-ActionIcon $openTemplate 'OpenActionIcon'
+    Invoke-FolderPicker $editor 2 { Click-ModelingButton $openTemplate }
+    Assert ($root.Visibility -eq 'Collapsed') 'The construction root is visible without a template.'
     Assert $button.IsVisible 'Missing new template action.'
     Assert-ActionIcon $button 'AddActionIcon'
     Assert ($button.ToolTip -eq 'Создать новый шаблон стиля') 'Unexpected command tooltip.'
@@ -117,6 +184,8 @@ function Test-NewStyleTemplate($editor) {
             $create.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
             Assert ($dialog.DialogResult -eq $true) 'Creation did not complete the dialog.'
         }
+        $editor.UpdateLayout()
+        Assert ($root.IsVisible -and $root.Header -eq 'Шаблон стиля' -and $root.IsExpanded -and $root.Items.Count -eq 0) 'A new style must show a single empty construction root.'
         $parameters = [IO.File]::ReadAllText($json) | ConvertFrom-Json
         Assert ($parameters.metadata.defaultName -ceq $name) 'The JSON did not preserve the style name.'
         Assert ([IO.File]::Exists($lua) -and [IO.Directory]::GetFileSystemEntries($temp).Length -eq 2) 'Expected both template files in the chosen folder.'
@@ -126,6 +195,8 @@ function Test-NewStyleTemplate($editor) {
         Assert ($metadataView.FindName('MetadataVersionInput').Text -eq '1.0.0' -and $parameters.metadata.version -eq '1.0.0') 'Unexpected default version.'
         Assert ($metadataView.FindName('MetadataAuthorInput').Text -eq [Environment]::UserName -and
             $parameters.metadata.author -eq [Environment]::UserName) 'Unexpected default author.'
+
+        Test-LuaConstructionSync $editor $lua
 
         $description = $metadataView.FindName('MetadataDescriptionInput')
         $description.Text = 'Первая строка'
@@ -145,6 +216,11 @@ function Test-NewStyleTemplate($editor) {
         $editor.UpdateLayout()
         Assert ($scrollHost.VerticalOffset -gt 0) 'The description cannot scroll to its last line.'
 
+        Test-ModelingWorkspace $editor $json $lua
+        Test-ConstructionCommit $editor $json $lua
+        Test-ModelingActions $editor $json $lua
+        Test-OpenEmptyStyleTemplate $editor $json $lua
+        Test-TemplateUndo $editor $json $lua
         Test-SourceEditor $editor $json $lua
         Test-StyleParameterEditing $editor $json
         Test-StylePortEditing $editor $json

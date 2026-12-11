@@ -8,9 +8,12 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/LibraryComponentEditor;component/Scene3D/ScenePalette.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ViewportTools.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <system:Double x:Key="AxisThickness">1.5</system:Double>
             <system:Double x:Key="AxisDepthOffset">0.01</system:Double>
+            <system:Double x:Key="SolidEdgeThickness">1.25</system:Double>
+            <system:Double x:Key="SolidEdgeDepthOffset">0.000001</system:Double>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -22,6 +25,7 @@
                                RotateGesture="RightClick" PanGesture="MiddleClick" PanGesture2="{x:Null}"
                                ZoomGesture="{x:Null}" IsInertiaEnabled="False"
                                RotateCursor="Arrow" PanCursor="Arrow" ZoomCursor="Arrow"
+                               PreviewMouseLeftButtonDown="SelectFromScene"
                                ZoomRectangleCursor="Arrow" ChangeFieldOfViewCursor="Arrow"
                                ShowCoordinateSystem="False" ShowViewCube="False" ShowCameraTarget="False">
             <helix:HelixViewport3D.DefaultCamera>
@@ -29,12 +33,38 @@
                                    FieldOfView="45" NearPlaneDistance="10" FarPlaneDistance="1000000" />
             </helix:HelixViewport3D.DefaultCamera>
 
+            <ModelVisual3D x:Name="SceneLights">
+                <ModelVisual3D.Content>
+                    <Model3DGroup>
+                        <AmbientLight Color="{StaticResource SceneAmbientLightColor}" />
+                        <DirectionalLight x:Name="KeyLight" Color="{StaticResource SceneKeyLightColor}"
+                                          Direction="-4400,7600,-6100" />
+                        <DirectionalLight x:Name="FillLight" Color="{StaticResource SceneFillLightColor}" />
+                    </Model3DGroup>
+                </ModelVisual3D.Content>
+            </ModelVisual3D>
             <helix:LinesVisual3D x:Name="AxisX" Points="0,0,0 1000,0,0" Color="{StaticResource SceneAxisXColor}"
                                  Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
             <helix:LinesVisual3D x:Name="AxisY" Points="0,0,0 0,1000,0" Color="{StaticResource SceneAxisYColor}"
                                  Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
             <helix:LinesVisual3D x:Name="AxisZ" Points="0,0,0 0,0,1000" Color="{StaticResource SceneAxisZColor}"
                                  Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
+            <ModelVisual3D x:Name="AcceptedGeometry" />
+            <helix:LinesVisual3D x:Name="AcceptedEdges" Color="{StaticResource SceneSolidEdgeColor}"
+                                 Thickness="{StaticResource SolidEdgeThickness}" DepthOffset="{StaticResource SolidEdgeDepthOffset}" />
+            <helix:LinesVisual3D x:Name="SelectedEdges" Color="{StaticResource SceneDraftEdgeColor}"
+                                 Thickness="{StaticResource SolidEdgeThickness}" DepthOffset="{StaticResource SolidEdgeDepthOffset}" />
+            <ModelVisual3D x:Name="DraftGeometry" />
+            <helix:LinesVisual3D x:Name="DraftEdges" Color="{StaticResource SceneDraftEdgeColor}"
+                                 Thickness="{StaticResource SolidEdgeThickness}" DepthOffset="{StaticResource SolidEdgeDepthOffset}" />
         </helix:HelixViewport3D>
+        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" Padding="2"
+                Style="{StaticResource ViewportToolFrame}">
+            <Button x:Name="FitModelButton" Width="26" Height="26" Padding="1" IsEnabled="False"
+                    Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                    ToolTip="Вписать модель" AutomationProperties.Name="Вписать модель" Click="FitView">
+                <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource FitActionIcon}" />
+            </Button>
+        </Border>
     </Grid>
 </UserControl>

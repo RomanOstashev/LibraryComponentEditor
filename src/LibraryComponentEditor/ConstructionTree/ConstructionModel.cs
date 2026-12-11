@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace LibraryComponentEditor.ConstructionTree
+{
+    internal enum ConstructionRole
+    {
+        Auxiliary,
+        Operand,
+        Result,
+        Unpublished
+    }
+
+    internal sealed class ConstructionModel
+    {
+        private readonly Dictionary<Guid, ConstructionNode> _nodesById = new Dictionary<Guid, ConstructionNode>();
+        private readonly Dictionary<Guid, List<ConstructionNode>> _dependents;
+        private readonly HashSet<Guid> _consumedSolids = new HashSet<Guid>();
+
+        private readonly HashSet<Guid> _publishedSolids;
+
+        public ConstructionModel(params ConstructionNode[] nodes) : this(nodes, null) { }
+
+        internal static ConstructionModel FromPublishedSolids(ConstructionNode[] nodes, IEnumerable<Guid> publishedSolids)
+        {
+            return new ConstructionModel(nodes, new HashSet<Guid>(publishedSolids));
+        }
+
+        private ConstructionModel(ConstructionNode[] nodes, HashSet<Guid> publishedSolids)
+        {
+            _publishedSolids = publishedSolids;
+            if (nodes == null)
+                throw new ArgumentNullException(nameof(nodes));
+            var snapshot = (ConstructionNode[])nodes.Clone();
+
+            foreach (var node in snapshot)
+            {
+                if (node == null)
+                    throw new ArgumentException("Построение не задано.", nameof(nodes));
+                if (_nodesById.ContainsKey(node.Id))
+                    throw new ArgumentException($"Повторяется идентификатор построения «{node.Name}».", nameof(nodes));
+
+                _nodesById.Add(node.Id, node);
+            }
+
+            _dependents = snapshot.ToDictionary(node => node.Id, node => new List<ConstructionNode>());
+            foreach (var node in snapshot)
+            {
+                foreach (var input in node.Inputs)
+                {
+                    if (!_nodesById.TryGetValue(input.NodeId, out var inputNode))
+                        throw new ArgumentException($"Не найден вход построения «{node.Name}».", nameof(nodes));
+
+                    if (input.ConsumesSolid)
+                    {
+                        if (inputNode.Output != ConstructionOutput.Solid || node.Output != ConstructionOutput.Solid)
+                            throw new ArgumentException($"Операнд построения «{node.Name}» должен связывать два тела.", nameof(nodes));
+
+                        _consumedSolids.Add(input.NodeId);
+                    }
+
+                    _dependents[input.NodeId].Add(node);
+                }
+            }
+
+            Nodes = Array.AsReadOnly(snapshot);
+            EvaluationOrder = GetEvaluationOrder(snapshot, _dependents);
+            ResultSolids = Array.AsReadOnly(EvaluationOrder.Where(node => GetRole(node.Id) == ConstructionRole.Result).ToArray());
+        }
+
+        public IReadOnlyList<ConstructionNode> Nodes { get; }
+        public IReadOnlyList<ConstructionNode> EvaluationOrder { get; }
+        // Only these nodes contribute bodies to ModelGeometry:AddSolid.
+        public IReadOnlyList<ConstructionNode> ResultSolids { get; }
+
+        public ConstructionNode GetNode(Guid id) => _nodesById[id];
+
+        internal IEnumerable<ConstructionNode> GetDependents(Guid id) => _dependents[id].Distinct();
+
+        internal bool HasOtherSolidConsumer(Guid inputId, Guid excludedNodeId) =>
+            _dependents[inputId].Any(node => node.Id != excludedNodeId &&
+                node.Inputs.Any(input => input.NodeId == inputId && input.ConsumesSolid));
+
+        public ConstructionRole GetRole(Guid id)
+        {
+            if (GetNode(id).Output == ConstructionOutput.Auxiliary)
+                return ConstructionRole.Auxiliary;
+
+            if (_publishedSolids != null && _publishedSolids.Contains(id))
+                return ConstructionRole.Result;
+            if (_consumedSolids.Contains(id))
+                return ConstructionRole.Operand;
+            return _publishedSolids == null ? ConstructionRole.Result : ConstructionRole.Unpublished;
+        }
+
+        private static IReadOnlyList<ConstructionNode> GetEvaluationOrder(ConstructionNode[] nodes,
+            Dictionary<Guid, List<ConstructionNode>> dependents)
+        {
+            var pending = nodes.ToDictionary(node => node.Id, node => node.Inputs.Count);
+            var ready = new Queue<ConstructionNode>(nodes.Where(node => node.Inputs.Count == 0));
+            var order = new List<ConstructionNode>(nodes.Length);
+            while (ready.Count != 0)
+            {
+                var node = ready.Dequeue();
+                order.Add(node);
+                foreach (var dependent in dependents[node.Id])
+                {
+                    if (--pending[dependent.Id] == 0)
+                        ready.Enqueue(dependent);
+                }
+            }
+
+            if (order.Count != nodes.Length)
+                throw new ArgumentException("Зависимости построений содержат цикл.", nameof(nodes));
+
+            return order.AsReadOnly();
+        }
+    }
+}

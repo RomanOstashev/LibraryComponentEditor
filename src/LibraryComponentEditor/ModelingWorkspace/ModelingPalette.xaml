@@ -1,0 +1,27 @@
+<UserControl x:Class="LibraryComponentEditor.ModelingWorkspace.ModelingPalette"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Visibility="Collapsed">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ViewportTools.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <ItemsPanelTemplate x:Key="ModelingButtonRows">
+                <UniformGrid Columns="5" />
+            </ItemsPanelTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Border Padding="6,3" Width="150"
+            Style="{StaticResource ViewportToolFrame}">
+        <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}"
+                      AutomationProperties.Name="Инструменты">
+            <Button x:Name="CreateBlockButton" Width="26" Height="26" Padding="1"
+                    Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                    ToolTip="Параллелепипед" AutomationProperties.Name="Параллелепипед"
+                    Click="RequestBlock">
+                <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource BlockActionIcon}" />
+            </Button>
+        </ItemsControl>
+    </Border>
+</UserControl>

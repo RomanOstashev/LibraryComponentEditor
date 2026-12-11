@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
@@ -10,6 +11,8 @@ namespace LibraryComponentEditor
         private string _path;
         private StyleEntryCatalog _catalog;
         private StyleEntry SelectedPort => (StyleEntry)PortList.SelectedItem;
+        internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
+        private TemplateSelection CurrentSelection => new TemplateSelection(TemplateSelectionKind.Port, SelectedPort?.Name);
 
         public PortsView()
         {
@@ -28,6 +31,8 @@ namespace LibraryComponentEditor
         {
             ShowPorts(StyleEntryCatalog.Load(_path, ports: true), selectedName);
         }
+
+        internal void RestoreSelection(TemplateSelection selection) => ShowPorts(_catalog, selection.Name);
 
         private void ShowPorts(StyleEntryCatalog catalog, string selectedName)
         {
@@ -70,10 +75,11 @@ namespace LibraryComponentEditor
 
         private void Change(Func<StyleEntryCatalog, StyleEntry> action)
         {
-            var result = StyleEntryList.Update(_path, true, action, StatusText,
-                () => LoadPorts(SelectedPort?.Name));
-            ShowPorts(result.Catalog, result.Changed?.Name);
-            StatusText.Text = "";
+            var selection = CurrentSelection;
+            StyleEntryList.CommitChange(_path, true, action, StatusText,
+                () => LoadPorts(SelectedPort?.Name),
+                (catalog, changed) => ShowPorts(catalog, changed?.Name),
+                (before, after) => ChangeSaved?.Invoke(before, after, selection, CurrentSelection));
         }
     }
 }

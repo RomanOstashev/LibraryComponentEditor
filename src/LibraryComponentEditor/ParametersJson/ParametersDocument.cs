@@ -37,41 +37,60 @@ namespace LibraryComponentEditor.ParametersJson
             return document;
         }
 
-        internal static T Update<T>(string path, Func<XElement, T> update)
+        internal static T Update<T>(string path, Func<XElement, T> update, Action<string, string> committed)
         {
             // Multiple LCE windows can edit different sections of the same file.
             T result;
+            string before;
+            string after;
             lock (DocumentLock)
             {
-                var document = Read(path);
+                before = File.ReadAllText(path);
+                var document = ReadText(before);
                 result = update(document);
-                Write(path, document);
+                after = Serialize(document);
+                if (before != after)
+                    AtomicFile.ReplaceText(path, before, after);
             }
+            if (before != after)
+                committed?.Invoke(before, after);
             Saved?.Invoke(path);
             return result;
         }
 
         internal static void SaveSource(string path, string original, string text)
         {
-            using (var source = new MemoryStream(Encoding.UTF8.GetBytes(text)))
-            {
-                var document = Read(source);
-                StyleTemplateFiles.GetMetadataBlock(document);
-                StyleEntryCatalog.ValidateArrays(document);
-            }
+            ReadSource(text);
 
             lock (DocumentLock)
                 AtomicFile.ReplaceText(path, original, text);
             Saved?.Invoke(path);
         }
 
-        private static void Write(string path, XElement document)
+        internal static XElement ReadSource(string text)
         {
-            AtomicFile.Replace(path, output =>
+            var document = ReadText(text);
+            StyleTemplateFiles.GetMetadataBlock(document);
+            StyleEntryCatalog.ValidateArrays(document);
+            return document;
+        }
+
+        private static XElement ReadText(string text)
+        {
+            using (var source = new MemoryStream(Encoding.UTF8.GetBytes(text)))
+                return Read(source);
+        }
+
+        private static string Serialize(XElement document)
+        {
+            using (var output = new MemoryStream())
             {
                 using (var writer = CreateWriter(output))
                     document.WriteTo(writer);
-            });
+                output.Position = 0;
+                using (var reader = new StreamReader(output))
+                    return reader.ReadToEnd();
+            }
         }
 
         internal static void SetField(XElement block, string key, string value, string type = "string")

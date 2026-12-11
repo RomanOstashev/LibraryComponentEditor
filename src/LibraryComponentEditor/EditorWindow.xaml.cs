@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
-using LibraryComponentEditor.ParametersJson;
+using System.Windows.Threading;
 
 namespace LibraryComponentEditor
 {
@@ -12,75 +12,98 @@ namespace LibraryComponentEditor
         private const uint NoZOrder = 0x0004;
         private const uint NoActivate = 0x0010;
         private WindowState _stateBeforeMinimize = WindowState.Normal;
-        private string _parametersPath;
         private bool _closingFromHost;
+        private bool _closing;
+        private bool _closed;
 
         public EditorWindow()
         {
             InitializeComponent();
+            SourcesPane.ConstructionsChanged += ShowConstructionModel;
+            SourcesPane.ModelingAvailabilityChanged += UpdateModelingActions;
             SourcesPane.ParametersSaved += ReloadInspector;
+            StyleMetadataEditor.ChangeSaved += SourcesPane.RecordParametersChange;
+            ParameterLists.ChangeSaved += SourcesPane.RecordParametersChange;
+            Ports.ChangeSaved += SourcesPane.RecordParametersChange;
+            ModelingTools.BlockRequested += ShowBlockDraft;
+            ModelingDraft.DraftChanged += UpdateDraftPreview;
+            ModelingDraft.ApplyRequested += ApplyModelingDraft;
+            ModelingDraft.CancelRequested += CancelModelingDraft;
+            Constructions.SelectionRequested += ActivateConstructionSelection;
+            Scene.SelectionRequested += SelectSceneBody;
         }
 
-        private void PaneTabHeadersSizeChanged(object sender, SizeChangedEventArgs args)
+        private void InspectorTabsLoaded(object sender, RoutedEventArgs args)
         {
-            if (((FrameworkElement)sender).TemplatedParent != InspectorTabs)
+            InspectorTabs.ApplyTemplate();
+            if (!(InspectorTabs.Template.FindName("TabHeaders", InspectorTabs) is FrameworkElement headers))
                 return;
 
+            headers.SizeChanged -= InspectorHeadersSizeChanged;
+            headers.SizeChanged += InspectorHeadersSizeChanged;
+            FitInspectorColumn(headers.ActualWidth);
+        }
+
+        private void InspectorHeadersSizeChanged(object sender, SizeChangedEventArgs args) =>
+            FitInspectorColumn(args.NewSize.Width);
+
+        private void FitInspectorColumn(double headerWidth)
+        {
             Thickness border = InspectorTabs.BorderThickness;
-            double contentWidth = Math.Max(Math.Ceiling(args.NewSize.Width), ParameterLists.MinWidth);
+            double contentWidth = Math.Max(Math.Ceiling(headerWidth), ParameterLists.MinWidth);
             InspectorColumn.MinWidth = contentWidth + border.Left + border.Right;
-        }
-
-        private void OpenNewStyleDialog(object sender, RoutedEventArgs args)
-        {
-            if (!SourcesPane.ConfirmTemplateChange())
-                return;
-
-            var dialog = new NewStyleTemplateWindow { Owner = this };
-            if (dialog.ShowDialog() != true)
-                return;
-
-            _parametersPath = dialog.CreatedParametersPath;
-            ShowInspector(dialog.CreatedMetadata);
-            SourcesPane.OpenTemplate(_parametersPath);
-            InspectorTabs.SelectedItem = MetadataTab;
-        }
-
-        private void ShowInspector(StyleMetadata metadata)
-        {
-            StyleMetadataEditor.SetTemplate(_parametersPath, metadata);
-            ParameterLists.SetTemplate(_parametersPath);
-            Ports.SetTemplate(_parametersPath);
-        }
-
-        private void ReloadInspector()
-        {
-            ShowInspector(StyleTemplateFiles.ReadMetadata(_parametersPath));
         }
 
         protected override void OnActivated(EventArgs args)
         {
             base.OnActivated(args);
-            SourcesPane.Refresh();
+            if (!_closing && !_closed)
+                SourcesPane.Refresh();
         }
 
         internal void CloseFromHost()
         {
+            if (!Dispatcher.CheckAccess())
+            {
+                if (!Dispatcher.HasShutdownStarted)
+                    Dispatcher.BeginInvoke(DispatcherPriority.Send, new Action(CloseFromHost));
+                return;
+            }
+
             _closingFromHost = true;
-            Close();
+            if (!_closing && !_closed && !Dispatcher.HasShutdownStarted)
+                Close();
         }
 
         protected override void OnClosing(CancelEventArgs args)
         {
-            base.OnClosing(args);
-            if (!args.Cancel && !_closingFromHost)
-                args.Cancel = !SourcesPane.ConfirmClose();
+            _closing = true;
+            try
+            {
+                base.OnClosing(args);
+                if (!args.Cancel && !_closingFromHost)
+                {
+                    bool canClose = SourcesPane.ConfirmClose();
+                    args.Cancel = !_closingFromHost && !canClose;
+                }
+            }
+            finally
+            {
+                _closing = false;
+            }
         }
 
         protected override void OnClosed(EventArgs args)
         {
-            SourcesPane.Close();
-            base.OnClosed(args);
+            _closed = true;
+            try
+            {
+                SourcesPane.Close();
+            }
+            finally
+            {
+                base.OnClosed(args);
+            }
         }
 
         internal void ShowOnHostMonitor(IntPtr hostWindow)

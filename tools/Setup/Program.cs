@@ -95,9 +95,8 @@ internal static class Program
                 File.Copy(file, Path.Combine(staging, Path.GetFileName(file)));
             CopyPackageFiles(staging);
 
-            string sourceEditor = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SourceEditor");
-            foreach (var file in Directory.GetFiles(sourceEditor))
-                File.Copy(file, Path.Combine(staging, Path.GetFileName(file)));
+            CopyComponentFiles("SourceEditor", staging);
+            CopyComponentFiles("LuaParser", Path.Combine(staging, "LuaParser"));
 
             if (Directory.Exists(target))
                 Directory.Move(target, backup);
@@ -129,6 +128,14 @@ internal static class Program
                 File.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name), Path.Combine(destination, name));
             }
         }
+    }
+
+    private static void CopyComponentFiles(string component, string destination)
+    {
+        Directory.CreateDirectory(destination);
+        string source = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, component);
+        foreach (var file in Directory.GetFiles(source))
+            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
     }
 
     private static void Clean(string directory)

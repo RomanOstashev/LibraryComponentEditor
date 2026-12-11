@@ -44,6 +44,38 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
+    <DrawingImage x:Key="RemoveConstructionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M5 7L5.93366 20.0712C5.97104 20.5946 6.40648 21 6.93112 21H17.0689C17.5935 21 18.029 20.5946 18.0663 20.0712L19 7 M3 7H21 M8 6V4C8 3.44772 8.44772 3 9 3H15C15.5523 3 16 3.44772 16 4V6 M10 11V17 M14 11V17" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <GeometryDrawing x:Key="UndoActionGlyph" Pen="{StaticResource ActionIconPen}"
+                     Geometry="M9 4L4 9L9 14 M4 9H15C18.3137 9 21 11.6863 21 15C21 18.3137 18.3137 21 15 21" />
+    <DrawingImage x:Key="UndoModelingIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <StaticResource ResourceKey="UndoActionGlyph" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="RedoModelingIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <DrawingGroup>
+                    <DrawingGroup.Transform>
+                        <ScaleTransform ScaleX="-1" CenterX="12" />
+                    </DrawingGroup.Transform>
+                    <StaticResource ResourceKey="UndoActionGlyph" />
+                </DrawingGroup>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="EditActionIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>
@@ -59,6 +91,66 @@
                 <StaticResource ResourceKey="ActionIconCanvas" />
                 <GeometryDrawing Pen="{StaticResource ActionIconPen}"
                                  Geometry="M5 3H16L21 8V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3Z M7 3V9H16V3 M7 21V13H17V21" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="OpenActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M3.00002 6C3.00002 5.44772 3.44773 5 4.00002 5H9.00002L11 7H20C20.5523 7 21 7.44772 21 8V18C21 18.5523 20.5523 19 20 19H4.00002C3.44773 19 3.00002 18.5523 3.00002 18V6Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingGroup x:Key="BlockActionGlyph">
+        <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                         Geometry="M21.0001 15.9999V7.9999C20.9997 7.64918 20.9071 7.30471 20.7316 7.00106C20.5561 6.69742 20.3038 6.44526 20.0001 6.2699L13.0001 2.2699C12.6961 2.09437 12.3512 2.00195 12.0001 2.00195C11.649 2.00195 11.3041 2.09437 11.0001 2.2699L4.00009 6.2699C3.69635 6.44526 3.44407 6.69742 3.26855 7.00106C3.09303 7.30471 3.00045 7.64918 3.00009 7.9999V15.9999C3.00045 16.3506 3.09303 16.6951 3.26855 16.9987C3.44407 17.3024 3.69635 17.5545 4.00009 17.7299L11.0001 21.7299C11.3041 21.9054 11.649 21.9979 12.0001 21.9979C12.3512 21.9979 12.6961 21.9054 13.0001 21.7299L20.0001 17.7299C20.3038 17.5545 20.5561 17.3024 20.7316 16.9987C20.9071 16.6951 20.9997 16.3506 21.0001 15.9999Z" />
+        <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                         Geometry="M3.27008 6.95996L12.0001 12.01L20.7301 6.95996" />
+        <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                         Geometry="M12.0001 22.08V12" />
+    </DrawingGroup>
+    <DrawingImage x:Key="FitActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M3 8V3H8 M16 3H21V8 M21 16V21H16 M8 21H3V16" />
+                <DrawingGroup>
+                    <DrawingGroup.Transform>
+                        <ScaleTransform ScaleX="0.55" ScaleY="0.55" CenterX="12" CenterY="12" />
+                    </DrawingGroup.Transform>
+                    <StaticResource ResourceKey="BlockActionGlyph" />
+                </DrawingGroup>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="BlockActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <StaticResource ResourceKey="BlockActionGlyph" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="ApplyActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M4 12L9.33333 18L20 6" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="CancelActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M18.0001 6L6.00012 18" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M6.00012 6L18.0001 18" />
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>

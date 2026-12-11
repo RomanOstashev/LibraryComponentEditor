@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Loretta.CodeAnalysis;
+using Loretta.CodeAnalysis.Lua;
+using Loretta.CodeAnalysis.Lua.Syntax;
+
+namespace LibraryComponentEditor.ConstructionTree.Lua
+{
+    internal sealed partial class LuaConstructionReader
+    {
+        private readonly string _text;
+        private readonly List<LuaConstruction> _nodes = new List<LuaConstruction>();
+        private readonly Dictionary<string, int> _bindings = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly HashSet<string> _locals = new HashSet<string>(StringComparer.Ordinal);
+        private bool _hasUnknownEffects;
+
+        internal LuaConstructionReader(string text) => _text = text;
+
+        internal LuaAnalysis Read(CompilationUnitSyntax root)
+        {
+            foreach (var statement in root.Statements.Statements)
+                ReadStatement(statement);
+            var publication = ReadPublication(root);
+            var otherUses = root.DescendantNodes().OfType<IdentifierNameSyntax>()
+                .Where(name => !_additionArguments.Contains(name.Span.Start))
+                .ToLookup(name => name.Identifier.ValueText, StringComparer.Ordinal);
+            var otherReferences = Enumerable.Range(0, _nodes.Count).Where(i => !_nodes[i].IsFragment
+                && otherUses[_nodes[i].Name].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
+            return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
+                otherReferences.ToArray());
+        }
+
+        private void ReadStatement(StatementSyntax statement)
+        {
+            if (statement is LocalVariableDeclarationStatementSyntax local)
+            {
+                if (TryReadDeclaration(local))
+                    return;
+
+                if (local.EqualsValues != null && local.EqualsValues.Values.Any(HasEffects))
+                    ForgetValues();
+                foreach (var name in local.Names)
+                    Bind(name.IdentifierName.Identifier.ValueText);
+            }
+            else if (statement is LocalFunctionDeclarationStatementSyntax function)
+            {
+                Bind(function.Name.Identifier.ValueText);
+            }
+            else if (statement is FunctionDeclarationStatementSyntax global && global.Name is SimpleFunctionNameSyntax simple)
+            {
+                Bind(simple.Name.ValueText);
+            }
+            else if (TryReadGeometryStatement(statement) || statement.Kind() == SyntaxKind.EmptyStatement)
+            {
+                return;
+            }
+            else
+            {
+                // Unknown executable statements can change previously read locals and tables.
+                ForgetValues();
+                if (statement is AssignmentStatementSyntax assignment)
+                    foreach (var name in assignment.Variables.OfType<IdentifierNameSyntax>())
+                        Bind(name.Identifier.ValueText);
+            }
+
+            AddNode("Фрагмент Lua", null, ConstructionOutput.Auxiliary, statement,
+                Array.Empty<int>(), Array.Empty<LuaNumber>());
+        }
+
+        private void ForgetValues()
+        {
+            _hasUnknownEffects = true;
+            _bindings.Clear();
+            _geometry.Clear();
+        }
+
+        private static bool HasEffects(ExpressionSyntax expression) =>
+            !(expression is LiteralExpressionSyntax) && !(expression is IdentifierNameSyntax);
+
+        private void Bind(string name, int node = -1, int geometryOffset = -1)
+        {
+            _locals.Add(name);
+            _bindings.Remove(name);
+            _geometry.Remove(name);
+            if (node >= 0)
+                _bindings.Add(name, node);
+            if (geometryOffset >= 0)
+                _geometry.Add(name, (geometryOffset, new List<int>()));
+        }
+
+        private bool TryReadDeclaration(LocalVariableDeclarationStatementSyntax local)
+        {
+            if (local.Names.Count != 1 || local.EqualsValues == null || local.EqualsValues.Values.Count != 1
+                || local.Names[0].Attribute?.Identifier.ValueText == "close")
+                return false;
+
+            string name = local.Names[0].IdentifierName.Identifier.ValueText;
+            var expression = local.EqualsValues.Values[0];
+            if (TryReadNumber(expression, out var number))
+            {
+                int[] inputs = number.Dependency < 0 ? Array.Empty<int>() : new[] { number.Dependency };
+                Bind(name, AddNode(name, "number", ConstructionOutput.Auxiliary, local, inputs, new[] { number }));
+                return true;
+            }
+
+            if (!TryReadSimpleCall(expression, out string operation, out var arguments))
+                return false;
+            if (operation == "ModelGeometry" && arguments.Expressions.Count == 0)
+            {
+                Bind(name, geometryOffset: local.Span.Start);
+                return true;
+            }
+
+            int count = PrimitiveArgumentCount(operation);
+            bool hasPlacement = operation == "CreateBlock" && arguments.Expressions.Count == 4;
+            if (count != 0 && (arguments.Expressions.Count == count || hasPlacement))
+            {
+                if (!TryReadNumbers(arguments, count, out var numbers))
+                    return false;
+
+                if (hasPlacement)
+                {
+                    if (!TryReadPlacement(arguments.Expressions[3], out var origin))
+                        return false;
+                    numbers = numbers.Concat(origin).ToArray();
+                }
+
+                int placementOffset = operation == "CreateBlock" && !hasPlacement
+                    ? arguments.Expressions[2].Span.End : -1;
+                var inputs = numbers.Where(value => value.Dependency >= 0).Select(value => value.Dependency).Distinct().ToArray();
+                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, inputs, numbers, placementOffset: placementOffset));
+                return true;
+            }
+
+            if ((operation == "Subtract" || operation == "Unite" || operation == "Intersect")
+                && arguments.Expressions.Count == 2
+                && TryReadBody(arguments.Expressions[0], out int left)
+                && TryReadBody(arguments.Expressions[1], out int right) && left != right)
+            {
+                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local,
+                    new[] { left, right }, Array.Empty<LuaNumber>(), consumesInputs: true));
+                return true;
+            }
+            return false;
+        }
+
+        private int AddNode(string name, string operation, ConstructionOutput output, StatementSyntax statement,
+            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1)
+        {
+            int index = _nodes.Count;
+            _nodes.Add(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
+                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement)));
+            return index;
+        }
+
+        private static string[] GetInternalComments(StatementSyntax statement) =>
+            statement.DescendantTrivia().Where(trivia => trivia.Span.Start >= statement.Span.Start
+                && trivia.Span.End <= statement.Span.End
+                && (trivia.Kind() == SyntaxKind.SingleLineCommentTrivia || trivia.Kind() == SyntaxKind.MultiLineCommentTrivia))
+                .Select(trivia => trivia.ToString()).ToArray();
+
+    }
+}

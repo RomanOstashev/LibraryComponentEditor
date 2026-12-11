@@ -151,5 +151,24 @@ function Test-SceneViewport($editor, [string]$pluginDirectory) {
     Test-GridLayout $grid
     Test-GridProjection $grid $viewport
     Test-SceneAxes $scene
+    $lights = $scene.FindName('SceneLights').Content.Children
+    $ambient = $lights[0]
+    $key = $lights[1]
+    $fill = $lights[2]
+    $defaultDirection = $viewport.DefaultCamera.LookDirection
+    $alignment = [Windows.Media.Media3D.Vector3D]::DotProduct($key.Direction, $defaultDirection) /
+        ($key.Direction.Length * $defaultDirection.Length)
+    Assert ($lights.Count -eq 3 -and $ambient -is [Windows.Media.Media3D.AmbientLight] -and
+        $ambient.Color.R -gt 101 -and $fill.Color.ScR -gt 0 -and $fill.Color.ScR -lt $key.Color.ScR -and
+        [Windows.Media.Media3D.Vector3D]::Add($key.Direction, $fill.Direction).Length -eq 0 -and
+        $alignment -gt 0.99 -and $alignment -lt 1 -and
+        $key.Direction.Y -gt [Math]::Max([Math]::Abs($key.Direction.X), [Math]::Abs($key.Direction.Z))) 'The lighting does not keep the negative Y face bright and fill the shadow side.'
+    $shades = foreach ($light in $key, $fill) {
+        foreach ($component in $light.Direction.X, $light.Direction.Y, $light.Direction.Z) {
+            [Math]::Round($ambient.Color.ScR + $light.Color.ScR * [Math]::Abs($component) / $light.Direction.Length, 3)
+        }
+    }
+    Assert (@($shades | Sort-Object -Unique).Count -eq 6) 'The box lighting does not produce six distinct shades.'
+    Assert-CameraGesture $viewport.CameraController ([HelixToolkit.Wpf.CameraController]::ResetCameraCommand) ([Windows.Input.MouseAction]::MiddleDoubleClick)
     Test-SceneCamera $viewport
 }

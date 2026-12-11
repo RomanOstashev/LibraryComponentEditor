@@ -9,7 +9,7 @@
 | Плагин и связь с Renga | C#, .NET Framework 4.8, Renga API | Команда открытия редактора и работа с категориями в проекте Renga. [Разработка плагинов](https://help.rengabim.com/api/how-to-implement-a-plugin.html) |
 | Окно редактора | WPF и RengaWpfStyles (MIT) | Дерево построений, свойства и оформление элементов управления. [RengaWpfStyles](https://github.com/RengaSoftware/RengaWpfStyles) |
 | 3D-вид | HelixToolkit.Wpf (MIT) | Отображение вычисленной геометрии, управление камерой и выбор тела. [Helix Toolkit](https://github.com/helix-toolkit/helix-toolkit) |
-| Текст Lua и его разбор | AvalonEdit и Loretta.CodeAnalysis.Lua (MIT) | AvalonEdit редактирует текст. Loretta разбирает синтаксис Lua 5.4, а плагин сопоставляет вызовы STDL с построениями. [AvalonEdit](https://github.com/icsharpcode/AvalonEdit) · [Loretta](https://github.com/LorettaDevs/Loretta) |
+| Текст Lua и его разбор | AvalonEdit и Loretta.CodeAnalysis.Lua (MIT) | AvalonEdit редактирует текст. Loretta разбирает синтаксис Lua 5.4 в отдельном процессе LCE, который возвращает дерево разбора в плагин. [AvalonEdit](https://github.com/icsharpcode/AvalonEdit) · [Loretta](https://github.com/LorettaDevs/Loretta) |
 | Сборка шаблона | RstBuilder из Renga STDL SDK | Проверка исходников и сборка файла `.rst` для импорта в Renga. [Сборка шаблона стиля](https://help.rengabim.com/stdl/ru/style_template_building.html) |
 
 Собственный код плагина распространяется по [лицензии MIT](../LICENSE).

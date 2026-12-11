@@ -21,12 +21,12 @@ function Update-SourceLayout($tabs) {
 
 function Test-SourceEditor($editor, [string]$json, [string]$lua) {
     $tabs = $editor.FindName('SourcesPane')
-    Test-SourceToolbar $editor $tabs $json
+    Test-SourceToolbar $tabs $json
     Test-JsonSource $editor $tabs $json
     Test-LuaSource $tabs $lua
 }
 
-function Test-SourceToolbar($editor, $tabs, [string]$json) {
+function Test-SourceToolbar($tabs, [string]$json) {
     Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Параметры|Скрипт') 'Unexpected source tabs.'
     $tabs.SelectedIndex = 0
     Update-SourceLayout $tabs
@@ -44,13 +44,13 @@ function Test-SourceToolbar($editor, $tabs, [string]$json) {
     Assert-ActionIcon $save 'SaveActionIcon' 16
     Assert-ActionIcon $discard 'DeleteActionIcon'
 
+    $regularTabHeight = $tabs.Items[0].ActualHeight
     $before = $jsonEditor.Text
     $jsonEditor.Text = '{'
     Update-SourceLayout $tabs
     Assert ($save.IsEnabled -and $discard.IsVisible -and
         $save.CommandTarget -eq $jsonView -and $discard.CommandTarget -eq $jsonView) 'Header commands did not follow JSON changes.'
     $lastTab = $tabs.Items[1]
-    $regularTabHeight = $editor.FindName('WorkTabs').Items[0].ActualHeight
     Assert ($tabs.Items[0].ActualHeight -eq $regularTabHeight -and
         $lastTab.ActualHeight -eq $regularTabHeight) 'The source toolbar stretched the tabs.'
     $lastTabRight = $lastTab.TranslatePoint([Windows.Point]::new($lastTab.ActualWidth, 0), $tabs).X

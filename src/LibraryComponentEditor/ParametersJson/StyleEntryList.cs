@@ -26,12 +26,14 @@ namespace LibraryComponentEditor.ParametersJson
                 list.ScrollIntoView(list.SelectedItem);
         }
 
-        internal static (StyleEntryCatalog Catalog, StyleEntry Changed) Update(
-            string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change, TextBlock status, Action reload)
+        internal static void CommitChange(string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change,
+            TextBlock status, Action reload, Action<StyleEntryCatalog, StyleEntry> showResult, Action<string, string> changeSaved)
         {
+            (string Before, string After) texts = default;
+            (StyleEntryCatalog Catalog, StyleEntry Changed) result;
             try
             {
-                return StyleEntryCatalog.Update(path, ports, change);
+                result = StyleEntryCatalog.Update(path, ports, change, (before, after) => texts = (before, after));
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
@@ -39,6 +41,12 @@ namespace LibraryComponentEditor.ParametersJson
                 TryAction(status, reload);
                 throw;
             }
+
+            // Refresh selection before reporting the change to the template history.
+            showResult(result.Catalog, result.Changed);
+            status.Text = "";
+            if (texts.Before != null)
+                changeSaved(texts.Before, texts.After);
         }
 
         internal static void TryAction(TextBlock status, Action action, string errorPrefix = "")
