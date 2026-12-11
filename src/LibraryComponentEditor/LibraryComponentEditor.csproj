@@ -11,11 +11,10 @@
   <ItemGroup>
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <PackageReference Include="HelixToolkit.Wpf" Version="2.27.3" />
-    <!-- 0.2.12 uses the same immutable collections assembly in the parser and its core library. -->
-    <PackageReference Include="Loretta.CodeAnalysis.Lua" Version="0.2.12" />
+    <ProjectReference Include="..\LibraryComponentEditor.LuaParser\LibraryComponentEditor.LuaParser.csproj"
+                      ReferenceOutputAssembly="false" />
     <None Remove="SourceEditor\*.xshd" />
     <Resource Include="SourceEditor\*.xshd" />
-    <None Update="ConstructionTree\Lua\Parsing\LuaDiagnostics.config" CopyToOutputDirectory="PreserveNewest" TargetPath="LuaDiagnostics.config" />
     <Reference Include="Renga.NET.PluginUtility">
       <HintPath>$(DependenciesDir)\Renga.NET.PluginUtility.dll</HintPath>
     </Reference>
@@ -33,4 +32,12 @@
     <None Remove="Resources\Icons\**\*.png" />
     <Resource Include="Resources\Icons\**\*.png" />
   </ItemGroup>
+  <Target Name="CopyLuaParser" AfterTargets="Build">
+    <ItemGroup>
+      <LuaParserRuntime Include="..\LibraryComponentEditor.LuaParser\bin\$(Configuration)\$(TargetFramework)\*.dll;
+                                 ..\LibraryComponentEditor.LuaParser\bin\$(Configuration)\$(TargetFramework)\*.exe;
+                                 ..\LibraryComponentEditor.LuaParser\bin\$(Configuration)\$(TargetFramework)\*.exe.config" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LuaParserRuntime)" DestinationFolder="$(TargetDir)LuaParser" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

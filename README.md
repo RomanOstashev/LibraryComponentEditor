@@ -40,7 +40,7 @@
 ## Структура исходников
 
 - [ParametersJson](src/LibraryComponentEditor/ParametersJson) — создание шаблона, чтение и запись `parameters.json`, вкладки метаданных, групп параметров и портов.
-- [ConstructionTree](src/LibraryComponentEditor/ConstructionTree) — модель построений, зависимости, дерево и [синхронизация с Lua](src/LibraryComponentEditor/ConstructionTree/Lua). [Разбор Lua и конфигурация AppDomain](src/LibraryComponentEditor/ConstructionTree/Lua/Parsing).
+- [ConstructionTree](src/LibraryComponentEditor/ConstructionTree) — модель построений, зависимости, дерево и [синхронизация с Lua](src/LibraryComponentEditor/ConstructionTree/Lua). [Отдельный процесс разбора Lua](src/LibraryComponentEditor.LuaParser).
 - [ModelingWorkspace](src/LibraryComponentEditor/ModelingWorkspace) — инструменты моделирования, карточка и расчёт предпросмотра.
 - [Scene3D](src/LibraryComponentEditor/Scene3D) — камера и оси в `SceneViewport`, сетка в `WorkPlaneGrid`, проекция и отсечение линий в `ViewportProjection`. [Палитра 3D-вида](src/LibraryComponentEditor/Scene3D/ScenePalette.xaml).
 - [SourceEditor](src/LibraryComponentEditor/SourceEditor) — вкладки JSON и Lua (`SourceEditorPane`), общий текстовый редактор (`SourceTextEditor`), подсветка и сохранение исходников.

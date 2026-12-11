@@ -4,7 +4,7 @@ using System.Runtime.Serialization;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
-    // Only serializable data crosses the Lua parser AppDomain boundary.
+    // The editor and parser exchange only serializable data.
     [DataContract]
     internal sealed class LuaAnalysis
     {

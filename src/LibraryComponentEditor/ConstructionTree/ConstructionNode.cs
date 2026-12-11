@@ -4,12 +4,6 @@ using System.Linq;
 
 namespace LibraryComponentEditor.ConstructionTree
 {
-    internal enum ConstructionOutput
-    {
-        Auxiliary,
-        Solid
-    }
-
     internal sealed class ConstructionInput
     {
         public ConstructionInput(Guid nodeId, bool consumesSolid)

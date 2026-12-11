@@ -316,6 +316,18 @@ try {
         $script = Join-Path $shutdownFolder 'script.lua'
         [IO.File]::WriteAllText($script, 'local block = CreateBlock(100, 100, 100)')
         Open-TestStyleTemplate $editor $shutdownFolder
+        $tree = $editor.FindName('Constructions').FindName('TemplateRoot')
+        Select-ModelingNode $editor $tree 'block'
+        $draft = $editor.FindName('ModelingDraft')
+        (Get-ModelingField $editor $draft 0).Text = '240'
+        Assert ($draft.IsVisible -and $draft.FindName('ApplyButton').IsEnabled) 'The shutdown check has no unapplied draft.'
+        $editor.Close()
+        $first.Stop()
+        Assert (@(Get-Editors).Count -eq 1 -and
+            [IO.File]::ReadAllText($script) -ceq 'local block = CreateBlock(100, 100, 100)') 'Closing a draft saved it or left an editor open.'
+        $open.Invoke($first, @($handle))
+        $editor = Get-Editors | Where-Object { $_ -ne $secondEditor }
+        Open-TestStyleTemplate $editor $shutdownFolder
         $editor.FindName('StyleMetadataEditor').FindName('MetadataNameInput').Text = 'Pending refresh'
         $editor.FindName('SourcesPane').FindName('LuaSource').FindName('Code').Text = '-- pending Lua'
         [LceTests.NativeWindow]::StopOnWorker($first)

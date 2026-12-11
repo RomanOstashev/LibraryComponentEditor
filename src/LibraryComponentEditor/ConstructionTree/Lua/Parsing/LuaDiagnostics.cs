@@ -1,20 +1,20 @@
 using System;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
-using System.Linq;
-using System.Reflection;
-using System.Runtime.Remoting;
-using System.Threading;
+using System.Runtime.Serialization;
+using System.Text;
 using System.Threading.Tasks;
-using Loretta.CodeAnalysis;
-using Loretta.CodeAnalysis.Lua;
-using Loretta.CodeAnalysis.Lua.Syntax;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed class LuaDiagnostics : IDisposable
     {
-        private static readonly string AssemblyPath = typeof(LuaDiagnostics).Assembly.Location;
-        private AppDomain _domain;
+        private static readonly string WorkerPath = Path.Combine(
+            Path.GetDirectoryName(typeof(LuaDiagnostics).Assembly.Location),
+            "LuaParser", "LibraryComponentEditor.LuaParser.exe");
+
+        private Process _worker;
         private string _lastText;
         private LuaAnalysis _lastAnalysis;
 
@@ -27,92 +27,88 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             try
             {
-                byte[] result = null;
-                RunParserWork(() => result = AnalyzeInParserDomain(text)).GetAwaiter().GetResult();
-                _lastAnalysis = LuaAnalysis.Deserialize(result);
+                if (_worker?.HasExited == true)
+                    StopWorker(force: false);
+                var worker = _worker ?? (_worker = StartWorker());
+                var request = Task.Run(() => Exchange(worker, text));
+                if (!request.Wait(TimeSpan.FromSeconds(15)))
+                    throw new TimeoutException("Парсер Lua не ответил за 15 секунд.");
+
+                _lastAnalysis = LuaAnalysis.Deserialize(request.GetAwaiter().GetResult());
                 _lastText = text;
                 return _lastAnalysis;
             }
-            catch (Exception error) when (IsParserUnavailable(error.GetBaseException()))
+            catch (Exception error) when (IsWorkerFailure(error.GetBaseException()))
             {
-                Dispose();
+                StopWorker(force: true);
+                _lastText = null;
+                _lastAnalysis = null;
                 return LuaAnalysis.FromError("Не удалось проверить синтаксис Lua. " + error.GetBaseException().Message);
             }
         }
 
-        private byte[] AnalyzeInParserDomain(string text)
+        private static Process StartWorker()
         {
-            if (_domain == null)
-                _domain = OpenParserDomain();
-
-            // Renga loads the plug-in in its own binding context. Marshal only source and result.
-            _domain.CreateInstanceFrom(AssemblyPath, typeof(LuaParser).FullName, ignoreCase: false,
-                bindingAttr: BindingFlags.Public | BindingFlags.Instance, binder: null, args: new object[] { text },
-                culture: null, activationAttributes: null);
-            return (byte[])_domain.GetData(LuaParser.ResultKey);
-        }
-
-        private static Task RunParserWork(Action action)
-        {
-            // Do not carry the host's dispatcher context across the parser-domain boundary.
-            if (ExecutionContext.IsFlowSuppressed())
-                return Task.Run(action);
-            using (ExecutionContext.SuppressFlow())
-                return Task.Run(action);
-        }
-
-        private static bool IsParserUnavailable(Exception error)
-        {
-            return error is FileNotFoundException || error is FileLoadException || error is BadImageFormatException
-                || error is InvalidCastException || error is RemotingException || error is AppDomainUnloadedException;
-        }
-
-        private static AppDomain OpenParserDomain()
-        {
-            // The plug-in's DLL configuration cannot control assembly binding in the Renga AppDomain.
-            string directory = Path.GetDirectoryName(AssemblyPath);
-            var setup = new AppDomainSetup
+            // Renga's CLR and WPF stay in the host process. The parser loads its own dependencies.
+            return Process.Start(new ProcessStartInfo(WorkerPath)
             {
-                ApplicationBase = directory,
-                ConfigurationFile = Path.Combine(directory, "LuaDiagnostics.config"),
-                LoaderOptimization = LoaderOptimization.SingleDomain
-            };
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                StandardOutputEncoding = Encoding.ASCII
+            });
+        }
 
-            return AppDomain.CreateDomain("LCE Lua diagnostics", null, setup);
+        private static byte[] Exchange(Process worker, string text)
+        {
+            worker.StandardInput.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(text)));
+            string response = worker.StandardOutput.ReadLine();
+            if (response == null)
+                throw new EndOfStreamException("Процесс парсера Lua завершился до ответа.");
+            return Convert.FromBase64String(response);
+        }
+
+        private static bool IsWorkerFailure(Exception error) =>
+            error is IOException || error is Win32Exception || error is InvalidOperationException
+            || error is TimeoutException || error is FormatException || error is SerializationException;
+
+        private void StopWorker(bool force)
+        {
+            var worker = _worker;
+            _worker = null;
+            if (worker == null)
+                return;
+
+            try
+            {
+                using (worker)
+                using (var input = worker.StandardInput)
+                using (worker.StandardOutput)
+                {
+                    if (worker.HasExited)
+                        return;
+                    if (!force)
+                    {
+                        input.Close();
+                        if (worker.WaitForExit(1000))
+                            return;
+                    }
+                    worker.Kill();
+                    worker.WaitForExit(1000);
+                }
+            }
+            catch (Exception error) when (IsWorkerFailure(error))
+            {
+                // The process can exit between the status check and the close.
+            }
         }
 
         public void Dispose()
         {
+            StopWorker(force: false);
             _lastText = null;
             _lastAnalysis = null;
-            var domain = _domain;
-            _domain = null;
-            if (domain != null && !Environment.HasShutdownStarted && !AppDomain.CurrentDomain.IsFinalizingForUnload())
-                RunParserWork(() => AppDomain.Unload(domain)).GetAwaiter().GetResult();
-        }
-    }
-
-    // Activated by AppDomain.CreateInstanceFrom; the object handle stays wrapped.
-    public sealed class LuaParser
-    {
-        internal const string ResultKey = "LCE.LuaDiagnostic";
-        private static readonly LuaParseOptions Options = new LuaParseOptions(LuaSyntaxOptions.Lua54);
-
-        public LuaParser(string text)
-        {
-            AppDomain.CurrentDomain.SetData(ResultKey, Analyze(text).Serialize());
-        }
-
-        private static LuaAnalysis Analyze(string text)
-        {
-            var tree = LuaSyntaxTree.ParseText(text, Options);
-            var problem = tree.GetDiagnostics()
-                .FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-            if (problem == null)
-                return new LuaConstructionReader(text).Read((CompilationUnitSyntax)tree.GetRoot());
-
-            int line = problem.Location.GetLineSpan().StartLinePosition.Line + 1;
-            return LuaAnalysis.FromError($"Строка {line}: {problem.GetMessage()}");
         }
     }
 }

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 0.2.12 uses the same immutable collections assembly in the parser and its core library. -->
+    <PackageReference Include="Loretta.CodeAnalysis.Lua" Version="0.2.12" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Compile Include="..\LibraryComponentEditor\ConstructionTree\ConstructionOutput.cs" Link="ConstructionOutput.cs" />
+    <Compile Include="..\LibraryComponentEditor\ConstructionTree\Lua\Parsing\LuaAnalysis.cs" Link="Parsing\LuaAnalysis.cs" />
+  </ItemGroup>
+</Project>
