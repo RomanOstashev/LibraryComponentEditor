@@ -66,7 +66,7 @@
     Assert ($fields -is [Windows.Controls.DataGrid] -and $fields.Columns.Count -eq 2 -and $fields.Items.Count -eq 6 -and
         $fields.Columns[0].Header -ceq 'Параметр' -and $fields.Columns[1].Header -ceq 'Значение' -and
         $fields.GridLinesVisibility -eq [Windows.Controls.DataGridGridLinesVisibility]::All -and
-        $fields.RowHeight -eq 24 -and $fields.CanUserResizeColumns) 'The body parameters do not use the shared entry table.'
+        $fields.MinRowHeight -eq 24 -and $fields.CanUserResizeColumns) 'The body parameters do not use the shared entry table.'
     $tableStart = $fields.TranslatePoint($origin, $tab.Content)
     Assert ($tableStart -eq $origin -and [Math]::Abs($fields.ActualWidth - $tab.Content.ActualWidth) -le 1 -and
         [Math]::Abs($fields.ActualHeight - $tab.Content.ActualHeight) -le 1) 'The table does not fill the tab content.'

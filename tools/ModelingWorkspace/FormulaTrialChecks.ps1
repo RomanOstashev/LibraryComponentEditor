@@ -69,6 +69,8 @@ Style.SetDetailedGeometry(result)
         $formula = [IO.File]::ReadAllText($lua)
         Assert ($formula -ceq $source.Replace('parameter_2, 60,', 'parameter_2, (math.max(parameter_1 / 2, math.min(math.pi, 4))),') -and
             (Get-ModelingField $editor $card 1).Text -like '*parameter_1 / 2*' -and $preview.Content.Bounds.SizeY -eq 20) 'Applying a formula changed another argument or failed to refresh its result.'
+        $resultText = Get-ModelingField $editor $card 1 'FormulaValue'
+        Assert ($resultText.Text -ceq '20 мм' -and $resultText.ActualHeight -gt 0) 'The calculated value is missing under the formula.'
         Click-ModelingButton $cancel
 
         Assert ($trialTab.Visibility -eq 'Visible') 'The size trial is unavailable with linked parameters.'

@@ -30,7 +30,7 @@
                        TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                        AutomationProperties.LiveSetting="Polite" />
             <DataGrid x:Name="Fields" Style="{StaticResource EntryTable}" ItemsSource="{Binding Fields}"
-                      IsReadOnly="True" MinHeight="0" MaxHeight="{x:Static system:Double.PositiveInfinity}" BorderThickness="0"
+                      IsReadOnly="True" MinHeight="0" RowHeight="{x:Static system:Double.NaN}" MinRowHeight="24" MaxHeight="{x:Static system:Double.PositiveInfinity}" BorderThickness="0"
                       AutomationProperties.Name="Параметры тела">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Параметр" Width="*" MinWidth="72" Binding="{Binding Label}"
@@ -69,7 +69,7 @@
                                              HorizontalScrollBarVisibility="Hidden"
                                              GotKeyboardFocus="SelectFieldRow" LostFocus="NormalizeField"
                                              AutomationProperties.Name="{Binding Label}" TextChanged="FieldChanged" />
-                                    <TextBlock Text="{Binding FormulaResult}" Margin="4,0,0,0"
+                                    <TextBlock x:Name="FormulaValue" Text="{Binding FormulaResult}" Margin="4,0,0,0"
                                                Visibility="{Binding HasFormula, Converter={StaticResource ParameterActionVisibility}}" />
                                     </StackPanel>
                                 </DockPanel>
