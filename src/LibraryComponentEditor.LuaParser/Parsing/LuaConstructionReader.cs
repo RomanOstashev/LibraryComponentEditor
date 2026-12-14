@@ -135,7 +135,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
-            int count = PrimitiveArgumentCount(operation);
+            int count = LuaPrimitiveSignatures.Dimensions(operation).Count;
             bool hasPlacement = operation == "CreateBlock" && arguments.Expressions.Count == 4;
             if (count != 0 && (arguments.Expressions.Count == count || hasPlacement))
             {

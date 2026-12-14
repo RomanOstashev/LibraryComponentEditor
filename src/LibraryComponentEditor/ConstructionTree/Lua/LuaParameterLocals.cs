@@ -46,9 +46,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal string InsertDeclarations(string source) => source == null || _declarations.Count == 0
             ? source : LuaTextEdits.InsertLines(source, _insertAt, _declarations);
 
-        internal static LuaParameterReference FindReference(LuaAnalysis analysis, LuaNumber number)
+        internal static LuaParameterReference FindReference(LuaAnalysis analysis, LuaNumber number, bool includeConverted = false)
         {
-            while (!number.ToRadians)
+            while (includeConverted || !number.ToRadians)
             {
                 if (number.ParameterReference >= 0)
                     return analysis.ParameterReferences[number.ParameterReference];

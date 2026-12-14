@@ -8,17 +8,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed partial class LuaConstructionReader
     {
-        private static int PrimitiveArgumentCount(string operation)
-        {
-            switch (operation)
-            {
-                case "CreateBlock": return 3;
-                case "CreateSphere": return 1;
-                case "CreateRightCircularCylinder": return 2;
-                default: return 0;
-            }
-        }
-
         private bool TryReadPlacement(ExpressionSyntax expression, out LuaNumber[] origin)
         {
             origin = null;

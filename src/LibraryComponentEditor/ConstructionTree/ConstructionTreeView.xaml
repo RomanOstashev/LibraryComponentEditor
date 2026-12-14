@@ -6,16 +6,35 @@
     <TreeViewItem x:Name="TemplateRoot" Header="Шаблон стиля" IsExpanded="True" Visibility="Collapsed">
         <TreeViewItem.ItemTemplate>
             <HierarchicalDataTemplate ItemsSource="{Binding Inputs}">
-                <StackPanel x:Name="RowHeader" Orientation="Horizontal" MouseLeftButtonDown="ActivateSelectedRow">
-                    <Image x:Name="ToolIcon" Width="16" Height="16" Margin="0,0,4,0"
-                           Visibility="Collapsed" />
+                <StackPanel x:Name="RowHeader" Orientation="Horizontal" ToolTip="{Binding Hint}" MouseLeftButtonDown="ActivateSelectedRow">
+                    <Image x:Name="ToolIcon" Width="16" Height="16" Margin="0,0,4,0">
+                        <Image.Style>
+                            <Style TargetType="Image">
+                                <Style.Triggers>
+                                    <Trigger Property="Source" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Image.Style>
+                    </Image>
                     <TextBlock Text="{Binding Caption}" VerticalAlignment="Center" />
                 </StackPanel>
                 <HierarchicalDataTemplate.Triggers>
-                    <DataTrigger Binding="{Binding Node.Operation}" Value="CreateBlock">
+                    <DataTrigger Binding="{Binding Icon}" Value="Block">
                         <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource BlockActionIcon}" />
-                        <Setter TargetName="ToolIcon" Property="Visibility" Value="Visible" />
-                        <Setter TargetName="RowHeader" Property="ToolTip" Value="{Binding Node.Name}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Icon}" Value="Placement">
+                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionPlacementIcon}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Icon}" Value="Code">
+                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionCodeIcon}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Icon}" Value="ParameterDeclaration">
+                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionParameterDeclarationIcon}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Icon}" Value="ParameterUse">
+                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionParameterUseIcon}" />
                     </DataTrigger>
                 </HierarchicalDataTemplate.Triggers>
             </HierarchicalDataTemplate>

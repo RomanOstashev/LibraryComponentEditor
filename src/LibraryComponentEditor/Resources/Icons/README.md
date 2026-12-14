@@ -17,5 +17,9 @@
 | Применить построение | `ApplyActionIcon` | Obra `check` |
 | Отменить построение | `CancelActionIcon` | Obra `close` |
 | Сохранить | `SaveActionIcon` | Значок LCE с пропорциями и обводкой Obra |
+| Система координат в дереве | `ConstructionPlacementIcon` | Obra `axis` |
+| Фрагмент Lua в дереве | `ConstructionCodeIcon` | Obra `code` |
+| Объявление параметра в дереве | `ConstructionParameterDeclarationIcon` | Obra `tag` |
+| Использование параметра в дереве | `ConstructionParameterUseIcon` | Obra `tag-fill` |
 
 [Каталог Obra Icons](https://icons.obra.studio/). Готовая геометрия взята из [SVG Obra, ревизия 57ed906](https://github.com/Obra-Studio/obra-icons-mr/tree/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs). Установщик копирует [лицензию Obra Icons (MIT)](../../../../third-party/Obra.Icons.LICENSE.txt) рядом с DLL плагина.

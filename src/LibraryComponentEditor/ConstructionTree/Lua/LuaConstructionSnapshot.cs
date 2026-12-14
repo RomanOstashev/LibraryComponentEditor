@@ -36,13 +36,42 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 _indexes.Add(id, i);
                 var inputs = entry.Inputs.Select(index => new ConstructionInput(ids[index], entry.ConsumesInputs)).ToArray();
                 nodes[i] = new ConstructionNode(id, entry.Name, entry.Operation, entry.Output,
-                    new LuaSourceRange(entry.Start, entry.Length), inputs);
+                    new LuaSourceRange(entry.Start, entry.Length), DeclaredParameter(analysis, entry),
+                    GetArguments(analysis, entry, ids).ToArray(), inputs);
             }
 
             Model = analysis.PublishedSolids == null
                 ? new ConstructionModel(nodes)
                 : ConstructionModel.FromPublishedSolids(nodes, analysis.PublishedSolids.Select(index => ids[index]));
         }
+
+        private static string DeclaredParameter(LuaAnalysis analysis, LuaConstruction entry)
+        {
+            if (entry.Operation != "number" || entry.Numbers[0].ParameterReference < 0 || entry.Numbers[0].ToRadians)
+                return null;
+            return ParameterPath(LuaParameterLocals.FindReference(analysis, entry.Numbers[0]));
+        }
+
+        private static IEnumerable<ConstructionArgument> GetArguments(LuaAnalysis analysis, LuaConstruction entry, Guid[] ids)
+        {
+            var dimensions = LuaPrimitiveSignatures.Dimensions(entry.Operation);
+            for (int i = 0; i < entry.Numbers.Length; i++)
+            {
+                var value = entry.Numbers[i];
+                Guid? input = value.Dependency < 0 ? (Guid?)null : ids[value.Dependency];
+                string path = ParameterPath(LuaParameterLocals.FindReference(analysis, value, includeConverted: true));
+                if (input == null && (path == null || dimensions.Count == 0 && !value.ToRadians))
+                    continue;
+
+                bool inPlacement = dimensions.Count > 0 && i >= dimensions.Count;
+                string name = inPlacement ? LuaPrimitiveSignatures.PlacementPoint[i - dimensions.Count]
+                    : dimensions.Count > 0 ? dimensions[i] : value.ToRadians ? "angle" : "Значение";
+                yield return new ConstructionArgument(name, input, path, inPlacement);
+            }
+        }
+
+        private static string ParameterPath(LuaParameterReference reference) => reference == null
+            ? null : reference.Group.Name + "." + reference.Parameter.Name;
 
         internal LuaAnalysis Analysis { get; }
         internal LuaConstructionValues Values { get; }

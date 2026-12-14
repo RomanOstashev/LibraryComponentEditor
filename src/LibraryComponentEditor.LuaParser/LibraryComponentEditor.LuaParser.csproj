@@ -12,5 +12,6 @@
     <Compile Include="..\LibraryComponentEditor\ConstructionTree\ConstructionOutput.cs" Link="ConstructionOutput.cs" />
     <Compile Include="..\LibraryComponentEditor\ConstructionTree\Lua\Parsing\LuaAnalysis.cs" Link="Parsing\LuaAnalysis.cs" />
     <Compile Include="..\LibraryComponentEditor\ConstructionTree\Lua\Parsing\LuaParameterReference.cs" Link="Parsing\LuaParameterReference.cs" />
+    <Compile Include="..\LibraryComponentEditor\ConstructionTree\Lua\Parsing\LuaPrimitiveSignatures.cs" Link="Parsing\LuaPrimitiveSignatures.cs" />
   </ItemGroup>
 </Project>
