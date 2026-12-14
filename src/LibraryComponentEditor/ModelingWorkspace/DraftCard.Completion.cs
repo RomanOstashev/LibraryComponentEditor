@@ -125,9 +125,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
             int end = Math.Min(change.Offset + change.AddedLength, input.Text.Length);
             int trigger = end - 1;
-            while (trigger >= change.Offset && char.IsWhiteSpace(input.Text[trigger]))
+            while (trigger >= 0 && char.IsWhiteSpace(input.Text[trigger]))
                 trigger--;
-            if (trigger < change.Offset || "=+-*/%^,(".IndexOf(input.Text[trigger]) < 0)
+            if (trigger < 0 || "=+-*/%^,(".IndexOf(input.Text[trigger]) < 0)
                 return;
 
             ShowCompletion(input, field, end, 0, "");
@@ -204,6 +204,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     case Key.Escape:
                         CloseCompletion();
                         return true;
+                    case Key.Left:
+                    case Key.Home:
+                    case Key.End:
+                        CloseCompletion();
+                        return false;
                 }
             }
 

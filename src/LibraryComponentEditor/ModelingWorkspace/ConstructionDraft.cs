@@ -14,7 +14,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private readonly string _initialText;
         private double _resolvedValue;
         private StyleParameterOption _savedParameter;
-        private readonly string _savedFormula;
+        private string _savedFormula;
         private string _formulaText;
         private string _text;
         private readonly bool _readOnly;
@@ -113,7 +113,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             ShowReadOnlyText();
         }
 
-        internal void RefreshReadOnlyValue(StyleParameterValues parameters, double? existing, StyleParameterOption savedParameter)
+        internal void RefreshReadOnlyValue(StyleParameterValues parameters, double? existing, StyleParameterOption savedParameter, string savedFormula)
         {
             if (Parameter != null)
                 Parameter = parameters?.FindLengthOption(Parameter.Group, Parameter.Name) ?? Parameter;
@@ -121,6 +121,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             {
                 _resolvedValue = existing.Value;
                 _savedParameter = savedParameter;
+                _savedFormula = savedFormula;
             }
             if (IsReadOnly)
                 ShowReadOnlyText();

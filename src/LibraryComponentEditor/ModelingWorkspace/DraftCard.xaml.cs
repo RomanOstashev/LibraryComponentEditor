@@ -44,11 +44,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 field.SetParameterChoices(choices);
         }
 
-        internal void RefreshReadOnlyValues(StyleParameterValues parameters, double[] values, StyleParameterOption[] savedParameters)
+        internal void RefreshReadOnlyValues(StyleParameterValues parameters, double[] values, StyleParameterOption[] savedParameters, string[] savedFormulas)
         {
             _changingDraft = true;
             for (int i = 0; i < Draft.Fields.Count; i++)
-                Draft.Fields[i].RefreshReadOnlyValue(parameters, values?[i], savedParameters?[i]);
+                Draft.Fields[i].RefreshReadOnlyValue(parameters, values?[i], savedParameters?[i], savedFormulas?[i]);
             _changingDraft = false;
             DraftChanged?.Invoke();
         }

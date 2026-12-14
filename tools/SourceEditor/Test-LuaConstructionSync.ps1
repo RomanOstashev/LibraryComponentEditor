@@ -56,9 +56,26 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
     $code.Text = "local CreateBlock = function() return nil end`nlocal shadow = CreateBlock(1, 2, 3)"
     [void]$sync.Invoke($pane, $null)
     Assert ($root.Items.Count -eq 2 -and @($root.Items | Where-Object { $_.Node.Name -eq 'Фрагмент Lua' }).Count -eq 2) 'A shadowed STDL name was misidentified.'
-    Test-ConstructionArgumentLabels $editor $pane $code $root $sync
-    $code.Text = ''
-    [void]$sync.Invoke($pane, $null)
+    $parameters = $pane.FindName('ParametersSource')
+    $jsonCode = $parameters.FindName('Code')
+    $originalJson = $jsonCode.Text
+    $fixture = $originalJson | ConvertFrom-Json
+    $fixture | Add-Member NoteProperty styleParameters @(@{ name = 'Dimensions'; params = @(
+        @{ name = 'Width'; type = 'Length'; default = 100 },
+        @{ name = 'Height'; type = 'Length'; default = 150 },
+        @{ name = 'Depth'; type = 'Length'; default = 200 },
+        @{ name = 'Turn'; type = 'Angle'; default = 45 }
+    ) }) -Force
+    try {
+        $jsonCode.Text = $fixture | ConvertTo-Json -Depth 8
+        Save-Source $parameters
+        Test-ConstructionArgumentLabels $editor $pane $code $root $sync
+    } finally {
+        $code.Text = ''
+        [void]$sync.Invoke($pane, $null)
+        $jsonCode.Text = $originalJson
+        Save-Source $parameters
+    }
 }
 
 function Assert-ConstructionTreeDrawing($parent, $row, [string]$key) {

@@ -94,7 +94,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             };
 
             private readonly FormulaInput _input;
-            private readonly int _firstColor = (Guid.NewGuid().GetHashCode() & int.MaxValue) % Palette.Length;
+            private static readonly int FirstColor = (Guid.NewGuid().GetHashCode() & int.MaxValue) % Palette.Length;
             private (int Start, int Length, StyleParameterOption Option)[] _matches = Array.Empty<(int, int, StyleParameterOption)>();
 
             internal FormulaColors(FormulaInput input) : base(input)
@@ -126,7 +126,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 {
                     if (!colors.TryGetValue(match.Option, out Brush color))
                     {
-                        color = Palette[(_firstColor + colors.Count) % Palette.Length];
+                        color = Palette[(FirstColor + colors.Count) % Palette.Length];
                         colors.Add(match.Option, color);
                     }
                     text.SetForegroundBrush(color, match.Start, match.Length);

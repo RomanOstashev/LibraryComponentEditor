@@ -93,7 +93,7 @@ namespace LibraryComponentEditor.ParametersJson
 
         internal HashSet<string> UsedNames(StyleEntry parent, StyleEntry except = null)
         {
-            var entries = parent == null ? RootEntries : Parameters(parent);
+            var entries = parent == null ? RootEntries : Parameters(RootEntries.FirstOrDefault(group => group.Name == parent.Name));
             return new HashSet<string>(entries.Where(entry => entry.Json != except?.Json)
                 .Select(entry => entry.Name), StringComparer.Ordinal);
         }
