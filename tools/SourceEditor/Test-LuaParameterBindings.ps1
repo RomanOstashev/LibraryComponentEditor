@@ -5,7 +5,8 @@
     $template.styleParameters = @(
         @{ name = 'Dimensions'; text = 'Габариты'; params = @(
             @{ name = 'Width'; text = 'Размер'; type = 'Length'; default = 120; min = 50; max = 180 },
-            @{ name = 'Turn'; text = 'Угол'; type = 'Angle'; default = 90 }
+            @{ name = 'Turn'; text = 'Угол'; type = 'Angle'; default = 90 },
+            @{ name = 'Title'; text = 'Надпись'; type = 'String'; default = 'Корпус' }
         ) },
         @{ name = 'Other'; text = 'Габариты'; params = @(
             @{ name = 'Depth'; text = 'Размер'; type = 'Length'; default = 200 }
@@ -16,6 +17,7 @@ local parameters = Style.GetParameterValues()
 local dimensions = parameters.Dimensions
 local width = dimensions.Width
 local depth = Style.GetParameter("Other", "Depth"):GetValue()
+local title = dimensions.Title
 local degrees = dimensions.Turn
 local quarter = math.rad(degrees)
 local shape = CreateBlock(width, depth, 50)
@@ -47,6 +49,8 @@ local function keep(dimensions) return dimensions.Width + 1 end
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $arguments)) "Could not load a style with parameter bindings: $($arguments[1])"
         Assert ($geometry.Content.Bounds.SizeX -eq 120 -and $geometry.Content.Bounds.SizeY -eq 200) 'The two STDL forms did not resolve the names behind identical labels.'
+
+        Assert ($editor.FindName('ConstructionSourceStatus').Text -notmatch 'должен быть числовым') 'A text parameter outside the numeric arguments was reported as invalid.'
 
         $document = $pane.GetType().GetField('_luaDocument', $flags).GetValue($pane)
         $snapshot = $document.GetType().GetField('_snapshot', $flags).GetValue($document)

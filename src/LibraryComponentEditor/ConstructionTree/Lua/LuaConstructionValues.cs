@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using LibraryComponentEditor.ParametersJson;
 
@@ -11,7 +10,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly LuaAnalysis _analysis;
         private readonly StyleParameterValues _parameters;
         private readonly Argument[][] _values;
-        private readonly List<string> _errors = new List<string>();
 
         internal LuaConstructionValues(LuaAnalysis analysis, StyleParameterValues parameters)
         {
@@ -19,10 +17,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _parameters = parameters;
             _values = new Argument[analysis.Constructions.Length][];
             for (int i = 0; i < _values.Length; i++)
-                _values[i] = analysis.Constructions[i].Numbers.Select(Resolve).ToArray();
+            {
+                var entry = analysis.Constructions[i];
+                var arguments = _values[i] = entry.Numbers.Select(Resolve).ToArray();
+                // STDL also uses text and enumerations in Lua. Only a numeric consumer needs a diagnostic.
+                if (Diagnostic == null && (entry.Output == ConstructionOutput.Solid
+                    || entry.Numbers.Any(argument => argument.ToRadians)))
+                    Diagnostic = arguments.Select(argument => argument.Error).FirstOrDefault(error => error != null);
+            }
         }
 
-        internal string Diagnostic => _errors.FirstOrDefault();
+        internal string Diagnostic { get; }
 
         internal double[] GetValues(int index)
         {
@@ -75,8 +80,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (argument.Unit == Unit.Degrees || argument.Unit == Unit.Number)
                 return new Argument(argument.Value.Value * (Math.PI / 180), Unit.Radians);
 
-            _errors.Add("math.rad ожидает угол в градусах.");
-            return default;
+            return new Argument("math.rad ожидает угол в градусах.");
         }
 
         private Argument ResolveParameter(LuaParameterReference reference)
@@ -85,10 +89,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return default;
             if (!_parameters.TryGet(reference.Group.Name, reference.Parameter.Name, out double value, out string type,
                 out string error))
-            {
-                _errors.Add(error);
-                return default;
-            }
+                return new Argument(error);
 
             Unit unit = type == "Angle" ? Unit.Degrees : type == "Length" ? Unit.Millimeters : Unit.Number;
             return new Argument(value, unit);
@@ -108,10 +109,19 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 Value = value;
                 Unit = unit;
+                Error = null;
+            }
+
+            internal Argument(string error)
+            {
+                Value = null;
+                Unit = Unit.Number;
+                Error = error;
             }
 
             internal double? Value { get; }
             internal Unit Unit { get; }
+            internal string Error { get; }
         }
     }
 }
