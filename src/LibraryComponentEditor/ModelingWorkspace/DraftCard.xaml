@@ -10,6 +10,19 @@
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryForm.xaml" />
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryTable.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="FormulaField" TargetType="local:FormulaInput" BasedOn="{StaticResource EntryTableEditor}">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="local:FormulaInput">
+                            <Grid Background="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}">
+                                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                                              VerticalAlignment="Center" />
+                                <local:FormulaColorLayer x:Name="PART_Colors" IsHitTestVisible="False" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <Style x:Key="CompletionList" TargetType="ListBox">
                 <Setter Property="Focusable" Value="False" />
                 <Setter Property="IsTabStop" Value="False" />
@@ -94,7 +107,7 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                        <local:FormulaInput x:Name="ValueInput" Style="{StaticResource EntryTableEditor}"
+                                        <local:FormulaInput x:Name="ValueInput" Style="{StaticResource FormulaField}"
                                                  Text="{Binding Text, Mode=OneWay}" IsReadOnly="{Binding IsInputReadOnly}"
                                                  ToolTip="{Binding ParameterPath}" Padding="4,0,0,0" CaretBrush="{DynamicResource Renga.WPF.Styles.Brush.Glyph}"
                                                  TextWrapping="NoWrap" AcceptsReturn="False"
