@@ -1,25 +1,33 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     // The snapshot evaluates known arguments without executing or rewriting the script.
-    internal sealed class LuaConstructionValues
+    internal sealed partial class LuaConstructionValues
     {
         private readonly LuaAnalysis _analysis;
         private readonly StyleParameterValues _parameters;
+        private readonly IReadOnlyDictionary<(string Group, string Name), double> _trials;
         private readonly Argument[][] _values;
 
-        internal LuaConstructionValues(LuaAnalysis analysis, StyleParameterValues parameters)
+        internal LuaConstructionValues(LuaAnalysis analysis, StyleParameterValues parameters,
+            IReadOnlyDictionary<(string Group, string Name), double> trials = null)
         {
             _analysis = analysis;
             _parameters = parameters;
+            _trials = trials;
             _values = new Argument[analysis.Constructions.Length][];
             for (int i = 0; i < _values.Length; i++)
             {
                 var entry = analysis.Constructions[i];
                 var arguments = _values[i] = entry.Numbers.Select(Resolve).ToArray();
+                if (FormulaDiagnostic == null && entry.Numbers.Any(number => number.IsFormula))
+                    FormulaDiagnostic = arguments.Select(argument => argument.Error).FirstOrDefault(error => error != null)
+                        ?? CheckBlock(i);
+
                 // STDL also uses text and enumerations in Lua. Only a numeric consumer needs a diagnostic.
                 if (Diagnostic == null && (entry.Output == ConstructionOutput.Solid
                     || entry.Numbers.Any(argument => argument.ToRadians)))
@@ -28,6 +36,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         internal string Diagnostic { get; }
+        internal string FormulaDiagnostic { get; }
 
         internal double[] GetValues(int index)
         {
@@ -59,14 +68,20 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var values = _values[index];
             if (values.Any(argument => argument.Unit == Unit.Degrees || argument.Unit == Unit.Radians))
                 return $"Для размеров и координат построения «{entry.Name}» нужна длина в миллиметрах.";
-            if (entry.Numbers.Any(argument => argument.ParameterReference >= 0 || argument.Dependency >= 0)
-                && values.Take(3).Any(argument => argument.Value <= 0))
+            if (entry.Numbers.Any(argument => argument.IsFormula || argument.ParameterReference >= 0 || argument.Dependency >= 0)
+                && values.Take(LuaPrimitiveSignatures.Dimensions(entry.Operation).Count).Any(argument => argument.Value <= 0))
                 return $"Размеры построения «{entry.Name}» должны быть больше нуля.";
             return null;
         }
 
         private Argument Resolve(LuaNumber number)
         {
+            if (number.IsFormula)
+                return ResolveFormula(number);
+            if (number.Unresolved != null)
+                return new Argument(HasCycle(number.Unresolved, new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal), 0)
+                    ? $"Циклическая ссылка «{number.Unresolved}»." : $"Ссылка «{number.Unresolved}» не разрешена. Проверьте имя и порядок объявления.");
+
             Argument argument;
             if (number.Dependency >= 0)
                 argument = _values[number.Dependency][0];
@@ -90,6 +105,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (!_parameters.TryGet(reference.Group.Name, reference.Parameter.Name, out double value, out string type,
                 out string error))
                 return new Argument(error);
+
+            if (_trials != null && _trials.TryGetValue((reference.Group.Name, reference.Parameter.Name), out double trial))
+                value = trial;
 
             Unit unit = type == "Angle" ? Unit.Degrees : type == "Length" ? Unit.Millimeters : Unit.Number;
             return new Argument(value, unit);

@@ -58,15 +58,19 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             for (int i = 0; i < entry.Numbers.Length; i++)
             {
                 var value = entry.Numbers[i];
-                Guid? input = value.Dependency < 0 ? (Guid?)null : ids[value.Dependency];
-                string path = ParameterPath(LuaParameterLocals.FindReference(analysis, value, includeConverted: true));
-                if (input == null && (path == null || dimensions.Count == 0 && !value.ToRadians))
-                    continue;
-
                 bool inPlacement = dimensions.Count > 0 && i >= dimensions.Count;
                 string name = inPlacement ? LuaPrimitiveSignatures.PlacementPoint[i - dimensions.Count]
                     : dimensions.Count > 0 ? dimensions[i] : value.ToRadians ? "angle" : "Значение";
-                yield return new ConstructionArgument(name, input, path, inPlacement);
+                var seen = new HashSet<(Guid? Input, string Path)>();
+                foreach (var leaf in value.Leaves)
+                {
+                    Guid? input = leaf.Dependency < 0 ? (Guid?)null : ids[leaf.Dependency];
+                    string path = ParameterPath(LuaParameterLocals.FindReference(analysis, leaf, includeConverted: true));
+                    if (input == null && (path == null || dimensions.Count == 0 && !value.ToRadians && !value.IsFormula))
+                        continue;
+                    if (seen.Add((input, path)))
+                        yield return new ConstructionArgument(name, input, path, inPlacement);
+                }
             }
         }
 

@@ -20,7 +20,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private bool IsAxis(ExpressionSyntax expression, double x, double y, double z)
         {
             return TryReadTriple(expression, "Vector3D", out var axis)
-                && axis.All(number => number.Dependency < 0 && number.ParameterReference < 0)
+                && axis.All(number => !number.IsFormula && number.Dependency < 0 && number.ParameterReference < 0)
                 && axis[0].Value == x && axis[1].Value == y && axis[2].Value == z;
         }
 
@@ -68,8 +68,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return true;
         }
 
-        private bool TryReadNumber(ExpressionSyntax expression, out LuaNumber number)
+        private bool TryReadNumber(ExpressionSyntax expression, out LuaNumber number, int depth = 0, bool allowUnknown = false)
         {
+            number = null;
+            if (depth > 64)
+                return false;
             if (expression is IdentifierNameSyntax name
                 && _bindings.TryGetValue(name.Identifier.ValueText, out int dependency)
                 && _nodes[dependency].Operation == "number")
@@ -84,7 +87,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
             if (_style.TryRadians(expression, out var operandInDegrees)
-                && TryReadNumber(operandInDegrees, out var degrees)
+                && TryReadNumber(operandInDegrees, out var degrees, depth + 1)
                 && !degrees.ToRadians
                 && (degrees.ParameterReference >= 0 || degrees.Dependency >= 0))
             {
@@ -108,18 +111,23 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 }
             }
 
-            number = null;
-            return false;
+            if (allowUnknown && expression is IdentifierNameSyntax unresolved)
+            {
+                number = DescribeNumber(expression, 0, unresolved: unresolved.Identifier.ValueText);
+                return true;
+            }
+            return TryReadFormula(expression, depth, out number);
         }
 
         private static LuaNumber DescribeNumber(ExpressionSyntax expression, double value, int dependency = -1,
-            int parameterReference = -1, bool toRadians = false)
+            int parameterReference = -1, bool toRadians = false, string operation = null,
+            LuaNumber[] operands = null, string unresolved = null)
         {
             // Preserve comments inside an expression when editing arguments from the card.
             var span = expression.Span;
             bool canReplace = !GetInternalComments(expression).Any();
             return new LuaNumber(value, canReplace ? span.Start : -1, canReplace ? span.Length : 0,
-                dependency, parameterReference, toRadians);
+                dependency, parameterReference, toRadians, operation, operands, unresolved);
         }
 
         private bool TryReadBody(ExpressionSyntax expression, out int body)

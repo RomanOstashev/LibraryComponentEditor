@@ -1,0 +1,18 @@
+<Window x:Class="LibraryComponentEditor.ModelingWorkspace.FormulaWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{DynamicResource EntryDialog}" WindowStartupLocation="CenterOwner"
+        FocusManager.FocusedElement="{Binding ElementName=ExpressionInput}">
+    <Window.Resources>
+        <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryForm.xaml" />
+    </Window.Resources>
+    <StackPanel>
+        <Label Content="Выражение Lua" Target="{Binding ElementName=ExpressionInput}" />
+        <TextBox x:Name="ExpressionInput" AutomationProperties.Name="Выражение Lua" TextChanged="ExpressionChanged" />
+        <TextBlock x:Name="FormulaFeedback" Margin="0,8" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="SaveButton" Style="{StaticResource SaveAction}" IsEnabled="False" Click="Save" />
+            <Button Style="{StaticResource CancelAction}" />
+        </StackPanel>
+    </StackPanel>
+</Window>

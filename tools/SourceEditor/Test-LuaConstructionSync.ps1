@@ -47,7 +47,7 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
 
     $code.Text = 'local broken = )'
     [void]$sync.Invoke($pane, $null)
-    Assert ($status.Text -match 'последнее корректное' -and $root.Items.Count -eq 6) 'Invalid Lua removed the last valid result.'
+    Assert ($status.Text -match 'последний корректный' -and $root.Items.Count -eq 6) 'Invalid Lua removed the last valid result.'
     Assert (-not $edit.Invoke($pane, @($code.Text, $id, [int]1, [double]1000))) 'Invalid Lua accepted a tree edit.'
     $code.Text = ''
     [void]$sync.Invoke($pane, $null)

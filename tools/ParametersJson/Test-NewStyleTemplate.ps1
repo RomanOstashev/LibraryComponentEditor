@@ -223,6 +223,7 @@ function Test-NewStyleTemplate($editor) {
         Test-TemplateUndo $editor $json $lua
         Test-LuaParameterBindings $editor $json $lua
         Test-DraftParameterChoice $editor $json $lua
+        Test-FormulaAndSizeTrial $editor $json $lua
         Test-SourceEditor $editor $json $lua
         Test-StyleParameterEditing $editor $json
         Test-StylePortEditing $editor $json

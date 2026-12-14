@@ -116,7 +116,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var expression = local.EqualsValues.Values[0];
             if (TryReadNumber(expression, out var number))
             {
-                int[] inputs = number.Dependency < 0 ? Array.Empty<int>() : new[] { number.Dependency };
+                int[] inputs = Dependencies(new[] { number });
                 Bind(name, AddNode(name, "number", ConstructionOutput.Auxiliary, local, inputs, new[] { number }));
                 return true;
             }
@@ -151,7 +151,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
                 int placementOffset = operation == "CreateBlock" && !hasPlacement
                     ? arguments.Expressions[2].Span.End : -1;
-                var inputs = numbers.Where(value => value.Dependency >= 0).Select(value => value.Dependency).Distinct().ToArray();
+                var inputs = Dependencies(numbers);
                 Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, inputs, numbers, placementOffset: placementOffset));
                 return true;
             }
@@ -167,6 +167,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             return false;
         }
+
+        private static int[] Dependencies(IEnumerable<LuaNumber> numbers) =>
+            numbers.SelectMany(number => number.Leaves).Where(value => value.Dependency >= 0)
+                .Select(value => value.Dependency).Distinct().ToArray();
 
         private int AddNode(string name, string operation, ConstructionOutput output, StatementSyntax statement,
             int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1)

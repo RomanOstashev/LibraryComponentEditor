@@ -22,12 +22,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal void Refresh(string text, LuaAnalysis analysis)
         {
-            if (analysis.Diagnostic == null)
-                Accept(text, CreateSnapshot(analysis));
+            var snapshot = analysis.Diagnostic == null ? CreateSnapshot(analysis) : null;
+            string error = analysis.Diagnostic ?? snapshot.Values.FormulaDiagnostic;
+            if (error == null)
+                Accept(text, snapshot);
             else
             {
                 _parsedText = null;
-                Status = "Показано последнее корректное дерево. " + analysis.Diagnostic;
+                Status = "Показан последний корректный результат. " + error;
             }
         }
 
@@ -35,7 +37,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             _parameters = parameters;
             if (_parsedText != null)
-                Accept(_parsedText, CreateSnapshot(_snapshot.Analysis));
+                Refresh(_parsedText, _snapshot.Analysis);
         }
 
         private LuaConstructionSnapshot CreateSnapshot(LuaAnalysis analysis) =>
@@ -47,6 +49,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             _snapshot = snapshot;
             _parsedText = text;
+            if (_trialInputs != null)
+                _trialValues = new LuaConstructionValues(snapshot.Analysis, _parameters, _trialInputs);
             string fragments = snapshot.Analysis.Constructions.Any(entry => entry.IsFragment) ? "В дереве есть фрагменты Lua." : "";
             Status = string.Join(" ", new[] { snapshot.ValueDiagnostic, fragments }.Where(message => !string.IsNullOrEmpty(message)));
         }
@@ -54,10 +58,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal bool IsCurrent(string text) => _parsedText != null && text == _parsedText;
 
         internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks => Model.ResultSolids
-            .Select(node => new KeyValuePair<Guid, double[]>(node.Id, GetBlockValues(node.Id)))
+            .Select(node => new KeyValuePair<Guid, double[]>(node.Id,
+                IsBlock(_snapshot.EntryFor(node.Id)) ? (_trialValues ?? _snapshot.Values).GetBlock(_snapshot.IndexOf(node.Id)) : null))
             .Where(block => block.Value != null);
 
-        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters) GetEditableBlock(string text, Guid id)
+        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters, string[] Formulas) GetEditableBlock(string text, Guid id)
         {
             var entry = IsCurrent(text) ? _snapshot.EditableEntryFor(id) : null;
             var values = IsBlock(entry) ? GetBlockValues(id) : null;
@@ -66,6 +71,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var readOnly = new bool[values.Length];
             var bindable = new bool[values.Length];
             var boundParameters = new StyleParameterOption[values.Length];
+            var formulas = new string[values.Length];
             for (int i = 0; i < values.Length; i++)
             {
                 var number = i < entry.Numbers.Length ? entry.Numbers[i] : null;
@@ -74,8 +80,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var reference = number == null ? null : LuaParameterLocals.FindReference(_snapshot.Analysis, number);
                 if (reference != null)
                     boundParameters[i] = _parameters?.FindLengthOption(reference.Group.Name, reference.Parameter.Name);
+                if (readOnly[i] && bindable[i] && boundParameters[i] == null)
+                    formulas[i] = text.Substring(number.Start, number.Length);
             }
-            return (values, readOnly, bindable, boundParameters);
+            return (values, readOnly, bindable, boundParameters, formulas);
         }
 
         internal string PrepareParameterReferenceEdit(string text, string group, string parameter, string replacement)
@@ -97,16 +105,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal sealed class Change
         {
-            internal Change(string text, LuaConstructionSnapshot snapshot, string name)
+            internal Change(string text, LuaConstructionSnapshot snapshot, string name, double[] blockValues = null)
             {
                 Text = text;
                 Snapshot = snapshot;
                 Name = name;
+                BlockValues = blockValues;
             }
 
             internal string Text { get; }
             internal LuaConstructionSnapshot Snapshot { get; }
             internal string Name { get; }
+            internal double[] BlockValues { get; }
         }
     }
 }

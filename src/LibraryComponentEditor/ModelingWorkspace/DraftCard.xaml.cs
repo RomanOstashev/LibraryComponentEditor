@@ -15,6 +15,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal ConstructionDraft Draft { get; private set; }
         internal event Action DraftChanged;
         internal event Action<int, StyleParameterOption> ParameterChosen;
+        internal event Action<int> FormulaRequested;
+        internal event Action<int> FreezeRequested;
         internal event Action ApplyRequested;
         internal event Action CancelRequested;
 
@@ -55,7 +57,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private void OpenParameterChoices(object sender, RoutedEventArgs args)
         {
             var button = (Button)sender;
-            if (!(button.DataContext is DraftField field) || Draft == null || !field.CanBindParameter)
+            if (!(button.DataContext is DraftField field) || Draft == null || !field.CanEditExpression)
                 return;
             Fields.SelectedItem = field;
             var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
@@ -69,6 +71,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     groupMenu.Items.Add(item);
                 }
                 menu.Items.Add(groupMenu);
+            }
+            var formula = new MenuItem { Header = "Задать формулу" };
+            formula.Click += (source, clicked) => FormulaRequested?.Invoke(Fields.Items.IndexOf(field));
+            menu.Items.Add(formula);
+            if (field.CanFreeze)
+            {
+                var freeze = new MenuItem { Header = "Заменить связь числом" };
+                freeze.Click += (source, clicked) => FreezeRequested?.Invoke(Fields.Items.IndexOf(field));
+                menu.Items.Add(freeze);
             }
             button.ContextMenu = menu;
             menu.IsOpen = true;
@@ -87,6 +98,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             _changingDraft = true;
             Draft.Fields[index].ChooseParameter(option);
+            _changingDraft = false;
+            DraftChanged?.Invoke();
+        }
+
+        internal void ChangeDraftExpression(Action change)
+        {
+            _changingDraft = true;
+            change();
             _changingDraft = false;
             DraftChanged?.Invoke();
         }

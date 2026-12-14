@@ -17,10 +17,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal LuaStyleReferences(CompilationUnitSyntax root, string text)
         {
-            if (text.IndexOf("GetParameter", System.StringComparison.Ordinal) < 0)
+            bool hasParameters = text.IndexOf("GetParameter", System.StringComparison.Ordinal) >= 0;
+            if (!hasParameters && text.IndexOf("math", System.StringComparison.Ordinal) < 0)
                 return;
 
             _script = new Script(ImmutableArray.Create(root.SyntaxTree));
+            if (!hasParameters)
+                return;
             foreach (var expression in root.DescendantNodes().OfType<ExpressionSyntax>())
             {
                 if (TryCall(expression, "Style", "GetParameter", 2, out var arguments)
@@ -77,6 +80,23 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
             operand = args.Expressions[0];
             return true;
+        }
+
+        internal bool IsPi(ExpressionSyntax expression) =>
+            expression is MemberAccessExpressionSyntax member && IsGlobalMember(member, "math", "pi");
+
+        internal bool TryMinMax(ExpressionSyntax expression, out string operation, out ExpressionSyntax[] operands)
+        {
+            operation = null;
+            operands = null;
+            foreach (string method in new[] { "min", "max" })
+                if (TryCall(expression, "math", method, -1, out var args) && args.Expressions.Count > 0)
+                {
+                    operation = method;
+                    operands = args.Expressions.ToArray();
+                    return true;
+                }
+            return false;
         }
 
         private int Add(LuaParameterKey group, LuaParameterKey parameter = null)
@@ -148,17 +168,23 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             args = null;
             if (!(expression is FunctionCallExpressionSyntax call)
                 || !(call.Expression is MemberAccessExpressionSyntax member)
-                || !(member.Expression is IdentifierNameSyntax name) || name.Identifier.ValueText != owner
-                || member.MemberName.ValueText != method
-                || !(call.Argument is ExpressionListFunctionArgumentSyntax arguments) || arguments.Expressions.Count != count)
+                || !IsGlobalMember(member, owner, method)
+                || !(call.Argument is ExpressionListFunctionArgumentSyntax arguments) || (count >= 0 && arguments.Expressions.Count != count))
+                return false;
+
+            args = arguments;
+            return true;
+        }
+
+        private bool IsGlobalMember(MemberAccessExpressionSyntax member, string owner, string method)
+        {
+            if (!(member.Expression is IdentifierNameSyntax name) || name.Identifier.ValueText != owner
+                || member.MemberName.ValueText != method)
                 return false;
 
             var variable = _script?.GetVariable(name);
-            if (variable?.Kind != VariableKind.Global || variable.WriteLocations.Any()
-                || variable.ReadLocations.Any(read => read.Parent is ExpressionSyntax access && IsAssignmentTarget(access)))
-                return false;
-            args = arguments;
-            return true;
+            return variable?.Kind == VariableKind.Global && !variable.WriteLocations.Any()
+                && !variable.ReadLocations.Any(read => read.Parent is ExpressionSyntax access && IsAssignmentTarget(access));
         }
 
         private static bool TryKey(ExpressionSyntax expression, out ExpressionSyntax receiver, out LuaParameterKey key)

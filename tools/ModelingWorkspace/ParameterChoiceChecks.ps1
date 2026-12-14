@@ -4,7 +4,7 @@
     Click-ModelingButton $button
     $menu = $button.ContextMenu
     try {
-        Assert ($menu.IsOpen -and $menu.Items.Count -eq 2) 'Expected the two compatible groups at the first level.'
+        Assert ($menu.IsOpen -and @($menu.Items | Where-Object HasItems).Count -eq 2) 'Expected the two compatible groups at the first level.'
         $groupMenu = $menu.Items | Where-Object Header -like "*($group)"
         Assert ($groupMenu -and $groupMenu.HasItems) "The submenu for $group did not open."
         $unsupported = $groupMenu.Items | Where-Object ToolTip -match 'Dimensions\.(Turn|Title|BadRange)$'
@@ -133,7 +133,10 @@ Style.SetDetailedGeometry(result)
         $jsonCode.Text = $parameters | ConvertTo-Json -Depth 8
         Save-Source $jsonView
         Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreateBlockButton')
-        Assert (-not (Get-ModelingField $editor $card 0 'BindParameterButton').IsEnabled) 'Binding is available with no compatible parameters.'
+        $button = Get-ModelingField $editor $card 0 'BindParameterButton'
+        Click-ModelingButton $button
+        Assert (-not ($button.ContextMenu.Items | Where-Object HasItems)) 'Binding is available with no compatible parameters.'
+        $button.ContextMenu.IsOpen = $false
         Click-ModelingButton $cancel
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)

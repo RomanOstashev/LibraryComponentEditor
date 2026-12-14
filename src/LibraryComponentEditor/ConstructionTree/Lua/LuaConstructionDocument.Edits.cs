@@ -8,27 +8,37 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed partial class LuaConstructionDocument
     {
         internal Change PrepareBlock(string source, Guid? id, double[] values, StyleParameterOption[] bindings,
-            out string error)
+            out string error, string[] formulas = null)
         {
             error = "Для текущего Lua нельзя безопасно применить построение. Проверьте синтаксис и связанные параметры.";
-            string text = MakeBlockEdit(source, id, values, bindings, out string name);
+            string text = MakeBlockEdit(source, id, values, bindings, formulas, out string name, ref error);
             if (text == null)
                 return null;
 
             var analysis = _parser.Analyze(text);
             int index = Array.FindIndex(analysis.Constructions, entry => entry.Name == name && entry.Operation == "CreateBlock");
             if (analysis.Diagnostic != null || index < 0)
+            {
+                error = analysis.Diagnostic ?? "Выражение недоступно в месте использования. Проверьте имена и порядок объявления.";
                 return null;
+            }
             var snapshot = CreateSnapshot(analysis);
             var proposed = snapshot.Values.GetBlock(index);
-            if (proposed == null || !values.SequenceEqual(proposed) || !MatchesParameterBindings(analysis, index, bindings)
+            if (snapshot.Values.FormulaDiagnostic != null)
+            {
+                error = snapshot.Values.FormulaDiagnostic;
+                return null;
+            }
+
+            if (proposed == null || values.Where((value, i) => formulas?[i] == null && value != proposed[i]).Any()
+                || !MatchesParameterBindings(analysis, index, bindings)
                 || (!id.HasValue && (analysis.PublishedSolids == null || !analysis.PublishedSolids.Contains(index))))
             {
                 error = "Построение не удалось связать с Lua. Черновик сохранён.";
                 return null;
             }
 
-            return new Change(text, snapshot, name);
+            return new Change(text, snapshot, name, proposed);
         }
 
         internal Change PrepareRemoval(string source, Guid id, out string error)
@@ -104,7 +114,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return true;
         }
 
-        private string MakeBlockEdit(string source, Guid? id, double[] values, StyleParameterOption[] bindings, out string name)
+        private string MakeBlockEdit(string source, Guid? id, double[] values, StyleParameterOption[] bindings, string[] formulas,
+            out string name, ref string error)
         {
             name = null;
             if (!IsCurrent(source) || values.Length != 6 || bindings.Length != values.Length || values.Any(value => double.IsNaN(value) || double.IsInfinity(value))
@@ -119,7 +130,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 int ordinal = Model.Nodes.Count(node => IsBlock(_snapshot.EntryFor(node.Id))
                     && node.Source.Start < publication.Offset) + 1;
                 var locals = new LuaParameterLocals(_snapshot.Analysis, publication.SolidOffset, 0);
-                var references = bindings.Select(locals.GetOrDeclare).ToArray();
+                var references = ResolveBlockExpressions(bindings, formulas, locals, publication.SolidOffset, ref error);
+                if (references == null)
+                    return null;
                 var text = BlockLuaEdit.Create(source, publication, Model.ResultSolids, _snapshot.Analysis.Identifiers,
                     ordinal, values, references, out name);
                 return locals.InsertDeclarations(text);
@@ -134,7 +147,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (before == null)
                 return null;
             var parameterLocals = new LuaParameterLocals(_snapshot.Analysis, entry.Start, entry.ParameterScopeOffset);
-            var parameterReferences = bindings.Select(parameterLocals.GetOrDeclare).ToArray();
+            var parameterReferences = ResolveBlockExpressions(bindings, formulas, parameterLocals, entry.Start, ref error);
+            if (parameterReferences == null)
+                return null;
             return parameterLocals.InsertDeclarations(BlockLuaEdit.Edit(source, entry, before, values, parameterReferences));
         }
 

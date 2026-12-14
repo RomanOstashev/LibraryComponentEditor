@@ -112,6 +112,20 @@ namespace LibraryComponentEditor.ParametersJson
             return true;
         }
 
+        internal bool IsTrialValueValid(StyleParameterOption option, double value)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value)
+                || !TryGet(option.Group, option.Name, out _, out string type, out _))
+                return false;
+            var parameter = _groups[option.Group].Single().Element("params").Elements("item")
+                .Single(entry => (string)entry.Element("name") == option.Name);
+            var min = parameter.Element("min");
+            var max = parameter.Element("max");
+            return (type != "Integer" || value >= long.MinValue && value < 9223372036854775808d && Math.Truncate(value) == value)
+                && (min == null || TryReadNumber(min, type, out double lower) && value >= lower)
+                && (max == null || TryReadNumber(max, type, out double upper) && value <= upper);
+        }
+
         private static bool InRange(XElement parameter, string type, double value)
         {
             var min = parameter.Element("min");

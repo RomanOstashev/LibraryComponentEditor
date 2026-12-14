@@ -31,7 +31,7 @@ namespace LibraryComponentEditor
                 return;
             var block = SourcesPane.GetEditableBlock(id);
             if (block.Values != null)
-                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, block.Values, block.ReadOnly, block.Bindable, block.BoundParameters));
+                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, block.Values, block.ReadOnly, block.Bindable, block.BoundParameters, block.Formulas));
         }
 
         private void SelectSceneBody(Guid? id)
@@ -118,13 +118,7 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            // The binding is committed against the saved body. Keep edits to other fields in the card.
-            var updated = SourcesPane.GetEditableBlock(resultId.Value);
-            var next = BoxPreview.CreateDraft(SourcesPane.LuaText, resultId, updated.Values, updated.ReadOnly,
-                updated.Bindable, updated.BoundParameters);
-            next.KeepLiteralEdits(draft, index);
-            ShowModelingDraft(next);
-            RestoreConstructionSelection(resultId);
+            ReloadBoundDraft(draft, resultId.Value, index);
         }
 
         private void ApplyModelingDraft()
@@ -133,13 +127,13 @@ namespace LibraryComponentEditor
             if (draft == null || (draft.TargetId.HasValue && !draft.HasChanges))
                 return;
 
-            if (draft.BuildPreview(SourcesPane.ParameterValues, out var values, out var error) == null)
+            if (BuildDraftPreview(draft, out var values, out var error) == null)
             {
                 ModelingDraft.ShowError(error);
                 return;
             }
 
-            if (!SourcesPane.TryApplyBlock(draft.SourceText, draft.TargetId, values, draft.ParameterBindings, out var id, out error))
+            if (!SourcesPane.TryApplyBlock(draft.SourceText, draft.TargetId, values, draft.ParameterBindings, out var id, out error, draft.Formulas))
             {
                 ModelingDraft.ShowError(error);
                 return;
@@ -186,14 +180,14 @@ namespace LibraryComponentEditor
         {
             string error = "";
             var draft = ModelingDraft.Draft;
-            var preview = draft?.BuildPreview(SourcesPane.ParameterValues, out error);
+            var preview = draft == null ? null : BuildDraftPreview(draft, out _, out error);
             if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
                 && draft.Fields.Any(field => field.IsReadOnly) && !SourcesPane.HasResolvedBlock(id))
             {
                 preview = null;
                 error = "Проверьте связанные параметры построения.";
             }
-            Scene.ShowDraft(preview);
+            Scene.ShowDraft(SourcesPane.TrialActive ? null : preview);
             ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
             ModelingDraft.ShowError(error);
             UpdateModelingActions();
@@ -208,7 +202,13 @@ namespace LibraryComponentEditor
                 RefreshAcceptedGeometry();
                 Scene.SelectBody(Constructions.SelectedNodeId);
                 var draft = ModelingDraft.Draft;
-                if (draft != null && draft.SourceText == SourcesPane.LuaText
+                if (draft?.TargetId is Guid target && !draft.HasChanges && draft.SourceText != SourcesPane.LuaText)
+                {
+                    var block = SourcesPane.GetEditableBlock(target);
+                    if (block.Values != null)
+                        ReloadBoundDraft(draft, target, -1);
+                }
+                else if (draft != null && draft.SourceText == SourcesPane.LuaText
                     && draft.Fields.Any(field => field.IsReadOnly))
                 {
                     var block = draft.TargetId is Guid id ? SourcesPane.GetEditableBlock(id) : default;
@@ -216,6 +216,7 @@ namespace LibraryComponentEditor
                 }
             }
 
+            RefreshTrialOptions();
             ShowConstructionStatus(status);
             UpdateModelingActions();
         }
@@ -223,7 +224,7 @@ namespace LibraryComponentEditor
         private void RefreshAcceptedGeometry()
         {
             var editingId = ModelingDraft.Draft?.TargetId;
-            Scene.ShowAccepted(SourcesPane.ResultBlocks.Where(block => block.Key != editingId)
+            Scene.ShowAccepted(SourcesPane.ResultBlocks.Where(block => SourcesPane.TrialActive || block.Key != editingId)
                 .Select(block => new KeyValuePair<Guid, MeshGeometry3D>(block.Key, BoxPreview.Build(block.Value))));
         }
     }

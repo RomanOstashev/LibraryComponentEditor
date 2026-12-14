@@ -100,7 +100,7 @@ namespace LibraryComponentEditor.SourceEditor
             ConstructionsChanged?.Invoke(_luaDocument.Model, _luaDocument.Status);
         }
 
-        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters) GetEditableBlock(Guid id)
+        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters, string[] Formulas) GetEditableBlock(Guid id)
         {
             if (_luaDocument == null || !LuaSource.IsEditing)
                 return default;
@@ -111,7 +111,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool HasResolvedBlock(Guid id) => _luaDocument?.GetEditableBlock(LuaText, id).Values != null;
 
         internal bool TryApplyBlock(string expectedText, Guid? id, double[] values, StyleParameterOption[] bindings,
-            out Guid? resultId, out string error)
+            out Guid? resultId, out string error, string[] formulas = null)
         {
             resultId = null;
             string source = LuaText;
@@ -124,7 +124,7 @@ namespace LibraryComponentEditor.SourceEditor
             SynchronizeLuaIfChanged(source);
             if (!CheckParameterBindings(bindings, values, out error))
                 return false;
-            var change = _luaDocument.PrepareBlock(source, id, values, bindings, out error);
+            var change = _luaDocument.PrepareBlock(source, id, values, bindings, out error, formulas);
             if (change == null)
                 return false;
 

@@ -76,13 +76,14 @@
     [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     $textBox = Get-ModelingField $editor $card 0
     $unit = Get-ModelingField $editor $card 0 'ValueUnit'
+    $fieldActions = Get-ModelingField $editor $card 0 'BindParameterButton'
     $unitRight = $unit.TranslatePoint([Windows.Point]::new($unit.ActualWidth, 0), $card).X
     $unitLeft = $unit.TranslatePoint($origin, $textBox).X
     $unitGap = $unitLeft - $textBox.ActualWidth
     $dimensions = "card=$($card.ActualWidth), table=$($fields.ActualWidth), input=$($textBox.ActualWidth), unitRight=$unitRight, unitGap=$unitGap"
     Assert ($textBox.TextWrapping -eq [Windows.TextWrapping]::NoWrap -and $unit.Text -ceq 'мм' -and
         $unit.IsVisible -and $unitGap -ge -1 -and $unitGap -le 3 -and $textBox.Padding.Right -eq 0 -and
-        $unitRight -ge $card.ActualWidth - 32 -and $unitRight -le $card.ActualWidth + 1) "The narrow card does not leave a compact space for the unit ($dimensions)."
+        $unitRight + $fieldActions.ActualWidth -ge $card.ActualWidth - 32 -and $unitRight -le $card.ActualWidth + 1) "The narrow card does not leave a compact space for the unit ($dimensions)."
     foreach ($decimal in '0.6', '0,6') {
         $textBox.Text = $decimal
         Assert ($textBox.Text -ceq $decimal -and $visual.Content -and

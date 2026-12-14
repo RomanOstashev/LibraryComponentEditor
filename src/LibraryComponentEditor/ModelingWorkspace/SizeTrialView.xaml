@@ -1,0 +1,31 @@
+<UserControl x:Class="LibraryComponentEditor.ModelingWorkspace.SizeTrialView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryTable.xaml" />
+    </UserControl.Resources>
+    <DockPanel Margin="8">
+        <CheckBox x:Name="TrialEnabled" DockPanel.Dock="Top" Margin="0,0,0,8" Content="Проверять типоразмер"
+                  Checked="TrialChanged" Unchecked="TrialChanged" />
+        <TextBlock x:Name="TrialError" DockPanel.Dock="Bottom" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <DataGrid x:Name="TrialFields" Style="{StaticResource EntryTable}" IsReadOnly="True"
+                  IsEnabled="{Binding IsChecked, ElementName=TrialEnabled}" MaxHeight="{x:Static system:Double.PositiveInfinity}"
+                  xmlns:system="clr-namespace:System;assembly=mscorlib">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Параметр" Width="*" Binding="{Binding Caption}"
+                                    ElementStyle="{StaticResource EntryTableText}" />
+                <DataGridTextColumn Header="Рабочее" Width="Auto" Binding="{Binding Working}"
+                                    ElementStyle="{StaticResource EntryTableText}" />
+                <DataGridTemplateColumn Header="Пробное" Width="Auto">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBox x:Name="TrialInput" MinWidth="55" Style="{StaticResource EntryTableEditor}"
+                                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" TextChanged="ValueChanged"
+                                     AutomationProperties.Name="{Binding Caption}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

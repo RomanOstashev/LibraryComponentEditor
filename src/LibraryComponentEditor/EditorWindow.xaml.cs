@@ -30,6 +30,9 @@ namespace LibraryComponentEditor
             ModelingTools.BlockRequested += ShowBlockDraft;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
             ModelingDraft.ParameterChosen += BindBlockParameter;
+            ModelingDraft.FormulaRequested += OpenFormula;
+            ModelingDraft.FreezeRequested += FreezeArgument;
+            SizeTrials.Changed += ApplyTrials;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.SelectionRequested += ActivateConstructionSelection;
