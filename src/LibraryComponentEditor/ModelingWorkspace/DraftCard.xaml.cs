@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.ModelingWorkspace
@@ -80,7 +81,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             DraftError.Visibility = string.IsNullOrEmpty(error) ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        private void SelectFieldRow(object sender, RoutedEventArgs args) =>
+        private void SelectFieldRow(object sender, KeyboardFocusChangedEventArgs args) =>
             Fields.SelectedItem = ((TextBox)sender).DataContext;
 
         private void NormalizeField(object sender, RoutedEventArgs args)
