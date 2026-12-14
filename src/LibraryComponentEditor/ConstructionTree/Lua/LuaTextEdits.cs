@@ -15,6 +15,23 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal static string FormatNumber(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
+        internal static string Quote(string text)
+        {
+            var literal = new StringBuilder("\"");
+            foreach (char character in text)
+            {
+                if (character < ' ' || character == 127)
+                    literal.Append('\\').Append(((int)character).ToString("D3", CultureInfo.InvariantCulture));
+                else
+                {
+                    if (character == '"' || character == '\\')
+                        literal.Append('\\');
+                    literal.Append(character);
+                }
+            }
+            return literal.Append('"').ToString();
+        }
+
         internal static string AddSolid(string geometry, string body) => $"{geometry}:AddSolid({body})";
 
         internal static string Apply(string text, IEnumerable<(int Start, int Length, string Text)> edits)

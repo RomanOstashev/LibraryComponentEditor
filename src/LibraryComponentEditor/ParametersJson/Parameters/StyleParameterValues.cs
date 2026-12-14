@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -10,6 +11,30 @@ namespace LibraryComponentEditor.ParametersJson
     {
         private readonly ILookup<string, XElement> _groups;
         private readonly string _diagnostic;
+        private IReadOnlyList<StyleParameterOption> _lengthOptions;
+        internal IReadOnlyList<StyleParameterOption> LengthOptions =>
+            _lengthOptions ?? (_lengthOptions = ReadLengthOptions().ToArray());
+
+        private IEnumerable<StyleParameterOption> ReadLengthOptions()
+        {
+            if (_groups == null)
+                yield break;
+            foreach (var group in _groups.Where(group => !string.IsNullOrEmpty(group.Key) && group.Count() == 1))
+            {
+                var element = group.First();
+                var entries = element.Element("params")?.Elements("item") ?? Enumerable.Empty<XElement>();
+                foreach (var entry in entries)
+                {
+                    string name = (string)entry.Element("name");
+                    if (!string.IsNullOrEmpty(name) && TryGetLength(group.Key, name, out double value))
+                        yield return new StyleParameterOption(group.Key, name,
+                            (string)element.Element("text") ?? group.Key, (string)entry.Element("text") ?? name, value);
+                }
+            }
+        }
+
+        internal bool TryGetLength(string group, string name, out double value) =>
+            TryGet(group, name, out value, out string type, out _) && type != "Angle";
 
         private StyleParameterValues(ILookup<string, XElement> groups, string diagnostic)
         {

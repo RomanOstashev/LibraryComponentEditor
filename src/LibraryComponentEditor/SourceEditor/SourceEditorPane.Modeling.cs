@@ -21,6 +21,7 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal event Action<ConstructionModel, string> ConstructionsChanged;
         internal string LuaText => LuaSource.Text;
+        internal StyleParameterValues ParameterValues => _luaDocument?.ParameterValues;
         internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks =>
             _luaDocument?.ResultBlocks ?? Enumerable.Empty<KeyValuePair<Guid, double[]>>();
 
@@ -98,7 +99,7 @@ namespace LibraryComponentEditor.SourceEditor
             ConstructionsChanged?.Invoke(_luaDocument.Model, _luaDocument.Status);
         }
 
-        internal (double[] Values, bool[] ReadOnly) GetEditableBlock(Guid id)
+        internal (double[] Values, bool[] ReadOnly, bool[] Bindable) GetEditableBlock(Guid id)
         {
             if (_luaDocument == null || !LuaSource.IsEditing)
                 return default;
@@ -108,7 +109,8 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal bool HasResolvedBlock(Guid id) => _luaDocument?.GetEditableBlock(LuaText, id).Values != null;
 
-        internal bool TryApplyBlock(string expectedText, Guid? id, double[] values, out Guid? resultId, out string error)
+        internal bool TryApplyBlock(string expectedText, Guid? id, double[] values, StyleParameterOption[] bindings,
+            out Guid? resultId, out string error)
         {
             resultId = null;
             string source = LuaText;
@@ -119,8 +121,9 @@ namespace LibraryComponentEditor.SourceEditor
             }
 
             SynchronizeLuaIfChanged(source);
-
-            var change = _luaDocument.PrepareBlock(source, id, values, out error);
+            if (!CheckParameterBindings(bindings, values, out error))
+                return false;
+            var change = _luaDocument.PrepareBlock(source, id, values, bindings, out error);
             if (change == null)
                 return false;
 
@@ -130,6 +133,41 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
 
             resultId = FindConstruction(change.Name);
+            return true;
+        }
+
+        private bool CheckParameterBindings(StyleParameterOption[] bindings, double[] values, out string error)
+        {
+            error = null;
+            if (!bindings.Any(binding => binding != null))
+                return true;
+
+            try
+            {
+                ParametersSource.Refresh();
+                if (File.ReadAllText(_template.ParametersPath) != ParametersSource.SavedText)
+                {
+                    error = "parameters.json изменён на диске. Перечитайте файл и проверьте связи в черновике.";
+                    return false;
+                }
+            }
+            catch (Exception exception) when (FileErrors.IsExpected(exception))
+            {
+                error = "Не удалось проверить параметры стиля. " + exception.Message;
+                return false;
+            }
+
+            RefreshParameterValues();
+            for (int i = 0; i < bindings.Length; i++)
+            {
+                var binding = bindings[i];
+                if (binding != null && (ParameterValues?.TryGetLength(binding.Group, binding.Name, out double current) != true
+                    || current != values[i]))
+                {
+                    error = "Параметры стиля изменились. Проверьте значения в черновике.";
+                    return false;
+                }
+            }
             return true;
         }
 

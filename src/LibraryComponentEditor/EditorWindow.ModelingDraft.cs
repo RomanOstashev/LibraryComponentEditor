@@ -30,7 +30,7 @@ namespace LibraryComponentEditor
                 return;
             var block = SourcesPane.GetEditableBlock(id);
             if (block.Values != null)
-                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, block.Values, block.ReadOnly));
+                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, block.Values, block.ReadOnly, block.Bindable));
         }
 
         private void SelectSceneBody(Guid? id)
@@ -84,13 +84,13 @@ namespace LibraryComponentEditor
             if (draft == null)
                 return;
 
-            if (draft.BuildPreview(out var values, out var error) == null)
+            if (draft.BuildPreview(SourcesPane.ParameterValues, out var values, out var error) == null)
             {
                 ModelingDraft.ShowError(error);
                 return;
             }
 
-            if (!SourcesPane.TryApplyBlock(draft.SourceText, draft.TargetId, values, out var id, out error))
+            if (!SourcesPane.TryApplyBlock(draft.SourceText, draft.TargetId, values, draft.ParameterBindings, out var id, out error))
             {
                 ModelingDraft.ShowError(error);
                 return;
@@ -137,7 +137,7 @@ namespace LibraryComponentEditor
         {
             string error = "";
             var draft = ModelingDraft.Draft;
-            var preview = draft?.BuildPreview(out error);
+            var preview = draft?.BuildPreview(SourcesPane.ParameterValues, out error);
             if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
                 && draft.Fields.Any(field => field.IsReadOnly) && !SourcesPane.HasResolvedBlock(id))
             {
@@ -159,14 +159,11 @@ namespace LibraryComponentEditor
                 RefreshAcceptedGeometry();
                 Scene.SelectBody(Constructions.SelectedNodeId);
                 var draft = ModelingDraft.Draft;
-                if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
+                if (draft != null && draft.SourceText == SourcesPane.LuaText
                     && draft.Fields.Any(field => field.IsReadOnly))
                 {
-                    var block = SourcesPane.GetEditableBlock(id);
-                    if (block.Values != null)
-                        ModelingDraft.RefreshReadOnlyValues(block.Values);
-                    else
-                        UpdateDraftPreview();
+                    var values = draft.TargetId is Guid id ? SourcesPane.GetEditableBlock(id).Values : null;
+                    ModelingDraft.RefreshReadOnlyValues(SourcesPane.ParameterValues, values);
                 }
             }
 

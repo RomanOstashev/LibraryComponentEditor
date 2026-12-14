@@ -1,9 +1,11 @@
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using LibraryComponentEditor.Files;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
 {
@@ -16,6 +18,9 @@ namespace LibraryComponentEditor
         private void UpdateModelingActions()
         {
             var id = Constructions.SelectedNodeId;
+            var draft = ModelingDraft.Draft;
+            var choices = draft?.SourceText == SourcesPane.LuaText ? SourcesPane.ParameterValues?.LengthOptions : null;
+            ModelingDraft.SetParameterChoices(choices ?? Array.Empty<StyleParameterOption>());
             RemoveConstructionButton.IsEnabled = CanRunModelingAction && id.HasValue && SourcesPane.CanRemoveConstruction(id.Value);
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);

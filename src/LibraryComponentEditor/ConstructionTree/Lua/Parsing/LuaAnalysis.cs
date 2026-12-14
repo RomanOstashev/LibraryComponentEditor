@@ -180,5 +180,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public int ParameterReference { get; private set; }
         [DataMember]
         public bool ToRadians { get; private set; }
+
+        internal bool CanEditLiteral => Length > 0 && Dependency < 0 && ParameterReference < 0 && !ToRadians;
     }
 }

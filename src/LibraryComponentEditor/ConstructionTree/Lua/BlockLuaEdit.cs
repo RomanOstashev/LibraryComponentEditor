@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal static class BlockLuaEdit
     {
         internal static string Create(string text, LuaPublication publication, IReadOnlyList<ConstructionNode> results,
-            int ordinal, double[] values, out string name)
+            int ordinal, double[] values, StyleParameterOption[] bindings, out string name)
         {
             name = null;
             if (publication == null)
@@ -17,8 +18,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var occupied = new HashSet<string>(publication.Identifiers, StringComparer.Ordinal);
             name = GetIndexedName(occupied, "block_", ordinal);
             string newline = LuaTextEdits.NewlineFor(text);
-            string dimensions = string.Join(", ", values.Take(3).Select(LuaTextEdits.FormatNumber));
-            string solid = $"local {name} = CreateBlock({dimensions}{Placement(values)})";
+            string dimensions = string.Join(", ", Enumerable.Range(0, 3).Select(i => Argument(values[i], bindings[i])));
+            string solid = $"local {name} = CreateBlock({dimensions}{Placement(values, bindings)})";
             string geometry = publication.GeometryName;
             if (geometry != null)
             {
@@ -54,20 +55,22 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return text.Insert(offset, separator + string.Join(newline, lines) + newline);
         }
 
-        internal static string Edit(string text, LuaConstruction entry, double[] previous, double[] values)
+        internal static string Edit(string text, LuaConstruction entry, double[] previous, double[] values,
+            StyleParameterOption[] bindings)
         {
             var edits = new List<(int Start, int Length, string Text)>();
             for (int i = 0; i < entry.Numbers.Length; i++)
             {
                 var before = entry.Numbers[i];
-                if (previous[i] == values[i])
+                var binding = bindings[i];
+                if (binding == null && previous[i] == values[i])
                     continue;
-                if (before.Length == 0)
+                if (binding == null ? !before.CanEditLiteral : before.Length == 0)
                     return null;
-                edits.Add((before.Start, before.Length, LuaTextEdits.FormatNumber(values[i])));
+                edits.Add((before.Start, before.Length, Argument(values[i], binding)));
             }
 
-            string placement = Placement(values);
+            string placement = Placement(values, bindings);
             if (entry.PlacementOffset >= 0 && placement.Length > 0)
                 edits.Add((entry.PlacementOffset, 0, placement));
 
@@ -84,11 +87,16 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
         }
 
-        private static string Placement(double[] values)
+        private static string Argument(double value, StyleParameterOption binding) => binding == null
+            ? LuaTextEdits.FormatNumber(value)
+            : $"Style.GetParameterValues()[{LuaTextEdits.Quote(binding.Group)}][{LuaTextEdits.Quote(binding.Name)}]";
+
+        private static string Placement(double[] values, StyleParameterOption[] bindings)
         {
-            if (values[3] == 0 && values[4] == 0 && values[5] == 0)
+            var coordinates = Enumerable.Range(3, 3);
+            if (coordinates.All(i => values[i] == 0 && bindings[i] == null))
                 return "";
-            string origin = string.Join(", ", values.Skip(3).Take(3).Select(LuaTextEdits.FormatNumber));
+            string origin = string.Join(", ", coordinates.Select(i => Argument(values[i], bindings[i])));
             return $", Placement3D(Point3D({origin}), Vector3D(0, 0, 1), Vector3D(1, 0, 0))";
         }
     }

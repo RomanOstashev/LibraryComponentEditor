@@ -1,15 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed partial class LuaConstructionDocument
     {
-        internal Change PrepareBlock(string source, Guid? id, double[] values, out string error)
+        internal Change PrepareBlock(string source, Guid? id, double[] values, StyleParameterOption[] bindings,
+            out string error)
         {
             error = "Для текущего Lua нельзя безопасно применить построение. Проверьте синтаксис и связанные параметры.";
-            string text = MakeBlockEdit(source, id, values, out string name);
+            string text = MakeBlockEdit(source, id, values, bindings, out string name);
             if (text == null)
                 return null;
 
@@ -19,7 +21,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
             var snapshot = CreateSnapshot(analysis);
             var proposed = snapshot.Values.GetBlock(index);
-            if (proposed == null || !values.SequenceEqual(proposed)
+            if (proposed == null || !values.SequenceEqual(proposed) || !MatchesParameterBindings(analysis, index, bindings)
                 || (!id.HasValue && (analysis.PublishedSolids == null || !analysis.PublishedSolids.Contains(index))))
             {
                 error = "Построение не удалось связать с Lua. Черновик сохранён.";
@@ -87,10 +89,27 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             .Where(input => input.ConsumesSolid && !Model.HasOtherSolidConsumer(input.NodeId, id))
             .Select(input => input.NodeId);
 
-        private string MakeBlockEdit(string source, Guid? id, double[] values, out string name)
+        private static bool MatchesParameterBindings(LuaAnalysis analysis, int index, StyleParameterOption[] bindings)
+        {
+            var numbers = analysis.Constructions[index].Numbers;
+            for (int i = 0; i < bindings.Length; i++)
+            {
+                var binding = bindings[i];
+                if (binding == null)
+                    continue;
+                if (i >= numbers.Length || numbers[i].ParameterReference < 0)
+                    return false;
+                var reference = analysis.ParameterReferences[numbers[i].ParameterReference];
+                if (reference.Group.Name != binding.Group || reference.Parameter?.Name != binding.Name)
+                    return false;
+            }
+            return true;
+        }
+
+        private string MakeBlockEdit(string source, Guid? id, double[] values, StyleParameterOption[] bindings, out string name)
         {
             name = null;
-            if (!IsCurrent(source) || values.Length != 6 || values.Any(value => double.IsNaN(value) || double.IsInfinity(value))
+            if (!IsCurrent(source) || values.Length != 6 || bindings.Length != values.Length || values.Any(value => double.IsNaN(value) || double.IsInfinity(value))
                 || values.Take(3).Any(value => value <= 0))
                 return null;
 
@@ -101,7 +120,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return null;
                 int ordinal = Model.Nodes.Count(node => IsBlock(_snapshot.EntryFor(node.Id))
                     && node.Source.Start < publication.Offset) + 1;
-                return BlockLuaEdit.Create(source, publication, Model.ResultSolids, ordinal, values, out name);
+                return BlockLuaEdit.Create(source, publication, Model.ResultSolids, ordinal, values, bindings, out name);
             }
 
             var entry = _snapshot.EditableEntryFor(id.Value);
@@ -110,7 +129,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             name = entry.Name;
             var before = GetBlockValues(id.Value);
-            return before == null ? null : BlockLuaEdit.Edit(source, entry, before, values);
+            return before == null ? null : BlockLuaEdit.Edit(source, entry, before, values, bindings);
         }
 
         internal bool TryGetNumberEdit(string text, Guid id, int index, double value,
@@ -124,7 +143,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
 
             var argument = entry.Numbers[index];
-            if (argument.Length == 0 || (entry.Output == ConstructionOutput.Solid && value <= 0))
+            if (!argument.CanEditLiteral || (entry.Output == ConstructionOutput.Solid && value <= 0))
                 return false;
 
             range = new LuaSourceRange(argument.Start, argument.Length);

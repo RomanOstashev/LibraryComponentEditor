@@ -34,7 +34,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (key.Dot < 0)
             {
-                yield return (key.Start, key.Length, Quote(replacement));
+                yield return (key.Start, key.Length, LuaTextEdits.Quote(replacement));
             }
             else if (StyleEntryCatalog.IsValidIdentifier(replacement) && !Keywords.Contains(replacement))
             {
@@ -43,10 +43,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else
             {
                 yield return (key.Dot, 1, "");
-                yield return (key.Start, key.Length, "[" + Quote(replacement) + "]");
+                yield return (key.Start, key.Length, "[" + LuaTextEdits.Quote(replacement) + "]");
             }
         }
-
-        private static string Quote(string text) => "\"" + text + "\"";
     }
 }

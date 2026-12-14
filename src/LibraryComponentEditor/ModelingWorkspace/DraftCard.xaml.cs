@@ -1,12 +1,17 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
     public partial class DraftCard : TabControl
     {
         private bool _changingDraft;
+        private IReadOnlyList<StyleParameterOption> _parameterChoices;
         internal ConstructionDraft Draft { get; private set; }
         internal event Action DraftChanged;
         internal event Action ApplyRequested;
@@ -21,19 +26,58 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             _changingDraft = true;
             Draft = draft;
+            _parameterChoices = null;
             DataContext = draft;
             Visibility = draft == null ? Visibility.Collapsed : Visibility.Visible;
             _changingDraft = false;
             DraftChanged?.Invoke();
         }
 
-        internal void RefreshReadOnlyValues(double[] values)
+        internal void SetParameterChoices(IReadOnlyList<StyleParameterOption> choices)
+        {
+            if (Draft == null || ReferenceEquals(choices, _parameterChoices))
+                return;
+            _parameterChoices = choices;
+            foreach (var field in Draft.Fields)
+                field.SetParameterChoices(choices);
+        }
+
+        internal void RefreshReadOnlyValues(StyleParameterValues parameters, double[] values)
         {
             _changingDraft = true;
             for (int i = 0; i < Draft.Fields.Count; i++)
-                Draft.Fields[i].RefreshReadOnlyValue(values[i]);
+                Draft.Fields[i].RefreshReadOnlyValue(parameters, values?[i]);
             _changingDraft = false;
             DraftChanged?.Invoke();
+        }
+
+        private void OpenParameterChoices(object sender, RoutedEventArgs args)
+        {
+            var button = (Button)sender;
+            if (!(button.DataContext is DraftField field) || Draft == null || !field.CanBindParameter)
+                return;
+            Fields.SelectedItem = field;
+            var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+            foreach (var option in field.ParameterChoices)
+            {
+                var item = new MenuItem { Header = option.Caption };
+                item.Click += (source, clicked) => ChooseParameter(field, option);
+                menu.Items.Add(item);
+            }
+            button.ContextMenu = menu;
+            menu.IsOpen = true;
+        }
+
+        private void ChooseParameter(DraftField field, StyleParameterOption option)
+        {
+            if (Draft == null || !Draft.Fields.Contains(field))
+                return;
+
+            _changingDraft = true;
+            bool changed = field.TryChooseParameter(option);
+            _changingDraft = false;
+            if (changed)
+                DraftChanged?.Invoke();
         }
 
         internal void SetCanApply(bool canApply) => ApplyButton.IsEnabled = canApply;
@@ -54,7 +98,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             var input = (TextBox)sender;
             if (!_changingDraft && Draft != null && input.Text.IndexOf(',') >= 0
-                && input.DataContext is DraftField field && field.TryRead(out _))
+                && input.DataContext is DraftField field && !field.IsReadOnly && field.TryRead(null, out _))
                 input.SetCurrentValue(TextBox.TextProperty, NumberInput.NormalizeDecimalSeparator(input.Text));
         }
 

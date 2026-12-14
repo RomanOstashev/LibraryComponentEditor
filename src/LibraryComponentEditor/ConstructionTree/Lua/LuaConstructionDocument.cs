@@ -16,6 +16,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal LuaConstructionDocument(LuaDiagnostics parser) => _parser = parser;
 
+        internal StyleParameterValues ParameterValues => _parameters;
         internal ConstructionModel Model => _snapshot.Model;
         internal string Status { get; private set; } = "";
 
@@ -56,16 +57,21 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             .Select(node => new KeyValuePair<Guid, double[]>(node.Id, GetBlockValues(node.Id)))
             .Where(block => block.Value != null);
 
-        internal (double[] Values, bool[] ReadOnly) GetEditableBlock(string text, Guid id)
+        internal (double[] Values, bool[] ReadOnly, bool[] Bindable) GetEditableBlock(string text, Guid id)
         {
             var entry = IsCurrent(text) ? _snapshot.EditableEntryFor(id) : null;
             var values = IsBlock(entry) ? GetBlockValues(id) : null;
             if (values == null)
                 return default;
             var readOnly = new bool[values.Length];
-            for (int i = 0; i < entry.Numbers.Length; i++)
-                readOnly[i] = entry.Numbers[i].Length == 0;
-            return (values, readOnly);
+            var bindable = new bool[values.Length];
+            for (int i = 0; i < values.Length; i++)
+            {
+                var number = i < entry.Numbers.Length ? entry.Numbers[i] : null;
+                readOnly[i] = number != null && !number.CanEditLiteral;
+                bindable[i] = number == null || number.Length > 0;
+            }
+            return (values, readOnly, bindable);
         }
 
         internal string PrepareParameterReferenceEdit(string text, string group, string parameter, string replacement)
