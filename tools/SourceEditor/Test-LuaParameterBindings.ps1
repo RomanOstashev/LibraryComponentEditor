@@ -64,8 +64,10 @@ local function keep(dimensions) return dimensions.Width + 1 end
 
         $shape = $tree.Items | Where-Object { $_.Node.Name -ceq 'shape' }
         [void]$editor.GetType().GetMethod('EditBlock', $flags).Invoke($editor, @($shape.Node.Id))
-        Assert ((Get-ModelingField $editor $card 0).IsReadOnly -and (Get-ModelingField $editor $card 1).IsReadOnly -and
-            -not (Get-ModelingField $editor $card 2).IsReadOnly) 'The block card did not protect linked inputs.'
+        $boundWidth = Get-ModelingField $editor $card 0
+        $boundDepth = Get-ModelingField $editor $card 1
+        Assert (-not $boundWidth.IsReadOnly -and -not $boundDepth.IsReadOnly -and
+            $boundWidth.Text -cmatch 'Dimensions.*Width' -and $boundDepth.Text -cmatch 'Other.*Depth') 'Inline input could not distinguish duplicate display names.'
         (Get-ModelingField $editor $card 2).Text = '60'
         Click-ModelingButton $card.FindName('ApplyButton')
         $source = $source.Replace('CreateBlock(width, depth, 50)', 'CreateBlock(width, depth, 60)')

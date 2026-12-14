@@ -11,7 +11,6 @@ namespace LibraryComponentEditor
             var options = SourcesPane.TrialOptions.ToArray();
             if (options.Length == 0 && InspectorTabs.SelectedItem == SizeTrialTab)
                 InspectorTabs.SelectedItem = MetadataTab;
-            UpdateTrialTitle();
             SizeTrialTab.Visibility = options.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             SizeTrials.SetOptions(options);
         }
@@ -24,11 +23,8 @@ namespace LibraryComponentEditor
                 return;
             }
             SizeTrials.ShowError(null);
-            UpdateTrialTitle();
             RefreshAcceptedGeometry();
             UpdateDraftPreview();
         }
-        private void UpdateTrialTitle() =>
-            SizeTrialTab.Header = SourcesPane.TrialActive ? "Проверка активна" : "Проверка";
     }
 }

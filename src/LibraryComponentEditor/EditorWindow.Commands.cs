@@ -41,6 +41,13 @@ namespace LibraryComponentEditor
             RestoreConstructionSelection(null, templateSelected: true);
         }
 
+        protected override void OnPreviewMouseDown(MouseButtonEventArgs args)
+        {
+            base.OnPreviewMouseDown(args);
+            if (args.ChangedButton == MouseButton.Left && args.OriginalSource is DependencyObject target)
+                ModelingDraft.FinishInputOnOutsideClick(target);
+        }
+
         protected override void OnPreviewKeyDown(KeyEventArgs args)
         {
             base.OnPreviewKeyDown(args);
@@ -56,6 +63,12 @@ namespace LibraryComponentEditor
 
             if (args.Handled || ModelingDraft.Draft == null || Keyboard.Modifiers != ModifierKeys.None)
                 return;
+
+            if (ModelingDraft.HandleInlineKey(args))
+            {
+                args.Handled = true;
+                return;
+            }
 
             if (args.Key == Key.Escape)
             {

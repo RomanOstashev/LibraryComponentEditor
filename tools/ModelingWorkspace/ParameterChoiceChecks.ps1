@@ -1,20 +1,34 @@
-﻿function Select-DraftParameter($editor, $card, [int]$index, [string]$group, [string]$name, [string]$value) {
-    $button = Get-ModelingField $editor $card $index 'BindParameterButton'
-    Assert ($button.IsVisible -and $button.IsEnabled) "The parameter action is unavailable in row $index."
-    Click-ModelingButton $button
-    $menu = $button.ContextMenu
-    try {
-        Assert ($menu.IsOpen -and @($menu.Items | Where-Object HasItems).Count -eq 2) 'Expected the two compatible groups at the first level.'
-        $groupMenu = $menu.Items | Where-Object Header -like "*($group)"
-        Assert ($groupMenu -and $groupMenu.HasItems) "The submenu for $group did not open."
-        $unsupported = $groupMenu.Items | Where-Object ToolTip -match 'Dimensions\.(Turn|Title|BadRange)$'
-        Assert (-not $unsupported) 'An angle, text parameter or invalid default was offered as a length.'
-        $item = $groupMenu.Items | Where-Object { $_.ToolTip -ceq "$group.$name" -and $_.Header -like "* · $value мм" }
-        Assert ($item) "The choice for $group.$name with value $value was not offered in its group."
-        $item.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
-    } finally {
-        $menu.IsOpen = $false
+﻿function Set-ModelingInput($inputBox, [string]$text) {
+    $inputBox.SetCurrentValue([Windows.Controls.TextBox]::TextProperty, $text)
+}
+
+function Finish-ModelingInput($inputBox) {
+    $inputBox.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.UIElement]::LostFocusEvent))
+}
+
+function Select-DraftParameter($editor, $card, [int]$index, [string]$group, [string]$name, [string]$value, [string]$path) {
+    $inputBox = Get-ModelingField $editor $card $index
+    [void]$inputBox.Focus()
+    Assert $inputBox.IsKeyboardFocused 'The field could not get keyboard focus.'
+    Set-ModelingInput $inputBox ''
+    Set-ModelingInput $inputBox '='
+    $completion = $card.FindName('ParameterCompletion')
+    $groups = $card.FindName('CompletionGroups')
+    $parameters = $card.FindName('CompletionParameters')
+    Assert ($completion.IsOpen -and $groups.Items.Count -eq 2) 'Expected both parameter groups after =.'
+    while ($groups.SelectedIndex -lt $groups.Items.Count - 1 -and $groups.SelectedItem -notlike "*($group)") {
+        Invoke-ModelingKey $inputBox Down
     }
+    Assert ($groups.SelectedItem -like "*($group)") "Missing group $group."
+    Invoke-ModelingKey $inputBox Right
+    Assert (-not ($parameters.Items | Where-Object { $_ -match 'Turn|Title|BadRange' })) 'An incompatible parameter was offered.'
+    while ($parameters.SelectedIndex -lt $parameters.Items.Count - 1 -and $parameters.SelectedItem -notlike "*($name) · $value мм") {
+        Invoke-ModelingKey $inputBox Down
+    }
+    Assert ($parameters.SelectedItem -like "*($name) · $value мм") "Missing parameter $group.$name."
+    Invoke-ModelingKey $inputBox Enter
+    Assert (-not $completion.IsOpen -and $inputBox.Text -ceq "=$path") 'Selection did not insert the parameter path into the field.'
+    Finish-ModelingInput $inputBox
 }
 
 function Test-DraftParameterChoice($editor, [string]$json, [string]$lua) {
@@ -30,7 +44,7 @@ function Test-DraftParameterChoice($editor, [string]$json, [string]$lua) {
             @{ name = 'BadRange'; text = 'Ошибочный диапазон'; type = 'Length'; default = 170; max = 100 }
         ) },
         @{ name = 'Aux'; text = 'Габариты'; params = @(
-            @{ name = 'WidthAux'; text = 'Ширина'; type = 'Length'; default = 50 }
+            @{ name = 'WidthAux'; text = 'Вспомогательная ширина'; type = 'Length'; default = 50 }
         ) }
     )
     $source = @'
@@ -67,7 +81,7 @@ Style.SetDetailedGeometry(result)
         $code.Text = $source + "`n-- несохранённая правка"
         $unsavedLua = $code.Text
         [void]$edit.Invoke($editor, @($id))
-        Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800'
+        Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800' 'Габариты.Ширина'
         Assert ($card.FindName('DraftError').Text -match 'Сохраните или отмените правки Lua' -and
             $code.Text -ceq $unsavedLua -and [IO.File]::ReadAllText($lua) -ceq $source) 'Choosing a binding saved or replaced unsaved source.'
         Click-ModelingButton $cancel
@@ -76,13 +90,13 @@ Style.SetDetailedGeometry(result)
         [void]$edit.Invoke($editor, @($id))
         Assert ($preview.Content.Bounds.SizeX -eq 650) 'The draft did not start with the literal width.'
         $jsonOnDisk = [IO.File]::ReadAllText($json)
-        (Get-ModelingField $editor $card 1).Text = '330'
-        Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800'
+        Set-ModelingInput (Get-ModelingField $editor $card 1) '330'
+        Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800' 'Габариты.Ширина'
         $width = Get-ModelingField $editor $card 0
         $newline = if ($source.Contains("`r`n")) { "`r`n" } else { "`n" }
         $widthLocal = 'local parameter_1 = Style.GetParameterValues()["Dimensions"]["Width"]'
         $one = $widthLocal + $newline + $source.Replace('CreateBlock(650,', 'CreateBlock(parameter_1,')
-        Assert ($width.IsReadOnly -and $width.Text -ceq 'Ширина' -and (Get-ModelingField $editor $card 1).Text -ceq '330' -and
+        Assert (-not $width.IsReadOnly -and $width.Text -ceq '=Габариты.Ширина' -and (Get-ModelingField $editor $card 1).Text -ceq '330' -and
             $preview.Content.Bounds.SizeX -eq 800 -and $preview.Content.Bounds.X -eq -400 -and
             $code.Text -ceq $one -and [IO.File]::ReadAllText($lua) -ceq $one -and [IO.File]::ReadAllText($json) -ceq $jsonOnDisk) 'Choosing the parameter did not commit only the binding and preserve the other draft edit.'
         Click-ModelingButton $cancel
@@ -90,7 +104,7 @@ Style.SetDetailedGeometry(result)
 
         $earlierId = ($root.Items | Where-Object { $_.Node.Name -ceq 'earlier' }).Node.Id
         [void]$edit.Invoke($editor, @($earlierId))
-        Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800'
+        Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800' 'Габариты.Ширина'
         $two = $one.Replace('CreateBlock(100, 120,', 'CreateBlock(parameter_1, 120,')
         Assert ($code.Text -ceq $two -and $preview.Content.Bounds.SizeX -eq 800 -and
             $code.Text.Split([string[]]@('Style.GetParameterValues()'), [StringSplitOptions]::None).Count -eq 2) 'The second body did not reuse the only lookup, or the declaration came after its first use.'
@@ -100,12 +114,12 @@ Style.SetDetailedGeometry(result)
         Assert ($code.Text -ceq $two) 'Redo did not restore the second binding.'
 
         [void]$edit.Invoke($editor, @($id))
-        Select-DraftParameter $editor $card 3 'Dimensions' 'OriginX' '0'
+        Select-DraftParameter $editor $card 3 'Dimensions' 'OriginX' '0' 'Габариты.Координата X'
         $originLocal = 'local parameter_2 = Style.GetParameterValues()["Dimensions"]["OriginX"]'
         $placement = 'Placement3D(Point3D(parameter_2, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0))'
         $bound = $two.Replace($widthLocal + $newline, $widthLocal + $newline + $originLocal + $newline).Replace('300, 500)', "300, 500, $placement)")
         Assert ($code.Text -ceq $bound -and [IO.File]::ReadAllText($lua) -ceq $bound -and
-            (Get-ModelingField $editor $card 3).Text -ceq 'Координата X') 'The zero-valued placement did not get its own named binding.'
+            (Get-ModelingField $editor $card 3).Text -ceq '=Габариты.Координата X') 'The zero-valued placement did not get its own named binding.'
         Assert ($open.Invoke($editor, $folder) -and $geometry.Content.Bounds.SizeX -eq 800) 'Opening the template lost a saved binding.'
         $id = ($root.Items | Where-Object { $_.Node.Name -ceq 'shape' }).Node.Id
         [void]$edit.Invoke($editor, @($id))
@@ -117,13 +131,13 @@ Style.SetDetailedGeometry(result)
         $sources.SelectedIndex = 0
         $jsonCode.Text = $parameters | ConvertTo-Json -Depth 8
         Save-Source $jsonView
-        Assert ($code.Text -ceq $bound -and (Get-ModelingField $editor $card 0).Text -ceq 'Ширина корпуса' -and
+        Assert ($code.Text -ceq $bound -and (Get-ModelingField $editor $card 0).Text -ceq '=Габариты.Ширина корпуса' -and
             $preview.Content.Bounds.SizeX -eq 1000 -and $preview.Content.Bounds.X -eq -500) 'The open linked card did not refresh symmetrically.'
         Click-ModelingButton $cancel
         Assert ($geometry.Content.Bounds.SizeX -eq 1000 -and $geometry.Content.Bounds.X -eq -500) 'The accepted geometry did not refresh symmetrically.'
 
         Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreateBlockButton')
-        Select-DraftParameter $editor $card 2 'Dimensions' 'Width' '1000'
+        Select-DraftParameter $editor $card 2 'Dimensions' 'Width' '1000' 'Габариты.Ширина корпуса'
         Assert ($code.Text -ceq $bound -and $preview.Content.Bounds.SizeZ -eq 1000) 'Binding a draft created a body before Apply.'
         Click-ModelingButton $apply
         Assert ($code.Text -cmatch 'CreateBlock\(100, 100, parameter_1\)' -and
@@ -133,10 +147,12 @@ Style.SetDetailedGeometry(result)
         $jsonCode.Text = $parameters | ConvertTo-Json -Depth 8
         Save-Source $jsonView
         Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreateBlockButton')
-        $button = Get-ModelingField $editor $card 0 'BindParameterButton'
-        Click-ModelingButton $button
-        Assert (-not ($button.ContextMenu.Items | Where-Object HasItems)) 'Binding is available with no compatible parameters.'
-        $button.ContextMenu.IsOpen = $false
+        $inputBox = Get-ModelingField $editor $card 0
+        [void]$inputBox.Focus()
+        Set-ModelingInput $inputBox '=100/2'
+        Assert (-not $card.FindName('ParameterCompletion').IsOpen) 'Completion opened with no compatible parameters.'
+        Finish-ModelingInput $inputBox
+        Assert ($preview.Content.Bounds.SizeX -eq 50) 'An arithmetic formula without parameters did not evaluate.'
         Click-ModelingButton $cancel
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.ModelingWorkspace
@@ -14,7 +15,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private bool _updating;
         internal event Action<IReadOnlyDictionary<(string Group, string Name), double>> Changed;
 
-        public SizeTrialView() => InitializeComponent();
+        public SizeTrialView()
+        {
+            InitializeComponent();
+            TrialFields.Items.GroupDescriptions.Add(new PropertyGroupDescription(nameof(TrialRow.Group)));
+        }
 
         internal void Reset()
         {
@@ -92,7 +97,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             }
 
             internal StyleParameterOption Option { get; }
-            public string Caption => $"{Option.GroupLabel} / {Option.Label}";
+            public string Group => Option.Group;
+            public string GroupLabel => Option.GroupLabel;
+            public string Caption => Option.Label;
             public string Working => Option.Value.ToString("G10", CultureInfo.CurrentCulture);
             public string Text { get; set; }
         }

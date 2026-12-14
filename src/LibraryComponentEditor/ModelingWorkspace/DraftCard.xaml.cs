@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.ModelingWorkspace
@@ -14,9 +13,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private IReadOnlyList<StyleParameterOption> _parameterChoices;
         internal ConstructionDraft Draft { get; private set; }
         internal event Action DraftChanged;
-        internal event Action<int, StyleParameterOption> ParameterChosen;
-        internal event Action<int> FormulaRequested;
-        internal event Action<int> FreezeRequested;
+        internal Func<int, string, string> CommitFieldInput { get; set; }
         internal event Action ApplyRequested;
         internal event Action CancelRequested;
 
@@ -28,6 +25,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal void ShowDraft(ConstructionDraft draft)
         {
             _changingDraft = true;
+            CloseCompletion();
+            _editingInput = null;
             Draft = draft;
             _parameterChoices = null;
             DataContext = draft;
@@ -52,46 +51,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 Draft.Fields[i].RefreshReadOnlyValue(parameters, values?[i], savedParameters?[i]);
             _changingDraft = false;
             DraftChanged?.Invoke();
-        }
-
-        private void OpenParameterChoices(object sender, RoutedEventArgs args)
-        {
-            var button = (Button)sender;
-            if (!(button.DataContext is DraftField field) || Draft == null || !field.CanEditExpression)
-                return;
-            Fields.SelectedItem = field;
-            var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
-            foreach (var group in field.ParameterChoices.GroupBy(option => option.Group))
-            {
-                var groupMenu = new MenuItem { Header = group.First().GroupCaption };
-                foreach (var option in group)
-                {
-                    var item = new MenuItem { Header = option.Caption, ToolTip = option.Path };
-                    item.Click += (source, clicked) => ChooseParameter(field, option);
-                    groupMenu.Items.Add(item);
-                }
-                menu.Items.Add(groupMenu);
-            }
-            var formula = new MenuItem { Header = "Задать формулу" };
-            formula.Click += (source, clicked) => FormulaRequested?.Invoke(Fields.Items.IndexOf(field));
-            menu.Items.Add(formula);
-            if (field.CanFreeze)
-            {
-                var freeze = new MenuItem { Header = "Заменить связь числом" };
-                freeze.Click += (source, clicked) => FreezeRequested?.Invoke(Fields.Items.IndexOf(field));
-                menu.Items.Add(freeze);
-            }
-            button.ContextMenu = menu;
-            menu.IsOpen = true;
-        }
-
-        private void ChooseParameter(DraftField field, StyleParameterOption option)
-        {
-            if (Draft == null || !Draft.Fields.Contains(field) || !(field.FindParameterChoice(option) is StyleParameterOption current))
-                return;
-
-            int index = Fields.Items.IndexOf(field);
-            ParameterChosen?.Invoke(index, current);
         }
 
         internal void ChooseDraftParameter(int index, StyleParameterOption option)
@@ -127,19 +86,58 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private void NormalizeField(object sender, RoutedEventArgs args)
         {
             var input = (TextBox)sender;
-            if (!_changingDraft && Draft != null && input.Text.IndexOf(',') >= 0
-                && input.DataContext is DraftField field && !field.IsReadOnly && field.TryRead(null, out _))
-                input.SetCurrentValue(TextBox.TextProperty, NumberInput.NormalizeDecimalSeparator(input.Text));
+            if (_changingDraft || Draft == null || !(input.DataContext is DraftField field)
+                || !Draft.Fields.Contains(field))
+                return;
+
+            if (input == _editingInput)
+                FinishInlineInput();
+            else if (!field.IsReadOnly && input.Text.IndexOf(',') >= 0 && field.TryRead(null, out _))
+            {
+                field.Text = NumberInput.NormalizeDecimalSeparator(input.Text);
+                input.SetCurrentValue(TextBox.TextProperty, field.Text);
+            }
         }
 
         private void FieldChanged(object sender, TextChangedEventArgs args)
         {
-            if (!_changingDraft && Draft != null && ((TextBox)sender).DataContext is DraftField field && !field.IsReadOnly)
+            var input = (TextBox)sender;
+            if (_changingDraft || Draft == null || !(input.DataContext is DraftField field)
+                || !Draft.Fields.Contains(field) || field.IsInputReadOnly)
+                return;
+
+            if (input.Text == field.Text)
             {
-                // TextChanged may be raised before WPF updates the binding source.
-                field.Text = ((TextBox)sender).Text;
-                DraftChanged?.Invoke();
+                if (_editingInput == input)
+                {
+                    _editingInput = null;
+                    CloseCompletion();
+                    DraftChanged?.Invoke();
+                }
+                return;
             }
+
+            if (_editingInput != null && _editingInput != input)
+            {
+                var previous = _editingInput;
+                _editingInput = null;
+                previous.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+                CloseCompletion();
+            }
+
+            string text = input.Text.TrimStart();
+            if (field.CanEditExpression && (text.StartsWith("=", StringComparison.Ordinal)
+                || text.Length == 0 || field.IsReadOnly))
+            {
+                _editingInput = input;
+                UpdateCompletion(input, field, args);
+                return;
+            }
+
+            _editingInput = null;
+            CloseCompletion();
+            field.Text = input.Text;
+            DraftChanged?.Invoke();
         }
     }
 }

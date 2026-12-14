@@ -44,6 +44,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
 
             var edits = new List<(int Start, int Length, string Text)>();
+            foreach (var leaf in node.Numbers[0].Leaves.Where(leaf => leaf.ParameterReference >= 0 && !leaf.ToRadians))
+            {
+                var reference = analysis.ParameterReferences[leaf.ParameterReference];
+                var option = _parameters?.FindLengthOption(reference.Group.Name, reference.Parameter?.Name);
+                if (option != null)
+                    edits.Add((leaf.Start - prefix.Length, leaf.Length, locals.GetOrDeclare(option)));
+            }
             foreach (var name in node.Numbers[0].Leaves.Where(leaf => leaf.Unresolved != null))
             {
                 if (_snapshot.Analysis.Constructions.Any(entry => entry.Start < offset && entry.Name == name.Unresolved))
@@ -60,19 +67,36 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return LuaTextEdits.Apply(expression, edits);
         }
 
-        internal Change PrepareFreeze(string source, Guid id, int field, out string error)
+        private string DisplayFormula(string source, LuaNumber number)
         {
-            error = "Выберите связанную величину или формулу с корректным рабочим значением.";
+            if (number.Operation == "()" && number.Operands?.Length == 1)
+                number = number.Operands[0];
+
+            var edits = new List<(int Start, int Length, string Text)>();
+            foreach (var leaf in number.Leaves)
+            {
+                var reference = LuaParameterLocals.FindReference(_snapshot.Analysis, leaf);
+                var option = reference == null ? null : _parameters?.FindLengthOption(reference.Group.Name, reference.Parameter?.Name);
+                if (option != null)
+                    edits.Add((leaf.Start - number.Start, leaf.Length, ParameterFormula.DisplayPath(option, _parameters.LengthOptions)));
+            }
+            return LuaTextEdits.Apply(source.Substring(number.Start, number.Length), edits);
+        }
+
+        internal Change PrepareArgumentLiteral(string source, Guid id, int field, double value, out string error)
+        {
+            error = "Проверьте числовое значение поля.";
             var entry = IsCurrent(source) ? _snapshot.EditableEntryFor(id) : null;
             if (!IsBlock(entry) || field < 0 || field >= entry.Numbers.Length)
                 return null;
             var number = entry.Numbers[field];
             var values = GetBlockValues(id);
-            if (number.CanEditLiteral || number.Length == 0 || values == null)
+            if (number.Length == 0 || values == null)
                 return null;
 
+            values[field] = value;
             string text = LuaTextEdits.Apply(source, new[] {
-                (number.Start, number.Length, LuaTextEdits.FormatNumber(values[field]))
+                (number.Start, number.Length, LuaTextEdits.FormatNumber(value))
             });
             var analysis = _parser.Analyze(text);
             if (analysis.Diagnostic != null)

@@ -119,7 +119,7 @@ function Test-NewStyleTemplate($editor) {
     Assert-ActionIcon $button 'AddActionIcon'
     Assert ($button.ToolTip -eq 'Создать новый шаблон стиля') 'Unexpected command tooltip.'
     $tabs = $editor.FindName('InspectorTabs')
-    Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Метаданные|Параметры|Порты|Проверка' -and
+    Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Метаданные|Параметры|Порты|Проверка типоразмера' -and
         $editor.FindName('SizeTrialTab').Visibility -eq 'Collapsed') 'Unexpected inspector tabs.'
     Assert (-not $metadataView.FindName('MetadataFields').IsEnabled) 'Metadata editing enabled without a template.'
     Assert ($metadataView.FindName('MetadataStatus').Visibility -eq 'Collapsed') 'The blank form still renders a status message.'

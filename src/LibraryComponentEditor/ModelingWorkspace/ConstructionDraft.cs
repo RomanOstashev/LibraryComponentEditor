@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
@@ -14,16 +15,21 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private double _resolvedValue;
         private StyleParameterOption _savedParameter;
         private readonly string _savedFormula;
+        private string _formulaText;
+        private string _text;
         private readonly bool _readOnly;
         private readonly bool _bindable;
 
-        public DraftField(string label, double initial, bool positive, bool readOnly, bool bindable, StyleParameterOption savedParameter, string savedFormula)
+        public DraftField(string label, double initial, double defaultValue, bool positive, bool readOnly, bool bindable, StyleParameterOption savedParameter, string savedFormula)
         {
             Label = label;
             _resolvedValue = initial;
             _savedParameter = savedParameter;
             _savedFormula = savedFormula;
-            Text = _initialText = savedParameter?.Label ?? savedFormula ?? initial.ToString("R", CultureInfo.InvariantCulture);
+            DefaultValue = defaultValue;
+            Text = _initialText = savedParameter == null
+                ? (savedFormula == null ? initial.ToString("R", CultureInfo.InvariantCulture) : "=" + savedFormula)
+                : "=" + savedParameter.Path;
             Positive = positive;
             _readOnly = readOnly;
             _bindable = bindable;
@@ -33,7 +39,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
         public bool IsReadOnly => _readOnly || Parameter != null || Formula != null;
         public bool CanEditExpression => _bindable;
         public bool HasFormula => Formula != null || _savedFormula != null;
-        public bool CanFreeze => _bindable && IsReadOnly;
+        public bool IsInputReadOnly => _readOnly && !_bindable;
+        internal double DefaultValue { get; }
         public string FormulaResult => HasFormula ? $"{_resolvedValue.ToString("G10", CultureInfo.CurrentCulture)} мм" : "";
         internal string Formula { get; private set; }
         public bool HasParameter => Parameter != null || _savedParameter != null;
@@ -41,18 +48,27 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal StyleParameterOption Parameter { get; private set; }
         internal IReadOnlyList<StyleParameterOption> ParameterChoices { get; private set; } = Array.Empty<StyleParameterOption>();
         public event PropertyChangedEventHandler PropertyChanged;
-        public string Text { get; set; }
+        public string Text
+        {
+            get => _text;
+            set
+            {
+                if (_text == value)
+                    return;
+                _text = value;
+                Notify(nameof(Text));
+            }
+        }
         internal bool HasChanges => Parameter != null || Formula != null || (!_readOnly && Text != _initialText);
+        internal bool AcceptsValue(double value) => !Positive || value > 0;
         private bool Positive { get; }
 
         internal void SetParameterChoices(IReadOnlyList<StyleParameterOption> choices)
         {
-            ParameterChoices = _bindable ? (Positive ? choices.Where(option => option.Value > 0).ToArray() : choices)
-                : Array.Empty<StyleParameterOption>();
+            ParameterChoices = _bindable ? choices : Array.Empty<StyleParameterOption>();
+            if (IsReadOnly)
+                ShowReadOnlyText();
         }
-
-        internal StyleParameterOption FindParameterChoice(StyleParameterOption choice) =>
-            ParameterChoices.FirstOrDefault(option => option.Group == choice.Group && option.Name == choice.Name);
 
         internal void ChooseParameter(StyleParameterOption choice)
         {
@@ -61,15 +77,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
             UpdateExpression();
         }
 
-        internal void ChooseFormula(string formula, double value)
+        internal void ChooseFormula(string formula, string display, double value)
         {
             Parameter = null;
             Formula = formula;
+            _formulaText = display;
             _resolvedValue = value;
             UpdateExpression();
         }
 
-        internal void FreezeDraft(double value)
+        internal void SetLiteral(double value)
         {
             Parameter = null;
             Formula = null;
@@ -89,7 +106,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             Notify(nameof(IsReadOnly));
             Notify(nameof(HasFormula));
-            Notify(nameof(CanFreeze));
             Notify(nameof(HasParameter));
             Notify(nameof(ParameterPath));
             ShowReadOnlyText();
@@ -110,13 +126,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private void ShowReadOnlyText()
         {
-            string text = (Parameter ?? _savedParameter)?.Label ?? Formula ?? _savedFormula
-                ?? _resolvedValue.ToString("R", CultureInfo.InvariantCulture);
-            if (Text != text)
-            {
-                Text = text;
-                Notify(nameof(Text));
-            }
+            var parameter = Parameter ?? _savedParameter;
+            string formula = Formula != null ? _formulaText : _savedFormula;
+            Text = parameter != null
+                ? "=" + ParameterFormula.DisplayPath(parameter, ParameterChoices)
+                : formula != null ? "=" + formula : _resolvedValue.ToString("R", CultureInfo.InvariantCulture);
             Notify(nameof(FormulaResult));
         }
 
@@ -129,7 +143,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return false;
             if (!IsReadOnly && !NumberInput.TryReadReal(Text, out value))
                 return false;
-            return !Positive || value > 0;
+            return AcceptsValue(value);
         }
     }
 

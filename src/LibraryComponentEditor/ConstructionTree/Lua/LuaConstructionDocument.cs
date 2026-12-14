@@ -81,7 +81,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (reference != null)
                     boundParameters[i] = _parameters?.FindLengthOption(reference.Group.Name, reference.Parameter.Name);
                 if (readOnly[i] && bindable[i] && boundParameters[i] == null)
-                    formulas[i] = text.Substring(number.Start, number.Length);
+                    formulas[i] = DisplayFormula(text, number);
             }
             return (values, readOnly, bindable, boundParameters, formulas);
         }

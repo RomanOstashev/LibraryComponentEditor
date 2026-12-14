@@ -27,14 +27,19 @@ namespace LibraryComponentEditor.SourceEditor
             return _luaDocument.PrepareBlock(source, id, values, bindings, out error, formulas)?.BlockValues;
         }
 
-        internal bool TryFreezeArgument(string source, Guid id, int field, out string error)
+        internal bool TrySetArgumentLiteral(string source, Guid id, int field, double value, out string error)
         {
             error = "Перед заменой связи числом сохраните правки Lua.";
             if (_luaDocument == null || source != LuaText || HasUnsavedLua)
                 return false;
-            var change = _luaDocument.PrepareFreeze(source, id, field, out error);
+            var change = _luaDocument.PrepareArgumentLiteral(source, id, field, value, out error);
             if (change == null)
                 return false;
+            if (ModelingWorkspace.BoxPreview.Build(change.BlockValues) == null)
+            {
+                error = "Габариты выходят за допустимый диапазон.";
+                return false;
+            }
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
             return TryCommitModelingChange(source, change, selection, selection, out error);
         }

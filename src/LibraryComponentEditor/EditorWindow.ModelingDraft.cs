@@ -79,50 +79,42 @@ namespace LibraryComponentEditor
             ShowModelingDraft(draft);
         }
 
-        private void BindBlockParameter(int index, StyleParameterOption parameter)
+        private string BindBlockParameter(int index, StyleParameterOption parameter)
         {
             var draft = ModelingDraft.Draft;
-            if (draft == null || index < 0 || index >= draft.Fields.Count)
-                return;
             if (!(draft.TargetId is Guid id))
             {
+                if (!draft.Fields[index].AcceptsValue(parameter.Value))
+                    return "Выберите параметр с положительным значением для габарита.";
                 ModelingDraft.ChooseDraftParameter(index, parameter);
-                return;
+                return null;
             }
 
             if (SourcesPane.HasUnsavedLua)
-            {
-                ModelingDraft.ShowError("Сохраните или отмените правки Lua перед привязкой параметра.");
-                return;
-            }
+                return "Сохраните или отмените правки Lua перед привязкой параметра.";
 
             var block = SourcesPane.GetEditableBlock(id);
             if (block.Values == null || draft.SourceText != SourcesPane.LuaText || !block.Bindable[index])
-            {
-                ModelingDraft.ShowError("Lua изменился. Откройте карточку построения заново.");
-                return;
-            }
+                return "Lua изменился. Откройте карточку построения заново.";
 
             block.Values[index] = parameter.Value;
             if (BoxPreview.Build(block.Values) == null)
-            {
-                ModelingDraft.ShowError("Габариты выходят за допустимый диапазон.");
-                return;
-            }
+                return "Габариты выходят за допустимый диапазон.";
 
             var bindings = new StyleParameterOption[block.Values.Length];
             bindings[index] = parameter;
             if (!SourcesPane.TryApplyBlock(draft.SourceText, id, block.Values, bindings, out var resultId, out var error))
-            {
-                ModelingDraft.ShowError(error);
-                return;
-            }
+                return error;
 
             ReloadBoundDraft(draft, resultId.Value, index);
+            return null;
         }
 
         private void ApplyModelingDraft()
         {
+            if (!ModelingDraft.FinishInlineInput())
+                return;
+
             var draft = ModelingDraft.Draft;
             if (draft == null || (draft.TargetId.HasValue && !draft.HasChanges))
                 return;

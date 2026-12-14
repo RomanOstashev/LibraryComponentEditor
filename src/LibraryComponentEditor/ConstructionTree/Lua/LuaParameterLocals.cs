@@ -39,7 +39,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             name = LuaTextEdits.GetIndexedName(_occupied, "parameter_", 1);
             _names.Add(key, name);
-            _declarations.Add($"local {name} = Style.GetParameterValues()[{LuaTextEdits.Quote(key.Group)}][{LuaTextEdits.Quote(key.Name)}]");
+            _declarations.Add($"local {name} = {ParameterFormula.Reference(option)}");
             return name;
         }
 

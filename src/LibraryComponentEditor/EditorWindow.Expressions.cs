@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using System.Windows;
+using LibraryComponentEditor.ConstructionTree.Lua;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ModelingWorkspace;
 
@@ -8,70 +8,66 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
-        private void OpenFormula(int index)
+        private string CommitFieldInput(int index, string text)
         {
             var draft = ModelingDraft.Draft;
-            if (draft == null || index < 0 || index >= draft.Fields.Count || !draft.Fields[index].CanEditExpression)
-                return;
+            var field = draft.Fields[index];
+            if (text.Length == 0 || text[0] != '=')
+            {
+                double literal = field.DefaultValue;
+                if ((text.Length != 0 && !NumberInput.TryReadReal(text, out literal)) || !field.AcceptsValue(literal))
+                    return $"Проверьте значение поля «{field.Label}».";
+                if (field.IsReadOnly && draft.TargetId is Guid existing)
+                {
+                    if (!SourcesPane.TrySetArgumentLiteral(draft.SourceText, existing, index, literal, out string problem))
+                        return problem;
+                    ReloadBoundDraft(draft, existing, index);
+                }
+                else
+                    ModelingDraft.ChangeDraftExpression(() => field.SetLiteral(literal));
+                return null;
+            }
 
-            string error = null;
+            string display = text.Substring(1).Trim();
+            var options = field.ParameterChoices;
+            var parameter = options.FirstOrDefault(option => display == ParameterFormula.DisplayPath(option, options));
+            if (parameter != null)
+                return BindBlockParameter(index, parameter);
+
+            if (display.Length == 0)
+                return "Введите формулу после знака «=».";
+
+            string formula = ParameterFormula.ToLua(display, options);
             double[] values;
-            var bindings = draft.ParameterBindings;
-            var formulas = draft.Formulas;
             if (draft.TargetId is Guid id)
             {
                 if (SourcesPane.HasUnsavedLua)
-                {
-                    ModelingDraft.ShowError("Перед изменением формулы сохраните правки Lua.");
-                    return;
-                }
+                    return "Перед изменением формулы сохраните правки Lua.";
                 values = SourcesPane.GetEditableBlock(id).Values;
                 if (values == null)
-                    return;
+                    return "Lua изменился. Откройте карточку построения заново.";
             }
-            else if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error, index))
-            {
-                ModelingDraft.ShowError(error);
-                return;
-            }
+            else if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out string error, index))
+                return error;
 
+            var bindings = draft.ParameterBindings;
+            var formulas = draft.Formulas;
             bindings[index] = null;
-            var dialog = new FormulaWindow(draft.Fields[index].Label, draft.Fields[index].HasParameter
-                ? "" : draft.Fields[index].Text, expression =>
-                {
-                    formulas[index] = expression;
-                    var proposed = SourcesPane.PreviewFormulas(draft.SourceText, draft.TargetId, values, bindings, formulas, out string problem);
-                    if (proposed != null && BoxPreview.Build(proposed) == null)
-                        return (null, "Габариты выходят за допустимый диапазон.");
-                    return (proposed?[index], problem);
-                }) { Owner = this };
-            if (dialog.ShowDialog() != true)
-                return;
+            formulas[index] = formula;
+            var proposed = SourcesPane.PreviewFormulas(draft.SourceText, draft.TargetId, values, bindings, formulas, out string problemFormula);
+            if (proposed == null)
+                return problemFormula;
+            if (BoxPreview.Build(proposed) == null)
+                return "Габариты выходят за допустимый диапазон.";
 
             if (!draft.TargetId.HasValue)
-                ModelingDraft.ChangeDraftExpression(() => draft.Fields[index].ChooseFormula(dialog.Expression, dialog.Value));
-            else if (SourcesPane.TryApplyBlock(draft.SourceText, draft.TargetId, values, bindings, out var result, out error, formulas))
+                ModelingDraft.ChangeDraftExpression(() => field.ChooseFormula(formula, display, proposed[index]));
+            else if (SourcesPane.TryApplyBlock(draft.SourceText, draft.TargetId, values, bindings, out var result, out problemFormula, formulas))
                 ReloadBoundDraft(draft, result.Value, index);
             else
-                ModelingDraft.ShowError(error);
-        }
+                return problemFormula;
 
-        private void FreezeArgument(int index)
-        {
-            var draft = ModelingDraft.Draft;
-            if (draft == null || index < 0 || index >= draft.Fields.Count || !draft.Fields[index].CanFreeze)
-                return;
-            if (draft.TargetId is Guid id)
-            {
-                if (SourcesPane.TryFreezeArgument(draft.SourceText, id, index, out string error))
-                    ReloadBoundDraft(draft, id, index);
-                else
-                    ModelingDraft.ShowError(error);
-            }
-            else if (BuildDraftPreview(draft, out var values, out string error) != null)
-                ModelingDraft.ChangeDraftExpression(() => draft.Fields[index].FreezeDraft(values[index]));
-            else
-                ModelingDraft.ShowError(error);
+            return null;
         }
 
         private void ReloadBoundDraft(ConstructionDraft previous, Guid id, int editedIndex)

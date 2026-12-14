@@ -1,29 +1,19 @@
-﻿function Invoke-FieldExpressionAction($editor, $card, [int]$index, [string]$label) {
-    $button = Get-ModelingField $editor $card $index 'BindParameterButton'
-    Click-ModelingButton $button
-    $menu = $button.ContextMenu
-    try {
-        $item = $menu.Items | Where-Object Header -ceq $label
-        Assert ($null -ne $item) "Missing field action: $label"
-        $item.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
-    } finally {
-        $menu.IsOpen = $false
-    }
-}
-
-function Test-FormulaAndSizeTrial($editor, [string]$json, [string]$lua) {
+﻿function Test-FormulaAndSizeTrial($editor, [string]$json, [string]$lua) {
     $beforeJson = [IO.File]::ReadAllText($json)
     $beforeLua = [IO.File]::ReadAllText($lua)
     $parameters = $beforeJson | ConvertFrom-Json
     $parameters.styleParameters = @(@{ name = 'Dimensions'; text = 'Габариты'; params = @(
         @{ name = 'D'; text = 'Диаметр'; type = 'Length'; default = 40 },
         @{ name = 'Width'; text = 'Ширина'; type = 'Length'; default = 800; min = 100; max = 1200 }
+    ) }, @{ name = 'Other'; text = 'Дополнительные'; params = @(
+        @{ name = 'Offset'; text = 'Смещение'; type = 'Length'; default = 0 }
     ) })
     $source = @'
 local parameter_1 = Style.GetParameterValues()["Dimensions"]["D"]
 local parameter_2 = Style.GetParameterValues()["Dimensions"]["Width"]
+local parameter_3 = Style.GetParameterValues()["Other"]["Offset"]
 local first = CreateBlock(parameter_2, 60, 100) -- сохранить комментарий
-local second = CreateBlock(parameter_2, 80, 100, Placement3D(Point3D(0, 200, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))
+local second = CreateBlock(parameter_2, 80, 100, Placement3D(Point3D(parameter_3, 200, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))
 local result = ModelGeometry()
 result:AddSolid(first)
 result:AddSolid(second)
@@ -55,20 +45,20 @@ Style.SetDetailedGeometry(result)
         $jsonHash = (Get-FileHash $json).Hash
         $id = ($root.Items | Where-Object { $_.Node.Name -ceq 'first' }).Node.Id
         [void]$edit.Invoke($editor, @($id))
-        Invoke-ModalEditorAction $editor { Invoke-FieldExpressionAction $editor $card 1 'Задать формулу' } 'LibraryComponentEditor.ModelingWorkspace.FormulaWindow' {
-            param($dialog)
-            $input = $dialog.FindName('ExpressionInput')
-            $evaluate = $dialog.GetType().GetMethod('Evaluate', $flags)
-            $input.Text = 'D / 0'
-            Assert (-not $evaluate.Invoke($dialog, $null) -and $input.Text -ceq 'D / 0' -and
-                $dialog.FindName('FormulaFeedback').Text -match 'Деление на ноль') 'Invalid formula lost its text or became applicable.'
-            $input.Text = 'math.max(D / 2, math.min(math.pi, 4))'
-            Assert ($evaluate.Invoke($dialog, $null) -and $dialog.FindName('FormulaFeedback').Text -ceq '20 мм') 'Supported Lua arithmetic produced the wrong result.'
-            Click-ModelingButton $dialog.FindName('SaveButton')
-        }
+        $inputBox = Get-ModelingField $editor $card 1
+        [void]$inputBox.Focus()
+        Set-ModelingInput $inputBox '=Габариты.Диаметр /'
+        Assert ($card.FindName('ParameterCompletion').IsOpen) 'Completion did not reopen after an operator.'
+        Set-ModelingInput $inputBox '=Габариты.Диаметр / 0'
+        Invoke-ModelingKey $inputBox Enter
+        Assert ($inputBox.Text -ceq '=Габариты.Диаметр / 0' -and
+            $card.FindName('DraftError').Text -match 'Деление на ноль' -and
+            [IO.File]::ReadAllText($lua) -ceq $source) 'Invalid inline formula lost its text or changed the script.'
+        Set-ModelingInput $inputBox '=math.max(Габариты.Диаметр / 2, math.min(math.pi, 4))'
+        Invoke-ModelingKey $inputBox Enter
         $formula = [IO.File]::ReadAllText($lua)
         Assert ($formula -ceq $source.Replace('parameter_2, 60,', 'parameter_2, (math.max(parameter_1 / 2, math.min(math.pi, 4))),') -and
-            (Get-ModelingField $editor $card 1).Text -like '*parameter_1 / 2*' -and $preview.Content.Bounds.SizeY -eq 20) 'Applying a formula changed another argument or failed to refresh its result.'
+            (Get-ModelingField $editor $card 1).Text -ceq '=math.max(Габариты.Диаметр / 2, math.min(math.pi, 4))' -and $preview.Content.Bounds.SizeY -eq 20) 'Applying a formula changed another argument or failed to refresh its result.'
         $resultText = Get-ModelingField $editor $card 1 'FormulaValue'
         Assert ($resultText.Text -ceq '20 мм' -and $resultText.ActualHeight -gt 0) 'The calculated value is missing under the formula.'
         Click-ModelingButton $cancel
@@ -77,7 +67,11 @@ Style.SetDetailedGeometry(result)
         $editor.FindName('InspectorTabs').SelectedItem = $trialTab
         $enabled.IsChecked = $true
         $table = $trials.FindName('TrialFields')
-        $row = $table.Items | Where-Object Caption -like '*Ширина'
+        Assert ($trialTab.Header -ceq 'Проверка типоразмера' -and $enabled.Content -ceq 'Проверить типоразмер' -and
+            $table.Columns[1].Header -ceq 'Значение по умолчанию') 'The size trial labels are incorrect.'
+        Assert ($table.Items.Groups.Count -eq 2 -and $table.Items.Groups[0].Items[0].GroupLabel -ceq 'Габариты' -and
+            $table.Items.Groups[1].Items[0].GroupLabel -ceq 'Дополнительные') 'Linked parameters are not grouped.'
+        $row = $table.Items | Where-Object Caption -ceq 'Ширина'
         $table.ScrollIntoView($row, $table.Columns[2])
         $editor.UpdateLayout()
         $cell = $table.Columns[2].GetCellContent($row)
@@ -95,11 +89,13 @@ Style.SetDetailedGeometry(result)
         Assert ($code.Text -ceq $formula) 'Redo lost the formula.'
 
         [void]$edit.Invoke($editor, @($id))
-        Invoke-FieldExpressionAction $editor $card 0 'Заменить связь числом'
-        $frozen = $formula.Replace('first = CreateBlock(parameter_2,', 'first = CreateBlock(800,')
+        $inputBox = Get-ModelingField $editor $card 0
+        Set-ModelingInput $inputBox ''
+        Finish-ModelingInput $inputBox
+        $frozen = $formula.Replace('first = CreateBlock(parameter_2,', 'first = CreateBlock(100,')
         Assert ($code.Text -ceq $frozen -and [IO.File]::ReadAllText($lua) -ceq $frozen -and
-            @($accepted.Content.Children | Where-Object { $_.Bounds.SizeX -eq 800 }).Count -eq 1 -and
-            @($accepted.Content.Children | Where-Object { $_.Bounds.SizeX -eq 1000 }).Count -eq 1) 'Freezing used the trial value or changed the neighbouring linked body.'
+            @($accepted.Content.Children | Where-Object { $_.Bounds.SizeX -eq 100 }).Count -eq 1 -and
+            @($accepted.Content.Children | Where-Object { $_.Bounds.SizeX -eq 1000 }).Count -eq 1) 'Clearing the field did not restore the primitive default or changed the neighbouring linked body.'
         Click-ModelingButton $cancel
         $unsaved = $frozen + "`n-- черновик"
         $code.Text = $unsaved
@@ -120,7 +116,7 @@ Style.SetDetailedGeometry(result)
         $code.Text = $updated
         [void]$sync.Invoke($sources, $null)
         [void]$edit.Invoke($editor, @($id))
-        Assert ((Get-ModelingField $editor $card 1).Text -like '*parameter_1 / 4*' -and
+        Assert ((Get-ModelingField $editor $card 1).Text -like '*Габариты.Диаметр / 4*' -and
             $preview.Content.Bounds.SizeY -eq 10 -and [IO.File]::ReadAllText($lua) -ceq $frozen) 'Manual Lua did not refresh the card or saved without permission.'
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)
