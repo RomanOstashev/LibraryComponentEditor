@@ -12,6 +12,15 @@ namespace LibraryComponentEditor.ParametersJson
         private readonly ILookup<string, XElement> _groups;
         private readonly string _diagnostic;
         private IReadOnlyList<StyleParameterOption> _lengthOptions;
+        private Dictionary<(string Group, string Name), StyleParameterOption> _optionsByName;
+
+        internal StyleParameterOption FindLengthOption(string group, string name)
+        {
+            if (_optionsByName == null)
+                _optionsByName = LengthOptions.ToDictionary(option => (option.Group, option.Name));
+            return _optionsByName.TryGetValue((group, name), out var result) ? result : null;
+        }
+
         internal IReadOnlyList<StyleParameterOption> LengthOptions =>
             _lengthOptions ?? (_lengthOptions = ReadLengthOptions().ToArray());
 

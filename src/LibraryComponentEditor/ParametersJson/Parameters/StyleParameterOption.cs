@@ -9,13 +9,17 @@ namespace LibraryComponentEditor.ParametersJson
             Group = group;
             Name = name;
             Value = value;
-            Caption = $"{groupLabel} / {label} ({Path}) · {value.ToString("G", CultureInfo.CurrentCulture)} мм";
+            GroupLabel = string.IsNullOrWhiteSpace(groupLabel) ? group : groupLabel;
+            Label = string.IsNullOrWhiteSpace(label) ? name : label;
         }
 
         internal string Group { get; }
         internal string Name { get; }
         internal string Path => Group + "." + Name;
         internal double Value { get; }
-        internal string Caption { get; }
+        internal string GroupLabel { get; }
+        internal string Label { get; }
+        internal string GroupCaption => GroupLabel == Group ? Group : $"{GroupLabel} ({Group})";
+        internal string Caption => $"{(Name == Label ? Label : $"{Label} ({Name})")} · {Value.ToString("G", CultureInfo.CurrentCulture)} мм";
     }
 }

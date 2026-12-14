@@ -99,7 +99,7 @@ namespace LibraryComponentEditor.SourceEditor
             ConstructionsChanged?.Invoke(_luaDocument.Model, _luaDocument.Status);
         }
 
-        internal (double[] Values, bool[] ReadOnly, bool[] Bindable) GetEditableBlock(Guid id)
+        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters) GetEditableBlock(Guid id)
         {
             if (_luaDocument == null || !LuaSource.IsEditing)
                 return default;

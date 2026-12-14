@@ -29,6 +29,7 @@ namespace LibraryComponentEditor
             Ports.ChangeSaved += SourcesPane.RecordParametersChange;
             ModelingTools.BlockRequested += ShowBlockDraft;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
+            ModelingDraft.ParameterChosen += BindBlockParameter;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.SelectionRequested += ActivateConstructionSelection;

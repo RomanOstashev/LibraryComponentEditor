@@ -57,7 +57,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             .Select(node => new KeyValuePair<Guid, double[]>(node.Id, GetBlockValues(node.Id)))
             .Where(block => block.Value != null);
 
-        internal (double[] Values, bool[] ReadOnly, bool[] Bindable) GetEditableBlock(string text, Guid id)
+        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters) GetEditableBlock(string text, Guid id)
         {
             var entry = IsCurrent(text) ? _snapshot.EditableEntryFor(id) : null;
             var values = IsBlock(entry) ? GetBlockValues(id) : null;
@@ -65,13 +65,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return default;
             var readOnly = new bool[values.Length];
             var bindable = new bool[values.Length];
+            var boundParameters = new StyleParameterOption[values.Length];
             for (int i = 0; i < values.Length; i++)
             {
                 var number = i < entry.Numbers.Length ? entry.Numbers[i] : null;
                 readOnly[i] = number != null && !number.CanEditLiteral;
                 bindable[i] = number == null || number.Length > 0;
+                var reference = number == null ? null : LuaParameterLocals.FindReference(_snapshot.Analysis, number);
+                if (reference != null)
+                    boundParameters[i] = _parameters?.FindLengthOption(reference.Group.Name, reference.Parameter.Name);
             }
-            return (values, readOnly, bindable);
+            return (values, readOnly, bindable, boundParameters);
         }
 
         internal string PrepareParameterReferenceEdit(string text, string group, string parameter, string replacement)

@@ -14,6 +14,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly Dictionary<string, int> _bindings = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly HashSet<string> _locals = new HashSet<string>(StringComparer.Ordinal);
         private bool _hasUnknownEffects;
+        private int _parameterScopeOffset;
+        private bool _startParameterScope = true;
         private LuaStyleReferences _style;
 
         internal LuaConstructionReader(string text) => _text = text;
@@ -22,15 +24,27 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             _style = new LuaStyleReferences(root, _text);
             foreach (var statement in root.Statements.Statements)
+            {
+                if (_startParameterScope)
+                {
+                    _parameterScopeOffset = statement.Span.Start;
+                    _startParameterScope = false;
+                }
                 ReadStatement(statement);
-            var publication = ReadPublication(root);
+            }
+            var publication = ReadPublication();
+            var identifiers = root.DescendantTokens().Where(token => token.Kind() == SyntaxKind.IdentifierToken)
+                .Select(token => token.ValueText).Distinct(StringComparer.Ordinal).ToArray();
+            var parameterLocals = new HashSet<int>(_nodes.Where(node => node.IsParameterLocal).Select(node => node.Start));
+            int offset = root.Statements.Statements.SkipWhile(statement => parameterLocals.Contains(statement.Span.Start))
+                .FirstOrDefault()?.Span.Start ?? _text.Length;
             var otherUses = root.DescendantNodes().OfType<IdentifierNameSyntax>()
                 .Where(name => !_additionArguments.Contains(name.Span.Start))
                 .ToLookup(name => name.Identifier.ValueText, StringComparer.Ordinal);
             var otherReferences = Enumerable.Range(0, _nodes.Count).Where(i => !_nodes[i].IsFragment
                 && otherUses[_nodes[i].Name].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
-                otherReferences.ToArray(), _style.References);
+                otherReferences.ToArray(), _style.References, identifiers, offset);
         }
 
         private void ReadStatement(StatementSyntax statement)
@@ -73,6 +87,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private void ForgetValues()
         {
             _hasUnknownEffects = true;
+            _startParameterScope = true;
             _bindings.Clear();
             _geometry.Clear();
         }
@@ -158,7 +173,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             int index = _nodes.Count;
             _nodes.Add(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
-                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement)));
+                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset));
             return index;
         }
 

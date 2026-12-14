@@ -97,10 +97,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var binding = bindings[i];
                 if (binding == null)
                     continue;
-                if (i >= numbers.Length || numbers[i].ParameterReference < 0)
-                    return false;
-                var reference = analysis.ParameterReferences[numbers[i].ParameterReference];
-                if (reference.Group.Name != binding.Group || reference.Parameter?.Name != binding.Name)
+                var reference = i < numbers.Length ? LuaParameterLocals.FindReference(analysis, numbers[i]) : null;
+                if (reference?.Group.Name != binding.Group || reference.Parameter.Name != binding.Name)
                     return false;
             }
             return true;
@@ -120,7 +118,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return null;
                 int ordinal = Model.Nodes.Count(node => IsBlock(_snapshot.EntryFor(node.Id))
                     && node.Source.Start < publication.Offset) + 1;
-                return BlockLuaEdit.Create(source, publication, Model.ResultSolids, ordinal, values, bindings, out name);
+                var locals = new LuaParameterLocals(_snapshot.Analysis, publication.SolidOffset, 0);
+                var references = bindings.Select(locals.GetOrDeclare).ToArray();
+                var text = BlockLuaEdit.Create(source, publication, Model.ResultSolids, _snapshot.Analysis.Identifiers,
+                    ordinal, values, references, out name);
+                return locals.InsertDeclarations(text);
             }
 
             var entry = _snapshot.EditableEntryFor(id.Value);
@@ -129,7 +131,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             name = entry.Name;
             var before = GetBlockValues(id.Value);
-            return before == null ? null : BlockLuaEdit.Edit(source, entry, before, values, bindings);
+            if (before == null)
+                return null;
+            var parameterLocals = new LuaParameterLocals(_snapshot.Analysis, entry.Start, entry.ParameterScopeOffset);
+            var parameterReferences = bindings.Select(parameterLocals.GetOrDeclare).ToArray();
+            return parameterLocals.InsertDeclarations(BlockLuaEdit.Edit(source, entry, before, values, parameterReferences));
         }
 
         internal bool TryGetNumberEdit(string text, Guid id, int index, double value,

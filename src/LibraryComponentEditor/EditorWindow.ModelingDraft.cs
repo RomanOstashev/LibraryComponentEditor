@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ModelingWorkspace;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
 {
@@ -30,7 +31,7 @@ namespace LibraryComponentEditor
                 return;
             var block = SourcesPane.GetEditableBlock(id);
             if (block.Values != null)
-                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, block.Values, block.ReadOnly, block.Bindable));
+                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, block.Values, block.ReadOnly, block.Bindable, block.BoundParameters));
         }
 
         private void SelectSceneBody(Guid? id)
@@ -78,10 +79,52 @@ namespace LibraryComponentEditor
             ShowModelingDraft(draft);
         }
 
+        private void BindBlockParameter(int index, StyleParameterOption parameter)
+        {
+            var draft = ModelingDraft.Draft;
+            if (draft == null || index < 0 || index >= draft.Fields.Count)
+                return;
+            if (!(draft.TargetId is Guid id))
+            {
+                ModelingDraft.ChooseDraftParameter(index, parameter);
+                return;
+            }
+
+            var block = SourcesPane.GetEditableBlock(id);
+            if (block.Values == null || draft.SourceText != SourcesPane.LuaText || !block.Bindable[index])
+            {
+                ModelingDraft.ShowError("Lua изменился. Откройте карточку построения заново.");
+                return;
+            }
+
+            block.Values[index] = parameter.Value;
+            if (BoxPreview.Build(block.Values) == null)
+            {
+                ModelingDraft.ShowError("Габариты выходят за допустимый диапазон.");
+                return;
+            }
+
+            var bindings = new StyleParameterOption[block.Values.Length];
+            bindings[index] = parameter;
+            if (!SourcesPane.TryApplyBlock(draft.SourceText, id, block.Values, bindings, out var resultId, out var error))
+            {
+                ModelingDraft.ShowError(error);
+                return;
+            }
+
+            // The binding is committed against the saved body. Keep edits to other fields in the card.
+            var updated = SourcesPane.GetEditableBlock(resultId.Value);
+            var next = BoxPreview.CreateDraft(SourcesPane.LuaText, resultId, updated.Values, updated.ReadOnly,
+                updated.Bindable, updated.BoundParameters);
+            next.KeepLiteralEdits(draft, index);
+            ShowModelingDraft(next);
+            RestoreConstructionSelection(resultId);
+        }
+
         private void ApplyModelingDraft()
         {
             var draft = ModelingDraft.Draft;
-            if (draft == null)
+            if (draft == null || (draft.TargetId.HasValue && !draft.HasChanges))
                 return;
 
             if (draft.BuildPreview(SourcesPane.ParameterValues, out var values, out var error) == null)
@@ -145,7 +188,7 @@ namespace LibraryComponentEditor
                 error = "Проверьте связанные параметры построения.";
             }
             Scene.ShowDraft(preview);
-            ModelingDraft.SetCanApply(preview != null);
+            ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
             ModelingDraft.ShowError(error);
             UpdateModelingActions();
         }
@@ -162,8 +205,8 @@ namespace LibraryComponentEditor
                 if (draft != null && draft.SourceText == SourcesPane.LuaText
                     && draft.Fields.Any(field => field.IsReadOnly))
                 {
-                    var values = draft.TargetId is Guid id ? SourcesPane.GetEditableBlock(id).Values : null;
-                    ModelingDraft.RefreshReadOnlyValues(SourcesPane.ParameterValues, values);
+                    var block = draft.TargetId is Guid id ? SourcesPane.GetEditableBlock(id) : default;
+                    ModelingDraft.RefreshReadOnlyValues(SourcesPane.ParameterValues, block.Values, block.BoundParameters);
                 }
             }
 

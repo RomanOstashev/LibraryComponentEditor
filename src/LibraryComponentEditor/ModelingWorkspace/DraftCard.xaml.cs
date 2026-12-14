@@ -14,6 +14,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private IReadOnlyList<StyleParameterOption> _parameterChoices;
         internal ConstructionDraft Draft { get; private set; }
         internal event Action DraftChanged;
+        internal event Action<int, StyleParameterOption> ParameterChosen;
         internal event Action ApplyRequested;
         internal event Action CancelRequested;
 
@@ -42,11 +43,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 field.SetParameterChoices(choices);
         }
 
-        internal void RefreshReadOnlyValues(StyleParameterValues parameters, double[] values)
+        internal void RefreshReadOnlyValues(StyleParameterValues parameters, double[] values, StyleParameterOption[] savedParameters)
         {
             _changingDraft = true;
             for (int i = 0; i < Draft.Fields.Count; i++)
-                Draft.Fields[i].RefreshReadOnlyValue(parameters, values?[i]);
+                Draft.Fields[i].RefreshReadOnlyValue(parameters, values?[i], savedParameters?[i]);
             _changingDraft = false;
             DraftChanged?.Invoke();
         }
@@ -58,11 +59,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return;
             Fields.SelectedItem = field;
             var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
-            foreach (var option in field.ParameterChoices)
+            foreach (var group in field.ParameterChoices.GroupBy(option => option.Group))
             {
-                var item = new MenuItem { Header = option.Caption };
-                item.Click += (source, clicked) => ChooseParameter(field, option);
-                menu.Items.Add(item);
+                var groupMenu = new MenuItem { Header = group.First().GroupCaption };
+                foreach (var option in group)
+                {
+                    var item = new MenuItem { Header = option.Caption, ToolTip = option.Path };
+                    item.Click += (source, clicked) => ChooseParameter(field, option);
+                    groupMenu.Items.Add(item);
+                }
+                menu.Items.Add(groupMenu);
             }
             button.ContextMenu = menu;
             menu.IsOpen = true;
@@ -70,14 +76,19 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private void ChooseParameter(DraftField field, StyleParameterOption option)
         {
-            if (Draft == null || !Draft.Fields.Contains(field))
+            if (Draft == null || !Draft.Fields.Contains(field) || !(field.FindParameterChoice(option) is StyleParameterOption current))
                 return;
 
+            int index = Fields.Items.IndexOf(field);
+            ParameterChosen?.Invoke(index, current);
+        }
+
+        internal void ChooseDraftParameter(int index, StyleParameterOption option)
+        {
             _changingDraft = true;
-            bool changed = field.TryChooseParameter(option);
+            Draft.Fields[index].ChooseParameter(option);
             _changingDraft = false;
-            if (changed)
-                DraftChanged?.Invoke();
+            DraftChanged?.Invoke();
         }
 
         internal void SetCanApply(bool canApply) => ApplyButton.IsEnabled = canApply;
@@ -104,7 +115,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private void FieldChanged(object sender, TextChangedEventArgs args)
         {
-            if (!_changingDraft && Draft != null && ((TextBox)sender).DataContext is DraftField field)
+            if (!_changingDraft && Draft != null && ((TextBox)sender).DataContext is DraftField field && !field.IsReadOnly)
             {
                 // TextChanged may be raised before WPF updates the binding source.
                 field.Text = ((TextBox)sender).Text;

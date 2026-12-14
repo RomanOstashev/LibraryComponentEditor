@@ -1,14 +1,16 @@
-﻿function Select-DraftParameter($editor, $card, [int]$index, [string]$path, [string]$value) {
+﻿function Select-DraftParameter($editor, $card, [int]$index, [string]$group, [string]$name, [string]$value) {
     $button = Get-ModelingField $editor $card $index 'BindParameterButton'
     Assert ($button.IsVisible -and $button.IsEnabled) "The parameter action is unavailable in row $index."
     Click-ModelingButton $button
     $menu = $button.ContextMenu
     try {
-        Assert ($menu.IsOpen -and $menu.Items.Count -gt 0) 'The list of compatible parameters did not open.'
-        $unsupported = $menu.Items | Where-Object Header -match 'Dimensions\.(Turn|Title|BadRange)\)'
+        Assert ($menu.IsOpen -and $menu.Items.Count -eq 2) 'Expected the two compatible groups at the first level.'
+        $groupMenu = $menu.Items | Where-Object Header -like "*($group)"
+        Assert ($groupMenu -and $groupMenu.HasItems) "The submenu for $group did not open."
+        $unsupported = $groupMenu.Items | Where-Object ToolTip -match 'Dimensions\.(Turn|Title|BadRange)$'
         Assert (-not $unsupported) 'An angle, text parameter or invalid default was offered as a length.'
-        $item = $menu.Items | Where-Object Header -like "*($path) · $value мм"
-        Assert ($item) "The choice for $path with value $value and its group was not offered."
+        $item = $groupMenu.Items | Where-Object { $_.ToolTip -ceq "$group.$name" -and $_.Header -like "* · $value мм" }
+        Assert ($item) "The choice for $group.$name with value $value was not offered in its group."
         $item.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
     } finally {
         $menu.IsOpen = $false
@@ -26,12 +28,17 @@ function Test-DraftParameterChoice($editor, [string]$json, [string]$lua) {
             @{ name = 'Turn'; text = 'Угол'; type = 'Angle'; default = 90 },
             @{ name = 'Title'; text = 'Надпись'; type = 'String'; default = 'Корпус' },
             @{ name = 'BadRange'; text = 'Ошибочный диапазон'; type = 'Length'; default = 170; max = 100 }
+        ) },
+        @{ name = 'Aux'; text = 'Габариты'; params = @(
+            @{ name = 'WidthAux'; text = 'Ширина'; type = 'Length'; default = 50 }
         ) }
     )
     $source = @'
+local earlier = CreateBlock(100, 120, 140)
 local shape = CreateBlock(650, -- комментарий к соседнему размеру
     300, 500)
 local result = ModelGeometry()
+result:AddSolid(earlier)
 result:AddSolid(shape)
 Style.SetDetailedGeometry(result)
 '@
@@ -60,42 +67,58 @@ Style.SetDetailedGeometry(result)
         [void]$edit.Invoke($editor, @($id))
         Assert ($preview.Content.Bounds.SizeX -eq 650) 'The draft did not start with the literal width.'
         $jsonOnDisk = [IO.File]::ReadAllText($json)
-        Select-DraftParameter $editor $card 0 'Dimensions.Width' '800'
+        (Get-ModelingField $editor $card 1).Text = '330'
+        Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800'
         $width = Get-ModelingField $editor $card 0
-        Assert ($width.IsReadOnly -and $width.Text -ceq '800' -and $preview.Content.Bounds.SizeX -eq 800 -and
-            $preview.Content.Bounds.X -eq -400 -and $code.Text -ceq $source -and
-            [IO.File]::ReadAllText($lua) -ceq $source -and [IO.File]::ReadAllText($json) -ceq $jsonOnDisk) 'Selecting a parameter must update only the draft.'
+        $newline = if ($source.Contains("`r`n")) { "`r`n" } else { "`n" }
+        $widthLocal = 'local parameter_1 = Style.GetParameterValues()["Dimensions"]["Width"]'
+        $one = $widthLocal + $newline + $source.Replace('CreateBlock(650,', 'CreateBlock(parameter_1,')
+        Assert ($width.IsReadOnly -and $width.Text -ceq 'Ширина' -and (Get-ModelingField $editor $card 1).Text -ceq '330' -and
+            $preview.Content.Bounds.SizeX -eq 800 -and $preview.Content.Bounds.X -eq -400 -and
+            $code.Text -ceq $one -and [IO.File]::ReadAllText($lua) -ceq $one -and [IO.File]::ReadAllText($json) -ceq $jsonOnDisk) 'Choosing the parameter did not commit only the binding and preserve the other draft edit.'
         Click-ModelingButton $cancel
-        Assert (-not $card.IsVisible -and $geometry.Content.Bounds.SizeX -eq 650) 'Cancel did not restore the literal body.'
+        Assert (-not $card.IsVisible -and $geometry.Content.Bounds.SizeX -eq 800 -and $code.Text -ceq $one) 'Closing the card discarded the saved binding.'
+
+        $earlierId = ($root.Items | Where-Object { $_.Node.Name -ceq 'earlier' }).Node.Id
+        [void]$edit.Invoke($editor, @($earlierId))
+        Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800'
+        $two = $one.Replace('CreateBlock(100, 120,', 'CreateBlock(parameter_1, 120,')
+        Assert ($code.Text -ceq $two -and $preview.Content.Bounds.SizeX -eq 800 -and
+            $code.Text.Split([string[]]@('Style.GetParameterValues()'), [StringSplitOptions]::None).Count -eq 2) 'The second body did not reuse the only lookup, or the declaration came after its first use.'
+        Click-ModelingButton $undo
+        Assert ($code.Text -ceq $one -and [IO.File]::ReadAllText($lua) -ceq $one) 'One undo did not restore only the last literal.'
+        Click-ModelingButton $editor.FindName('RedoModelingButton')
+        Assert ($code.Text -ceq $two) 'Redo did not restore the second binding.'
 
         [void]$edit.Invoke($editor, @($id))
-        Select-DraftParameter $editor $card 0 'Dimensions.Width' '800'
-        $placement = 'Placement3D(Point3D(Style.GetParameterValues()["Dimensions"]["OriginX"], 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0))'
-        Select-DraftParameter $editor $card 3 'Dimensions.OriginX' '0'
-        Click-ModelingButton $apply
-        $bound = $source.Replace('CreateBlock(650,', 'CreateBlock(Style.GetParameterValues()["Dimensions"]["Width"],')
-        $bound = $bound.Replace('300, 500)', "300, 500, $placement)")
-        Assert (-not $card.IsVisible -and $code.Text -ceq $bound -and [IO.File]::ReadAllText($lua) -ceq $bound -and
-            $geometry.Content.Bounds.SizeX -eq 800) 'Applying changed a neighbouring statement or dropped the zero-valued coordinate binding.'
-        Click-ModelingButton $undo
-        Assert ($code.Text -ceq $source -and [IO.File]::ReadAllText($lua) -ceq $source -and
-            $geometry.Content.Bounds.SizeX -eq 650) 'Undo did not restore the original literal and placement.'
-        Click-ModelingButton $editor.FindName('RedoModelingButton')
-        Assert ($code.Text -ceq $bound -and $geometry.Content.Bounds.SizeX -eq 800) 'Redo did not restore the bindings.'
-        Assert ($open.Invoke($editor, $folder) -and $geometry.Content.Bounds.SizeX -eq 800) 'Opening the template lost the written binding.'
+        Select-DraftParameter $editor $card 3 'Dimensions' 'OriginX' '0'
+        $originLocal = 'local parameter_2 = Style.GetParameterValues()["Dimensions"]["OriginX"]'
+        $placement = 'Placement3D(Point3D(parameter_2, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0))'
+        $bound = $two.Replace($widthLocal + $newline, $widthLocal + $newline + $originLocal + $newline).Replace('300, 500)', "300, 500, $placement)")
+        Assert ($code.Text -ceq $bound -and [IO.File]::ReadAllText($lua) -ceq $bound -and
+            (Get-ModelingField $editor $card 3).Text -ceq 'Координата X') 'The zero-valued placement did not get its own named binding.'
+        Assert ($open.Invoke($editor, $folder) -and $geometry.Content.Bounds.SizeX -eq 800) 'Opening the template lost a saved binding.'
         $id = ($root.Items | Where-Object { $_.Node.Name -ceq 'shape' }).Node.Id
         [void]$edit.Invoke($editor, @($id))
 
         $parameters = $jsonCode.Text | ConvertFrom-Json
         $widthParameter = $parameters.styleParameters[0].params | Where-Object name -ceq 'Width'
         $widthParameter.default = 1000
+        $widthParameter.text = 'Ширина корпуса'
         $sources.SelectedIndex = 0
         $jsonCode.Text = $parameters | ConvertTo-Json -Depth 8
         Save-Source $jsonView
-        Assert ($code.Text -ceq $bound -and (Get-ModelingField $editor $card 0).Text -ceq '1000' -and
+        Assert ($code.Text -ceq $bound -and (Get-ModelingField $editor $card 0).Text -ceq 'Ширина корпуса' -and
             $preview.Content.Bounds.SizeX -eq 1000 -and $preview.Content.Bounds.X -eq -500) 'The open linked card did not refresh symmetrically.'
         Click-ModelingButton $cancel
         Assert ($geometry.Content.Bounds.SizeX -eq 1000 -and $geometry.Content.Bounds.X -eq -500) 'The accepted geometry did not refresh symmetrically.'
+
+        Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreateBlockButton')
+        Select-DraftParameter $editor $card 2 'Dimensions' 'Width' '1000'
+        Assert ($code.Text -ceq $bound -and $preview.Content.Bounds.SizeZ -eq 1000) 'Binding a draft created a body before Apply.'
+        Click-ModelingButton $apply
+        Assert ($code.Text -cmatch 'CreateBlock\(100, 100, parameter_1\)' -and
+            $code.Text.Split([string[]]@($widthLocal), [StringSplitOptions]::None).Count -eq 2) 'Creation did not reuse the previously assigned variable.'
 
         $parameters.styleParameters = @()
         $jsonCode.Text = $parameters | ConvertTo-Json -Depth 8

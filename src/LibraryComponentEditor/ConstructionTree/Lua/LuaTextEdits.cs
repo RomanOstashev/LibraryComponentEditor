@@ -34,6 +34,29 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal static string AddSolid(string geometry, string body) => $"{geometry}:AddSolid({body})";
 
+        internal static string GetIndexedName(HashSet<string> occupied, string prefix, int start)
+        {
+            for (int i = start; ; i++)
+            {
+                string name = prefix + i.ToString(CultureInfo.InvariantCulture);
+                if (occupied.Add(name))
+                    return name;
+            }
+        }
+
+        internal static string InsertLines(string text, int offset, IEnumerable<string> lines)
+        {
+            if (offset < text.Length)
+            {
+                // Leave leading indentation on the original statement.
+                while (offset > 0 && IsHorizontalSpace(text[offset - 1]))
+                    offset--;
+            }
+            string newline = NewlineFor(text);
+            string separator = offset > 0 && text[offset - 1] != '\n' && text[offset - 1] != '\r' ? newline : "";
+            return text.Insert(offset, separator + string.Join(newline, lines) + newline);
+        }
+
         internal static string Apply(string text, IEnumerable<(int Start, int Length, string Text)> edits)
         {
             // Offsets always refer to the original source, so apply edits from right to left.

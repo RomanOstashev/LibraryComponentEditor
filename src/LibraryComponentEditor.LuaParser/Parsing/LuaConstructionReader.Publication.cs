@@ -19,12 +19,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private int _publicationCount;
         private string _publicationName;
 
-        private LuaPublication ReadPublication(CompilationUnitSyntax root)
+        private LuaPublication ReadPublication()
         {
             if (!_hasUnknownEffects && _publicationCount <= 1 && !_locals.Overlaps(new[] { "CreateBlock", "ModelGeometry", "Style" }))
             {
-                var identifiers = root.DescendantTokens().Where(token => token.Kind() == SyntaxKind.IdentifierToken)
-                    .Select(token => token.ValueText).Distinct(StringComparer.Ordinal).ToArray();
                 var availableSolids = _bindings.Where(pair => _nodes[pair.Value].Output == ConstructionOutput.Solid)
                     .Select(pair => pair.Key).ToArray();
                 int publishAt = _publicationName == null ? _text.Length : _publicationOffset;
@@ -32,7 +30,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 bool interleaved = _nodes.Any(node => node.Output == ConstructionOutput.Solid
                     && node.Start >= _geometryOffset && node.Start < publishAt);
                 int declareAt = _publicationName == null || interleaved ? publishAt : _geometryOffset;
-                return new LuaPublication(publishAt, declareAt, _publicationName, identifiers, availableSolids);
+                return new LuaPublication(publishAt, declareAt, _publicationName, availableSolids);
             }
             return null;
         }

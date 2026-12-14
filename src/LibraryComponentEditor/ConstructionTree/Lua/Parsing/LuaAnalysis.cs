@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.Serialization;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
@@ -10,7 +11,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         internal LuaAnalysis(string diagnostic, LuaConstruction[] constructions, int[] publishedSolids = null,
             LuaPublication publication = null, LuaSolidAddition[] additions = null, int[] otherReferences = null,
-            LuaParameterReference[] parameterReferences = null)
+            LuaParameterReference[] parameterReferences = null, string[] identifiers = null,
+            int parameterInsertionOffset = 0)
         {
             Diagnostic = diagnostic;
             Constructions = constructions;
@@ -19,6 +21,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             Additions = additions;
             OtherReferences = otherReferences;
             ParameterReferences = parameterReferences;
+            Identifiers = identifiers;
+            ParameterInsertionOffset = parameterInsertionOffset;
         }
 
         [DataMember]
@@ -37,6 +41,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         [DataMember]
         public LuaParameterReference[] ParameterReferences { get; private set; }
+
+        [DataMember]
+        public string[] Identifiers { get; private set; }
+        [DataMember]
+        public int ParameterInsertionOffset { get; private set; }
 
         internal byte[] Serialize()
         {
@@ -59,12 +68,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     [DataContract]
     internal sealed class LuaPublication
     {
-        internal LuaPublication(int offset, int solidOffset, string geometryName, string[] identifiers, string[] availableSolids)
+        internal LuaPublication(int offset, int solidOffset, string geometryName, string[] availableSolids)
         {
             Offset = offset;
             SolidOffset = solidOffset;
             GeometryName = geometryName;
-            Identifiers = identifiers;
             AvailableSolids = availableSolids;
         }
 
@@ -75,8 +83,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         [DataMember]
         public string GeometryName { get; private set; }
         [DataMember]
-        public string[] Identifiers { get; private set; }
-        [DataMember]
         public string[] AvailableSolids { get; private set; }
     }
 
@@ -85,7 +91,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         internal LuaConstruction(string name, string operation, ConstructionOutput output, int start, int length,
             int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1,
-            string[] comments = null)
+            string[] comments = null, int parameterScopeOffset = 0)
         {
             Name = name;
             Operation = operation;
@@ -97,6 +103,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             ConsumesInputs = consumesInputs;
             PlacementOffset = placementOffset;
             Comments = comments;
+            ParameterScopeOffset = parameterScopeOffset;
         }
 
         [DataMember]
@@ -120,7 +127,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         [DataMember]
         public string[] Comments { get; private set; }
 
+        [DataMember]
+        public int ParameterScopeOffset { get; private set; }
+
         internal bool IsFragment => Operation == null;
+        internal bool IsParameterLocal => Operation == "number" && Numbers[0].ParameterReference >= 0 && !Numbers[0].ToRadians
+            && Name.StartsWith("parameter_", StringComparison.Ordinal) && Name.Length > "parameter_".Length
+            && Name.Skip("parameter_".Length).All(character => character >= '0' && character <= '9');
     }
 
     [DataContract]

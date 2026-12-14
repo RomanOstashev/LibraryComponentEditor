@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows.Media.Media3D;
 using HelixToolkit.Wpf;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
@@ -11,11 +12,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
             { "Размер X", "Размер Y", "Размер Z", "X основания", "Y основания", "Z основания" };
 
         internal static ConstructionDraft CreateDraft(string sourceText, Guid? targetId = null, double[] initial = null,
-            bool[] readOnly = null, bool[] bindable = null)
+            bool[] readOnly = null, bool[] bindable = null, StyleParameterOption[] boundParameters = null)
         {
             var values = initial ?? new double[] { 100, 100, 100, 0, 0, 0 };
             var fields = FieldNames.Select((name, i) =>
-                new DraftField(name, values[i], i < 3, readOnly?[i] == true, bindable?[i] != false)).ToArray();
+                new DraftField(name, values[i], i < 3, readOnly?[i] == true, bindable?[i] != false, boundParameters?[i])).ToArray();
             return new ConstructionDraft(sourceText, targetId, Build, fields);
         }
 

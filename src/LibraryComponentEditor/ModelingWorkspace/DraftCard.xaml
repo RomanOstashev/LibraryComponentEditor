@@ -47,7 +47,17 @@
                                             ToolTip="Связать с параметром" AutomationProperties.Name="Связать с параметром"
                                             Click="OpenParameterChoices" />
                                     <TextBlock x:Name="ValueUnit" DockPanel.Dock="Right" Text="мм"
-                                               Style="{StaticResource Unit}" Margin="2,0,3,0" />
+                                               Margin="2,0,3,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Unit}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasParameter}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                     <TextBox x:Name="ValueInput" Style="{StaticResource EntryTableEditor}"
                                              Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsReadOnly}"
                                              ToolTip="{Binding ParameterPath}" Padding="4,0,0,0"

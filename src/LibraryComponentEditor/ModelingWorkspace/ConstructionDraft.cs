@@ -10,14 +10,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     internal sealed class DraftField : INotifyPropertyChanged
     {
-        private string _initialText;
+        private readonly string _initialText;
+        private double _resolvedValue;
+        private StyleParameterOption _savedParameter;
         private readonly bool _readOnly;
         private readonly bool _bindable;
 
-        public DraftField(string label, double initial, bool positive, bool readOnly, bool bindable)
+        public DraftField(string label, double initial, bool positive, bool readOnly, bool bindable, StyleParameterOption savedParameter)
         {
             Label = label;
-            Text = _initialText = initial.ToString("R", CultureInfo.InvariantCulture);
+            _resolvedValue = initial;
+            _savedParameter = savedParameter;
+            Text = _initialText = savedParameter?.Label ?? initial.ToString("R", CultureInfo.InvariantCulture);
             Positive = positive;
             _readOnly = readOnly;
             _bindable = bindable;
@@ -26,12 +30,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
         public string Label { get; }
         public bool IsReadOnly => _readOnly || Parameter != null;
         public bool CanBindParameter => ParameterChoices.Count > 0;
-        public string ParameterPath => Parameter?.Path;
+        public bool HasParameter => Parameter != null || _savedParameter != null;
+        public string ParameterPath => (Parameter ?? _savedParameter)?.Path;
         internal StyleParameterOption Parameter { get; private set; }
         internal IReadOnlyList<StyleParameterOption> ParameterChoices { get; private set; } = Array.Empty<StyleParameterOption>();
         public event PropertyChangedEventHandler PropertyChanged;
         public string Text { get; set; }
-        internal bool HasChanges => Parameter != null || Text != _initialText;
+        internal bool HasChanges => Parameter != null || (!_readOnly && Text != _initialText);
         private bool Positive { get; }
 
         internal void SetParameterChoices(IReadOnlyList<StyleParameterOption> choices)
@@ -41,35 +46,34 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Notify(nameof(CanBindParameter));
         }
 
-        internal bool TryChooseParameter(StyleParameterOption choice)
-        {
-            var current = ParameterChoices.FirstOrDefault(option => option.Group == choice.Group && option.Name == choice.Name);
-            if (current == null)
-                return false;
+        internal StyleParameterOption FindParameterChoice(StyleParameterOption choice) =>
+            ParameterChoices.FirstOrDefault(option => option.Group == choice.Group && option.Name == choice.Name);
 
-            Parameter = current;
+        internal void ChooseParameter(StyleParameterOption choice)
+        {
+            Parameter = choice;
             Notify(nameof(IsReadOnly));
+            Notify(nameof(HasParameter));
             Notify(nameof(ParameterPath));
-            ShowResolvedValue(current.Value);
-            return true;
+            ShowReadOnlyText();
         }
 
-        internal void RefreshReadOnlyValue(StyleParameterValues parameters, double? existing)
+        internal void RefreshReadOnlyValue(StyleParameterValues parameters, double? existing, StyleParameterOption savedParameter)
         {
             if (Parameter != null)
-            {
-                ShowResolvedValue(TryRead(parameters, out double value) ? (double?)value : null);
-            }
+                Parameter = parameters?.FindLengthOption(Parameter.Group, Parameter.Name) ?? Parameter;
             else if (_readOnly && existing.HasValue)
             {
-                _initialText = existing.Value.ToString("R", CultureInfo.InvariantCulture);
-                ShowResolvedValue(existing);
+                _resolvedValue = existing.Value;
+                _savedParameter = savedParameter;
             }
+            if (IsReadOnly)
+                ShowReadOnlyText();
         }
 
-        private void ShowResolvedValue(double? value)
+        private void ShowReadOnlyText()
         {
-            string text = value?.ToString("R", CultureInfo.InvariantCulture) ?? "—";
+            string text = (Parameter ?? _savedParameter)?.Label ?? _resolvedValue.ToString("R", CultureInfo.InvariantCulture);
             if (Text == text)
                 return;
             Text = text;
@@ -80,10 +84,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal bool TryRead(StyleParameterValues parameters, out double value)
         {
-            value = 0;
-            bool valid = Parameter == null ? NumberInput.TryReadReal(Text, out value)
-                : parameters?.TryGetLength(Parameter.Group, Parameter.Name, out value) == true;
-            return valid && (!Positive || value > 0);
+            value = _resolvedValue;
+            if (Parameter != null && parameters?.TryGetLength(Parameter.Group, Parameter.Name, out value) != true)
+                return false;
+            if (!IsReadOnly && !NumberInput.TryReadReal(Text, out value))
+                return false;
+            return !Positive || value > 0;
         }
     }
 
@@ -104,6 +110,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal Guid? TargetId { get; }
         public IReadOnlyList<DraftField> Fields { get; }
         internal bool HasChanges => Fields.Any(field => field.HasChanges);
+
+        internal void KeepLiteralEdits(ConstructionDraft previous, int boundIndex)
+        {
+            for (int i = 0; i < Fields.Count; i++)
+                if (i != boundIndex && !Fields[i].IsReadOnly && previous.Fields[i].HasChanges)
+                    Fields[i].Text = previous.Fields[i].Text;
+        }
 
         internal StyleParameterOption[] ParameterBindings => Fields.Select(field => field.Parameter).ToArray();
 
