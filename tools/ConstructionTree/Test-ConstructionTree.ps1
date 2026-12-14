@@ -93,8 +93,9 @@ function Test-ConstructionTree($editor) {
     $showModel = $view.GetType().GetMethod('ShowModel', [Reflection.BindingFlags]'Instance, NonPublic')
     [void]$showModel.Invoke($view, @($model))
     $editor.UpdateLayout()
-    Assert ($root.Items.Count -eq 4 -and $root.Items[2].Caption -eq 'Вычитание · Результат') 'Missing result row.'
-    $operation = $root.ItemContainerGenerator.ContainerFromIndex(2)
+    Assert (($root.Items.Node.Name -join '|') -ceq 'Плоскость|Вычитание|Корпус|Резец') 'The tree did not show source order independently of evaluation order.'
+    Assert ($root.Items[1].Caption -eq 'Вычитание · Результат') 'Missing result row.'
+    $operation = $root.ItemContainerGenerator.ContainerFromIndex(1)
     Assert ($operation -and $operation.HasItems) 'The WPF operation row has no input children.'
     $operation.IsExpanded = $true
     $editor.UpdateLayout()

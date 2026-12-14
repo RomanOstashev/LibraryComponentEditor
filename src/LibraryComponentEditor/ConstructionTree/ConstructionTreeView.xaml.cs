@@ -29,7 +29,8 @@ namespace LibraryComponentEditor.ConstructionTree
             _restoringSelection = true;
             try
             {
-                TemplateRoot.ItemsSource = model.EvaluationOrder.Select(node => ConstructionRow.Create(model, node)).ToArray();
+                // Show the source order; evaluation still uses the dependency order.
+                TemplateRoot.ItemsSource = model.Nodes.Select(node => ConstructionRow.Create(model, node)).ToArray();
                 TemplateRoot.Visibility = Visibility.Visible;
                 TemplateRoot.IsExpanded = true;
                 SelectRow(selection, templateSelected);
