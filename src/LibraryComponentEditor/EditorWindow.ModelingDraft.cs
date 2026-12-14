@@ -90,6 +90,12 @@ namespace LibraryComponentEditor
                 return;
             }
 
+            if (SourcesPane.HasUnsavedLua)
+            {
+                ModelingDraft.ShowError("Сохраните или отмените правки Lua перед привязкой параметра.");
+                return;
+            }
+
             var block = SourcesPane.GetEditableBlock(id);
             if (block.Values == null || draft.SourceText != SourcesPane.LuaText || !block.Bindable[index])
             {

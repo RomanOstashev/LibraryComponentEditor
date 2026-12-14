@@ -21,6 +21,7 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal event Action<ConstructionModel, string> ConstructionsChanged;
         internal string LuaText => LuaSource.Text;
+        internal bool HasUnsavedLua => LuaSource.HasChanges;
         internal StyleParameterValues ParameterValues => _luaDocument?.ParameterValues;
         internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks =>
             _luaDocument?.ResultBlocks ?? Enumerable.Empty<KeyValuePair<Guid, double[]>>();

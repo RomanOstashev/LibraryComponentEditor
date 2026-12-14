@@ -64,6 +64,15 @@ Style.SetDetailedGeometry(result)
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) "Could not load the binding fixture: $($folder[1])"
         $id = ($root.Items | Where-Object { $_.Node.Name -ceq 'shape' }).Node.Id
+        $code.Text = $source + "`n-- несохранённая правка"
+        $unsavedLua = $code.Text
+        [void]$edit.Invoke($editor, @($id))
+        Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800'
+        Assert ($card.FindName('DraftError').Text -match 'Сохраните или отмените правки Lua' -and
+            $code.Text -ceq $unsavedLua -and [IO.File]::ReadAllText($lua) -ceq $source) 'Choosing a binding saved or replaced unsaved source.'
+        Click-ModelingButton $cancel
+        $code.Text = $source
+
         [void]$edit.Invoke($editor, @($id))
         Assert ($preview.Content.Bounds.SizeX -eq 650) 'The draft did not start with the literal width.'
         $jsonOnDisk = [IO.File]::ReadAllText($json)
