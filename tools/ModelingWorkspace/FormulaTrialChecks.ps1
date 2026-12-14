@@ -79,6 +79,7 @@ Style.SetDetailedGeometry(result)
         $table = $trials.FindName('TrialFields')
         Assert ($table.IsEnabled -and $table.CanUserResizeColumns) 'Trial headers cannot be resized while trial mode is off.'
         Test-ModelingColumnResize $editor $table
+        Test-ModelingColumnResize $editor $table 2
         $enabled.IsChecked = $true
         Assert ($trialTab.Header -ceq 'Проверка типоразмера' -and $enabled.Content -ceq 'Проверить типоразмер' -and
             $table.Columns[1].Header -ceq 'Значение по умолчанию') 'The size trial labels are incorrect.'

@@ -117,25 +117,26 @@
         (Get-FileHash -LiteralPath $lua).Hash -eq $initialLua) 'Editing the draft changed the template.'
 }
 
-function Test-ModelingColumnResize($editor, $table) {
+function Test-ModelingColumnResize($editor, $table, [int]$columnIndex = 0) {
+    $column = $table.Columns[$columnIndex]
+    $table.ScrollIntoView($table.Items[0], $column)
+    $editor.UpdateLayout()
     $header = Find-ModelingVisual $table {
         param($element)
-        $element -is [Windows.Controls.Primitives.DataGridColumnHeader] -and $element.Column -eq $table.Columns[0]
+        $element -is [Windows.Controls.Primitives.DataGridColumnHeader] -and $element.Column -eq $column
     }
-    Assert ($null -ne $header) 'The first table header is missing.'
+    Assert ($null -ne $header) "Column $columnIndex has no header."
     $grip = $header.Template.FindName('PART_RightHeaderGripper', $header)
     Assert ($grip.IsVisible -and $grip.Cursor -eq [Windows.Input.Cursors]::SizeWE) 'The shared column resize handle is missing.'
-    $label = $table.Columns[0]
-    $value = $table.Columns[1]
-    $labelWidth = $label.Width
-    $valueWidth = $value.Width
-    $before = $label.ActualWidth
+    $widths = @($table.Columns | ForEach-Object Width)
+    $before = $column.ActualWidth
     $grip.RaiseEvent([Windows.Controls.Primitives.DragStartedEventArgs]::new(0, 0))
     $grip.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(12, 0))
     $grip.RaiseEvent([Windows.Controls.Primitives.DragCompletedEventArgs]::new(12, 0, $false))
     $editor.UpdateLayout()
-    Assert ($label.ActualWidth -gt $before) 'Dragging the column separator did not move it.'
-    $label.Width = $labelWidth
-    $value.Width = $valueWidth
+    Assert ($column.ActualWidth -gt $before) "Dragging the separator for column $columnIndex did not move it."
+    for ($i = 0; $i -lt $widths.Count; $i++) {
+        $table.Columns[$i].Width = $widths[$i]
+    }
     [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
 }

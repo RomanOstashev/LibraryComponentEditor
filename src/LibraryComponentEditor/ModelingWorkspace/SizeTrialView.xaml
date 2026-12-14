@@ -12,7 +12,7 @@
                   Tag="{Binding IsChecked, ElementName=TrialEnabled}" MaxHeight="{x:Static system:Double.PositiveInfinity}"
                   xmlns:system="clr-namespace:System;assembly=mscorlib">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Параметр" Width="*" MinWidth="80" Binding="{Binding Caption}"
+                <DataGridTextColumn Header="Параметр" Width="136" MinWidth="80" Binding="{Binding Caption}"
                                     ElementStyle="{StaticResource EntryTableText}" />
                 <DataGridTextColumn Header="Значение по умолчанию" Width="Auto" MinWidth="64" Binding="{Binding Working}"
                                     ElementStyle="{StaticResource EntryTableText}" />
