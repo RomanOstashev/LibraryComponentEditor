@@ -10,35 +10,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private LuaConstructionValues _trialValues;
         internal bool TrialActive => _trialValues != null;
 
-        internal IEnumerable<StyleParameterOption> TrialOptions
-        {
-            get
-            {
-                var used = new HashSet<(string Group, string Name)>();
-                var visited = new HashSet<int>();
-                var entries = _snapshot.Analysis.Constructions;
-                foreach (var solid in entries.Where(entry => entry.Output == ConstructionOutput.Solid))
-                    CollectParameters(solid, entries, visited, used);
-
-                return ParameterValues?.LengthOptions.Where(option => used.Contains((option.Group, option.Name)))
-                    ?? Enumerable.Empty<StyleParameterOption>();
-            }
-        }
-
-        private void CollectParameters(LuaConstruction entry, LuaConstruction[] entries, HashSet<int> visited,
-            HashSet<(string Group, string Name)> used)
-        {
-            foreach (var argument in entry.Numbers.SelectMany(number => number.Leaves))
-            {
-                if (argument.ParameterReference >= 0)
-                {
-                    var reference = _snapshot.Analysis.ParameterReferences[argument.ParameterReference];
-                    used.Add((reference.Group.Name, reference.Parameter.Name));
-                }
-                if (argument.Dependency >= 0 && visited.Add(argument.Dependency))
-                    CollectParameters(entries[argument.Dependency], entries, visited, used);
-            }
-        }
+        internal IEnumerable<StyleParameterOption> TrialOptions =>
+            ParameterValues?.NumericOptions ?? System.Array.Empty<StyleParameterOption>();
 
         internal bool TrySetTrials(IReadOnlyDictionary<(string Group, string Name), double> values, out string error)
         {

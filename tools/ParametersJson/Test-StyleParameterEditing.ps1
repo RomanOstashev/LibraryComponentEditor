@@ -268,19 +268,16 @@ function Test-StyleParameterEditing($editor, [string]$json) {
         $d.FindName('DisplayNameInput').Text = 'Повтор'
         $d.FindName('TypeInput').SelectedValue = 'String'
         $d.FindName('DefaultInput').Text = 'x'
-        Assert (-not $d.FindName('SaveButton').IsEnabled -and $d.FindName('NameOutline').BorderBrush.Color -eq
-            [Windows.Media.Colors]::Firebrick) 'Parameter identifiers must be unique across groups.'
-        $d.FindName('NameInput').Text = 'lengthValue'
-        Assert $d.FindName('SaveButton').IsEnabled 'Parameter identifiers should distinguish case.'
-        $d.Close()
+        Assert $d.FindName('SaveButton').IsEnabled 'A name used in a different group blocked saving.'
+        Invoke-ParameterButton $d.FindName('SaveButton')
     }
-    Assert ([IO.File]::ReadAllText($json) -ceq $before) 'Cancel wrote to the file.'
+    Assert ((((& $read).styleParameters | Where-Object name -ceq General).params | Where-Object name -ceq LengthValue).default -ceq 'x') 'Saving independent parameters with the same name failed.'
     $groups.SelectedItem = $groups.Items | Where-Object Name -ceq Dimensions
     $parameters.SelectedItem = $parameters.Items | Where-Object Name -ceq LengthValue
     Invoke-ParameterButton $p[1]
-    Assert ($parameters.SelectedItem.Name -ceq 'LengthValue(1)' -and $parameters.SelectedItem.Text -ceq 'Длина (1)') 'Copy number one was not appended to the name and label.'
+    Assert ($parameters.SelectedItem.Name -ceq 'LengthValue_1' -and $parameters.SelectedItem.Text -ceq 'Длина_1') 'Copy number one was not appended to the name and label.'
     Invoke-ParameterButton $p[1]
-    Assert ($parameters.SelectedItem.Name -ceq 'LengthValue(2)' -and $parameters.SelectedItem.Text -ceq 'Длина (2)') 'Copying a copy did not allocate the next free suffix.'
+    Assert ($parameters.SelectedItem.Name -ceq 'LengthValue_2' -and $parameters.SelectedItem.Text -ceq 'Длина_2') 'Copying a copy did not allocate the next free suffix.'
     Invoke-EntryDialog $editor $p[2] {
         param($d)
         Assert ($d.FindName('TypeInput').SelectedValue -ceq 'Length' -and $d.FindName('DefaultInput').Text -ceq '2.5') 'Edit did not load the saved parameter.'
@@ -299,14 +296,14 @@ function Test-StyleParameterEditing($editor, [string]$json) {
 
     Invoke-ParameterButton $g[1]
     $doc = & $read
-    $clone = $doc.styleParameters | Where-Object name -ceq 'Dimensions(1)'
-    $allNames = @($doc.styleParameters | ForEach-Object { $_.params } | ForEach-Object { $_.name })
-    Assert ($clone.text -ceq 'Габариты (1)' -and $clone.params.Count -eq 11 -and $clone.params[0].name -ceq 'IntegerValue(1)' -and
-        ($allNames | Select-Object -Unique).Count -eq $allNames.Count) 'A group copy must retain its children with unique names.'
+    $clone = $doc.styleParameters | Where-Object name -ceq 'Dimensions_1'
+    $originalGroup = $doc.styleParameters | Where-Object name -ceq 'Dimensions'
+    Assert ($clone.text -ceq 'Габариты_1' -and $clone.params.Count -eq 11 -and
+        ($clone.params | ConvertTo-Json -Depth 8) -ceq ($originalGroup.params | ConvertTo-Json -Depth 8)) 'A group copy did not preserve the child names and values.'
 
     Invoke-EntryDialog $editor $g[2] {
         param($d)
-        Assert ($d.FindName('NameInput').Text -ceq 'Dimensions(1)' -and $d.FindName('DisplayNameInput').Text -ceq 'Габариты (1)') 'Group edit was not prefilled.'
+        Assert ($d.FindName('NameInput').Text -ceq 'Dimensions_1' -and $d.FindName('DisplayNameInput').Text -ceq 'Габариты_1') 'Group edit was not prefilled.'
         $d.FindName('NameInput').Text = 'General'
         Assert (-not $d.FindName('SaveButton').IsEnabled) 'Group edit accepted another group name.'
         $d.FindName('NameInput').Text = 'Spare'

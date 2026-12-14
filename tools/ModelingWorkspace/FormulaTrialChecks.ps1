@@ -59,19 +59,31 @@ Style.SetDetailedGeometry(result)
         $formula = [IO.File]::ReadAllText($lua)
         Assert ($formula -ceq $source.Replace('parameter_2, 60,', 'parameter_2, (math.max(parameter_1 / 2, math.min(math.pi, 4))),') -and
             (Get-ModelingField $editor $card 1).Text -ceq '=math.max(Габариты.Диаметр / 2, math.min(math.pi, 4))' -and $preview.Content.Bounds.SizeY -eq 20) 'Applying a formula changed another argument or failed to refresh its result.'
-        $resultText = Get-ModelingField $editor $card 1 'FormulaValue'
-        Assert ($resultText.Text -ceq '20 мм' -and $resultText.ActualHeight -gt 0) 'The calculated value is missing under the formula.'
+        $resultText = Get-ModelingField $editor $card 1 'ValueUnit'
+        $inputBox = Get-ModelingField $editor $card 1
+        $right = $resultText.TranslatePoint([Windows.Point]::new(0, 0), $inputBox)
+        Assert ($resultText.Text -ceq '20 мм' -and $right.X -ge $inputBox.ActualWidth -and
+            $resultText.Foreground.Color -eq [Windows.Media.Colors]::Gray) 'The formula result is not right-aligned in gray.'
+        Assert ($inputBox.Foreground.Color -eq [Windows.Media.Colors]::Transparent) 'The formula reference is not rendered by the color layer.'
+        $inputBox.CaretIndex = $inputBox.Text.IndexOf('Диаметр') + 2
+        $complete = $card.GetType().GetMethod('OpenCompletionAtCaret', $flags)
+        Assert ($complete.Invoke($card, @($inputBox)) -and $card.FindName('ParameterCompletion').IsOpen) 'Opening completion at an existing reference failed.'
+        Invoke-ModelingKey $inputBox Right
+        Invoke-ModelingKey $inputBox Enter
+        Assert ($inputBox.Text -ceq '=math.max(Габариты.Диаметр / 2, math.min(math.pi, 4))') 'Completion at the caret duplicated an existing path.'
         Click-ModelingButton $cancel
 
-        Assert ($trialTab.Visibility -eq 'Visible') 'The size trial is unavailable with linked parameters.'
+        Assert ($trialTab.Visibility -eq 'Visible') 'The size trial is unavailable with numeric parameters.'
         $editor.FindName('InspectorTabs').SelectedItem = $trialTab
-        $enabled.IsChecked = $true
+        $editor.UpdateLayout()
         $table = $trials.FindName('TrialFields')
+        Assert ($table.IsEnabled -and $table.CanUserResizeColumns) 'Trial headers cannot be resized while trial mode is off.'
+        Test-ModelingColumnResize $editor $table
+        $enabled.IsChecked = $true
         Assert ($trialTab.Header -ceq 'Проверка типоразмера' -and $enabled.Content -ceq 'Проверить типоразмер' -and
             $table.Columns[1].Header -ceq 'Значение по умолчанию') 'The size trial labels are incorrect.'
-        Assert ($table.Items.Groups.Count -eq 2 -and $table.Items.Groups[0].Items[0].GroupLabel -ceq 'Габариты' -and
-            $table.Items.Groups[1].Items[0].GroupLabel -ceq 'Дополнительные') 'Linked parameters are not grouped.'
-        $row = $table.Items | Where-Object Caption -ceq 'Ширина'
+        Assert (($table.Items.Caption -join '|') -ceq 'Габариты / Диаметр|Габариты / Ширина|Дополнительные / Смещение') 'Trial rows do not include their group names.'
+        $row = $table.Items | Where-Object Caption -ceq 'Габариты / Ширина'
         $table.ScrollIntoView($row, $table.Columns[2])
         $editor.UpdateLayout()
         $cell = $table.Columns[2].GetCellContent($row)
@@ -118,6 +130,13 @@ Style.SetDetailedGeometry(result)
         [void]$edit.Invoke($editor, @($id))
         Assert ((Get-ModelingField $editor $card 1).Text -like '*Габариты.Диаметр / 4*' -and
             $preview.Content.Bounds.SizeY -eq 10 -and [IO.File]::ReadAllText($lua) -ceq $frozen) 'Manual Lua did not refresh the card or saved without permission.'
+        $parameters.styleParameters += @{ name = 'New'; text = 'Новая группа'; params = @(
+            @{ name = 'Offset'; text = 'Новый параметр'; type = 'Length'; default = 15 }
+        ) }
+        $jsonSource = $sources.FindName('ParametersSource')
+        $jsonSource.FindName('Code').Text = $parameters | ConvertTo-Json -Depth 8
+        Save-Source $jsonSource
+        Assert ($table.Items.Caption -ccontains 'Новая группа / Новый параметр') 'Saving parameters did not refresh trial rows for an unused group.'
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)
         [IO.File]::WriteAllText($lua, $beforeLua)

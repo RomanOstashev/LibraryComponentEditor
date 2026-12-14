@@ -9,29 +9,19 @@
                   Checked="TrialChanged" Unchecked="TrialChanged" />
         <TextBlock x:Name="TrialError" DockPanel.Dock="Bottom" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         <DataGrid x:Name="TrialFields" Style="{StaticResource EntryTable}" IsReadOnly="True"
-                  IsEnabled="{Binding IsChecked, ElementName=TrialEnabled}" MaxHeight="{x:Static system:Double.PositiveInfinity}"
+                  Tag="{Binding IsChecked, ElementName=TrialEnabled}" MaxHeight="{x:Static system:Double.PositiveInfinity}"
                   xmlns:system="clr-namespace:System;assembly=mscorlib">
-            <DataGrid.GroupStyle>
-                <GroupStyle>
-                    <GroupStyle.HeaderTemplate>
-                        <DataTemplate>
-                            <Border Padding="6,3" Background="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}">
-                                <TextBlock Text="{Binding Items[0].GroupLabel}" FontWeight="SemiBold" />
-                            </Border>
-                        </DataTemplate>
-                    </GroupStyle.HeaderTemplate>
-                </GroupStyle>
-            </DataGrid.GroupStyle>
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Параметр" Width="*" Binding="{Binding Caption}"
+                <DataGridTextColumn Header="Параметр" Width="*" MinWidth="80" Binding="{Binding Caption}"
                                     ElementStyle="{StaticResource EntryTableText}" />
-                <DataGridTextColumn Header="Значение по умолчанию" Width="Auto" Binding="{Binding Working}"
+                <DataGridTextColumn Header="Значение по умолчанию" Width="Auto" MinWidth="64" Binding="{Binding Working}"
                                     ElementStyle="{StaticResource EntryTableText}" />
-                <DataGridTemplateColumn Header="Пробное" Width="Auto">
+                <DataGridTemplateColumn Header="Пробное" Width="Auto" MinWidth="64">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <TextBox x:Name="TrialInput" MinWidth="55" Style="{StaticResource EntryTableEditor}"
                                      Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" TextChanged="ValueChanged"
+                                     IsEnabled="{Binding Tag, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                      AutomationProperties.Name="{Binding Caption}" />
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>

@@ -10,7 +10,7 @@ namespace LibraryComponentEditor.ConstructionTree
     {
         private bool _restoringSelection;
 
-        internal Guid? SelectedNodeId => (SelectedItem as ConstructionRow)?.Node.Id;
+        internal Guid? SelectedNodeId => (SelectedItem as ConstructionRow)?.Node?.Id;
         internal bool IsTemplateSelected => ReferenceEquals(SelectedItem, TemplateRoot);
         internal event Action SelectionRequested;
 
@@ -30,7 +30,7 @@ namespace LibraryComponentEditor.ConstructionTree
             try
             {
                 // Show the source order; evaluation still uses the dependency order.
-                TemplateRoot.ItemsSource = model.Nodes.Select(node => ConstructionRow.Create(model, node)).ToArray();
+                TemplateRoot.ItemsSource = ConstructionRow.CreateRoots(model).ToArray();
                 TemplateRoot.Visibility = Visibility.Visible;
                 TemplateRoot.IsExpanded = true;
                 SelectRow(selection, templateSelected);
@@ -60,23 +60,37 @@ namespace LibraryComponentEditor.ConstructionTree
             {
                 if (SelectedNodeId == id)
                     return;
-                int index = 0;
-                foreach (ConstructionRow row in TemplateRoot.Items)
-                {
-                    if (row.Node.Id == id)
-                    {
-                        UpdateLayout();
-                        if (TemplateRoot.ItemContainerGenerator.ContainerFromIndex(index) is TreeViewItem item)
-                            item.IsSelected = true;
-                        return;
-                    }
-                    index++;
-                }
+                var row = TemplateRoot.Items.Cast<ConstructionRow>().FirstOrDefault(candidate => candidate.Node?.Id == id);
+                if (row != null)
+                    SelectContainer(TemplateRoot, row);
+                else
+                    RestoreDeclarationSelection(id.Value);
             }
             else if (templateSelected && TemplateRoot.Visibility == Visibility.Visible)
             {
                 TemplateRoot.IsSelected = true;
             }
+        }
+
+        private void RestoreDeclarationSelection(Guid id)
+        {
+            var group = TemplateRoot.Items.Cast<ConstructionRow>().FirstOrDefault(row => row.Icon == "ParameterDeclaration");
+            var declaration = group?.Inputs.FirstOrDefault(row => row.Node?.Id == id);
+            if (declaration == null)
+                return;
+            UpdateLayout();
+            if (TemplateRoot.ItemContainerGenerator.ContainerFromItem(group) is TreeViewItem parent)
+            {
+                parent.IsExpanded = true;
+                SelectContainer(parent, declaration);
+            }
+        }
+
+        private void SelectContainer(TreeViewItem parent, ConstructionRow row)
+        {
+            UpdateLayout();
+            if (parent.ItemContainerGenerator.ContainerFromItem(row) is TreeViewItem item)
+                item.IsSelected = true;
         }
 
         protected override void OnSelectedItemChanged(RoutedPropertyChangedEventArgs<object> args)

@@ -61,7 +61,17 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            if (args.Handled || ModelingDraft.Draft == null || Keyboard.Modifiers != ModifierKeys.None)
+            if (args.Handled || ModelingDraft.Draft == null)
+                return;
+
+            if (args.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control
+                && ModelingDraft.OpenCompletionAtCaret(args.OriginalSource))
+            {
+                args.Handled = true;
+                return;
+            }
+
+            if (Keyboard.Modifiers != ModifierKeys.None)
                 return;
 
             if (ModelingDraft.HandleInlineKey(args))

@@ -144,14 +144,14 @@ namespace LibraryComponentEditor
         private void ValidateInputs()
         {
             string name = NameInput.Text;
-            bool invalidName = name.Length != 0 && !StyleEntryCatalog.IsValidName(name);
+            bool invalidName = name.Length != 0 && name != _original?.Name && !StyleEntryCatalog.IsValidIdentifier(name);
             bool duplicate = _usedNames.Contains(name);
             MarkInvalid(NameOutline, invalidName || duplicate);
             string error = null;
             if (invalidName)
                 error = StyleEntryCatalog.InvalidNameMessage;
             else if (duplicate)
-                error = "Такое имя уже используется в этом шаблоне.";
+                error = _group ? "Такое имя уже используется в этом шаблоне." : "Такое имя уже используется в этой группе.";
             else if (name.Length == 0 || string.IsNullOrWhiteSpace(DisplayNameInput.Text))
                 error = "";
             if (!_group)

@@ -63,7 +63,7 @@ namespace LibraryComponentEditor
         {
             var parent = groups ? null : SelectedGroup;
             var original = edit ? (groups ? SelectedGroup : SelectedParameter) : null;
-            var dialog = new ParameterEntryWindow(groups, original, _catalog.UsedNames(groups, original),
+            var dialog = new ParameterEntryWindow(groups, original, _catalog.UsedNames(parent, original),
                 draft =>
                 {
                     string name = (string)draft.Element("name");

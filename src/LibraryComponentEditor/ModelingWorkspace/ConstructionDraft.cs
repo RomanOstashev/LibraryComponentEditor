@@ -41,7 +41,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
         public bool HasFormula => Formula != null || _savedFormula != null;
         public bool IsInputReadOnly => _readOnly && !_bindable;
         internal double DefaultValue { get; }
-        public string FormulaResult => HasFormula ? $"{_resolvedValue.ToString("G10", CultureInfo.CurrentCulture)} мм" : "";
+        public string ValueHint => HasFormula ? $"{_resolvedValue.ToString("G10", CultureInfo.CurrentCulture)} мм"
+            : HasParameter ? "" : "мм";
         internal string Formula { get; private set; }
         public bool HasParameter => Parameter != null || _savedParameter != null;
         public string ParameterPath => (Parameter ?? _savedParameter)?.Path;
@@ -66,6 +67,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal void SetParameterChoices(IReadOnlyList<StyleParameterOption> choices)
         {
             ParameterChoices = _bindable ? choices : Array.Empty<StyleParameterOption>();
+            Notify(nameof(ParameterChoices));
             if (IsReadOnly)
                 ShowReadOnlyText();
         }
@@ -99,7 +101,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (Formula == null)
                 return;
             _resolvedValue = value;
-            Notify(nameof(FormulaResult));
+            Notify(nameof(ValueHint));
         }
 
         private void UpdateExpression()
@@ -131,7 +133,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Text = parameter != null
                 ? "=" + ParameterFormula.DisplayPath(parameter, ParameterChoices)
                 : formula != null ? "=" + formula : _resolvedValue.ToString("R", CultureInfo.InvariantCulture);
-            Notify(nameof(FormulaResult));
+            Notify(nameof(ValueHint));
         }
 
         private void Notify(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));

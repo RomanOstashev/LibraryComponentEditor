@@ -22,8 +22,16 @@ namespace LibraryComponentEditor.ConstructionTree
         public string Hint { get; }
         public IReadOnlyList<ConstructionRow> Inputs { get; }
 
-        internal static ConstructionRow Create(ConstructionModel model, ConstructionNode node) =>
-            CreateConstruction(node, RoleLabel(model.GetRole(node.Id)), CreateInputs(model, node));
+        internal static IEnumerable<ConstructionRow> CreateRoots(ConstructionModel model)
+        {
+            var declarations = model.Nodes.Where(node => node.DeclaredParameter != null)
+                .Select(node => CreateConstruction(node, null)).ToArray();
+            if (declarations.Length != 0)
+                yield return new ConstructionRow(null, "Объявление параметра", "ParameterDeclaration", null, declarations);
+
+            foreach (var node in model.Nodes.Where(node => node.DeclaredParameter == null))
+                yield return CreateConstruction(node, RoleLabel(model.GetRole(node.Id)), CreateInputs(model, node));
+        }
 
         private static ConstructionRow CreateConstruction(ConstructionNode node, string role,
             IReadOnlyList<ConstructionRow> inputs = null)
@@ -33,7 +41,7 @@ namespace LibraryComponentEditor.ConstructionTree
             if (node.Operation == null && node.Name == "Фрагмент Lua")
                 return new ConstructionRow(node, node.Name, "Code", null, inputs);
             if (node.DeclaredParameter != null)
-                return new ConstructionRow(node, $"{node.Name} · Объявление параметра", "ParameterDeclaration",
+                return new ConstructionRow(node, node.Name, "ParameterDeclaration",
                     node.DeclaredParameter, inputs);
 
             return new ConstructionRow(node, $"{node.Name} · {role}", null, null, inputs);
@@ -48,20 +56,27 @@ namespace LibraryComponentEditor.ConstructionTree
                     input.ConsumesSolid ? "Операнд" : "Значение")).ToArray();
             }
 
-            var rows = new List<ConstructionRow>();
-            var placement = new List<ConstructionRow>();
-            foreach (var argument in node.Arguments)
-            {
-                var target = argument.InputId.HasValue ? model.GetNode(argument.InputId.Value) : node;
-                string name = argument.InputId.HasValue ? target.Name : argument.ParameterPath;
-                string icon = argument.ParameterPath == null ? null : "ParameterUse";
-                var row = new ConstructionRow(target, $"{name} · {argument.Name}", icon, argument.ParameterPath);
-                (argument.InPlacement ? placement : rows).Add(row);
-            }
-
-            if (placement.Count > 0)
-                rows.Add(new ConstructionRow(node, "Система координат", "Placement", "oPlacement · Placement3D", placement));
+            var rows = CreateArguments(model, node, node.Arguments.Where(argument => !argument.InPlacement)).ToList();
+            var placement = CreateArguments(model, node, node.Arguments.Where(argument => argument.InPlacement)).ToArray();
+            if (placement.Length != 0)
+                rows.Add(new ConstructionRow(null, "Система координат", "Placement", "oPlacement · Placement3D", placement));
             return rows;
+        }
+
+        private static IEnumerable<ConstructionRow> CreateArguments(ConstructionModel model, ConstructionNode node,
+            IEnumerable<ConstructionArgument> arguments)
+        {
+            foreach (var group in arguments.GroupBy(argument => argument.Name))
+            {
+                var inputs = group.Select(argument =>
+                {
+                    var target = argument.InputId.HasValue ? model.GetNode(argument.InputId.Value) : node;
+                    string name = argument.InputId.HasValue ? target.Name : argument.ParameterPath;
+                    string icon = argument.ParameterPath == null ? null : "ParameterUse";
+                    return new ConstructionRow(target, name, icon, argument.ParameterPath);
+                }).ToArray();
+                yield return new ConstructionRow(null, group.Key, null, null, inputs);
+            }
         }
 
         private static string RoleLabel(ConstructionRole role)

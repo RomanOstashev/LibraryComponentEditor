@@ -12,6 +12,7 @@ namespace LibraryComponentEditor.ParametersJson
         private readonly ILookup<string, XElement> _groups;
         private readonly string _diagnostic;
         private IReadOnlyList<StyleParameterOption> _lengthOptions;
+        private IReadOnlyList<StyleParameterOption> _numericOptions;
         private Dictionary<(string Group, string Name), StyleParameterOption> _optionsByName;
 
         internal StyleParameterOption FindLengthOption(string group, string name)
@@ -22,9 +23,12 @@ namespace LibraryComponentEditor.ParametersJson
         }
 
         internal IReadOnlyList<StyleParameterOption> LengthOptions =>
-            _lengthOptions ?? (_lengthOptions = ReadLengthOptions().ToArray());
+            _lengthOptions ?? (_lengthOptions = NumericOptions.Where(option => option.Type != "Angle").ToArray());
 
-        private IEnumerable<StyleParameterOption> ReadLengthOptions()
+        internal IReadOnlyList<StyleParameterOption> NumericOptions =>
+            _numericOptions ?? (_numericOptions = ReadNumericOptions().ToArray());
+
+        private IEnumerable<StyleParameterOption> ReadNumericOptions()
         {
             if (_groups == null)
                 yield break;
@@ -35,9 +39,9 @@ namespace LibraryComponentEditor.ParametersJson
                 foreach (var entry in entries)
                 {
                     string name = (string)entry.Element("name");
-                    if (!string.IsNullOrEmpty(name) && TryGetLength(group.Key, name, out double value))
+                    if (!string.IsNullOrEmpty(name) && TryGet(group.Key, name, out double value, out string type, out _))
                         yield return new StyleParameterOption(group.Key, name,
-                            (string)element.Element("text") ?? group.Key, (string)entry.Element("text") ?? name, value);
+                            (string)element.Element("text") ?? group.Key, (string)entry.Element("text") ?? name, value, type);
                 }
             }
         }

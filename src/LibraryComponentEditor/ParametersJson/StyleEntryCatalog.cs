@@ -33,7 +33,7 @@ namespace LibraryComponentEditor.ParametersJson
         internal const string InvalidNameMessage =
             "Начните имя с латинской буквы. Затем можно использовать латинские буквы, цифры и подчёркивание.";
         private const string Identifier = @"[A-Za-z][A-Za-z0-9_]*";
-        private const string CopyNumber = @"\([1-9][0-9]*\)";
+        private const string LegacyCopyNumber = @"\([1-9][0-9]*\)";
 
         private StyleEntryCatalog(XElement document, bool ports)
         {
@@ -83,7 +83,7 @@ namespace LibraryComponentEditor.ParametersJson
 
         internal static bool IsValidName(string name)
         {
-            return name != null && Regex.IsMatch(name, @"\A" + Identifier + "(?:" + CopyNumber + @")?\z");
+            return name != null && Regex.IsMatch(name, @"\A" + Identifier + "(?:" + LegacyCopyNumber + @")?\z");
         }
 
         internal static bool IsValidIdentifier(string name)
@@ -91,9 +91,9 @@ namespace LibraryComponentEditor.ParametersJson
             return name != null && Regex.IsMatch(name, @"\A" + Identifier + @"\z");
         }
 
-        internal HashSet<string> UsedNames(bool root, StyleEntry except = null)
+        internal HashSet<string> UsedNames(StyleEntry parent, StyleEntry except = null)
         {
-            var entries = root ? RootEntries : RootEntries.SelectMany(Parameters);
+            var entries = parent == null ? RootEntries : Parameters(parent);
             return new HashSet<string>(entries.Where(entry => entry.Json != except?.Json)
                 .Select(entry => entry.Name), StringComparer.Ordinal);
         }
@@ -104,8 +104,13 @@ namespace LibraryComponentEditor.ParametersJson
             var array = ArrayFor(parent);
             var current = original == null ? null : FindUnchanged(array, original);
             var entry = new StyleEntry(draft);
-            if (!IsValidName(entry.Name) || UsedNames(parent == null, current).Contains(entry.Name))
-                throw new IOException("Имя недопустимо или уже используется в этом шаблоне.");
+            bool validName = _ports ? IsValidName(entry.Name)
+                : IsValidIdentifier(entry.Name) || entry.Name != null && entry.Name == current?.Name;
+            if (!validName)
+                throw new IOException(InvalidNameMessage);
+            if (Entries(array).Any(other => other.Json != current?.Json && other.Name == entry.Name))
+                throw new IOException(parent == null ? "Такое имя уже используется в этом шаблоне."
+                    : "Такое имя уже используется в этой группе.");
             if (current == null)
                 array.Add(draft);
             else
@@ -117,13 +122,7 @@ namespace LibraryComponentEditor.ParametersJson
         {
             var array = ArrayFor(parent);
             var copy = new StyleEntry(new XElement(FindUnchanged(array, original).Json));
-            AssignCopyName(copy, UsedNames(parent == null));
-            if (parent == null && !_ports)
-            {
-                var parameterNames = UsedNames(false);
-                foreach (var child in Parameters(copy))
-                    AssignCopyName(child, parameterNames);
-            }
+            AssignCopyName(copy, UsedNames(parent));
             array.Add(copy.Json);
             return copy;
         }
@@ -133,25 +132,28 @@ namespace LibraryComponentEditor.ParametersJson
             FindUnchanged(ArrayFor(parent), original).Json.Remove();
         }
 
-        private static void AssignCopyName(StyleEntry entry, HashSet<string> used)
+        private void AssignCopyName(StyleEntry entry, HashSet<string> used)
         {
             if (string.IsNullOrEmpty(entry.Name))
                 throw new IOException("В parameters.json найдена запись без имени.");
-            // Copies made by earlier LCE builds may have a space before their number.
-            Match previous = Regex.Match(entry.Name, @" ?(" + CopyNumber + @")\z");
+            // Older templates may contain numbered copies with parentheses.
+            Match previous = Regex.Match(entry.Name, _ports ? @" ?" + LegacyCopyNumber + @"\z"
+                : @"(?: ?\([1-9][0-9]*\)|_[1-9][0-9]*)\z");
             string stem = previous.Success ? entry.Name.Substring(0, previous.Index) : entry.Name;
             string label = entry.Text ?? "";
-            string previousLabelSuffix = " " + previous.Groups[1].Value;
+            string previousLabelSuffix = previous.Value.StartsWith("_", StringComparison.Ordinal)
+                ? previous.Value : " " + previous.Value.TrimStart();
             if (previous.Success && label.EndsWith(previousLabelSuffix, StringComparison.Ordinal))
                 label = label.Substring(0, label.Length - previousLabelSuffix.Length);
 
             for (int n = 1; ; n++)
             {
-                string suffix = "(" + n.ToString(CultureInfo.InvariantCulture) + ")";
+                string number = n.ToString(CultureInfo.InvariantCulture);
+                string suffix = _ports ? "(" + number + ")" : "_" + number;
                 if (used.Add(stem + suffix))
                 {
                     ParametersDocument.SetField(entry.Json, "name", stem + suffix);
-                    ParametersDocument.SetField(entry.Json, "text", label + " " + suffix);
+                    ParametersDocument.SetField(entry.Json, "text", label + (_ports ? " " : "") + suffix);
                     return;
                 }
             }

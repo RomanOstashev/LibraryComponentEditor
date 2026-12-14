@@ -24,7 +24,7 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
     $fragment = $root.Items | Where-Object { $_.Node.Name -eq 'Фрагмент Lua' }
     $result = $root.Items | Where-Object { $_.Node.Name -eq 'result' }
     $outside = $root.Items | Where-Object { $_.Node.Name -eq 'extra' }
-    Assert ($root.Items.Count -eq 6 -and $block.Inputs[0].Node.Name -eq 'width' -and
+    Assert ($root.Items.Count -eq 6 -and $block.Inputs[0].Caption -eq 'xSize' -and $block.Inputs[0].Inputs[0].Node.Name -eq 'width' -and
         $result.Inputs.Count -eq 2 -and $result.Caption -ceq 'result · Результат' -and
         $outside.Caption -ceq 'extra · Вне геометрии' -and $block.Caption -ceq 'Параллелепипед' -and
         $result.Inputs[0].Caption -ceq 'Параллелепипед') 'The Lua program was not represented in the tree.'
@@ -75,7 +75,8 @@ function Assert-ConstructionTreeDrawing($parent, $row, [string]$key) {
 function Test-ConstructionArgumentLabels($editor, $pane, $code, $root, $sync) {
     $code.Text = @'
 local parameter_1 = Style.GetParameterValues()["Dimensions"]["Width"]
-local shape = CreateBlock(parameter_1, Style.GetParameter("Dimensions", "Depth"):GetValue(), parameter_1,
+local parameter_2 = Style.GetParameterValues()["Dimensions"]["Height"]
+local shape = CreateBlock(parameter_1, Style.GetParameter("Dimensions", "Depth"):GetValue(), parameter_1 + parameter_2,
     Placement3D(Point3D(parameter_1, 25, parameter_1), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))
 local sphere = CreateSphere(parameter_1)
 local cylinder = CreateRightCircularCylinder(parameter_1, parameter_1)
@@ -84,30 +85,36 @@ local function preserved() return 42 end
 '@
     [void]$sync.Invoke($pane, $null)
     $editor.UpdateLayout()
-    $declaration = $root.Items | Where-Object { $_.Node.Name -ceq 'parameter_1' }
+    $declarations = $root.Items | Where-Object Caption -ceq 'Объявление параметра'
     $body = $root.Items | Where-Object { $_.Node.Name -ceq 'shape' }
     $sphere = $root.Items | Where-Object { $_.Node.Name -ceq 'sphere' }
     $cylinder = $root.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }
     $radians = $root.Items | Where-Object { $_.Node.Name -ceq 'radians' }
     $fragment = $root.Items | Where-Object { $_.Node.Name -ceq 'Фрагмент Lua' }
-    Assert ($declaration.Caption -ceq 'parameter_1 · Объявление параметра' -and
-        ($body.Inputs.Caption -join '|') -ceq 'parameter_1 · xSize|Dimensions.Depth · ySize|parameter_1 · zSize|Система координат' -and
-        ($sphere.Inputs.Caption -join '|') -ceq 'parameter_1 · radius' -and
-        ($cylinder.Inputs.Caption -join '|') -ceq 'parameter_1 · radius|parameter_1 · height' -and
-        $radians.Inputs[0].Caption -ceq 'Dimensions.Turn · angle' -and $body.Node.Inputs.Count -eq 1) 'The tree lost STDL argument names or a repeated dependency.'
+    Assert ($root.Items[0] -eq $declarations -and ($declarations.Inputs.Caption -join '|') -ceq 'parameter_1|parameter_2' -and
+        ($body.Inputs.Caption -join '|') -ceq 'xSize|ySize|zSize|Система координат' -and
+        ($body.Inputs[2].Inputs.Caption -join '|') -ceq 'parameter_1|parameter_2' -and
+        $body.Inputs[1].Inputs[0].Caption -ceq 'Dimensions.Depth' -and
+        $sphere.Inputs[0].Caption -ceq 'radius' -and $sphere.Inputs[0].Inputs[0].Caption -ceq 'parameter_1' -and
+        ($cylinder.Inputs.Caption -join '|') -ceq 'radius|height' -and
+        $radians.Inputs[0].Caption -ceq 'angle' -and $radians.Inputs[0].Inputs[0].Caption -ceq 'Dimensions.Turn' -and
+        $body.Node.Inputs.Count -eq 2) 'A declaration or STDL argument is missing its dependencies.'
     $coordinates = $body.Inputs[3]
-    Assert ($coordinates.Hint -like 'oPlacement*' -and $coordinates.Node.Id -eq $body.Node.Id -and
-        ($coordinates.Inputs.Caption -join '|') -ceq 'parameter_1 · point.x|parameter_1 · point.z') 'Placement3D inputs are not grouped under their parent body.'
+    Assert ($coordinates.Hint -like 'oPlacement*' -and ($coordinates.Inputs.Caption -join '|') -ceq 'point.x|point.z' -and
+        $coordinates.Inputs[0].Inputs[0].Caption -ceq 'parameter_1') 'Placement3D inputs are not grouped by coordinate.'
 
-    [void](Assert-ConstructionTreeDrawing $root $declaration 'ConstructionParameterDeclarationIcon')
+    $declarationsContainer = Assert-ConstructionTreeDrawing $root $declarations 'ConstructionParameterDeclarationIcon'
+    $declarationsContainer.IsExpanded = $true
+    $editor.UpdateLayout()
+    [void](Assert-ConstructionTreeDrawing $declarationsContainer $declarations.Inputs[0] 'ConstructionParameterDeclarationIcon')
     [void](Assert-ConstructionTreeDrawing $root $fragment 'ConstructionCodeIcon')
     $bodyContainer = Assert-ConstructionTreeDrawing $root $body 'BlockActionIcon'
     $bodyContainer.IsExpanded = $true
     $editor.UpdateLayout()
-    [void](Assert-ConstructionTreeDrawing $bodyContainer $body.Inputs[0] 'ConstructionParameterUseIcon')
-    [void](Assert-ConstructionTreeDrawing $bodyContainer $body.Inputs[1] 'ConstructionParameterUseIcon')
-    $coordinatesContainer = Assert-ConstructionTreeDrawing $bodyContainer $coordinates 'ConstructionPlacementIcon'
-    $coordinatesContainer.IsExpanded = $true
+    $zSize = $bodyContainer.ItemContainerGenerator.ContainerFromItem($body.Inputs[2])
+    $zSize.IsExpanded = $true
     $editor.UpdateLayout()
-    [void](Assert-ConstructionTreeDrawing $coordinatesContainer $coordinates.Inputs[0] 'ConstructionParameterUseIcon')
+    [void](Assert-ConstructionTreeDrawing $zSize $body.Inputs[2].Inputs[0] 'ConstructionParameterUseIcon')
+    [void](Assert-ConstructionTreeDrawing $zSize $body.Inputs[2].Inputs[1] 'ConstructionParameterUseIcon')
+    [void](Assert-ConstructionTreeDrawing $bodyContainer $coordinates 'ConstructionPlacementIcon')
 }

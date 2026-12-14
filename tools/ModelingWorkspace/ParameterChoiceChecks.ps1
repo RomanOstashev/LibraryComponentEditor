@@ -20,12 +20,14 @@ function Select-DraftParameter($editor, $card, [int]$index, [string]$group, [str
         Invoke-ModelingKey $inputBox Down
     }
     Assert ($groups.SelectedItem -like "*($group)") "Missing group $group."
+    Assert ($parameters.Visibility -eq 'Collapsed') 'The parameter submenu is visible before entering a group.'
     Invoke-ModelingKey $inputBox Right
-    Assert (-not ($parameters.Items | Where-Object { $_ -match 'Turn|Title|BadRange' })) 'An incompatible parameter was offered.'
-    while ($parameters.SelectedIndex -lt $parameters.Items.Count - 1 -and $parameters.SelectedItem -notlike "*($name) · $value мм") {
+    Assert ($parameters.Visibility -eq 'Visible') 'The parameter submenu did not open on Right.'
+    Assert (-not ($parameters.Items | Where-Object { $_.ChoiceHint -match 'Turn|Title|BadRange' })) 'An incompatible parameter was offered.'
+    while ($parameters.SelectedIndex -lt $parameters.Items.Count - 1 -and $parameters.SelectedItem.ChoiceHint -cne "$group.$name") {
         Invoke-ModelingKey $inputBox Down
     }
-    Assert ($parameters.SelectedItem -like "*($name) · $value мм") "Missing parameter $group.$name."
+    Assert ($parameters.SelectedItem.ChoiceHint -ceq "$group.$name" -and $parameters.SelectedItem.ChoiceValue -ceq "$value мм") "Missing parameter $group.$name."
     Invoke-ModelingKey $inputBox Enter
     Assert (-not $completion.IsOpen -and $inputBox.Text -ceq "=$path") 'Selection did not insert the parameter path into the field.'
     Finish-ModelingInput $inputBox

@@ -90,6 +90,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 || !Draft.Fields.Contains(field))
                 return;
 
+            if (input == _completionInput)
+                CloseCompletion();
             if (input == _editingInput)
                 FinishInlineInput();
             else if (!field.IsReadOnly && input.Text.IndexOf(',') >= 0 && field.TryRead(null, out _))
