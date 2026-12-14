@@ -15,15 +15,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             var analysis = _parser.Analyze(text);
             int index = Array.FindIndex(analysis.Constructions, entry => entry.Name == name && entry.Operation == "CreateBlock");
-            if (analysis.Diagnostic != null || index < 0 ||
-                !values.SequenceEqual(GetBlockValues(analysis.Constructions[index]))
+            if (analysis.Diagnostic != null || index < 0)
+                return null;
+            var snapshot = CreateSnapshot(analysis);
+            var proposed = snapshot.Values.GetBlock(index);
+            if (proposed == null || !values.SequenceEqual(proposed)
                 || (!id.HasValue && (analysis.PublishedSolids == null || !analysis.PublishedSolids.Contains(index))))
             {
                 error = "Построение не удалось связать с Lua. Черновик сохранён.";
                 return null;
             }
 
-            return new Change(text, new LuaConstructionSnapshot(analysis, _snapshot), name);
+            return new Change(text, snapshot, name);
         }
 
         internal Change PrepareRemoval(string source, Guid id, out string error)
@@ -37,7 +40,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (analysis.Diagnostic != null)
                 return null;
 
-            var candidate = new LuaConstructionSnapshot(analysis, _snapshot);
+            var candidate = CreateSnapshot(analysis);
             return MatchesRemoval(id, candidate) ? new Change(text, candidate, Model.GetNode(id).Name) : null;
         }
 
@@ -106,7 +109,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
 
             name = entry.Name;
-            return BlockLuaEdit.Edit(source, entry, values);
+            var before = GetBlockValues(id.Value);
+            return before == null ? null : BlockLuaEdit.Edit(source, entry, before, values);
         }
 
         internal bool TryGetNumberEdit(string text, Guid id, int index, double value,

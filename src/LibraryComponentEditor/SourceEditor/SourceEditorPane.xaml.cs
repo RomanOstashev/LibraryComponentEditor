@@ -13,6 +13,8 @@ namespace LibraryComponentEditor.SourceEditor
     public partial class SourceEditorPane : TabControl
     {
         private bool _closed;
+        private StyleTemplate _template;
+        private string _modelParameters;
         private IEnumerable<SourceTextEditor> Editors => Items.Cast<TabItem>().Select(tab => (SourceTextEditor)tab.Content);
         private bool HasChanges => Editors.Any(editor => editor.HasChanges);
 
@@ -25,6 +27,7 @@ namespace LibraryComponentEditor.SourceEditor
             InitializeComponent();
             ParametersSource.SourceSaved += () =>
             {
+                RefreshParameterValues();
                 ParametersSaved?.Invoke();
                 ModelingAvailabilityChanged?.Invoke();
             };
@@ -38,12 +41,14 @@ namespace LibraryComponentEditor.SourceEditor
         internal void OpenTemplate(StyleTemplate template)
         {
             _syncTimer.Stop();
+            _template = template;
+            _modelParameters = null;
             _luaDocument = new LuaConstructionDocument(_luaDiagnostics);
             _history.Clear();
             ParametersSource.Open(template.ParametersPath, template.Parameters, SourceLanguages.JsonHighlighting, ParametersDocument.SaveSource);
             LuaSource.Open(template.ScriptPath, template.Script, SourceLanguages.LuaHighlighting,
                 AtomicFile.ReplaceText, _luaDiagnostics.Check);
-            SynchronizeLua();
+            RefreshParameterValues();
             ParametersDocument.Saved -= ParametersFileSaved;
             ParametersDocument.Saved += ParametersFileSaved;
         }
@@ -54,6 +59,7 @@ namespace LibraryComponentEditor.SourceEditor
                 return;
             foreach (var editor in Editors)
                 editor.Refresh();
+            RefreshParameterValues();
         }
 
         internal bool ConfirmTemplateChange()
@@ -104,8 +110,12 @@ namespace LibraryComponentEditor.SourceEditor
                 return;
             Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
             {
-                if (!_closed)
-                    ParametersSource.Refresh(path);
+                if (!_closed && string.Equals(path, _template?.ParametersPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    ParametersSource.Refresh();
+                    LuaSource.Refresh();
+                    RefreshParameterValues();
+                }
             }));
         }
 

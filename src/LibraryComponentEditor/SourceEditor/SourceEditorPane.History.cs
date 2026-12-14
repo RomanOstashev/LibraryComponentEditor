@@ -1,4 +1,6 @@
+using System;
 using LibraryComponentEditor.Files;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.SourceEditor
 {
@@ -11,6 +13,15 @@ namespace LibraryComponentEditor.SourceEditor
         {
             _history.Record(TemplateFile.Parameters, before, after, undoSelection, redoSelection);
             ParametersSource.Refresh();
+            RefreshParameterValues();
+            ModelingAvailabilityChanged?.Invoke();
+        }
+
+        internal void RecordLinkedParameterChange(string before, string after, TemplateSelection? undoSelection,
+            TemplateSelection? redoSelection, TemplateScriptEdit script)
+        {
+            _history.RecordLinked(before, after, undoSelection, redoSelection, script);
+            Refresh();
             ModelingAvailabilityChanged?.Invoke();
         }
 
@@ -33,6 +44,8 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
             var editor = EditorFor(file.Value);
             return editor.IsEditing && !editor.HasChanges
+                && (_history.GetLinkedScript(redo) == null || (LuaSource.IsEditing && !LuaSource.HasChanges
+                    && _history.CanMoveLinkedScript(LuaText)))
                 && (redo ? _history.CanRedo(file.Value, editor.Text) : _history.CanUndo(file.Value, editor.Text));
         }
 
@@ -53,14 +66,38 @@ namespace LibraryComponentEditor.SourceEditor
             }
 
             var editor = EditorFor(change.File);
-            if (!editor.TrySaveText(change.Text, out error, resetTextUndo: true))
-                return false;
+            string linkedScript = _history.GetLinkedScript(redo);
+            if (linkedScript == null)
+            {
+                if (!editor.TrySaveText(change.Text, out error, resetTextUndo: true))
+                    return false;
+            }
+            else
+            {
+                try
+                {
+                    var edit = new TemplateScriptEdit(_template.ScriptPath, LuaText, linkedScript);
+                    ParametersDocument.SaveWithScript(_template.ParametersPath, editor.Text, change.Text, edit);
+                }
+                catch (Exception exception) when (FileErrors.IsExpected(exception))
+                {
+                    error = exception.Message;
+                    return false;
+                }
+            }
 
             _history.MoveChange(redo);
             if (script)
                 ShowLuaAnalysis(change.Text, analysis);
             else
+            {
+                if (linkedScript != null)
+                {
+                    Refresh();
+                    ParametersSaved?.Invoke();
+                }
                 ModelingAvailabilityChanged?.Invoke();
+            }
             selection = change.Selection;
             return true;
         }

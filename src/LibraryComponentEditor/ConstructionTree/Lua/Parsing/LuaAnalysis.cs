@@ -9,7 +9,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed class LuaAnalysis
     {
         internal LuaAnalysis(string diagnostic, LuaConstruction[] constructions, int[] publishedSolids = null,
-            LuaPublication publication = null, LuaSolidAddition[] additions = null, int[] otherReferences = null)
+            LuaPublication publication = null, LuaSolidAddition[] additions = null, int[] otherReferences = null,
+            LuaParameterReference[] parameterReferences = null)
         {
             Diagnostic = diagnostic;
             Constructions = constructions;
@@ -17,6 +18,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             Publication = publication;
             Additions = additions;
             OtherReferences = otherReferences;
+            ParameterReferences = parameterReferences;
         }
 
         [DataMember]
@@ -32,6 +34,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public LuaSolidAddition[] Additions { get; private set; }
         [DataMember]
         public int[] OtherReferences { get; private set; }
+
+        [DataMember]
+        public LuaParameterReference[] ParameterReferences { get; private set; }
 
         internal byte[] Serialize()
         {
@@ -152,12 +157,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     [DataContract]
     internal sealed class LuaNumber
     {
-        internal LuaNumber(double value, int start, int length, int dependency = -1)
+        internal LuaNumber(double value, int start, int length, int dependency = -1,
+            int parameterReference = -1, bool toRadians = false)
         {
             Value = value;
             Start = start;
             Length = length;
             Dependency = dependency;
+            ParameterReference = parameterReference;
+            ToRadians = toRadians;
         }
 
         [DataMember]
@@ -168,5 +176,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public int Length { get; private set; }
         [DataMember]
         public int Dependency { get; private set; }
+        [DataMember]
+        public int ParameterReference { get; private set; }
+        [DataMember]
+        public bool ToRadians { get; private set; }
     }
 }

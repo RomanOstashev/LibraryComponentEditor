@@ -14,11 +14,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly Dictionary<string, int> _bindings = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly HashSet<string> _locals = new HashSet<string>(StringComparer.Ordinal);
         private bool _hasUnknownEffects;
+        private LuaStyleReferences _style;
 
         internal LuaConstructionReader(string text) => _text = text;
 
         internal LuaAnalysis Read(CompilationUnitSyntax root)
         {
+            _style = new LuaStyleReferences(root, _text);
             foreach (var statement in root.Statements.Statements)
                 ReadStatement(statement);
             var publication = ReadPublication(root);
@@ -28,7 +30,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var otherReferences = Enumerable.Range(0, _nodes.Count).Where(i => !_nodes[i].IsFragment
                 && otherUses[_nodes[i].Name].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
-                otherReferences.ToArray());
+                otherReferences.ToArray(), _style.References);
         }
 
         private void ReadStatement(StatementSyntax statement)
@@ -101,6 +103,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 int[] inputs = number.Dependency < 0 ? Array.Empty<int>() : new[] { number.Dependency };
                 Bind(name, AddNode(name, "number", ConstructionOutput.Auxiliary, local, inputs, new[] { number }));
+                return true;
+            }
+
+            if (_style.IsTableDeclaration(expression) || _style.IsGroupDeclaration(expression))
+            {
+                Bind(name);
                 return true;
             }
 

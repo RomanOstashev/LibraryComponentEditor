@@ -1,26 +1,42 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Media.Media3D;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
-    internal sealed class DraftField
+    internal sealed class DraftField : INotifyPropertyChanged
     {
-        private readonly string _initialText;
+        private string _initialText;
 
-        public DraftField(string label, double initial, bool positive)
+        public DraftField(string label, double initial, bool positive, bool readOnly)
         {
             Label = label;
             Text = _initialText = initial.ToString("R", CultureInfo.InvariantCulture);
             Positive = positive;
+            IsReadOnly = readOnly;
         }
 
         public string Label { get; }
+        public bool IsReadOnly { get; }
+        public event PropertyChangedEventHandler PropertyChanged;
         public string Text { get; set; }
         internal bool HasChanges => Text != _initialText;
         private bool Positive { get; }
+
+        internal void RefreshReadOnlyValue(double value)
+        {
+            if (!IsReadOnly)
+                return;
+            string text = value.ToString("R", CultureInfo.InvariantCulture);
+            if (Text != text)
+            {
+                Text = _initialText = text;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Text)));
+            }
+        }
 
         internal bool TryRead(out double value)
         {

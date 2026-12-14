@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor.ParametersJson
 {
@@ -57,13 +58,14 @@ namespace LibraryComponentEditor.ParametersJson
         }
 
         internal static (StyleEntryCatalog Catalog, StyleEntry Changed) Update(
-            string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change, Action<string, string> committed)
+            string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change, Action<string, string> committed,
+            TemplateScriptEdit script = null)
         {
             return ParametersDocument.Update(path, document =>
             {
                 var catalog = new StyleEntryCatalog(document, ports);
                 return (catalog, change(catalog));
-            }, committed);
+            }, committed, script);
         }
 
         internal IEnumerable<StyleEntry> RootEntries => Entries(_root);

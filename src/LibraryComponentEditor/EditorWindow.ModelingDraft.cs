@@ -28,9 +28,9 @@ namespace LibraryComponentEditor
         {
             if (ModelingDraft.Draft != null)
                 return;
-            var values = SourcesPane.GetEditableBlock(id);
-            if (values != null)
-                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, values));
+            var block = SourcesPane.GetEditableBlock(id);
+            if (block.Values != null)
+                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, block.Values, block.ReadOnly));
         }
 
         private void SelectSceneBody(Guid? id)
@@ -136,7 +136,14 @@ namespace LibraryComponentEditor
         private void UpdateDraftPreview()
         {
             string error = "";
-            var preview = ModelingDraft.Draft?.BuildPreview(out error);
+            var draft = ModelingDraft.Draft;
+            var preview = draft?.BuildPreview(out error);
+            if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
+                && draft.Fields.Any(field => field.IsReadOnly) && !SourcesPane.HasResolvedBlock(id))
+            {
+                preview = null;
+                error = "Проверьте связанные параметры построения.";
+            }
             Scene.ShowDraft(preview);
             ModelingDraft.SetCanApply(preview != null);
             ModelingDraft.ShowError(error);
@@ -151,6 +158,16 @@ namespace LibraryComponentEditor
                 Constructions.ShowModel(model);
                 RefreshAcceptedGeometry();
                 Scene.SelectBody(Constructions.SelectedNodeId);
+                var draft = ModelingDraft.Draft;
+                if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
+                    && draft.Fields.Any(field => field.IsReadOnly))
+                {
+                    var block = SourcesPane.GetEditableBlock(id);
+                    if (block.Values != null)
+                        ModelingDraft.RefreshReadOnlyValues(block.Values);
+                    else
+                        UpdateDraftPreview();
+                }
             }
 
             ShowConstructionStatus(status);

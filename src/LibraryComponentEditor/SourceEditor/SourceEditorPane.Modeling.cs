@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows.Threading;
 using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.Files;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.SourceEditor
 {
@@ -21,6 +23,41 @@ namespace LibraryComponentEditor.SourceEditor
         internal string LuaText => LuaSource.Text;
         internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks =>
             _luaDocument?.ResultBlocks ?? Enumerable.Empty<KeyValuePair<Guid, double[]>>();
+
+        private void RefreshParameterValues()
+        {
+            string json = ParametersSource.SavedText;
+            if (_luaDocument == null || json == null || json == _modelParameters)
+                return;
+
+            _modelParameters = json;
+            _luaDocument.SetParameterValues(StyleParameterValues.Read(json));
+            if (_luaDocument.IsCurrent(LuaText))
+                PublishLuaModel();
+            else
+                SynchronizeLua();
+        }
+
+        internal TemplateScriptEdit PrepareParameterReferenceEdit(string group, string parameter, string replacement)
+        {
+            if (_template == null)
+                return null;
+            LuaSource.Refresh();
+            if (!LuaSource.IsEditing || LuaSource.HasChanges)
+                throw new IOException("Перед изменением технического имени или удалением сохраните правки script.lua.");
+
+            string source = LuaText;
+            // Reuse the analysis only when it belongs to this exact source.
+            SynchronizeLuaIfChanged(source);
+            string updated = _luaDocument.PrepareParameterReferenceEdit(source, group, parameter, replacement);
+            if (source != updated)
+            {
+                var diagnostic = _luaDiagnostics.Check(updated);
+                if (diagnostic != null)
+                    throw new IOException(diagnostic);
+            }
+            return new TemplateScriptEdit(_template.ScriptPath, source, updated);
+        }
 
         private void ScheduleLuaSync()
         {
@@ -61,13 +98,15 @@ namespace LibraryComponentEditor.SourceEditor
             ConstructionsChanged?.Invoke(_luaDocument.Model, _luaDocument.Status);
         }
 
-        internal double[] GetEditableBlock(Guid id)
+        internal (double[] Values, bool[] ReadOnly) GetEditableBlock(Guid id)
         {
             if (_luaDocument == null || !LuaSource.IsEditing)
-                return null;
+                return default;
             SynchronizeLuaIfChanged(LuaText);
             return _luaDocument.GetEditableBlock(LuaText, id);
         }
+
+        internal bool HasResolvedBlock(Guid id) => _luaDocument?.GetEditableBlock(LuaText, id).Values != null;
 
         internal bool TryApplyBlock(string expectedText, Guid? id, double[] values, out Guid? resultId, out string error)
         {

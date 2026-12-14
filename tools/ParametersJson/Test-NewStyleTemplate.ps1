@@ -221,6 +221,7 @@ function Test-NewStyleTemplate($editor) {
         Test-ModelingActions $editor $json $lua
         Test-OpenEmptyStyleTemplate $editor $json $lua
         Test-TemplateUndo $editor $json $lua
+        Test-LuaParameterBindings $editor $json $lua
         Test-SourceEditor $editor $json $lua
         Test-StyleParameterEditing $editor $json
         Test-StylePortEditing $editor $json

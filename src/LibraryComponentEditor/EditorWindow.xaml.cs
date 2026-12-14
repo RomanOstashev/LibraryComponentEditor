@@ -24,6 +24,8 @@ namespace LibraryComponentEditor
             SourcesPane.ParametersSaved += ReloadInspector;
             StyleMetadataEditor.ChangeSaved += SourcesPane.RecordParametersChange;
             ParameterLists.ChangeSaved += SourcesPane.RecordParametersChange;
+            ParameterLists.PrepareReferenceEdit = SourcesPane.PrepareParameterReferenceEdit;
+            ParameterLists.LinkedChangeSaved += SourcesPane.RecordLinkedParameterChange;
             Ports.ChangeSaved += SourcesPane.RecordParametersChange;
             ModelingTools.BlockRequested += ShowBlockDraft;
             ModelingDraft.DraftChanged += UpdateDraftPreview;

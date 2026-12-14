@@ -54,13 +54,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return text.Insert(offset, separator + string.Join(newline, lines) + newline);
         }
 
-        internal static string Edit(string text, LuaConstruction entry, double[] values)
+        internal static string Edit(string text, LuaConstruction entry, double[] previous, double[] values)
         {
             var edits = new List<(int Start, int Length, string Text)>();
             for (int i = 0; i < entry.Numbers.Length; i++)
             {
                 var before = entry.Numbers[i];
-                if (before.Value == values[i])
+                if (previous[i] == values[i])
                     continue;
                 if (before.Length == 0)
                     return null;

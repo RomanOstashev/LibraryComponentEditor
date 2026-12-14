@@ -27,6 +27,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
             DraftChanged?.Invoke();
         }
 
+        internal void RefreshReadOnlyValues(double[] values)
+        {
+            _changingDraft = true;
+            for (int i = 0; i < Draft.Fields.Count; i++)
+                Draft.Fields[i].RefreshReadOnlyValue(values[i]);
+            _changingDraft = false;
+            DraftChanged?.Invoke();
+        }
+
         internal void SetCanApply(bool canApply) => ApplyButton.IsEnabled = canApply;
 
         private void RequestApply(object sender, RoutedEventArgs args) => ApplyRequested?.Invoke();

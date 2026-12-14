@@ -31,7 +31,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private bool IsAxis(ExpressionSyntax expression, double x, double y, double z)
         {
             return TryReadTriple(expression, "Vector3D", out var axis)
-                && axis.All(number => number.Dependency < 0)
+                && axis.All(number => number.Dependency < 0 && number.ParameterReference < 0)
                 && axis[0].Value == x && axis[1].Value == y && axis[2].Value == z;
         }
 
@@ -86,6 +86,20 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && _nodes[dependency].Operation == "number")
             {
                 number = new LuaNumber(_nodes[dependency].Numbers[0].Value, -1, 0, dependency);
+                return true;
+            }
+
+            if (_style.TryRead(expression, out int reference))
+            {
+                number = new LuaNumber(0, -1, 0, parameterReference: reference);
+                return true;
+            }
+            if (_style.TryRadians(expression, out var operandInDegrees)
+                && TryReadNumber(operandInDegrees, out var degrees)
+                && !degrees.ToRadians
+                && (degrees.ParameterReference >= 0 || degrees.Dependency >= 0))
+            {
+                number = new LuaNumber(0, -1, 0, degrees.Dependency, degrees.ParameterReference, toRadians: true);
                 return true;
             }
 

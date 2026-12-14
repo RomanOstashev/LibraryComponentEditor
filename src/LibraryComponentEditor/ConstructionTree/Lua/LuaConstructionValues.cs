@@ -1,0 +1,117 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LibraryComponentEditor.ParametersJson;
+
+namespace LibraryComponentEditor.ConstructionTree.Lua
+{
+    // The snapshot evaluates known arguments without executing or rewriting the script.
+    internal sealed class LuaConstructionValues
+    {
+        private readonly LuaAnalysis _analysis;
+        private readonly StyleParameterValues _parameters;
+        private readonly Argument[][] _values;
+        private readonly List<string> _errors = new List<string>();
+
+        internal LuaConstructionValues(LuaAnalysis analysis, StyleParameterValues parameters)
+        {
+            _analysis = analysis;
+            _parameters = parameters;
+            _values = new Argument[analysis.Constructions.Length][];
+            for (int i = 0; i < _values.Length; i++)
+                _values[i] = analysis.Constructions[i].Numbers.Select(Resolve).ToArray();
+        }
+
+        internal string Diagnostic => _errors.FirstOrDefault();
+
+        internal double[] GetValues(int index)
+        {
+            var values = _values[index];
+            return values.All(argument => argument.Value.HasValue)
+                ? values.Select(argument => argument.Value.Value).ToArray() : null;
+        }
+
+        internal double[] GetBlock(int index)
+        {
+            var values = _values[index];
+            if (values.Any(argument => !argument.Value.HasValue || argument.Unit == Unit.Degrees || argument.Unit == Unit.Radians))
+                return null;
+
+            var sizes = GetValues(index);
+            if (sizes.Take(3).Any(value => value <= 0))
+                return null;
+
+            Array.Resize(ref sizes, 6);
+            return sizes;
+        }
+
+        internal string CheckBlock(int index)
+        {
+            var entry = _analysis.Constructions[index];
+            if (entry.Operation != "CreateBlock" && entry.Operation != "CreateSphere"
+                && entry.Operation != "CreateRightCircularCylinder")
+                return null;
+            var values = _values[index];
+            if (values.Any(argument => argument.Unit == Unit.Degrees || argument.Unit == Unit.Radians))
+                return $"Для размеров и координат построения «{entry.Name}» нужна длина в миллиметрах.";
+            if (entry.Numbers.Any(argument => argument.ParameterReference >= 0 || argument.Dependency >= 0)
+                && values.Take(3).Any(argument => argument.Value <= 0))
+                return $"Размеры построения «{entry.Name}» должны быть больше нуля.";
+            return null;
+        }
+
+        private Argument Resolve(LuaNumber number)
+        {
+            Argument argument;
+            if (number.Dependency >= 0)
+                argument = _values[number.Dependency][0];
+            else if (number.ParameterReference >= 0)
+                argument = ResolveParameter(_analysis.ParameterReferences[number.ParameterReference]);
+            else
+                argument = new Argument(number.Value, Unit.Number);
+
+            if (!number.ToRadians || !argument.Value.HasValue)
+                return argument;
+            if (argument.Unit == Unit.Degrees || argument.Unit == Unit.Number)
+                return new Argument(argument.Value.Value * (Math.PI / 180), Unit.Radians);
+
+            _errors.Add("math.rad ожидает угол в градусах.");
+            return default;
+        }
+
+        private Argument ResolveParameter(LuaParameterReference reference)
+        {
+            if (_parameters == null)
+                return default;
+            if (!_parameters.TryGet(reference.Group.Name, reference.Parameter.Name, out double value, out string type,
+                out string error))
+            {
+                _errors.Add(error);
+                return default;
+            }
+
+            Unit unit = type == "Angle" ? Unit.Degrees : type == "Length" ? Unit.Millimeters : Unit.Number;
+            return new Argument(value, unit);
+        }
+
+        private enum Unit
+        {
+            Number,
+            Millimeters,
+            Degrees,
+            Radians
+        }
+
+        private readonly struct Argument
+        {
+            internal Argument(double value, Unit unit)
+            {
+                Value = value;
+                Unit = unit;
+            }
+
+            internal double? Value { get; }
+            internal Unit Unit { get; }
+        }
+    }
+}

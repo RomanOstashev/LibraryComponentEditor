@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
@@ -11,9 +12,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly Dictionary<string, (string Operation, Guid Id)> _editable =
             new Dictionary<string, (string, Guid)>(StringComparer.Ordinal);
 
-        internal LuaConstructionSnapshot(LuaAnalysis analysis, LuaConstructionSnapshot previous = null)
+        internal LuaConstructionSnapshot(LuaAnalysis analysis, LuaConstructionSnapshot previous = null,
+            StyleParameterValues parameters = null)
         {
             Analysis = analysis;
+            Values = new LuaConstructionValues(analysis, parameters);
+            ValueDiagnostic = Values.Diagnostic ?? Enumerable.Range(0, analysis.Constructions.Length)
+                .Select(Values.CheckBlock).FirstOrDefault(message => message != null);
             var entries = analysis.Constructions;
             var repeatedNames = new HashSet<string>(entries.GroupBy(entry => entry.Name)
                 .Where(group => group.Count() > 1).Select(group => group.Key), StringComparer.Ordinal);
@@ -40,6 +45,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         internal LuaAnalysis Analysis { get; }
+        internal LuaConstructionValues Values { get; }
+        internal string ValueDiagnostic { get; }
         internal ConstructionModel Model { get; }
         internal int IndexOf(Guid id) => _indexes[id];
         internal LuaConstruction EntryFor(Guid id) => Analysis.Constructions[IndexOf(id)];

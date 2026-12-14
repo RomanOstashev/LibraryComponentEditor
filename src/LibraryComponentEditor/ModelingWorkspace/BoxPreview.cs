@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows.Media.Media3D;
 using HelixToolkit.Wpf;
 
@@ -6,18 +7,17 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     internal static class BoxPreview
     {
-        internal static ConstructionDraft CreateDraft(string sourceText, Guid? targetId = null, double[] initial = null)
-        {
-            return new ConstructionDraft(sourceText, targetId, Build,
-                CreateFields(initial ?? new double[] { 100, 100, 100, 0, 0, 0 }));
-        }
+        private static readonly string[] FieldNames =
+            { "Размер X", "Размер Y", "Размер Z", "X основания", "Y основания", "Z основания" };
 
-        private static DraftField[] CreateFields(double[] values) => new[]
+        internal static ConstructionDraft CreateDraft(string sourceText, Guid? targetId = null, double[] initial = null,
+            bool[] readOnly = null)
         {
-            new DraftField("Размер X", values[0], true), new DraftField("Размер Y", values[1], true),
-            new DraftField("Размер Z", values[2], true), new DraftField("X основания", values[3], false),
-            new DraftField("Y основания", values[4], false), new DraftField("Z основания", values[5], false)
-        };
+            var values = initial ?? new double[] { 100, 100, 100, 0, 0, 0 };
+            var fields = FieldNames.Select((name, i) =>
+                new DraftField(name, values[i], i < 3, readOnly?[i] == true)).ToArray();
+            return new ConstructionDraft(sourceText, targetId, Build, fields);
+        }
 
         internal static MeshGeometry3D Build(double[] values)
         {

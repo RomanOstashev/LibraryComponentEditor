@@ -22,6 +22,7 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal bool HasChanges => _savedText != null && Code.Text != _savedText;
         internal string Text => Code.Text;
+        internal string SavedText => _savedText;
         internal bool IsEditing => _savedText != null && !Code.IsReadOnly;
         internal bool ContainsTextInput(object origin) =>
             origin is Visual visual && (ReferenceEquals(Code, visual) || Code.IsAncestorOf(visual));

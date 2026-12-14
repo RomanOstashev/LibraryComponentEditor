@@ -50,13 +50,29 @@ namespace LibraryComponentEditor.Files
         internal void Record(TemplateFile file, string before, string after,
             TemplateSelection? undoSelection, TemplateSelection? redoSelection)
         {
+            RecordStep(file, before, after, undoSelection, redoSelection, null);
+        }
+
+        internal void RecordLinked(string before, string after, TemplateSelection? undoSelection,
+            TemplateSelection? redoSelection, TemplateScriptEdit script) =>
+            RecordStep(TemplateFile.Parameters, before, after, undoSelection, redoSelection, script);
+
+        private void RecordStep(TemplateFile file, string before, string after,
+            TemplateSelection? undoSelection, TemplateSelection? redoSelection, TemplateScriptEdit script)
+        {
             if (before == after)
                 return;
             DiscardRedo();
             if (_current.TryGetValue(file, out string expected) && before != expected)
                 Forget(file);
 
-            _steps.AddLast(new Step(file, before, undoSelection, redoSelection));
+            if (script != null)
+            {
+                if (_current.TryGetValue(TemplateFile.Script, out string expectedScript) && script.Before != expectedScript)
+                    Forget(TemplateFile.Script);
+                _current[TemplateFile.Script] = script.After;
+            }
+            _steps.AddLast(new Step(file, before, undoSelection, redoSelection, script?.Before));
             _current[file] = after;
 
             // Each intermediate state belongs to one entry. Only the latest state of each file is kept separately.
@@ -66,10 +82,10 @@ namespace LibraryComponentEditor.Files
                 var oldest = _steps.First.Value;
                 bytes -= oldest.Size;
                 _steps.RemoveFirst();
-                if (!HasChanges(oldest.File))
+                foreach (var expired in _current.Keys.Where(fileKey => !HasChanges(fileKey)).ToArray())
                 {
-                    bytes -= SizeOfString(_current[oldest.File]);
-                    _current.Remove(oldest.File);
+                    bytes -= SizeOfString(_current[expired]);
+                    _current.Remove(expired);
                 }
             }
         }
@@ -80,6 +96,11 @@ namespace LibraryComponentEditor.Files
             return (step.File, step.Text, redo ? step.RedoSelection : step.UndoSelection);
         }
 
+        internal string GetLinkedScript(bool redo) => (redo ? _redo : _steps).Last?.Value.ScriptText;
+
+        internal bool CanMoveLinkedScript(string current) => _current.TryGetValue(TemplateFile.Script, out string expected)
+            && expected == current;
+
         internal void MoveChange(bool redo)
         {
             var from = redo ? _redo : _steps;
@@ -87,8 +108,11 @@ namespace LibraryComponentEditor.Files
             var entry = from.Last;
             var step = entry.Value;
             // Swap the current snapshot with the step and move its node, retaining the same byte budget.
-            entry.Value = new Step(step.File, _current[step.File], step.UndoSelection, step.RedoSelection);
+            string script = step.ScriptText == null ? null : _current[TemplateFile.Script];
+            entry.Value = new Step(step.File, _current[step.File], step.UndoSelection, step.RedoSelection, script);
             _current[step.File] = step.Text;
+            if (script != null)
+                _current[TemplateFile.Script] = step.ScriptText;
             from.Remove(entry);
             to.AddLast(entry);
         }
@@ -109,10 +133,17 @@ namespace LibraryComponentEditor.Files
             _current.Clear();
         }
 
-        private bool HasChanges(TemplateFile file) => _steps.Any(change => change.File == file);
+        private bool HasChanges(TemplateFile file) => _steps.Any(change =>
+            change.File == file || (file == TemplateFile.Script && change.ScriptText != null));
 
         private void Forget(TemplateFile file)
         {
+            // Both timelines depend on the linked snapshot. An external change can invalidate their common base.
+            if (_steps.Any(step => step.ScriptText != null))
+            {
+                Clear();
+                return;
+            }
             for (var entry = _steps.First; entry != null;)
             {
                 var next = entry.Next;
@@ -128,19 +159,22 @@ namespace LibraryComponentEditor.Files
 
         private readonly struct Step
         {
-            internal Step(TemplateFile file, string text, TemplateSelection? undoSelection, TemplateSelection? redoSelection)
+            internal Step(TemplateFile file, string text, TemplateSelection? undoSelection, TemplateSelection? redoSelection,
+                string scriptText)
             {
                 File = file;
                 Text = text;
+                ScriptText = scriptText;
                 UndoSelection = undoSelection;
                 RedoSelection = redoSelection;
             }
 
             internal TemplateFile File { get; }
             internal string Text { get; }
+            internal string ScriptText { get; }
             internal TemplateSelection? UndoSelection { get; }
             internal TemplateSelection? RedoSelection { get; }
-            internal long Size => StepOverheadBytes + SizeOfString(Text)
+            internal long Size => StepOverheadBytes + SizeOfString(Text) + SizeOfString(ScriptText)
                 + SizeOfString(UndoSelection?.Name) + SizeOfString(UndoSelection?.Group)
                 + SizeOfString(RedoSelection?.Name) + SizeOfString(RedoSelection?.Group);
         }

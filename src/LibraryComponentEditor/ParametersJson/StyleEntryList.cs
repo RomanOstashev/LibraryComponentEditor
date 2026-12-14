@@ -27,13 +27,14 @@ namespace LibraryComponentEditor.ParametersJson
         }
 
         internal static void CommitChange(string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change,
-            TextBlock status, Action reload, Action<StyleEntryCatalog, StyleEntry> showResult, Action<string, string> changeSaved)
+            TextBlock status, Action reload, Action<StyleEntryCatalog, StyleEntry> showResult, Action<string, string> changeSaved,
+            TemplateScriptEdit script = null)
         {
             (string Before, string After) texts = default;
             (StyleEntryCatalog Catalog, StyleEntry Changed) result;
             try
             {
-                result = StyleEntryCatalog.Update(path, ports, change, (before, after) => texts = (before, after));
+                result = StyleEntryCatalog.Update(path, ports, change, (before, after) => texts = (before, after), script);
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {

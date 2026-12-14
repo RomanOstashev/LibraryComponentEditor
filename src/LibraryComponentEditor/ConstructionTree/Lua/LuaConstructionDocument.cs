@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
@@ -8,6 +10,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         private readonly LuaDiagnostics _parser;
         private string _parsedText;
+        private StyleParameterValues _parameters;
         private LuaConstructionSnapshot _snapshot =
             new LuaConstructionSnapshot(new LuaAnalysis(null, Array.Empty<LuaConstruction>()));
 
@@ -19,7 +22,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal void Refresh(string text, LuaAnalysis analysis)
         {
             if (analysis.Diagnostic == null)
-                Accept(text, new LuaConstructionSnapshot(analysis, _snapshot));
+                Accept(text, CreateSnapshot(analysis));
             else
             {
                 _parsedText = null;
@@ -27,23 +30,50 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
         }
 
+        internal void SetParameterValues(StyleParameterValues parameters)
+        {
+            _parameters = parameters;
+            if (_parsedText != null)
+                Accept(_parsedText, CreateSnapshot(_snapshot.Analysis));
+        }
+
+        private LuaConstructionSnapshot CreateSnapshot(LuaAnalysis analysis) =>
+            new LuaConstructionSnapshot(analysis, _snapshot, _parameters);
+
         internal void Accept(Change change) => Accept(change.Text, change.Snapshot);
 
         private void Accept(string text, LuaConstructionSnapshot snapshot)
         {
             _snapshot = snapshot;
             _parsedText = text;
-            Status = snapshot.Analysis.Constructions.Any(entry => entry.IsFragment) ? "В дереве есть фрагменты Lua." : "";
+            string fragments = snapshot.Analysis.Constructions.Any(entry => entry.IsFragment) ? "В дереве есть фрагменты Lua." : "";
+            Status = string.Join(" ", new[] { snapshot.ValueDiagnostic, fragments }.Where(message => !string.IsNullOrEmpty(message)));
         }
 
         internal bool IsCurrent(string text) => _parsedText != null && text == _parsedText;
 
         internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks => Model.ResultSolids
-            .Select(node => new KeyValuePair<Guid, double[]>(node.Id, GetBlockValues(_snapshot.EntryFor(node.Id))))
+            .Select(node => new KeyValuePair<Guid, double[]>(node.Id, GetBlockValues(node.Id)))
             .Where(block => block.Value != null);
 
-        internal double[] GetEditableBlock(string text, Guid id) =>
-            IsCurrent(text) ? GetBlockValues(_snapshot.EditableEntryFor(id)) : null;
+        internal (double[] Values, bool[] ReadOnly) GetEditableBlock(string text, Guid id)
+        {
+            var entry = IsCurrent(text) ? _snapshot.EditableEntryFor(id) : null;
+            var values = IsBlock(entry) ? GetBlockValues(id) : null;
+            if (values == null)
+                return default;
+            var readOnly = new bool[values.Length];
+            for (int i = 0; i < entry.Numbers.Length; i++)
+                readOnly[i] = entry.Numbers[i].Length == 0;
+            return (values, readOnly);
+        }
+
+        internal string PrepareParameterReferenceEdit(string text, string group, string parameter, string replacement)
+        {
+            if (!IsCurrent(text))
+                throw new IOException("Перед изменением параметров исправьте ошибки script.lua.");
+            return LuaParameterEdit.Apply(text, _snapshot.Analysis, group, parameter, replacement);
+        }
 
         internal bool CanRemove(string text, Guid id) => IsCurrent(text) && _snapshot.EditableEntryFor(id) != null;
 
@@ -52,16 +82,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private static bool IsBlock(LuaConstruction entry) => entry?.Operation == "CreateBlock"
             && (entry.Numbers.Length == 3 || entry.Numbers.Length == 6);
 
-        private static double[] GetBlockValues(LuaConstruction entry)
-        {
-            if (!IsBlock(entry))
-                return null;
-
-            var values = new double[6];
-            for (int i = 0; i < entry.Numbers.Length; i++)
-                values[i] = entry.Numbers[i].Value;
-            return values;
-        }
+        private double[] GetBlockValues(Guid id) =>
+            IsBlock(_snapshot.EntryFor(id)) ? _snapshot.Values.GetBlock(_snapshot.IndexOf(id)) : null;
 
         internal sealed class Change
         {
