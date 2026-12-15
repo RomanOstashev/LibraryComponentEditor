@@ -18,7 +18,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             Analysis = analysis;
             Values = new LuaConstructionValues(analysis, parameters);
             ValueDiagnostic = Values.Diagnostic ?? Enumerable.Range(0, analysis.Constructions.Length)
-                .Select(Values.CheckBlock).FirstOrDefault(message => message != null);
+                .Select(Values.CheckPrimitive).FirstOrDefault(message => message != null);
             var entries = analysis.Constructions;
             var repeatedNames = new HashSet<string>(entries.GroupBy(entry => entry.Name)
                 .Where(group => group.Count() > 1).Select(group => group.Key), StringComparer.Ordinal);

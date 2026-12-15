@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.ComponentModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -12,45 +13,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         private TrialRow[] _rows = Array.Empty<TrialRow>();
         private bool _updating;
-        private readonly double _minimumParameterWidth;
-        private ScrollViewer _trialViewport;
         internal event Action<IReadOnlyDictionary<(string Group, string Name), double>> Changed;
 
-        public SizeTrialView()
-        {
-            InitializeComponent();
-            _minimumParameterWidth = ParameterColumn.MinWidth;
-            TrialFields.LayoutUpdated += (sender, args) => FitTrialColumns();
-        }
-
-        private void TrialScrollChanged(object sender, ScrollChangedEventArgs args)
-        {
-            if (!(args.OriginalSource is ScrollViewer viewport) || viewport.TemplatedParent != TrialFields)
-                return;
-
-            _trialViewport = viewport;
-            FitTrialColumns();
-        }
-
-        private void FitTrialColumns()
-        {
-            if (!TrialFields.IsVisible || _trialViewport == null || _trialViewport.ViewportWidth <= 0)
-                return;
-
-            double otherColumns = TrialFields.Columns[1].ActualWidth + TrialFields.Columns[2].ActualWidth;
-            double minimum = Math.Max(_minimumParameterWidth, _trialViewport.ViewportWidth - otherColumns);
-            // Coerce the displayed width without replacing the width chosen with the resize handle.
-            if (Math.Abs(ParameterColumn.MinWidth - minimum) > 0.01)
-                ParameterColumn.MinWidth = minimum;
-        }
+        public SizeTrialView() => InitializeComponent();
 
         internal void Reset()
         {
             _updating = true;
             TrialEnabled.IsChecked = false;
             _rows = Array.Empty<TrialRow>();
-            TrialFields.ItemsSource = _rows;
+            TrialNames.ItemsSource = _rows;
             TrialError.Text = "";
+            ResetTrialsButton.IsEnabled = false;
             _updating = false;
         }
 
@@ -66,7 +40,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 previous.TryGetValue((option.Group, option.Name), out var row);
                 return new TrialRow(option, row?.Text);
             }).ToArray();
-            TrialFields.ItemsSource = _rows;
+            TrialNames.ItemsSource = _rows;
             if (_rows.Length == 0)
                 TrialEnabled.IsChecked = false;
             _updating = false;
@@ -86,10 +60,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Publish();
         }
 
+        private void ResetValues(object sender, RoutedEventArgs args)
+        {
+            _updating = true;
+            foreach (var row in _rows)
+                row.Text = "";
+            _updating = false;
+            Publish();
+        }
+
         private void Publish()
         {
-            if (_updating || TrialFields == null)
+            if (_updating || ResetTrialsButton == null)
                 return;
+            ResetTrialsButton.IsEnabled = _rows.Any(row => !string.IsNullOrWhiteSpace(row.Text));
             if (TrialEnabled.IsChecked != true)
             {
                 Changed?.Invoke(null);
@@ -111,8 +95,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Changed?.Invoke(proposed);
         }
 
-        private sealed class TrialRow
+        private sealed class TrialRow : INotifyPropertyChanged
         {
+            private string _text;
             internal TrialRow(StyleParameterOption option, string text)
             {
                 Option = option;
@@ -122,7 +107,19 @@ namespace LibraryComponentEditor.ModelingWorkspace
             internal StyleParameterOption Option { get; }
             public string Caption => $"{Option.GroupLabel} / {Option.Label}";
             public string Working => Option.Value.ToString("G10", CultureInfo.CurrentCulture);
-            public string Text { get; set; }
+            public event PropertyChangedEventHandler PropertyChanged;
+
+            public string Text
+            {
+                get => _text;
+                set
+                {
+                    if (_text == value)
+                        return;
+                    _text = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Text)));
+                }
+            }
         }
     }
 }

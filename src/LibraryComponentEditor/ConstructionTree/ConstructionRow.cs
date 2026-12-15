@@ -38,6 +38,8 @@ namespace LibraryComponentEditor.ConstructionTree
         {
             if (node.Operation == "CreateBlock")
                 return new ConstructionRow(node, "Параллелепипед", "Block", node.Name, inputs);
+            if (node.Operation == "CreateRightCircularCylinder")
+                return new ConstructionRow(node, "Цилиндр", "Cylinder", node.Name, inputs);
             if (node.Operation == null && node.Name == "Фрагмент Lua")
                 return new ConstructionRow(node, node.Name, "Code", null, inputs);
             if (node.DeclaredParameter != null)

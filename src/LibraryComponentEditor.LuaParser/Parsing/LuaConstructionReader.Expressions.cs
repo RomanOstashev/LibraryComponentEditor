@@ -11,7 +11,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private bool TryReadPlacement(ExpressionSyntax expression, out LuaNumber[] origin)
         {
             origin = null;
-            return TryReadCall(expression, "Placement3D", out var args)
+            return TryReadCall(expression, "Placement3D", out var args) && args.Expressions.Count == 3
                 && IsAxis(args.Expressions[1], 0, 0, 1)
                 && IsAxis(args.Expressions[2], 1, 0, 0)
                 && TryReadTriple(args.Expressions[0], "Point3D", out origin);

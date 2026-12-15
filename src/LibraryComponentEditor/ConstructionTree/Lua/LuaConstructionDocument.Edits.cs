@@ -7,23 +7,23 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed partial class LuaConstructionDocument
     {
-        internal Change PrepareBlock(string source, Guid? id, double[] values, StyleParameterOption[] bindings,
+        internal Change PreparePrimitive(string source, string operation, Guid? id, double[] values, StyleParameterOption[] bindings,
             out string error, string[] formulas = null)
         {
             error = "Для текущего Lua нельзя безопасно применить построение. Проверьте синтаксис и связанные параметры.";
-            string text = MakeBlockEdit(source, id, values, bindings, formulas, out string name, ref error);
+            string text = MakePrimitiveEdit(source, operation, id, values, bindings, formulas, out string name, ref error);
             if (text == null)
                 return null;
 
             var analysis = _parser.Analyze(text);
-            int index = Array.FindIndex(analysis.Constructions, entry => entry.Name == name && entry.Operation == "CreateBlock");
+            int index = Array.FindIndex(analysis.Constructions, entry => entry.Name == name && entry.Operation == operation);
             if (analysis.Diagnostic != null || index < 0)
             {
                 error = analysis.Diagnostic ?? "Выражение недоступно в месте использования. Проверьте имена и порядок объявления.";
                 return null;
             }
             var snapshot = CreateSnapshot(analysis);
-            var proposed = snapshot.Values.GetBlock(index);
+            var proposed = snapshot.Values.GetPrimitive(index);
             if (snapshot.Values.FormulaDiagnostic != null)
             {
                 error = snapshot.Values.FormulaDiagnostic;
@@ -114,12 +114,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return true;
         }
 
-        private string MakeBlockEdit(string source, Guid? id, double[] values, StyleParameterOption[] bindings, string[] formulas,
+        private string MakePrimitiveEdit(string source, string operation, Guid? id, double[] values, StyleParameterOption[] bindings, string[] formulas,
             out string name, ref string error)
         {
             name = null;
-            if (!IsCurrent(source) || values.Length != 6 || bindings.Length != values.Length || values.Any(value => double.IsNaN(value) || double.IsInfinity(value))
-                || values.Take(3).Any(value => value <= 0))
+            int dimensions = LuaPrimitiveSignatures.Dimensions(operation).Count;
+            if (!IsCurrent(source) || !LuaPrimitiveSignatures.HasEditablePlacement(operation)
+                || values.Length != dimensions + 3 || bindings.Length != values.Length
+                || values.Any(value => double.IsNaN(value) || double.IsInfinity(value))
+                || values.Take(dimensions).Any(value => value <= 0))
                 return null;
 
             if (!id.HasValue)
@@ -127,30 +130,30 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var publication = _snapshot.Analysis.Publication;
                 if (publication == null)
                     return null;
-                int ordinal = Model.Nodes.Count(node => IsBlock(_snapshot.EntryFor(node.Id))
+                int ordinal = Model.Nodes.Count(node => node.Operation == operation
                     && node.Source.Start < publication.Offset) + 1;
                 var locals = new LuaParameterLocals(_snapshot.Analysis, publication.SolidOffset, 0);
-                var references = ResolveBlockExpressions(bindings, formulas, locals, publication.SolidOffset, ref error);
+                var references = ResolvePrimitiveExpressions(bindings, formulas, locals, publication.SolidOffset, ref error);
                 if (references == null)
                     return null;
-                var text = BlockLuaEdit.Create(source, publication, Model.ResultSolids, _snapshot.Analysis.Identifiers,
-                    ordinal, values, references, out name);
+                var text = PrimitiveLuaEdit.Create(source, publication, Model.ResultSolids, _snapshot.Analysis.Identifiers,
+                    ordinal, operation, dimensions, values, references, out name);
                 return locals.InsertDeclarations(text);
             }
 
             var entry = _snapshot.EditableEntryFor(id.Value);
-            if (entry?.Operation != "CreateBlock")
+            if (entry?.Operation != operation)
                 return null;
 
             name = entry.Name;
-            var before = GetBlockValues(id.Value);
+            var before = GetPrimitiveValues(id.Value);
             if (before == null)
                 return null;
             var parameterLocals = new LuaParameterLocals(_snapshot.Analysis, entry.Start, entry.ParameterScopeOffset);
-            var parameterReferences = ResolveBlockExpressions(bindings, formulas, parameterLocals, entry.Start, ref error);
+            var parameterReferences = ResolvePrimitiveExpressions(bindings, formulas, parameterLocals, entry.Start, ref error);
             if (parameterReferences == null)
                 return null;
-            return parameterLocals.InsertDeclarations(BlockLuaEdit.Edit(source, entry, before, values, parameterReferences));
+            return parameterLocals.InsertDeclarations(PrimitiveLuaEdit.Edit(source, entry, dimensions, before, values, parameterReferences));
         }
 
         internal bool TryGetNumberEdit(string text, Guid id, int index, double value,
@@ -164,7 +167,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
 
             var argument = entry.Numbers[index];
-            if (!argument.CanEditLiteral || (entry.Output == ConstructionOutput.Solid && value <= 0))
+            if (!argument.CanEditLiteral || (index < LuaPrimitiveSignatures.Dimensions(entry.Operation).Count && value <= 0))
                 return false;
 
             range = new LuaSourceRange(argument.Start, argument.Length);

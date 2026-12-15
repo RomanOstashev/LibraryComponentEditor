@@ -55,6 +55,11 @@
     </TabControl.Resources>
     <TabControl.Tag>
         <StackPanel Orientation="Horizontal">
+            <Button x:Name="PickPointButton" Style="{StaticResource EntryActionButton}"
+                    ToolTip="Указать основание на рабочей плоскости" Click="RequestWorkPlanePoint"
+                    AutomationProperties.Name="Указать основание на рабочей плоскости">
+                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource PickPointActionIcon}" />
+            </Button>
             <Button x:Name="CancelButton" Style="{StaticResource EntryActionButton}"
                     ToolTip="Отменить (Esc)" Click="RequestCancel">
                 <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource CancelActionIcon}" />

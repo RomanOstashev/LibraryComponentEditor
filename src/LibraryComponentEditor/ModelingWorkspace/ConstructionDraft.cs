@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
-using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ParametersJson;
 using LibraryComponentEditor.ConstructionTree.Lua;
 
@@ -152,18 +151,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
     internal sealed class ConstructionDraft
     {
-        private readonly Func<double[], MeshGeometry3D> _createPreview;
-
-        public ConstructionDraft(string sourceText, Guid? targetId,
-            Func<double[], MeshGeometry3D> createPreview, params DraftField[] fields)
+        public ConstructionDraft(string sourceText, string operation, Guid? targetId, params DraftField[] fields)
         {
             SourceText = sourceText;
             TargetId = targetId;
             Fields = Array.AsReadOnly(fields);
-            _createPreview = createPreview;
+            Operation = operation;
         }
 
         internal string SourceText { get; }
+        internal string Operation { get; }
         internal Guid? TargetId { get; }
         public IReadOnlyList<DraftField> Fields { get; }
         internal bool HasChanges => Fields.Any(field => field.HasChanges);
@@ -179,7 +176,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal string[] Formulas => Fields.Select(field => field.Formula).ToArray();
 
-        internal MeshGeometry3D BuildPreview(double[] values) => _createPreview(values);
+        internal PrimitivePreview BuildPreview(double[] values) => PrimitivePreview.Build(Operation, values);
 
         internal bool TryReadValues(StyleParameterValues parameters, out double[] values, out string error, int omit = -1)
         {

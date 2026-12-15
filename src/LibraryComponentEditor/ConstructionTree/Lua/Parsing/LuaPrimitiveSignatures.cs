@@ -5,6 +5,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal static class LuaPrimitiveSignatures
     {
+        internal const string BlockOperation = "CreateBlock";
+        internal const string CylinderOperation = "CreateRightCircularCylinder";
+        internal static bool HasEditablePlacement(string operation) => operation == BlockOperation || operation == CylinderOperation;
+
         private static readonly string[] Block = { "xSize", "ySize", "zSize" };
         private static readonly string[] Sphere = { "radius" };
         private static readonly string[] Cylinder = { "radius", "height" };
@@ -14,9 +18,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             switch (operation)
             {
-                case "CreateBlock": return Block;
+                case BlockOperation: return Block;
                 case "CreateSphere": return Sphere;
-                case "CreateRightCircularCylinder": return Cylinder;
+                case CylinderOperation: return Cylinder;
                 default: return Array.Empty<string>();
             }
         }

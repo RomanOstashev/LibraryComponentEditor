@@ -26,7 +26,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var arguments = _values[i] = entry.Numbers.Select(Resolve).ToArray();
                 if (FormulaDiagnostic == null && entry.Numbers.Any(number => number.IsFormula))
                     FormulaDiagnostic = arguments.Select(argument => argument.Error).FirstOrDefault(error => error != null)
-                        ?? CheckBlock(i);
+                        ?? CheckPrimitive(i);
 
                 // STDL also uses text and enumerations in Lua. Only a numeric consumer needs a diagnostic.
                 if (Diagnostic == null && (entry.Output == ConstructionOutput.Solid
@@ -45,31 +45,32 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 ? values.Select(argument => argument.Value.Value).ToArray() : null;
         }
 
-        internal double[] GetBlock(int index)
+        internal double[] GetPrimitive(int index)
         {
             var values = _values[index];
             if (values.Any(argument => !argument.Value.HasValue || argument.Unit == Unit.Degrees || argument.Unit == Unit.Radians))
                 return null;
 
             var sizes = GetValues(index);
-            if (sizes.Take(3).Any(value => value <= 0))
+            int dimensions = LuaPrimitiveSignatures.Dimensions(_analysis.Constructions[index].Operation).Count;
+            if (sizes.Take(dimensions).Any(value => value <= 0))
                 return null;
 
-            Array.Resize(ref sizes, 6);
+            Array.Resize(ref sizes, dimensions + 3);
             return sizes;
         }
 
-        internal string CheckBlock(int index)
+        internal string CheckPrimitive(int index)
         {
             var entry = _analysis.Constructions[index];
-            if (entry.Operation != "CreateBlock" && entry.Operation != "CreateSphere"
-                && entry.Operation != "CreateRightCircularCylinder")
+            int dimensions = LuaPrimitiveSignatures.Dimensions(entry.Operation).Count;
+            if (dimensions == 0)
                 return null;
             var values = _values[index];
             if (values.Any(argument => argument.Unit == Unit.Degrees || argument.Unit == Unit.Radians))
                 return $"Для размеров и координат построения «{entry.Name}» нужна длина в миллиметрах.";
             if (entry.Numbers.Any(argument => argument.IsFormula || argument.ParameterReference >= 0 || argument.Dependency >= 0)
-                && values.Take(LuaPrimitiveSignatures.Dimensions(entry.Operation).Count).Any(argument => argument.Value <= 0))
+                && values.Take(dimensions).Any(argument => argument.Value <= 0))
                 return $"Размеры построения «{entry.Name}» должны быть больше нуля.";
             return null;
         }

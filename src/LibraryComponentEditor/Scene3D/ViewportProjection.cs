@@ -41,6 +41,38 @@ namespace LibraryComponentEditor.Scene3D
             return false;
         }
 
+        internal bool TryPickWorkPlane(Point screen, out Point3D point)
+        {
+            point = default;
+            var inverse = _transform;
+            if (!inverse.HasInverse || _viewport.Width <= 0 || _viewport.Height <= 0)
+                return false;
+
+            inverse.Invert();
+            double x = 2 * screen.X / _viewport.Width - 1;
+            double y = 1 - 2 * screen.Y / _viewport.Height;
+            var near = inverse.Transform(new Point4D(x, y, 0, 1));
+            var far = inverse.Transform(new Point4D(x, y, 1, 1));
+            if (near.W == 0 || far.W == 0)
+                return false;
+
+            var start = new Point3D(near.X / near.W, near.Y / near.W, near.Z / near.W);
+            var end = new Point3D(far.X / far.W, far.Y / far.W, far.Z / far.W);
+            var ray = end - start;
+            if (Math.Abs(ray.Z) <= 1e-8 * ray.Length)
+                return false;
+
+            // The visible working grid lies on the model XY plane.
+            double distance = -start.Z / ray.Z;
+            if (double.IsNaN(distance) || distance < 0 || distance > 1)
+                return false;
+            var hit = start + ray * distance;
+            if (double.IsNaN(hit.X) || double.IsNaN(hit.Y) || double.IsInfinity(hit.X) || double.IsInfinity(hit.Y))
+                return false;
+            point = new Point3D(hit.X, hit.Y, 0);
+            return true;
+        }
+
         private Point4D ToClipSpace(Point3D point)
         {
             return _transform.Transform(new Point4D(point.X, point.Y, point.Z, 1));

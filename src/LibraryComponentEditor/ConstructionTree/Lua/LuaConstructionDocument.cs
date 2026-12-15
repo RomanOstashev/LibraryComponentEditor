@@ -57,15 +57,24 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal bool IsCurrent(string text) => _parsedText != null && text == _parsedText;
 
-        internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks => Model.ResultSolids
-            .Select(node => new KeyValuePair<Guid, double[]>(node.Id,
-                IsBlock(_snapshot.EntryFor(node.Id)) ? (_trialValues ?? _snapshot.Values).GetBlock(_snapshot.IndexOf(node.Id)) : null))
-            .Where(block => block.Value != null);
+        internal IEnumerable<(Guid Id, string Operation, double[] Values)> ResultPrimitives
+        {
+            get
+            {
+                var values = _trialValues ?? _snapshot.Values;
+                foreach (var node in Model.ResultSolids)
+                {
+                    var entry = _snapshot.EntryFor(node.Id);
+                    if (IsEditablePrimitive(entry) && values.GetPrimitive(_snapshot.IndexOf(node.Id)) is double[] dimensions)
+                        yield return (node.Id, entry.Operation, dimensions);
+                }
+            }
+        }
 
-        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters, string[] Formulas) GetEditableBlock(string text, Guid id)
+        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters, string[] Formulas, string Operation) GetEditablePrimitive(string text, Guid id)
         {
             var entry = IsCurrent(text) ? _snapshot.EditableEntryFor(id) : null;
-            var values = IsBlock(entry) ? GetBlockValues(id) : null;
+            var values = IsEditablePrimitive(entry) ? GetPrimitiveValues(id) : null;
             if (values == null)
                 return default;
             var readOnly = new bool[values.Length];
@@ -83,7 +92,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (readOnly[i] && bindable[i] && boundParameters[i] == null)
                     formulas[i] = DisplayFormula(text, number);
             }
-            return (values, readOnly, bindable, boundParameters, formulas);
+            return (values, readOnly, bindable, boundParameters, formulas, entry.Operation);
         }
 
         internal string PrepareParameterReferenceEdit(string text, string group, string parameter, string replacement)
@@ -97,11 +106,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal Guid? FindConstruction(string name) => _snapshot.FindConstruction(name);
 
-        private static bool IsBlock(LuaConstruction entry) => entry?.Operation == "CreateBlock"
-            && (entry.Numbers.Length == 3 || entry.Numbers.Length == 6);
+        private static bool IsEditablePrimitive(LuaConstruction entry) => LuaPrimitiveSignatures.HasEditablePlacement(entry?.Operation);
 
-        private double[] GetBlockValues(Guid id) =>
-            IsBlock(_snapshot.EntryFor(id)) ? _snapshot.Values.GetBlock(_snapshot.IndexOf(id)) : null;
+        private double[] GetPrimitiveValues(Guid id) =>
+            IsEditablePrimitive(_snapshot.EntryFor(id)) ? _snapshot.Values.GetPrimitive(_snapshot.IndexOf(id)) : null;
 
         internal sealed class Change
         {
@@ -110,13 +118,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 Text = text;
                 Snapshot = snapshot;
                 Name = name;
-                BlockValues = blockValues;
+                PrimitiveValues = blockValues;
             }
 
             internal string Text { get; }
             internal LuaConstructionSnapshot Snapshot { get; }
             internal string Name { get; }
-            internal double[] BlockValues { get; }
+            internal double[] PrimitiveValues { get; }
         }
     }
 }

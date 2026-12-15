@@ -24,6 +24,9 @@
                     <DataTrigger Binding="{Binding Icon}" Value="Block">
                         <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource BlockActionIcon}" />
                     </DataTrigger>
+                    <DataTrigger Binding="{Binding Icon}" Value="Cylinder">
+                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource CylinderActionIcon}" />
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding Icon}" Value="Placement">
                         <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionPlacementIcon}" />
                     </DataTrigger>

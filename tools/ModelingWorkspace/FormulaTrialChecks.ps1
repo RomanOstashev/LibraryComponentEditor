@@ -22,7 +22,7 @@ Style.SetDetailedGeometry(result)
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
-    $edit = $editor.GetType().GetMethod('EditBlock', $flags)
+    $edit = $editor.GetType().GetMethod('EditPrimitive', $flags)
     $sources = $editor.FindName('SourcesPane')
     $sync = $sources.GetType().GetMethod('SynchronizeLua', $flags)
     $code = $sources.FindName('LuaSource').FindName('Code')
@@ -124,29 +124,33 @@ Style.SetDetailedGeometry(result)
         $editor.FindName('InspectorTabs').SelectedItem = $trialTab
         $editor.UpdateLayout()
         $table = $trials.FindName('TrialFields')
-        Assert ($table.IsEnabled -and $table.CanUserResizeColumns) 'Trial headers cannot be resized while trial mode is off.'
-        $headers = Find-ModelingVisual $table { param($element) $element -is [Windows.Controls.Primitives.DataGridColumnHeadersPresenter] }
-        Assert ($table.Columns.Count -eq 3 -and $headers -and
-            $null -eq $headers.Template.FindName('PART_FillerColumnHeader', $headers)) 'The trial table still renders a filler column header.'
+        $reset = $trials.FindName('ResetTrialsButton')
+        Assert ($table.ColumnDefinitions.Count -eq 3 -and -not $reset.IsEnabled) 'Trial table has an extra column or starts with an enabled reset.'
         Test-TrialTableWidth $editor $trials $table
-        Test-ModelingColumnResize $editor $table
-        Test-ModelingColumnResize $editor $table 2
         $enabled.IsChecked = $true
-        Assert ($trialTab.Header -ceq 'Проверка типоразмера' -and $enabled.Content -ceq 'Проверить типоразмер' -and
-            $table.Columns[1].Header -ceq 'Значение по умолчанию') 'The size trial labels are incorrect.'
-        Assert (($table.Items.Caption -join '|') -ceq 'Габариты / Диаметр|Габариты / Ширина|Дополнительные / Смещение') 'Trial rows do not include their group names.'
-        $row = $table.Items | Where-Object Caption -ceq 'Габариты / Ширина'
-        $table.ScrollIntoView($row, $table.Columns[2])
-        $editor.UpdateLayout()
-        $cell = $table.Columns[2].GetCellContent($row)
-        $trialInput = $cell.ContentTemplate.FindName('TrialInput', $cell)
-        $trialInput.Text = '1000'
+        Assert ($trialTab.Header -ceq 'Проверка типоразмера' -and $enabled.Content -ceq 'Проверить типоразмер') 'The size trial labels are incorrect.'
+        $names = $trials.FindName('TrialNames')
+        Assert (($names.Items.Caption -join '|') -ceq 'Габариты / Диаметр|Габариты / Ширина|Дополнительные / Смещение') 'Trial rows do not include their group names.'
+        $trialInput = Get-TrialInput $editor $trials 'Габариты / Ширина'
+        $diameterInput = Get-TrialInput $editor $trials 'Габариты / Диаметр'
+        $observable = $scene.FindName('Viewport').Camera
+        $cameraPosition = $observable.Position
+        Set-ModelingInput $trialInput '1000'
+        Set-ModelingInput $diameterInput '60'
+        Assert ($reset.IsEnabled -and $accepted.Content.Bounds.SizeX -eq 1000 -and
+            $accepted.Content.Children[0].Bounds.SizeY -eq 30) 'Two trial values were not applied.'
+        Click-ModelingButton $reset
+        Assert ($enabled.IsChecked -and -not $reset.IsEnabled -and $trialInput.Text -ceq '' -and $diameterInput.Text -ceq '' -and
+            $accepted.Content.Bounds.SizeX -eq 800 -and $accepted.Content.Children[0].Bounds.SizeY -eq 20 -and
+            $observable.Position -eq $cameraPosition -and [IO.File]::ReadAllText($lua) -ceq $formula -and
+            (Get-FileHash $json).Hash -eq $jsonHash) 'Reset did not restore defaults, preserve the camera or preserve the source files.'
+        Set-ModelingInput $trialInput '1000'
         Assert ($accepted.Content.Children.Count -eq 2 -and $accepted.Content.Bounds.SizeX -eq 1000 -and
             $accepted.Content.Bounds.X -eq -500 -and [IO.File]::ReadAllText($lua) -ceq $formula -and
             (Get-FileHash $json).Hash -eq $jsonHash) 'Trials did not update both bodies without saving the template.'
-        $trialInput.Text = '1300'
+        Set-ModelingInput $trialInput '1300'
         Assert ($trials.FindName('TrialError').Text -and $accepted.Content.Bounds.SizeX -eq 1000) 'An invalid trial replaced the last valid result.'
-        $trialInput.Text = '1000'
+        Set-ModelingInput $trialInput '1000'
         Click-ModelingButton $undo
         Assert ($code.Text -ceq $source -and $accepted.Content.Bounds.SizeX -eq 1000) 'A trial added its own history entry.'
         Click-ModelingButton $editor.FindName('RedoModelingButton')
@@ -188,7 +192,7 @@ Style.SetDetailedGeometry(result)
         $jsonSource = $sources.FindName('ParametersSource')
         $jsonSource.FindName('Code').Text = $parameters | ConvertTo-Json -Depth 8
         Save-Source $jsonSource
-        Assert ($table.Items.Caption -ccontains 'Новая группа / Новый параметр') 'Saving parameters did not refresh trial rows for an unused group.'
+        Assert ($names.Items.Caption -ccontains 'Новая группа / Новый параметр') 'Saving parameters did not refresh trial rows for an unused group.'
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)
         [IO.File]::WriteAllText($lua, $beforeLua)
@@ -206,22 +210,42 @@ function Test-TrialTableWidth($editor, $view, $table) {
     try {
         Move-PaneSplitter $editor 'InspectorSplitter' -150 0
         [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
-        $viewport = Find-ModelingVisual $table {
-            param($element)
-            $element -is [Windows.Controls.ScrollViewer] -and $element.TemplatedParent -eq $table
+        $viewport = $view.FindName('TrialScroll')
+        $wide = $table.ActualWidth
+        $columns = $table.ColumnDefinitions
+        Assert ($wide -gt 270 -and [Math]::Abs($wide - $viewport.ViewportWidth) -le 1) 'The trial table does not fill the wide viewport.'
+        foreach ($index in 0, 1) {
+            $divider = $view.FindName(@('ParameterDivider', 'ValueDivider')[$index])
+            $before = $columns[$index].ActualWidth
+            $neighbor = $columns[$index + 1].ActualWidth
+            $delta = if ($neighbor - ($columns[$index + 1].MinWidth) -gt 10) { 8 } else { -8 }
+            $divider.RaiseEvent([Windows.Controls.Primitives.DragStartedEventArgs]::new(0, 0))
+            $divider.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new($delta, 0))
+            $divider.RaiseEvent([Windows.Controls.Primitives.DragCompletedEventArgs]::new($delta, 0, $false))
+            $editor.UpdateLayout()
+            Assert ([Math]::Abs($columns[$index].ActualWidth - $before) -gt 1 -and
+                [Math]::Abs(($columns[$index].ActualWidth + $columns[$index + 1].ActualWidth) - ($before + $neighbor)) -le 1) 'Dragging a divider did not redistribute just the neighboring columns.'
         }
-        $wide = $table.Columns[0].ActualWidth
-        $total = ($table.Columns | Measure-Object -Property ActualWidth -Sum).Sum
-        Assert ($viewport -and $wide -gt 80 -and [Math]::Abs($total - $viewport.ViewportWidth) -le 1 -and
-            [Math]::Abs($table.ActualWidth - ($view.ActualWidth - 16)) -le 1) "The trial columns do not fill their viewport ($total / $($viewport.ViewportWidth))."
 
-        Move-PaneSplitter $editor 'InspectorSplitter' 50 0
+        Move-PaneSplitter $editor 'InspectorSplitter' 30 0
         [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
-        $total = ($table.Columns | Measure-Object -Property ActualWidth -Sum).Sum
-        Assert ($table.Columns[0].ActualWidth -lt $wide -and [Math]::Abs($total - $viewport.ViewportWidth) -le 1) 'The trial columns did not follow the narrowed pane.'
+        Assert ($table.ActualWidth -lt $wide -and [Math]::Abs($table.ActualWidth - [Math]::Max(270, $viewport.ViewportWidth)) -le 1) 'The trial table did not follow the narrowed pane.'
     } finally {
         Move-PaneSplitter $editor 'InspectorSplitter' ($inspector.ActualWidth - $panelWidth) 0
         $editor.Width = $width
         $editor.UpdateLayout()
+    }
+}
+
+
+function Get-TrialInput($editor, $view, [string]$caption) {
+    $inputs = $view.FindName('TrialInputs')
+    $editor.UpdateLayout()
+    $row = $inputs.Items | Where-Object Caption -ceq $caption
+    $container = $inputs.ItemContainerGenerator.ContainerFromItem($row)
+    Assert ($null -ne $container) "Missing trial row $caption."
+    return Find-ModelingVisual $container {
+        param($element)
+        $element -is [Windows.Controls.TextBox] -and $element.Name -eq 'TrialInput'
     }
 }

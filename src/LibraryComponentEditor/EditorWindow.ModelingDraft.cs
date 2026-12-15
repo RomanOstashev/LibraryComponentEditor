@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
-using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
@@ -17,21 +16,29 @@ namespace LibraryComponentEditor
         private bool _templateSelectedBeforeDraft;
         private GridLength _draftRowHeight = new GridLength(1, GridUnitType.Star);
 
-        private void ShowBlockDraft()
+        private void ShowPrimitiveDraft(string operation)
         {
-            if (ModelingDraft.Draft == null)
-                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText));
-            else
+            var current = ModelingDraft.Draft;
+            if (current?.Operation == operation && !current.TargetId.HasValue)
+            {
                 CancelModelingDraft();
+                return;
+            }
+
+            if (current?.HasChanges == true && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
+                "Отбросить изменения в параметрах тела и выбрать другой инструмент?", "Отбросить"))
+                return;
+
+            OpenModelingDraft(PrimitivePreview.CreateDraft(SourcesPane.LuaText, operation));
         }
 
-        private void EditBlock(Guid id)
+        private void EditPrimitive(Guid id)
         {
             if (ModelingDraft.Draft != null)
                 return;
-            var block = SourcesPane.GetEditableBlock(id);
+            var block = SourcesPane.GetEditablePrimitive(id);
             if (block.Values != null)
-                OpenModelingDraft(BoxPreview.CreateDraft(SourcesPane.LuaText, id, block.Values, block.ReadOnly, block.Bindable, block.BoundParameters, block.Formulas));
+                OpenModelingDraft(PrimitivePreview.CreateDraft(SourcesPane.LuaText, block.Operation, id, block.Values, block.ReadOnly, block.Bindable, block.BoundParameters, block.Formulas));
         }
 
         private void SelectSceneBody(Guid? id)
@@ -61,7 +68,7 @@ namespace LibraryComponentEditor
             }
             Scene.SelectBody(id);
             if (id.HasValue)
-                EditBlock(id.Value);
+                EditPrimitive(id.Value);
             UpdateModelingActions();
         }
 
@@ -79,7 +86,7 @@ namespace LibraryComponentEditor
             ShowModelingDraft(draft);
         }
 
-        private string BindBlockParameter(int index, StyleParameterOption parameter)
+        private string BindPrimitiveParameter(int index, StyleParameterOption parameter)
         {
             var draft = ModelingDraft.Draft;
             if (!(draft.TargetId is Guid id))
@@ -93,17 +100,17 @@ namespace LibraryComponentEditor
             if (SourcesPane.HasUnsavedLua)
                 return "Сохраните или отмените правки Lua перед привязкой параметра.";
 
-            var block = SourcesPane.GetEditableBlock(id);
+            var block = SourcesPane.GetEditablePrimitive(id);
             if (block.Values == null || draft.SourceText != SourcesPane.LuaText || !block.Bindable[index])
                 return "Lua изменился. Откройте карточку построения заново.";
 
             block.Values[index] = parameter.Value;
-            if (BoxPreview.Build(block.Values) == null)
+            if (draft.BuildPreview(block.Values) == null)
                 return "Габариты выходят за допустимый диапазон.";
 
             var bindings = new StyleParameterOption[block.Values.Length];
             bindings[index] = parameter;
-            if (!SourcesPane.TryApplyBlock(draft.SourceText, id, block.Values, bindings, out var resultId, out var error))
+            if (!SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, id, block.Values, bindings, out var resultId, out var error))
                 return error;
 
             ReloadBoundDraft(draft, resultId.Value, index);
@@ -125,7 +132,7 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            if (!SourcesPane.TryApplyBlock(draft.SourceText, draft.TargetId, values, draft.ParameterBindings, out var id, out error, draft.Formulas))
+            if (!SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, draft.TargetId, values, draft.ParameterBindings, out var id, out error, draft.Formulas))
             {
                 ModelingDraft.ShowError(error);
                 return;
@@ -163,6 +170,7 @@ namespace LibraryComponentEditor
                 }
                 ModelingDraftSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             }
+            Scene.SetWorkPlanePicking(false);
             ModelingDraft.ShowDraft(draft);
             if (previousTarget != draft?.TargetId)
                 RefreshAcceptedGeometry();
@@ -174,12 +182,13 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             var preview = draft == null ? null : BuildDraftPreview(draft, out _, out error);
             if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
-                && draft.Fields.Any(field => field.IsReadOnly) && !SourcesPane.HasResolvedBlock(id))
+                && draft.Fields.Any(field => field.IsReadOnly) && !SourcesPane.HasResolvedPrimitive(id))
             {
                 preview = null;
                 error = "Проверьте связанные параметры построения.";
             }
-            Scene.ShowDraft(SourcesPane.TrialActive ? null : preview);
+            Scene.ShowDraft(SourcesPane.TrialActive && draft?.TargetId.HasValue == true ? null : preview);
+            ModelingDraft.SetCanPickPoint(CanPickWorkPlanePoint(draft));
             ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
             ModelingDraft.ShowError(error);
             UpdateModelingActions();
@@ -196,14 +205,14 @@ namespace LibraryComponentEditor
                 var draft = ModelingDraft.Draft;
                 if (draft?.TargetId is Guid target && !draft.HasChanges && draft.SourceText != SourcesPane.LuaText)
                 {
-                    var block = SourcesPane.GetEditableBlock(target);
+                    var block = SourcesPane.GetEditablePrimitive(target);
                     if (block.Values != null)
                         ReloadBoundDraft(draft, target, -1);
                 }
                 else if (draft != null && draft.SourceText == SourcesPane.LuaText
                     && draft.Fields.Any(field => field.IsReadOnly))
                 {
-                    var block = draft.TargetId is Guid id ? SourcesPane.GetEditableBlock(id) : default;
+                    var block = draft.TargetId is Guid id ? SourcesPane.GetEditablePrimitive(id) : default;
                     ModelingDraft.RefreshReadOnlyValues(SourcesPane.ParameterValues, block.Values, block.BoundParameters, block.Formulas);
                 }
             }
@@ -216,8 +225,8 @@ namespace LibraryComponentEditor
         private void RefreshAcceptedGeometry()
         {
             var editingId = ModelingDraft.Draft?.TargetId;
-            Scene.ShowAccepted(SourcesPane.ResultBlocks.Where(block => SourcesPane.TrialActive || block.Key != editingId)
-                .Select(block => new KeyValuePair<Guid, MeshGeometry3D>(block.Key, BoxPreview.Build(block.Value))));
+            Scene.ShowAccepted(SourcesPane.ResultPrimitives.Where(body => SourcesPane.TrialActive || body.Id != editingId)
+                .Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.Build(body.Operation, body.Values))));
         }
     }
 }

@@ -136,6 +136,7 @@ function Invoke-ConfirmationDialog(
 . "$PSScriptRoot/ModelingWorkspace/Test-ModelingWorkspace.ps1"
 . "$PSScriptRoot/ModelingWorkspace/ParameterChoiceChecks.ps1"
 . "$PSScriptRoot/ModelingWorkspace/FormulaTrialChecks.ps1"
+. "$PSScriptRoot/ModelingWorkspace/CylinderAndPointChecks.ps1"
 
 function Move-PaneSplitter($editor, $splitterName, [double]$dx, [double]$dy) {
     $splitter = $editor.FindName($splitterName)

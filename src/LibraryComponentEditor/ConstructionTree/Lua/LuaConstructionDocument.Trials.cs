@@ -16,7 +16,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal bool TrySetTrials(IReadOnlyDictionary<(string Group, string Name), double> values, out string error)
         {
             error = null;
-            if (values == null)
+            if (values == null || values.Count == 0)
             {
                 _trialInputs = null;
                 _trialValues = null;
@@ -34,8 +34,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var preview = new LuaConstructionValues(_snapshot.Analysis, _parameters, values);
             error = preview.FormulaDiagnostic ?? preview.Diagnostic;
             if (error == null && Model.ResultSolids.Any(node =>
-                IsBlock(_snapshot.EntryFor(node.Id)) && _snapshot.Values.GetBlock(_snapshot.IndexOf(node.Id)) != null
-                && preview.GetBlock(_snapshot.IndexOf(node.Id)) == null))
+                IsEditablePrimitive(_snapshot.EntryFor(node.Id)) && _snapshot.Values.GetPrimitive(_snapshot.IndexOf(node.Id)) != null
+                && preview.GetPrimitive(_snapshot.IndexOf(node.Id)) == null))
                 error = "Пробные значения дают недопустимые размеры тела.";
 
             if (error != null)

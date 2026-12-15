@@ -23,8 +23,8 @@ namespace LibraryComponentEditor.SourceEditor
         internal string LuaText => LuaSource.Text;
         internal bool HasUnsavedLua => LuaSource.HasChanges;
         internal StyleParameterValues ParameterValues => _luaDocument?.ParameterValues;
-        internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks =>
-            _luaDocument?.ResultBlocks ?? Enumerable.Empty<KeyValuePair<Guid, double[]>>();
+        internal IEnumerable<(Guid Id, string Operation, double[] Values)> ResultPrimitives =>
+            _luaDocument?.ResultPrimitives ?? Enumerable.Empty<(Guid, string, double[])>();
 
         private void RefreshParameterValues()
         {
@@ -100,17 +100,17 @@ namespace LibraryComponentEditor.SourceEditor
             ConstructionsChanged?.Invoke(_luaDocument.Model, _luaDocument.Status);
         }
 
-        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters, string[] Formulas) GetEditableBlock(Guid id)
+        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters, string[] Formulas, string Operation) GetEditablePrimitive(Guid id)
         {
             if (_luaDocument == null || !LuaSource.IsEditing)
                 return default;
             SynchronizeLuaIfChanged(LuaText);
-            return _luaDocument.GetEditableBlock(LuaText, id);
+            return _luaDocument.GetEditablePrimitive(LuaText, id);
         }
 
-        internal bool HasResolvedBlock(Guid id) => _luaDocument?.GetEditableBlock(LuaText, id).Values != null;
+        internal bool HasResolvedPrimitive(Guid id) => _luaDocument?.GetEditablePrimitive(LuaText, id).Values != null;
 
-        internal bool TryApplyBlock(string expectedText, Guid? id, double[] values, StyleParameterOption[] bindings,
+        internal bool TryApplyPrimitive(string expectedText, string operation, Guid? id, double[] values, StyleParameterOption[] bindings,
             out Guid? resultId, out string error, string[] formulas = null)
         {
             resultId = null;
@@ -124,7 +124,7 @@ namespace LibraryComponentEditor.SourceEditor
             SynchronizeLuaIfChanged(source);
             if (!CheckParameterBindings(bindings, values, out error))
                 return false;
-            var change = _luaDocument.PrepareBlock(source, id, values, bindings, out error, formulas);
+            var change = _luaDocument.PreparePrimitive(source, operation, id, values, bindings, out error, formulas);
             if (change == null)
                 return false;
 

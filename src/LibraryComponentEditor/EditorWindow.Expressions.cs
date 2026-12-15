@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using LibraryComponentEditor.ConstructionTree.Lua;
-using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ModelingWorkspace;
 
 namespace LibraryComponentEditor
@@ -19,7 +18,7 @@ namespace LibraryComponentEditor
                     return $"Проверьте значение поля «{field.Label}».";
                 if (field.IsReadOnly && draft.TargetId is Guid existing)
                 {
-                    if (!SourcesPane.TrySetArgumentLiteral(draft.SourceText, existing, index, literal, out string problem))
+                    if (!SourcesPane.TrySetArgumentLiteral(draft.SourceText, draft.Operation, existing, index, literal, out string problem))
                         return problem;
                     ReloadBoundDraft(draft, existing, index);
                 }
@@ -32,7 +31,7 @@ namespace LibraryComponentEditor
             var options = field.ParameterChoices;
             var parameter = options.FirstOrDefault(option => display == ParameterFormula.DisplayPath(option, options));
             if (parameter != null)
-                return BindBlockParameter(index, parameter);
+                return BindPrimitiveParameter(index, parameter);
 
             if (display.Length == 0)
                 return "Введите формулу после знака «=».";
@@ -43,7 +42,7 @@ namespace LibraryComponentEditor
             {
                 if (SourcesPane.HasUnsavedLua)
                     return "Перед изменением формулы сохраните правки Lua.";
-                values = SourcesPane.GetEditableBlock(id).Values;
+                values = SourcesPane.GetEditablePrimitive(id).Values;
                 if (values == null)
                     return "Lua изменился. Откройте карточку построения заново.";
             }
@@ -54,15 +53,15 @@ namespace LibraryComponentEditor
             var formulas = draft.Formulas;
             bindings[index] = null;
             formulas[index] = formula;
-            var proposed = SourcesPane.PreviewFormulas(draft.SourceText, draft.TargetId, values, bindings, formulas, out string problemFormula);
+            var proposed = SourcesPane.PreviewFormulas(draft.SourceText, draft.Operation, draft.TargetId, values, bindings, formulas, out string problemFormula);
             if (proposed == null)
                 return problemFormula;
-            if (BoxPreview.Build(proposed) == null)
+            if (draft.BuildPreview(proposed) == null)
                 return "Габариты выходят за допустимый диапазон.";
 
             if (!draft.TargetId.HasValue)
                 ModelingDraft.ChangeDraftExpression(() => field.ChooseFormula(formula, display, proposed[index]));
-            else if (SourcesPane.TryApplyBlock(draft.SourceText, draft.TargetId, values, bindings, out var result, out problemFormula, formulas))
+            else if (SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, draft.TargetId, values, bindings, out var result, out problemFormula, formulas))
                 ReloadBoundDraft(draft, result.Value, index);
             else
                 return problemFormula;
@@ -72,24 +71,24 @@ namespace LibraryComponentEditor
 
         private void ReloadBoundDraft(ConstructionDraft previous, Guid id, int editedIndex)
         {
-            var updated = SourcesPane.GetEditableBlock(id);
+            var updated = SourcesPane.GetEditablePrimitive(id);
             if (updated.Values == null)
                 return;
-            var next = BoxPreview.CreateDraft(SourcesPane.LuaText, id, updated.Values, updated.ReadOnly,
+            var next = PrimitivePreview.CreateDraft(SourcesPane.LuaText, updated.Operation, id, updated.Values, updated.ReadOnly,
                 updated.Bindable, updated.BoundParameters, updated.Formulas);
             next.KeepLiteralEdits(previous, editedIndex);
             ShowModelingDraft(next);
             RestoreConstructionSelection(id);
         }
 
-        private MeshGeometry3D BuildDraftPreview(ConstructionDraft draft, out double[] values, out string error)
+        private PrimitivePreview BuildDraftPreview(ConstructionDraft draft, out double[] values, out string error)
         {
             if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error))
                 return null;
 
             if (draft.Formulas.Any(formula => formula != null))
             {
-                values = SourcesPane.PreviewFormulas(draft.SourceText, draft.TargetId, values, draft.ParameterBindings,
+                values = SourcesPane.PreviewFormulas(draft.SourceText, draft.Operation, draft.TargetId, values, draft.ParameterBindings,
                     draft.Formulas, out error);
                 if (values == null)
                     return null;

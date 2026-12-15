@@ -27,10 +27,12 @@ namespace LibraryComponentEditor
             ParameterLists.PrepareReferenceEdit = SourcesPane.PrepareParameterReferenceEdit;
             ParameterLists.LinkedChangeSaved += SourcesPane.RecordLinkedParameterChange;
             Ports.ChangeSaved += SourcesPane.RecordParametersChange;
-            ModelingTools.BlockRequested += ShowBlockDraft;
+            ModelingTools.PrimitiveRequested += ShowPrimitiveDraft;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
             ModelingDraft.CommitFieldInput = CommitFieldInput;
             SizeTrials.Changed += ApplyTrials;
+            ModelingDraft.WorkPlanePointRequested += ToggleWorkPlanePoint;
+            Scene.WorkPlanePointRequested += ApplyWorkPlanePoint;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.SelectionRequested += ActivateConstructionSelection;

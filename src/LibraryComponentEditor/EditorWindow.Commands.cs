@@ -87,7 +87,10 @@ namespace LibraryComponentEditor
             if (args.Key == Key.Escape)
             {
                 args.Handled = true;
-                CancelModelingDraft();
+                if (Scene.IsPickingWorkPlanePoint)
+                    StopWorkPlanePicking();
+                else
+                    CancelModelingDraft();
             }
             else if (args.Key == Key.Enter && args.OriginalSource is Visual origin && ModelingDraft.IsAncestorOf(origin))
             {

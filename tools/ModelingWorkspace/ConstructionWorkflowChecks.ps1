@@ -19,7 +19,7 @@
     $luaView = $sources.FindName('LuaSource')
     $code = $luaView.FindName('Code')
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $edit = $editor.GetType().GetMethod('EditBlock', $flags)
+    $edit = $editor.GetType().GetMethod('EditPrimitive', $flags)
     $sync = $sources.GetType().GetMethod('SynchronizeLua', $flags)
     $original = $code.Text
     $jsonHash = (Get-FileHash -LiteralPath $json).Hash

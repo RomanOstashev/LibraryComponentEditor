@@ -26,7 +26,8 @@
     Assert (-not $fit.IsEnabled) 'Fit is enabled without visible geometry.'
     $tools = $palette.FindName('Tools')
     $panel = $tools.ItemsPanel.LoadContent()
-    Assert ($palette.Content.Child -eq $tools -and $tools.Items.Count -eq 1 -and $tools.Items[0] -eq $button -and
+    Assert ($palette.Content.Child -eq $tools -and $tools.Items.Count -eq 2 -and $tools.Items[0] -eq $button -and
+        $tools.Items[1] -eq $palette.FindName('CreateCylinderButton') -and
         $panel -is [Windows.Controls.Primitives.UniformGrid] -and $panel.Columns -eq 5) 'The 3D palette should contain only creation tools in its five-column grid.'
 
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))

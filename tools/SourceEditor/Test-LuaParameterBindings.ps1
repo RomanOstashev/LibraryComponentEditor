@@ -63,7 +63,7 @@ local function keep(dimensions) return dimensions.Width + 1 end
         Assert ([Math]::Abs($angle[0] - [Math]::PI / 2) -lt 1e-12) '90 degrees did not give a quarter turn.'
 
         $shape = $tree.Items | Where-Object { $_.Node.Name -ceq 'shape' }
-        [void]$editor.GetType().GetMethod('EditBlock', $flags).Invoke($editor, @($shape.Node.Id))
+        [void]$editor.GetType().GetMethod('EditPrimitive', $flags).Invoke($editor, @($shape.Node.Id))
         $boundWidth = Get-ModelingField $editor $card 0
         $boundDepth = Get-ModelingField $editor $card 1
         Assert (-not $boundWidth.IsReadOnly -and -not $boundDepth.IsReadOnly -and

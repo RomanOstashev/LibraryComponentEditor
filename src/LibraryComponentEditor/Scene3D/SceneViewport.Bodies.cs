@@ -5,34 +5,40 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using HelixToolkit.Wpf;
+using LibraryComponentEditor.ModelingWorkspace;
 
 namespace LibraryComponentEditor.Scene3D
 {
     public partial class SceneViewport
     {
-        private readonly Dictionary<Model3D, Guid> _bodyIds = new Dictionary<Model3D, Guid>();
+        private readonly Dictionary<Model3D, (Guid Id, Point3DCollection Edges)> _bodyIds = new Dictionary<Model3D, (Guid, Point3DCollection)>();
         private Guid? _selectedBody;
 
         internal event Action<Guid?> SelectionRequested;
+        internal event Action<Point3D?> WorkPlanePointRequested;
+        internal bool IsPickingWorkPlanePoint { get; private set; }
+
+        internal void SetWorkPlanePicking(bool enabled)
+        {
+            IsPickingWorkPlanePoint = enabled;
+            Viewport.Cursor = enabled ? Cursors.Cross : Cursors.Arrow;
+        }
         private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null;
 
-        internal void ShowDraft(MeshGeometry3D preview)
+        internal void ShowDraft(PrimitivePreview preview)
         {
-            var edges = new Point3DCollection();
             GeometryModel3D model = null;
             if (preview != null)
             {
-                AddBoxEdges(edges, preview.Bounds);
-                model = new GeometryModel3D(preview, _draftMaterial);
+                model = new GeometryModel3D(preview.Mesh, _draftMaterial);
                 model.Freeze();
             }
-            edges.Freeze();
             DraftGeometry.Content = model;
-            DraftEdges.Points = edges;
+            DraftEdges.Points = preview?.Edges ?? new Point3DCollection();
             UpdateFitModelAvailability();
         }
 
-        internal void ShowAccepted(IEnumerable<KeyValuePair<Guid, MeshGeometry3D>> solids)
+        internal void ShowAccepted(IEnumerable<KeyValuePair<Guid, PrimitivePreview>> solids)
         {
             var group = new Model3DGroup();
             _bodyIds.Clear();
@@ -40,9 +46,9 @@ namespace LibraryComponentEditor.Scene3D
             {
                 if (solid.Value == null)
                     continue;
-                var model = new GeometryModel3D(solid.Value, _solidMaterial);
+                var model = new GeometryModel3D(solid.Value.Mesh, _solidMaterial);
                 group.Children.Add(model);
-                _bodyIds.Add(model, solid.Key);
+                _bodyIds.Add(model, (solid.Key, solid.Value.Edges));
             }
 
             group.Freeze();
@@ -63,16 +69,41 @@ namespace LibraryComponentEditor.Scene3D
         {
             var regularEdges = new Point3DCollection();
             var selectedEdges = new Point3DCollection();
-            foreach (var body in _bodyIds)
-                AddBoxEdges(body.Value == _selectedBody ? selectedEdges : regularEdges, body.Key.Bounds);
+            foreach (var body in _bodyIds.Values)
+            {
+                var target = body.Id == _selectedBody ? selectedEdges : regularEdges;
+                foreach (var point in body.Edges)
+                    target.Add(point);
+            }
             regularEdges.Freeze();
             selectedEdges.Freeze();
             AcceptedEdges.Points = regularEdges;
             SelectedEdges.Points = selectedEdges;
         }
 
-        private void SelectFromScene(object sender, MouseButtonEventArgs args) =>
-            SelectAt(args.GetPosition(Viewport.Viewport));
+        private void SelectFromScene(object sender, MouseButtonEventArgs args)
+        {
+            var point = args.GetPosition(Viewport.Viewport);
+            if (IsPickingWorkPlanePoint)
+            {
+                args.Handled = true;
+                PickWorkPlaneAt(point);
+            }
+            else
+                SelectAt(point);
+        }
+
+        internal void PickWorkPlaneAt(Point point)
+        {
+            if (!IsPickingWorkPlanePoint)
+                return;
+            var size = Viewport.Viewport.RenderSize;
+            if (Viewport.Camera is ProjectionCamera camera && size.Width > 0 && size.Height > 0
+                && new ViewportProjection(camera, size).TryPickWorkPlane(point, out var hit))
+                WorkPlanePointRequested?.Invoke(hit);
+            else
+                WorkPlanePointRequested?.Invoke(null);
+        }
 
         internal void SelectAt(Point point)
         {
@@ -84,9 +115,9 @@ namespace LibraryComponentEditor.Scene3D
                     // A preview remains owned by the active draft and never selects a body behind it.
                     if (ReferenceEquals(hit.RayHit.ModelHit, DraftGeometry.Content))
                         return;
-                    if (_bodyIds.TryGetValue(hit.RayHit.ModelHit, out Guid id))
+                    if (_bodyIds.TryGetValue(hit.RayHit.ModelHit, out var body))
                     {
-                        SelectionRequested?.Invoke(id);
+                        SelectionRequested?.Invoke(body.Id);
                         return;
                     }
                 }
@@ -100,24 +131,6 @@ namespace LibraryComponentEditor.Scene3D
             if (DraftGeometry.Content != null)
                 bounds.Union(DraftGeometry.Content.Bounds);
             return bounds;
-        }
-
-        private static void AddBoxEdges(Point3DCollection edges, Rect3D bounds)
-        {
-            var corners = new Point3D[8];
-            for (int i = 0; i < corners.Length; i++)
-                corners[i] = new Point3D(bounds.X + ((i & 1) != 0 ? bounds.SizeX : 0),
-                    bounds.Y + ((i & 2) != 0 ? bounds.SizeY : 0),
-                    bounds.Z + ((i & 4) != 0 ? bounds.SizeZ : 0));
-
-            // Adjacent corners differ by one coordinate. Emit each of the 12 edges once.
-            for (int axis = 1; axis <= 4; axis <<= 1)
-                for (int i = 0; i < corners.Length; i++)
-                    if ((i & axis) == 0)
-                    {
-                        edges.Add(corners[i]);
-                        edges.Add(corners[i | axis]);
-                    }
         }
 
         private static DiffuseMaterial CreateMaterial(Color color, double opacity)

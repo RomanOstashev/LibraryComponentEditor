@@ -136,7 +136,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
 
             int count = LuaPrimitiveSignatures.Dimensions(operation).Count;
-            bool hasPlacement = operation == "CreateBlock" && arguments.Expressions.Count == 4;
+            bool editablePlacement = LuaPrimitiveSignatures.HasEditablePlacement(operation);
+            bool hasPlacement = editablePlacement && arguments.Expressions.Count == count + 1;
             if (count != 0 && (arguments.Expressions.Count == count || hasPlacement))
             {
                 if (!TryReadNumbers(arguments, count, out var numbers))
@@ -144,13 +145,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
                 if (hasPlacement)
                 {
-                    if (!TryReadPlacement(arguments.Expressions[3], out var origin))
+                    if (!TryReadPlacement(arguments.Expressions[count], out var origin))
                         return false;
                     numbers = numbers.Concat(origin).ToArray();
                 }
 
-                int placementOffset = operation == "CreateBlock" && !hasPlacement
-                    ? arguments.Expressions[2].Span.End : -1;
+                int placementOffset = editablePlacement && !hasPlacement
+                    ? arguments.Expressions[count - 1].Span.End : -1;
                 var inputs = Dependencies(numbers);
                 Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, inputs, numbers, placementOffset: placementOffset));
                 return true;

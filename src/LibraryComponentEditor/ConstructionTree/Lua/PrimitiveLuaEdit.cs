@@ -4,19 +4,19 @@ using System.Linq;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
-    internal static class BlockLuaEdit
+    internal static class PrimitiveLuaEdit
     {
         internal static string Create(string text, LuaPublication publication, IReadOnlyList<ConstructionNode> results,
-            IEnumerable<string> identifiers, int ordinal, double[] values, string[] references, out string name)
+            IEnumerable<string> identifiers, int ordinal, string operation, int dimensionCount, double[] values, string[] references, out string name)
         {
             name = null;
             if (publication == null)
                 return null;
 
             var occupied = new HashSet<string>(identifiers, StringComparer.Ordinal);
-            name = LuaTextEdits.GetIndexedName(occupied, "block_", ordinal);
-            string dimensions = string.Join(", ", Enumerable.Range(0, 3).Select(i => Argument(values[i], references[i])));
-            string solid = $"local {name} = CreateBlock({dimensions}{Placement(values, references)})";
+            name = LuaTextEdits.GetIndexedName(occupied, operation == LuaPrimitiveSignatures.BlockOperation ? "block_" : "cylinder_", ordinal);
+            string dimensions = string.Join(", ", Enumerable.Range(0, dimensionCount).Select(i => Argument(values[i], references[i])));
+            string solid = $"local {name} = {operation}({dimensions}{Placement(dimensionCount, values, references)})";
             string geometry = publication.GeometryName;
             if (geometry != null)
             {
@@ -40,7 +40,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return LuaTextEdits.InsertLines(text, publication.Offset, lines);
         }
 
-        internal static string Edit(string text, LuaConstruction entry, double[] previous, double[] values,
+        internal static string Edit(string text, LuaConstruction entry, int dimensionCount, double[] previous, double[] values,
             string[] references)
         {
             var edits = new List<(int Start, int Length, string Text)>();
@@ -55,7 +55,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 edits.Add((before.Start, before.Length, Argument(values[i], binding)));
             }
 
-            string placement = Placement(values, references);
+            string placement = Placement(dimensionCount, values, references);
             if (entry.PlacementOffset >= 0 && placement.Length > 0)
                 edits.Add((entry.PlacementOffset, 0, placement));
 
@@ -64,9 +64,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private static string Argument(double value, string reference) => reference ?? LuaTextEdits.FormatNumber(value);
 
-        private static string Placement(double[] values, string[] references)
+        private static string Placement(int dimensionCount, double[] values, string[] references)
         {
-            var coordinates = Enumerable.Range(3, 3);
+            var coordinates = Enumerable.Range(dimensionCount, 3);
             if (coordinates.All(i => values[i] == 0 && references[i] == null))
                 return "";
             string origin = string.Join(", ", coordinates.Select(i => Argument(values[i], references[i])));

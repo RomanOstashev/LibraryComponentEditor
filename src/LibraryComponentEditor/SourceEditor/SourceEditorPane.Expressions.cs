@@ -18,16 +18,16 @@ namespace LibraryComponentEditor.SourceEditor
             return _luaDocument != null && _luaDocument.TrySetTrials(values, out error);
         }
 
-        internal double[] PreviewFormulas(string source, Guid? id, double[] values, StyleParameterOption[] bindings,
+        internal double[] PreviewFormulas(string source, string operation, Guid? id, double[] values, StyleParameterOption[] bindings,
             string[] formulas, out string error)
         {
             error = "Текст Lua изменился. Откройте карточку построения заново.";
             if (_luaDocument == null || LuaText != source)
                 return null;
-            return _luaDocument.PrepareBlock(source, id, values, bindings, out error, formulas)?.BlockValues;
+            return _luaDocument.PreparePrimitive(source, operation, id, values, bindings, out error, formulas)?.PrimitiveValues;
         }
 
-        internal bool TrySetArgumentLiteral(string source, Guid id, int field, double value, out string error)
+        internal bool TrySetArgumentLiteral(string source, string operation, Guid id, int field, double value, out string error)
         {
             error = "Перед заменой связи числом сохраните правки Lua.";
             if (_luaDocument == null || source != LuaText || HasUnsavedLua)
@@ -35,7 +35,7 @@ namespace LibraryComponentEditor.SourceEditor
             var change = _luaDocument.PrepareArgumentLiteral(source, id, field, value, out error);
             if (change == null)
                 return false;
-            if (ModelingWorkspace.BoxPreview.Build(change.BlockValues) == null)
+            if (ModelingWorkspace.PrimitivePreview.Build(operation, change.PrimitiveValues) == null)
             {
                 error = "Габариты выходят за допустимый диапазон.";
                 return false;

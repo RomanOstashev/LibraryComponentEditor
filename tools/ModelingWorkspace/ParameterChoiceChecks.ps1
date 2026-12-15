@@ -68,7 +68,7 @@ Style.SetDetailedGeometry(result)
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
-    $edit = $editor.GetType().GetMethod('EditBlock', $flags)
+    $edit = $editor.GetType().GetMethod('EditPrimitive', $flags)
     $sources = $editor.FindName('SourcesPane')
     $jsonView = $sources.FindName('ParametersSource')
     $jsonCode = $jsonView.FindName('Code')

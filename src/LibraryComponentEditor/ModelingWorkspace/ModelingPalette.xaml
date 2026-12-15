@@ -22,6 +22,12 @@
                     Click="RequestBlock">
                 <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource BlockActionIcon}" />
             </Button>
+            <Button x:Name="CreateCylinderButton" Width="26" Height="26" Padding="1"
+                    Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                    ToolTip="Цилиндр" AutomationProperties.Name="Цилиндр"
+                    Click="RequestCylinder">
+                <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CylinderActionIcon}" />
+            </Button>
         </ItemsControl>
     </Border>
 </UserControl>

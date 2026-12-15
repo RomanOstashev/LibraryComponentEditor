@@ -7,7 +7,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed partial class LuaConstructionDocument
     {
-        private string[] ResolveBlockExpressions(StyleParameterOption[] bindings, string[] formulas,
+        private string[] ResolvePrimitiveExpressions(StyleParameterOption[] bindings, string[] formulas,
             LuaParameterLocals locals, int offset, ref string error)
         {
             var references = bindings.Select(locals.GetOrDeclare).ToArray();
@@ -87,10 +87,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             error = "Проверьте числовое значение поля.";
             var entry = IsCurrent(source) ? _snapshot.EditableEntryFor(id) : null;
-            if (!IsBlock(entry) || field < 0 || field >= entry.Numbers.Length)
+            if (!IsEditablePrimitive(entry) || field < 0 || field >= entry.Numbers.Length)
                 return null;
             var number = entry.Numbers[field];
-            var values = GetBlockValues(id);
+            var values = GetPrimitiveValues(id);
             if (number.Length == 0 || values == null)
                 return null;
 
@@ -105,8 +105,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
             }
             var snapshot = CreateSnapshot(analysis);
-            int index = Array.FindIndex(analysis.Constructions, item => item.Name == entry.Name && IsBlock(item));
-            var proposed = index >= 0 ? snapshot.Values.GetBlock(index) : null;
+            int index = Array.FindIndex(analysis.Constructions, item => item.Name == entry.Name && IsEditablePrimitive(item));
+            var proposed = index >= 0 ? snapshot.Values.GetPrimitive(index) : null;
             return proposed != null && proposed.SequenceEqual(values)
                 ? new Change(text, snapshot, entry.Name, proposed) : null;
         }

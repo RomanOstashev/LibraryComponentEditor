@@ -15,6 +15,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal ConstructionDraft Draft { get; private set; }
         internal event Action DraftChanged;
         internal Func<int, string, string> CommitFieldInput { get; set; }
+        internal event Action WorkPlanePointRequested;
         internal event Action ApplyRequested;
         internal event Action CancelRequested;
 
@@ -71,6 +72,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
         }
 
         internal void SetCanApply(bool canApply) => ApplyButton.IsEnabled = canApply;
+
+        internal void SetCanPickPoint(bool canPick) => PickPointButton.IsEnabled = canPick;
+
+        private void RequestWorkPlanePoint(object sender, RoutedEventArgs args) => WorkPlanePointRequested?.Invoke();
 
         private void RequestApply(object sender, RoutedEventArgs args) => ApplyRequested?.Invoke();
         private void RequestCancel(object sender, RoutedEventArgs args) => CancelRequested?.Invoke();

@@ -225,6 +225,7 @@ function Test-NewStyleTemplate($editor) {
         Test-LuaParameterBindings $editor $json $lua
         Test-DraftParameterChoice $editor $json $lua
         Test-FormulaAndSizeTrial $editor $json $lua
+        Test-CylinderAndWorkPlane $editor $json $lua
         Test-SourceEditor $editor $json $lua
         Test-StyleParameterEditing $editor $json
         Test-StylePortEditing $editor $json
