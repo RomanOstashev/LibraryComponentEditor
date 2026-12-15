@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
@@ -126,20 +127,20 @@ namespace LibraryComponentEditor
             if (draft == null || (draft.TargetId.HasValue && !draft.HasChanges))
                 return;
 
-            if (BuildDraftPreview(draft, out var values, out var error) == null)
-            {
+            if (!TryCommitDraft(draft, out string error))
                 ModelingDraft.ShowError(error);
-                return;
-            }
+        }
 
-            if (!SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, draft.TargetId, values, draft.ParameterBindings, out var id, out error, draft.Formulas))
-            {
-                ModelingDraft.ShowError(error);
-                return;
-            }
+        private bool TryCommitDraft(ConstructionDraft draft, out string error, Point3D? origin = null)
+        {
+            if (BuildDraftPreview(draft, out var values, out error, origin) == null
+                || !SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, draft.TargetId,
+                    values, draft.ParameterBindings, out var id, out error, draft.Formulas))
+                return false;
 
             ShowModelingDraft(null);
             RestoreConstructionSelection(id);
+            return true;
         }
 
         private void CancelModelingDraft()

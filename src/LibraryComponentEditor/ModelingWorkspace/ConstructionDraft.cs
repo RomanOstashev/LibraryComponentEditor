@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ParametersJson;
 using LibraryComponentEditor.ConstructionTree.Lua;
 
@@ -164,11 +165,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal Guid? TargetId { get; }
         public IReadOnlyList<DraftField> Fields { get; }
         internal bool HasChanges => Fields.Any(field => field.HasChanges);
+        internal int OriginIndex => Fields.Count - 3;
 
-        internal void KeepLiteralEdits(ConstructionDraft previous, int boundIndex)
+        internal void KeepLiteralEdits(ConstructionDraft previous, int editedIndex, int editedCount)
         {
             for (int i = 0; i < Fields.Count; i++)
-                if (i != boundIndex && !Fields[i].IsReadOnly && previous.Fields[i].HasChanges)
+                if ((i < editedIndex || i >= editedIndex + editedCount)
+                    && !Fields[i].IsReadOnly && previous.Fields[i].HasChanges)
                     Fields[i].Text = previous.Fields[i].Text;
         }
 
@@ -178,10 +181,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal PrimitivePreview BuildPreview(double[] values) => PrimitivePreview.Build(Operation, values);
 
-        internal bool TryReadValues(StyleParameterValues parameters, out double[] values, out string error, int omit = -1)
+        internal bool TryReadValues(StyleParameterValues parameters, out double[] values, out string error, int omit = -1, Point3D? origin = null)
         {
             values = new double[Fields.Count];
-            for (int i = 0; i < Fields.Count; i++)
+            int fieldCount = origin.HasValue ? OriginIndex : Fields.Count;
+            for (int i = 0; i < fieldCount; i++)
             {
                 if (i == omit)
                 {
@@ -197,8 +201,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return false;
             }
 
+            if (origin.HasValue)
+                SetOrigin(values, origin.Value);
             error = null;
             return true;
+        }
+
+        internal static void SetOrigin(double[] values, Point3D point)
+        {
+            int index = values.Length - 3;
+            values[index] = point.X;
+            values[index + 1] = point.Y;
+            values[index + 2] = point.Z;
         }
     }
 }

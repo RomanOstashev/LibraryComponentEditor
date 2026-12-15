@@ -29,7 +29,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             bool cylinder = operation == LuaPrimitiveSignatures.CylinderOperation;
             var dimensionFields = cylinder ? CylinderFields : BlockFields;
-            var defaults = cylinder ? new[] { 50d, 100, 0, 0, 0 } : new[] { 100d, 100, 100, 0, 0, 0 };
+            var defaults = cylinder ? new[] { 100d, 100, 0, 0, 0 } : new[] { 100d, 100, 100, 0, 0, 0 };
             var values = initial ?? defaults;
             var fields = dimensionFields.Concat(OriginFields).Select((name, i) =>
                 new DraftField(name, values[i], defaults[i], i < dimensionFields.Length,

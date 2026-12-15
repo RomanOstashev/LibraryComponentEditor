@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ModelingWorkspace;
 
@@ -69,21 +70,21 @@ namespace LibraryComponentEditor
             return null;
         }
 
-        private void ReloadBoundDraft(ConstructionDraft previous, Guid id, int editedIndex)
+        private void ReloadBoundDraft(ConstructionDraft previous, Guid id, int editedIndex, int editedCount = 1)
         {
             var updated = SourcesPane.GetEditablePrimitive(id);
             if (updated.Values == null)
                 return;
             var next = PrimitivePreview.CreateDraft(SourcesPane.LuaText, updated.Operation, id, updated.Values, updated.ReadOnly,
                 updated.Bindable, updated.BoundParameters, updated.Formulas);
-            next.KeepLiteralEdits(previous, editedIndex);
+            next.KeepLiteralEdits(previous, editedIndex, editedCount);
             ShowModelingDraft(next);
             RestoreConstructionSelection(id);
         }
 
-        private PrimitivePreview BuildDraftPreview(ConstructionDraft draft, out double[] values, out string error)
+        private PrimitivePreview BuildDraftPreview(ConstructionDraft draft, out double[] values, out string error, Point3D? origin = null)
         {
-            if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error))
+            if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error, origin: origin))
                 return null;
 
             if (draft.Formulas.Any(formula => formula != null))

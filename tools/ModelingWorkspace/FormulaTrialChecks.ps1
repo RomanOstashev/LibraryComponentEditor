@@ -125,6 +125,8 @@ Style.SetDetailedGeometry(result)
         $editor.UpdateLayout()
         $table = $trials.FindName('TrialFields')
         $reset = $trials.FindName('ResetTrialsButton')
+        Assert-ActionIcon $reset 'ResetTrialsActionIcon'
+        Assert (([Windows.Automation.AutomationProperties]::GetName($reset)) -ceq 'Сбросить пробные значения') 'The reset icon lost its accessible name.'
         Assert ($table.ColumnDefinitions.Count -eq 3 -and -not $reset.IsEnabled) 'Trial table has an extra column or starts with an enabled reset.'
         Test-TrialTableWidth $editor $trials $table
         $enabled.IsChecked = $true
