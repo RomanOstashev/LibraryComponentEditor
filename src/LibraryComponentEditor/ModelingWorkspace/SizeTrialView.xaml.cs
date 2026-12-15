@@ -20,15 +20,19 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             InitializeComponent();
             _minimumParameterWidth = ParameterColumn.MinWidth;
+            TrialFields.LayoutUpdated += (sender, args) => FitTrialColumns();
         }
 
         private void TrialScrollChanged(object sender, ScrollChangedEventArgs args)
         {
-            if (args.OriginalSource is ScrollViewer viewport && viewport.TemplatedParent == TrialFields)
-                _trialViewport = viewport;
+            if (!(args.OriginalSource is ScrollViewer viewport) || viewport.TemplatedParent != TrialFields)
+                return;
+
+            _trialViewport = viewport;
+            FitTrialColumns();
         }
 
-        private void FitTrialColumns(object sender, EventArgs args)
+        private void FitTrialColumns()
         {
             if (!TrialFields.IsVisible || _trialViewport == null || _trialViewport.ViewportWidth <= 0)
                 return;

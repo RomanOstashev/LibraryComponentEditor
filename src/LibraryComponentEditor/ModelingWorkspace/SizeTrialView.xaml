@@ -11,7 +11,7 @@
         <TextBlock x:Name="TrialError" DockPanel.Dock="Bottom" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         <DataGrid x:Name="TrialFields" Style="{StaticResource EntryTableWithoutFiller}" IsReadOnly="True"
                   Tag="{Binding IsChecked, ElementName=TrialEnabled}" MaxHeight="{x:Static system:Double.PositiveInfinity}"
-                  ScrollViewer.ScrollChanged="TrialScrollChanged" LayoutUpdated="FitTrialColumns">
+                  ScrollViewer.ScrollChanged="TrialScrollChanged">
             <DataGrid.Columns>
                 <DataGridTextColumn x:Name="ParameterColumn" Header="Параметр" Width="80" MinWidth="80" Binding="{Binding Caption}"
                                     ElementStyle="{StaticResource EntryTableText}" />
