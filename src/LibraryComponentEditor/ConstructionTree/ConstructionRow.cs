@@ -40,6 +40,12 @@ namespace LibraryComponentEditor.ConstructionTree
                 return new ConstructionRow(node, "Параллелепипед", "Block", node.Name, inputs);
             if (node.Operation == "CreateRightCircularCylinder")
                 return new ConstructionRow(node, "Цилиндр", "Cylinder", node.Name, inputs);
+            if (node.Operation == "Shift")
+                return new ConstructionRow(node, "Перемещение", "Shift", node.Name, inputs);
+            if (node.Operation == "Rotate")
+                return new ConstructionRow(node, "Поворот", "Rotate", node.Name, inputs);
+            if (node.Operation == "Clone")
+                return new ConstructionRow(node, "Копия тела", "Clone", node.Name, inputs);
             if (node.Operation == null && node.Name == "Фрагмент Lua")
                 return new ConstructionRow(node, node.Name, "Code", null, inputs);
             if (node.DeclaredParameter != null)
@@ -58,7 +64,9 @@ namespace LibraryComponentEditor.ConstructionTree
                     input.ConsumesSolid ? "Операнд" : "Значение")).ToArray();
             }
 
-            var rows = CreateArguments(model, node, node.Arguments.Where(argument => !argument.InPlacement)).ToList();
+            var rows = node.Inputs.Select(input => model.GetNode(input.NodeId)).Where(input => input.Output == ConstructionOutput.Solid)
+                .Select(input => CreateConstruction(input, "Исходное тело")).ToList();
+            rows.AddRange(CreateArguments(model, node, node.Arguments.Where(argument => !argument.InPlacement)));
             var placement = CreateArguments(model, node, node.Arguments.Where(argument => argument.InPlacement)).ToArray();
             if (placement.Length != 0)
                 rows.Add(new ConstructionRow(null, "Система координат", "Placement", "oPlacement · Placement3D", placement));

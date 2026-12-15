@@ -34,8 +34,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var preview = new LuaConstructionValues(_snapshot.Analysis, _parameters, values);
             error = preview.FormulaDiagnostic ?? preview.Diagnostic;
             if (error == null && Model.ResultSolids.Any(node =>
-                IsEditablePrimitive(_snapshot.EntryFor(node.Id)) && _snapshot.Values.GetPrimitive(_snapshot.IndexOf(node.Id)) != null
-                && preview.GetPrimitive(_snapshot.IndexOf(node.Id)) == null))
+                _snapshot.Values.GetSolid(_snapshot.IndexOf(node.Id)) != null
+                && preview.GetSolid(_snapshot.IndexOf(node.Id)) == null))
                 error = "Пробные значения дают недопустимые размеры тела.";
 
             if (error != null)

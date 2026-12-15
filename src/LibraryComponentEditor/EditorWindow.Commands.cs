@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using LibraryComponentEditor.Files;
+using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
@@ -21,9 +22,37 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             var choices = draft?.SourceText == SourcesPane.LuaText ? SourcesPane.ParameterValues?.LengthOptions : null;
             ModelingDraft.SetParameterChoices(choices ?? Array.Empty<StyleParameterOption>());
+            bool canDerive = CanRunModelingAction && id.HasValue && draft?.TargetId.HasValue != false;
+            ModelingTools.SetSolidActions(canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.ShiftOperation),
+                canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.RotateOperation),
+                canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.CloneOperation));
             RemoveConstructionButton.IsEnabled = CanRunModelingAction && id.HasValue && SourcesPane.CanRemoveConstruction(id.Value);
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);
+        }
+
+        private void RequestSolidAction(string operation)
+        {
+            var selected = Constructions.SelectedNodeId;
+            if (!CanRunModelingAction || ModelingDraft.Draft?.TargetId.HasValue == false || !selected.HasValue
+                || !SourcesPane.CanDerive(selected.Value, operation))
+                return;
+
+            if (operation != LuaPrimitiveSignatures.CloneOperation)
+            {
+                OpenModelingDraft(ModelingWorkspace.PrimitivePreview.CreateDraft(
+                    SourcesPane.LuaText, operation, inputId: selected.Value));
+                return;
+            }
+
+            if (!SourcesPane.TryApplyPrimitive(SourcesPane.LuaText, operation, null, Array.Empty<double>(),
+                Array.Empty<StyleParameterOption>(), out var id, out string error, inputId: selected.Value))
+            {
+                ShowConstructionStatus(error);
+                return;
+            }
+            ShowModelingDraft(null);
+            RestoreConstructionSelection(id);
         }
 
         private void RequestConstructionRemoval(object sender, RoutedEventArgs args)

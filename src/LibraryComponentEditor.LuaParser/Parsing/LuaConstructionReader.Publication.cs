@@ -30,7 +30,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 bool interleaved = _nodes.Any(node => node.Output == ConstructionOutput.Solid
                     && node.Start >= _geometryOffset && node.Start < publishAt);
                 int declareAt = _publicationName == null || interleaved ? publishAt : _geometryOffset;
-                return new LuaPublication(publishAt, declareAt, _publicationName, availableSolids);
+                return new LuaPublication(publishAt, declareAt, _publicationName, availableSolids, _geometryOffset);
             }
             return null;
         }
@@ -47,11 +47,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 bucket.Solids.Add(body);
                 var entry = _nodes[body];
                 var visibleInputs = entry.ConsumesInputs
-                    ? entry.Inputs.Where(input => _bindings.TryGetValue(_nodes[input].Name, out int visible)
+                    ? entry.Inputs.Where(input => _nodes[input].Output == ConstructionOutput.Solid && _bindings.TryGetValue(_nodes[input].Name, out int visible)
                         && visible == input).ToArray()
                     : Array.Empty<int>();
                 _additions.Add(new LuaSolidAddition(body, bucket.Offset, model.Identifier.ValueText,
-                    statement.Span.Start, statement.Span.Length, visibleInputs, GetInternalComments(statement)));
+                    statement.Span.Start, statement.Span.Length, visibleInputs, GetInternalComments(statement), add.Expressions[0].Span.Start));
                 _additionArguments.Add(add.Expressions[0].Span.Start);
                 return true;
             }

@@ -70,12 +70,21 @@
             </Button>
         </StackPanel>
     </TabControl.Tag>
-    <TabItem Header="Параметры тела">
+    <TabItem Header="{Binding Header, FallbackValue=Параметры тела}">
         <Grid>
             <DockPanel ClipToBounds="True">
                 <TextBlock x:Name="DraftError" DockPanel.Dock="Bottom" Margin="6" MaxHeight="32"
                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                            AutomationProperties.LiveSetting="Polite" />
+                <DockPanel x:Name="RotationAxis" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
+                    <TextBlock DockPanel.Dock="Left" Text="Ось" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <ComboBox x:Name="AxisPreset" SelectionChanged="ChooseAxis" AutomationProperties.Name="Направление оси поворота">
+                        <ComboBoxItem Content="X" />
+                        <ComboBoxItem Content="Y" />
+                        <ComboBoxItem Content="Z" />
+                        <ComboBoxItem Content="Произвольная" />
+                    </ComboBox>
+                </DockPanel>
                 <DataGrid x:Name="Fields" Style="{StaticResource EntryTableWithoutFiller}" ItemsSource="{Binding Fields}"
                           IsReadOnly="True" MinHeight="0" RowHeight="{x:Static system:Double.NaN}" MinRowHeight="24" MaxHeight="{x:Static system:Double.PositiveInfinity}" BorderThickness="0"
                           GridLinesVisibility="Horizontal" AutomationProperties.Name="Параметры тела">

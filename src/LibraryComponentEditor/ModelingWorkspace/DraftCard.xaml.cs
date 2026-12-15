@@ -32,6 +32,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Draft = draft;
             _parameterChoices = null;
             DataContext = draft;
+            RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
+            if (draft?.IsRotation == true)
+                ShowAxisPreset();
             Visibility = draft == null ? Visibility.Collapsed : Visibility.Visible;
             _changingDraft = false;
             DraftChanged?.Invoke();
@@ -69,6 +72,27 @@ namespace LibraryComponentEditor.ModelingWorkspace
             change();
             _changingDraft = false;
             DraftChanged?.Invoke();
+        }
+
+        private void ChooseAxis(object sender, SelectionChangedEventArgs args)
+        {
+            if (_changingDraft || Draft?.IsRotation != true || AxisPreset.SelectedIndex < 0 || AxisPreset.SelectedIndex >= 3)
+                return;
+
+            ChangeDraftExpression(() =>
+            {
+                for (int i = 0; i < 3; i++)
+                    Draft.Fields[i + 3].SetLiteral(i == AxisPreset.SelectedIndex ? 1 : 0);
+            });
+        }
+
+        private void ShowAxisPreset()
+        {
+            var direction = Draft.Fields.Skip(3).Take(3)
+                .Select(field => field.TryRead(null, out double value) ? value : double.NaN).ToArray();
+            int axis = Array.IndexOf(direction, 1d);
+            AxisPreset.SelectedIndex = axis >= 0 && direction.Count(value => value == 0) == 2 ? axis : 3;
+            AxisPreset.IsEnabled = Draft.Fields.Skip(3).Take(3).All(field => !field.IsReadOnly);
         }
 
         internal void SetCanApply(bool canApply) => ApplyButton.IsEnabled = canApply;
@@ -145,6 +169,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
             _editingInput = null;
             CloseCompletion();
             field.Text = input.Text;
+            if (Draft.IsRotation)
+            {
+                _changingDraft = true;
+                ShowAxisPreset();
+                _changingDraft = false;
+            }
             DraftChanged?.Invoke();
         }
     }

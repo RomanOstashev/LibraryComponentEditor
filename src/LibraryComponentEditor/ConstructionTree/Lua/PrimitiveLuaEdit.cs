@@ -17,6 +17,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             name = LuaTextEdits.GetIndexedName(occupied, operation == LuaPrimitiveSignatures.BlockOperation ? "block_" : "cylinder_", ordinal);
             string dimensions = string.Join(", ", Enumerable.Range(0, dimensionCount).Select(i => Argument(values[i], references[i])));
             string solid = $"local {name} = {operation}({dimensions}{Placement(dimensionCount, values, references)})";
+            return Publish(text, publication, results, occupied, solid, name);
+        }
+
+        internal static string Publish(string text, LuaPublication publication, IEnumerable<ConstructionNode> results,
+            HashSet<string> occupied, string solid, string name)
+        {
             string geometry = publication.GeometryName;
             if (geometry != null)
             {
@@ -55,14 +61,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 edits.Add((before.Start, before.Length, Argument(values[i], binding)));
             }
 
-            string placement = Placement(dimensionCount, values, references);
-            if (entry.PlacementOffset >= 0 && placement.Length > 0)
-                edits.Add((entry.PlacementOffset, 0, placement));
+            if (entry.PlacementOffset >= 0)
+            {
+                string placement = Placement(dimensionCount, values, references);
+                if (placement.Length != 0)
+                    edits.Add((entry.PlacementOffset, 0, placement));
+            }
 
             return LuaTextEdits.Apply(text, edits);
         }
 
-        private static string Argument(double value, string reference) => reference ?? LuaTextEdits.FormatNumber(value);
+        internal static string Argument(double value, string reference) => reference ?? LuaTextEdits.FormatNumber(value);
 
         private static string Placement(int dimensionCount, double[] values, string[] references)
         {

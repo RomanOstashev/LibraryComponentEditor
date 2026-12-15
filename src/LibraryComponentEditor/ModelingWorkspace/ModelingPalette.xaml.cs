@@ -8,11 +8,22 @@ namespace LibraryComponentEditor.ModelingWorkspace
     public partial class ModelingPalette : UserControl
     {
         internal event Action<string> PrimitiveRequested;
+        internal event Action<string> SolidActionRequested;
 
         public ModelingPalette()
         {
             InitializeComponent();
         }
+
+        internal void SetSolidActions(bool shift, bool rotate, bool clone)
+        {
+            ShiftButton.IsEnabled = shift;
+            RotateButton.IsEnabled = rotate;
+            CloneButton.IsEnabled = clone;
+        }
+
+        private void RequestSolidAction(object sender, RoutedEventArgs args) =>
+            SolidActionRequested?.Invoke((string)((Button)sender).Tag);
 
         private void RequestBlock(object sender, RoutedEventArgs args) => PrimitiveRequested?.Invoke(LuaPrimitiveSignatures.BlockOperation);
 

@@ -69,12 +69,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     [DataContract]
     internal sealed class LuaPublication
     {
-        internal LuaPublication(int offset, int solidOffset, string geometryName, string[] availableSolids)
+        internal LuaPublication(int offset, int solidOffset, string geometryName, string[] availableSolids, int geometryOffset = -1)
         {
             Offset = offset;
             SolidOffset = solidOffset;
             GeometryName = geometryName;
             AvailableSolids = availableSolids;
+            GeometryOffset = geometryOffset;
         }
 
         [DataMember]
@@ -85,6 +86,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public string GeometryName { get; private set; }
         [DataMember]
         public string[] AvailableSolids { get; private set; }
+
+        [DataMember]
+        public int GeometryOffset { get; private set; }
     }
 
     [DataContract]
@@ -139,9 +143,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed class LuaSolidAddition
     {
         internal LuaSolidAddition(int body, int geometryOffset, string geometryName, int start, int length,
-            int[] visibleInputs, string[] comments)
+            int[] visibleInputs, string[] comments, int bodyOffset)
         {
             Body = body;
+            BodyOffset = bodyOffset;
             GeometryOffset = geometryOffset;
             GeometryName = geometryName;
             Start = start;
@@ -152,6 +157,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         [DataMember]
         public int Body { get; private set; }
+
+        [DataMember]
+        public int BodyOffset { get; private set; }
         [DataMember]
         public int GeometryOffset { get; private set; }
         [DataMember]

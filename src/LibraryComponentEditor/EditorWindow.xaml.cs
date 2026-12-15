@@ -28,6 +28,7 @@ namespace LibraryComponentEditor
             ParameterLists.LinkedChangeSaved += SourcesPane.RecordLinkedParameterChange;
             Ports.ChangeSaved += SourcesPane.RecordParametersChange;
             ModelingTools.PrimitiveRequested += ShowPrimitiveDraft;
+            ModelingTools.SolidActionRequested += RequestSolidAction;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
             ModelingDraft.CommitFieldInput = CommitFieldInput;
             SizeTrials.Changed += ApplyTrials;

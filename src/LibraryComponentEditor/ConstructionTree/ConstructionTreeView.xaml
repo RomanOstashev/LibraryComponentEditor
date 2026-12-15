@@ -27,6 +27,15 @@
                     <DataTrigger Binding="{Binding Icon}" Value="Cylinder">
                         <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource CylinderActionIcon}" />
                     </DataTrigger>
+                    <DataTrigger Binding="{Binding Icon}" Value="Shift">
+                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ShiftActionIcon}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Icon}" Value="Rotate">
+                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource RotateActionIcon}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Icon}" Value="Clone">
+                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource CopyActionIcon}" />
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding Icon}" Value="Placement">
                         <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionPlacementIcon}" />
                     </DataTrigger>

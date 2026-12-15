@@ -19,12 +19,12 @@ namespace LibraryComponentEditor.SourceEditor
         }
 
         internal double[] PreviewFormulas(string source, string operation, Guid? id, double[] values, StyleParameterOption[] bindings,
-            string[] formulas, out string error)
+            string[] formulas, out string error, Guid? inputId = null)
         {
             error = "Текст Lua изменился. Откройте карточку построения заново.";
             if (_luaDocument == null || LuaText != source)
                 return null;
-            return _luaDocument.PreparePrimitive(source, operation, id, values, bindings, out error, formulas)?.PrimitiveValues;
+            return _luaDocument.PreparePrimitive(source, operation, id, values, bindings, out error, formulas, inputId)?.PrimitiveValues;
         }
 
         internal bool TrySetArgumentLiteral(string source, string operation, Guid id, int field, double value, out string error)
@@ -35,7 +35,9 @@ namespace LibraryComponentEditor.SourceEditor
             var change = _luaDocument.PrepareArgumentLiteral(source, id, field, value, out error);
             if (change == null)
                 return false;
-            if (ModelingWorkspace.PrimitivePreview.Build(operation, change.PrimitiveValues) == null)
+            var updated = change.Snapshot.FindConstruction(change.Name);
+            if (!updated.HasValue || ModelingWorkspace.PrimitivePreview.FromRecipe(
+                change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(updated.Value))) == null)
             {
                 error = "Габариты выходят за допустимый диапазон.";
                 return false;

@@ -25,7 +25,8 @@
                                RotateGesture="RightClick" PanGesture="MiddleClick" PanGesture2="{x:Null}"
                                ZoomGesture="{x:Null}" IsInertiaEnabled="False"
                                RotateCursor="Arrow" PanCursor="Arrow" ZoomCursor="Arrow"
-                               PreviewMouseLeftButtonDown="SelectFromScene"
+                               PreviewMouseLeftButtonDown="SelectFromScene" PreviewMouseMove="ShowWorkPlaneSnap"
+                               MouseLeave="ClearWorkPlaneSnap"
                                ZoomRectangleCursor="Arrow" ChangeFieldOfViewCursor="Arrow"
                                ShowCoordinateSystem="False" ShowViewCube="False" ShowCameraTarget="False">
             <helix:HelixViewport3D.DefaultCamera>
@@ -65,6 +66,13 @@
                     ToolTip="Вписать модель" AutomationProperties.Name="Вписать модель" Click="FitView">
                 <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource FitActionIcon}" />
             </Button>
+        </Border>
+        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="42,6,6,6" Padding="2"
+                Style="{StaticResource ViewportToolFrame}">
+            <ToggleButton x:Name="GridSnap" Height="26" Padding="6,0" IsEnabled="False"
+                          Style="{DynamicResource {x:Static ToolBar.ToggleButtonStyleKey}}"
+                          ToolTip="Привязка к сетке" AutomationProperties.Name="Привязка к сетке"
+                          Checked="GridSnapChanged" Unchecked="GridSnapChanged" />
         </Border>
     </Grid>
 </UserControl>

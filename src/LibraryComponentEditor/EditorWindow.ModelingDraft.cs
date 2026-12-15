@@ -39,7 +39,7 @@ namespace LibraryComponentEditor
                 return;
             var block = SourcesPane.GetEditablePrimitive(id);
             if (block.Values != null)
-                OpenModelingDraft(PrimitivePreview.CreateDraft(SourcesPane.LuaText, block.Operation, id, block.Values, block.ReadOnly, block.Bindable, block.BoundParameters, block.Formulas));
+                OpenModelingDraft(PrimitivePreview.CreateDraft(SourcesPane.LuaText, block.Operation, id, block.Values, block.ReadOnly, block.Bindable, block.BoundParameters, block.Formulas, block.InputId));
         }
 
         private void SelectSceneBody(Guid? id)
@@ -106,7 +106,7 @@ namespace LibraryComponentEditor
                 return "Lua изменился. Откройте карточку построения заново.";
 
             block.Values[index] = parameter.Value;
-            if (draft.BuildPreview(block.Values) == null)
+            if (PreviewGeometry(draft, block.Values) == null)
                 return "Габариты выходят за допустимый диапазон.";
 
             var bindings = new StyleParameterOption[block.Values.Length];
@@ -135,7 +135,7 @@ namespace LibraryComponentEditor
         {
             if (BuildDraftPreview(draft, out var values, out error, origin) == null
                 || !SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, draft.TargetId,
-                    values, draft.ParameterBindings, out var id, out error, draft.Formulas))
+                    values, draft.ParameterBindings, out var id, out error, draft.Formulas, draft.InputId))
                 return false;
 
             ShowModelingDraft(null);
@@ -153,7 +153,8 @@ namespace LibraryComponentEditor
 
         private void ShowModelingDraft(ConstructionDraft draft)
         {
-            var previousTarget = ModelingDraft.Draft?.TargetId;
+            var previous = ModelingDraft.Draft;
+            var previousTarget = previous?.TargetId;
             bool wasOpen = ModelingDraft.Draft != null;
             bool open = draft != null;
             if (open != wasOpen)
@@ -173,7 +174,7 @@ namespace LibraryComponentEditor
             }
             Scene.SetWorkPlanePicking(false);
             ModelingDraft.ShowDraft(draft);
-            if (previousTarget != draft?.TargetId)
+            if (previousTarget != draft?.TargetId || previous?.InputId != draft?.InputId)
                 RefreshAcceptedGeometry();
         }
 
@@ -226,8 +227,11 @@ namespace LibraryComponentEditor
         private void RefreshAcceptedGeometry()
         {
             var editingId = ModelingDraft.Draft?.TargetId;
-            Scene.ShowAccepted(SourcesPane.ResultPrimitives.Where(body => SourcesPane.TrialActive || body.Id != editingId)
-                .Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.Build(body.Operation, body.Values))));
+            var draft = ModelingDraft.Draft;
+            Guid? beingTransformed = draft?.TargetId == null ? draft?.InputId : null;
+            Scene.ShowAccepted(SourcesPane.ResultBodies.Where(body => (SourcesPane.TrialActive || body.Id != editingId)
+                    && body.Id != beingTransformed)
+                .Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.FromRecipe(body.Shape))));
         }
     }
 }

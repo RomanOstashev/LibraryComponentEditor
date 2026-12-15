@@ -11,6 +11,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         private static readonly string[] BlockFields = { "Размер X", "Размер Y", "Размер Z" };
         private static readonly string[] CylinderFields = { "Радиус", "Высота" };
+        private static readonly string[] ShiftFields = { "Смещение X", "Смещение Y", "Смещение Z" };
+        private static readonly string[] RotationFields =
+            { "X точки оси", "Y точки оси", "Z точки оси", "X направления", "Y направления", "Z направления", "Угол" };
         private static readonly string[] OriginFields = { "X основания", "Y основания", "Z основания" };
 
         private PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges)
@@ -25,17 +28,69 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal static ConstructionDraft CreateDraft(string sourceText, string operation, Guid? targetId = null,
             double[] initial = null, bool[] readOnly = null, bool[] bindable = null,
-            StyleParameterOption[] boundParameters = null, string[] formulas = null)
+            StyleParameterOption[] boundParameters = null, string[] formulas = null, Guid? inputId = null)
         {
             bool cylinder = operation == LuaPrimitiveSignatures.CylinderOperation;
-            var dimensionFields = cylinder ? CylinderFields : BlockFields;
-            var defaults = cylinder ? new[] { 100d, 100, 0, 0, 0 } : new[] { 100d, 100, 100, 0, 0, 0 };
+            bool rotate = operation == LuaPrimitiveSignatures.RotateOperation;
+            bool transform = LuaPrimitiveSignatures.IsTransform(operation);
+
+            var names = rotate ? RotationFields : transform ? ShiftFields
+                : (cylinder ? CylinderFields : BlockFields).Concat(OriginFields).ToArray();
+            var defaults = rotate ? new[] { 0d, 0, 0, 0, 0, 1, 90 }
+                : transform ? new[] { 0d, 0, 0 }
+                : cylinder ? new[] { 100d, 100, 0, 0, 0 } : new[] { 100d, 100, 100, 0, 0, 0 };
             var values = initial ?? defaults;
-            var fields = dimensionFields.Concat(OriginFields).Select((name, i) =>
-                new DraftField(name, values[i], defaults[i], i < dimensionFields.Length,
-                    readOnly?[i] == true, bindable?[i] != false, boundParameters?[i], formulas?[i])).ToArray();
-            return new ConstructionDraft(sourceText, operation, targetId, fields);
+            int positiveCount = LuaPrimitiveSignatures.Dimensions(operation).Count;
+            var fields = names.Select((name, i) =>
+                new DraftField(name, values[i], defaults[i], i < positiveCount,
+                    readOnly?[i] == true, !rotate && bindable?[i] != false, boundParameters?[i], formulas?[i],
+                    rotate && i >= 3 ? (i == 6 ? "°" : "") : "мм")).ToArray();
+            return new ConstructionDraft(sourceText, operation, targetId, inputId, fields);
         }
+
+        internal static PrimitivePreview FromRecipe(SolidRecipe shape, string extraOperation = null, double[] extraValues = null)
+        {
+            if (shape == null)
+                return null;
+            var preview = Build(shape.Operation, shape.Values);
+            if (preview == null || shape.Steps.Count == 0 && extraOperation == null)
+                return preview;
+
+            var matrix = Matrix3D.Identity;
+            foreach (var step in shape.Steps)
+                if (!AppendTransform(ref matrix, step.Operation, step.Values))
+                    return null;
+            if (extraOperation != null && !AppendTransform(ref matrix, extraOperation, extraValues))
+                return null;
+
+            var mesh = preview.Mesh.Clone();
+            mesh.Positions = new Point3DCollection(preview.Mesh.Positions.Select(point => matrix.Transform(point)));
+            if (mesh.Positions.Any(point => !IsFinite(point.X) || !IsFinite(point.Y) || !IsFinite(point.Z)))
+                return null;
+            mesh.Normals = new Vector3DCollection(preview.Mesh.Normals.Select(normal => matrix.Transform(normal)));
+            mesh.Freeze();
+            return new PrimitivePreview(mesh, new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point))));
+        }
+
+        private static bool AppendTransform(ref Matrix3D matrix, string operation, double[] values)
+        {
+            if (operation == LuaPrimitiveSignatures.ShiftOperation)
+            {
+                matrix.Translate(new Vector3D(values[0], values[1], values[2]));
+                return true;
+            }
+
+            var direction = new Vector3D(values[3], values[4], values[5]);
+            double scale = Math.Max(Math.Abs(direction.X), Math.Max(Math.Abs(direction.Y), Math.Abs(direction.Z)));
+            if (scale == 0 || !IsFinite(scale) || !IsFinite(values[6]))
+                return false;
+            direction /= scale;
+            var axis = new Point3D(values[0], values[1], values[2]);
+            matrix.RotateAt(new Quaternion(direction, values[6] % 360), axis);
+            return true;
+        }
+
+        private static bool IsFinite(double value) => !double.IsInfinity(value) && !double.IsNaN(value);
 
         internal static PrimitivePreview Build(string operation, double[] values)
         {

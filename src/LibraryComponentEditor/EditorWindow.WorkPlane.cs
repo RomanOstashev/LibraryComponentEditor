@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ModelingWorkspace;
+using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
@@ -9,7 +10,7 @@ namespace LibraryComponentEditor
     public partial class EditorWindow
     {
         private static bool CanPickWorkPlanePoint(ConstructionDraft draft) =>
-            draft != null && draft.Fields.Skip(draft.OriginIndex).All(field => !field.IsReadOnly);
+            draft != null && LuaPrimitiveSignatures.HasEditablePlacement(draft.Operation) && draft.Fields.Skip(draft.OriginIndex).All(field => !field.IsReadOnly);
 
         private void ToggleWorkPlanePoint()
         {
@@ -78,7 +79,7 @@ namespace LibraryComponentEditor
                 return false;
 
             ConstructionDraft.SetOrigin(current.Values, origin);
-            if (draft.BuildPreview(current.Values) == null)
+            if (PreviewGeometry(draft, current.Values) == null)
             {
                 error = "Габариты выходят за допустимый диапазон.";
                 return false;

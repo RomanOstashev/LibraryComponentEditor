@@ -7,12 +7,21 @@ namespace LibraryComponentEditor.Scene3D
     public sealed class WorkPlaneGrid : FrameworkElement
     {
         private const int HalfSize = 3000;
-        private const int MinorSpacing = 100;
+        internal const int MinorSpacing = 100;
         private const int MajorSpacing = 1000;
 
         private ProjectionCamera _camera;
         private Pen _minorPen;
         private Pen _majorPen;
+        internal Point3D? SnapPoint { get; private set; }
+
+        internal void ShowSnapPoint(Point3D? point)
+        {
+            if (SnapPoint == point)
+                return;
+            SnapPoint = point;
+            InvalidateVisual();
+        }
 
         internal Point3DCollection MinorLines { get; } = new Point3DCollection();
         internal Point3DCollection MajorLines { get; } = new Point3DCollection();
@@ -55,6 +64,8 @@ namespace LibraryComponentEditor.Scene3D
             var projection = new ViewportProjection(_camera, RenderSize);
             DrawLines(drawing, projection, MinorLines, _minorPen);
             DrawLines(drawing, projection, MajorLines, _majorPen);
+            if (SnapPoint is Point3D point && projection.TryProjectLine(point, point, out Point screen, out _))
+                drawing.DrawEllipse(Brushes.DarkOrange, null, screen, 4, 4);
         }
 
         private static Pen CreatePen(Brush brush, double thickness)

@@ -7,6 +7,12 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ViewportTools.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="SolidActionButton" TargetType="Button" BasedOn="{StaticResource {x:Static ToolBar.ButtonStyleKey}}">
+                <Setter Property="Width" Value="26" />
+                <Setter Property="Height" Value="26" />
+                <Setter Property="Padding" Value="1" />
+                <Setter Property="IsEnabled" Value="False" />
+            </Style>
             <ItemsPanelTemplate x:Key="ModelingButtonRows">
                 <UniformGrid Columns="5" />
             </ItemsPanelTemplate>
@@ -14,20 +20,36 @@
     </UserControl.Resources>
     <Border Padding="6,3" Width="150"
             Style="{StaticResource ViewportToolFrame}">
-        <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}"
-                      AutomationProperties.Name="Инструменты">
-            <Button x:Name="CreateBlockButton" Width="26" Height="26" Padding="1"
-                    Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
-                    ToolTip="Параллелепипед" AutomationProperties.Name="Параллелепипед"
-                    Click="RequestBlock">
-                <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource BlockActionIcon}" />
-            </Button>
-            <Button x:Name="CreateCylinderButton" Width="26" Height="26" Padding="1"
-                    Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
-                    ToolTip="Цилиндр" AutomationProperties.Name="Цилиндр"
-                    Click="RequestCylinder">
-                <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CylinderActionIcon}" />
-            </Button>
-        </ItemsControl>
+        <StackPanel>
+            <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}"
+                          AutomationProperties.Name="Инструменты">
+                <Button x:Name="CreateBlockButton" Width="26" Height="26" Padding="1"
+                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                        ToolTip="Параллелепипед" AutomationProperties.Name="Параллелепипед"
+                        Click="RequestBlock">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource BlockActionIcon}" />
+                </Button>
+                <Button x:Name="CreateCylinderButton" Width="26" Height="26" Padding="1"
+                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                        ToolTip="Цилиндр" AutomationProperties.Name="Цилиндр"
+                        Click="RequestCylinder">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CylinderActionIcon}" />
+                </Button>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" AutomationProperties.Name="Действия">
+                <Button x:Name="ShiftButton" Style="{StaticResource SolidActionButton}" Tag="Shift"
+                        ToolTip="Переместить" AutomationProperties.Name="Переместить" Click="RequestSolidAction">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ShiftActionIcon}" />
+                </Button>
+                <Button x:Name="RotateButton" Style="{StaticResource SolidActionButton}" Tag="Rotate"
+                        ToolTip="Повернуть" AutomationProperties.Name="Повернуть" Click="RequestSolidAction">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource RotateActionIcon}" />
+                </Button>
+                <Button x:Name="CloneButton" Style="{StaticResource SolidActionButton}" Tag="Clone"
+                        ToolTip="Копировать тело" AutomationProperties.Name="Копировать тело" Click="RequestSolidAction">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CopyActionIcon}" />
+                </Button>
+            </StackPanel>
+        </StackPanel>
     </Border>
 </UserControl>

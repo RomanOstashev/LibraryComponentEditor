@@ -8,8 +8,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed partial class LuaConstructionDocument
     {
         internal Change PreparePrimitive(string source, string operation, Guid? id, double[] values, StyleParameterOption[] bindings,
-            out string error, string[] formulas = null)
+            out string error, string[] formulas = null, Guid? inputId = null)
         {
+            if (LuaPrimitiveSignatures.IsTransform(operation) || operation == LuaPrimitiveSignatures.CloneOperation)
+                return PrepareDerived(source, operation, id, inputId, values, bindings, formulas, out error);
+
             error = "Для текущего Lua нельзя безопасно применить построение. Проверьте синтаксис и связанные параметры.";
             string text = MakePrimitiveEdit(source, operation, id, values, bindings, formulas, out string name, ref error);
             if (text == null)

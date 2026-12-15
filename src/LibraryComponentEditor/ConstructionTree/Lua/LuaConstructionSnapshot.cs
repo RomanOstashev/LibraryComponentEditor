@@ -34,7 +34,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
                 ids[i] = id;
                 _indexes.Add(id, i);
-                var inputs = entry.Inputs.Select(index => new ConstructionInput(ids[index], entry.ConsumesInputs)).ToArray();
+                var inputs = entry.Inputs.Select(index => new ConstructionInput(ids[index], entry.ConsumesInputs && entries[index].Output == ConstructionOutput.Solid)).ToArray();
                 nodes[i] = new ConstructionNode(id, entry.Name, entry.Operation, entry.Output,
                     new LuaSourceRange(entry.Start, entry.Length), DeclaredParameter(analysis, entry),
                     GetArguments(analysis, entry, ids).ToArray(), inputs);

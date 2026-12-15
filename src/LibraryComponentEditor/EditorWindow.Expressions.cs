@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree.Lua;
+using LibraryComponentEditor.ParametersJson;
 using LibraryComponentEditor.ModelingWorkspace;
 
 namespace LibraryComponentEditor
@@ -54,10 +55,10 @@ namespace LibraryComponentEditor
             var formulas = draft.Formulas;
             bindings[index] = null;
             formulas[index] = formula;
-            var proposed = SourcesPane.PreviewFormulas(draft.SourceText, draft.Operation, draft.TargetId, values, bindings, formulas, out string problemFormula);
+            var proposed = SourcesPane.PreviewFormulas(draft.SourceText, draft.Operation, draft.TargetId, values, bindings, formulas, out string problemFormula, draft.InputId);
             if (proposed == null)
                 return problemFormula;
-            if (draft.BuildPreview(proposed) == null)
+            if (PreviewGeometry(draft, proposed) == null)
                 return "Габариты выходят за допустимый диапазон.";
 
             if (!draft.TargetId.HasValue)
@@ -76,11 +77,15 @@ namespace LibraryComponentEditor
             if (updated.Values == null)
                 return;
             var next = PrimitivePreview.CreateDraft(SourcesPane.LuaText, updated.Operation, id, updated.Values, updated.ReadOnly,
-                updated.Bindable, updated.BoundParameters, updated.Formulas);
+                updated.Bindable, updated.BoundParameters, updated.Formulas, updated.InputId);
             next.KeepLiteralEdits(previous, editedIndex, editedCount);
             ShowModelingDraft(next);
             RestoreConstructionSelection(id);
         }
+
+        private PrimitivePreview PreviewGeometry(ConstructionDraft draft, double[] values) =>
+            draft.InputId is Guid input ? PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(input), draft.Operation, values)
+                : PrimitivePreview.Build(draft.Operation, values);
 
         private PrimitivePreview BuildDraftPreview(ConstructionDraft draft, out double[] values, out string error, Point3D? origin = null)
         {
@@ -90,15 +95,16 @@ namespace LibraryComponentEditor
             if (draft.Formulas.Any(formula => formula != null))
             {
                 values = SourcesPane.PreviewFormulas(draft.SourceText, draft.Operation, draft.TargetId, values, draft.ParameterBindings,
-                    draft.Formulas, out error);
+                    draft.Formulas, out error, draft.InputId);
                 if (values == null)
                     return null;
                 for (int i = 0; i < values.Length; i++)
                     draft.Fields[i].SetCalculatedValue(values[i]);
             }
 
-            var geometry = draft.BuildPreview(values);
-            error = geometry == null ? "Габариты выходят за допустимый диапазон." : null;
+            var geometry = PreviewGeometry(draft, values);
+            error = geometry == null ? draft.IsRotation ? "Задайте ненулевое направление оси и допустимый угол."
+                : "Проверьте габариты и параметры построения." : null;
             return geometry;
         }
     }

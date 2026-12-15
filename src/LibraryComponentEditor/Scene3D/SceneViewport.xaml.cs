@@ -15,6 +15,7 @@ namespace LibraryComponentEditor.Scene3D
         public SceneViewport()
         {
             InitializeComponent();
+            GridSnap.Content = $"{WorkPlaneGrid.MinorSpacing} мм";
 
             var solidColor = (Color)FindResource("SceneSolidColor");
             _solidMaterial = CreateMaterial(solidColor, 1);

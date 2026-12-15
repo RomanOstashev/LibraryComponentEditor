@@ -127,6 +127,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
+            if (TryReadDerivedSolid(expression, out string derivative, out int input, out var argumentsInOperation))
+            {
+                var inputs = new[] { input }.Concat(Dependencies(argumentsInOperation)).ToArray();
+                Bind(name, AddNode(name, derivative, ConstructionOutput.Solid, local, inputs, argumentsInOperation,
+                    consumesInputs: LuaPrimitiveSignatures.IsTransform(derivative)));
+                return true;
+            }
+
             if (!TryReadSimpleCall(expression, out string operation, out var arguments))
                 return false;
             if (operation == "ModelGeometry" && arguments.Expressions.Count == 0)

@@ -23,8 +23,13 @@ namespace LibraryComponentEditor.SourceEditor
         internal string LuaText => LuaSource.Text;
         internal bool HasUnsavedLua => LuaSource.HasChanges;
         internal StyleParameterValues ParameterValues => _luaDocument?.ParameterValues;
-        internal IEnumerable<(Guid Id, string Operation, double[] Values)> ResultPrimitives =>
-            _luaDocument?.ResultPrimitives ?? Enumerable.Empty<(Guid, string, double[])>();
+        internal IEnumerable<(Guid Id, SolidRecipe Shape)> ResultBodies =>
+            _luaDocument?.ResultBodies ?? Enumerable.Empty<(Guid, SolidRecipe)>();
+
+        internal SolidRecipe GetWorkingBody(Guid id) => _luaDocument?.GetWorkingBody(id);
+
+        internal bool CanDerive(Guid id, string operation) =>
+            !HasUnsavedLua && _luaDocument?.CanDerive(LuaText, id, operation) == true;
 
         private void RefreshParameterValues()
         {
@@ -100,7 +105,7 @@ namespace LibraryComponentEditor.SourceEditor
             ConstructionsChanged?.Invoke(_luaDocument.Model, _luaDocument.Status);
         }
 
-        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters, string[] Formulas, string Operation) GetEditablePrimitive(Guid id)
+        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters, string[] Formulas, string Operation, Guid? InputId) GetEditablePrimitive(Guid id)
         {
             if (_luaDocument == null || !LuaSource.IsEditing)
                 return default;
@@ -111,7 +116,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool HasResolvedPrimitive(Guid id) => _luaDocument?.GetEditablePrimitive(LuaText, id).Values != null;
 
         internal bool TryApplyPrimitive(string expectedText, string operation, Guid? id, double[] values, StyleParameterOption[] bindings,
-            out Guid? resultId, out string error, string[] formulas = null)
+            out Guid? resultId, out string error, string[] formulas = null, Guid? inputId = null)
         {
             resultId = null;
             string source = LuaText;
@@ -124,13 +129,15 @@ namespace LibraryComponentEditor.SourceEditor
             SynchronizeLuaIfChanged(source);
             if (!CheckParameterBindings(bindings, values, out error))
                 return false;
-            var change = _luaDocument.PreparePrimitive(source, operation, id, values, bindings, out error, formulas);
+            var change = _luaDocument.PreparePrimitive(source, operation, id, values, bindings, out error, formulas, inputId);
             if (change == null)
                 return false;
 
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
-            if (!TryCommitModelingChange(source, change, id.HasValue ? selection : (TemplateSelection?)null,
-                selection, out error))
+            TemplateSelection? previous = id.HasValue ? selection : inputId.HasValue
+                ? new TemplateSelection(TemplateSelectionKind.Construction, _luaDocument.Model.GetNode(inputId.Value).Name)
+                : (TemplateSelection?)null;
+            if (!TryCommitModelingChange(source, change, previous, selection, out error))
                 return false;
 
             resultId = FindConstruction(change.Name);

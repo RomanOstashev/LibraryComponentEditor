@@ -87,10 +87,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             error = "Проверьте числовое значение поля.";
             var entry = IsCurrent(source) ? _snapshot.EditableEntryFor(id) : null;
-            if (!IsEditablePrimitive(entry) || field < 0 || field >= entry.Numbers.Length)
+            if (!LuaPrimitiveSignatures.HasEditableArguments(entry?.Operation) || field < 0 || field >= entry.Numbers.Length)
                 return null;
             var number = entry.Numbers[field];
-            var values = GetPrimitiveValues(id);
+            bool transform = LuaPrimitiveSignatures.IsTransform(entry.Operation);
+            var values = transform ? _snapshot.Values.GetTransform(_snapshot.IndexOf(id)) : GetPrimitiveValues(id);
             if (number.Length == 0 || values == null)
                 return null;
 
@@ -105,8 +106,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
             }
             var snapshot = CreateSnapshot(analysis);
-            int index = Array.FindIndex(analysis.Constructions, item => item.Name == entry.Name && IsEditablePrimitive(item));
-            var proposed = index >= 0 ? snapshot.Values.GetPrimitive(index) : null;
+            int index = Array.FindIndex(analysis.Constructions, item => item.Name == entry.Name && item.Operation == entry.Operation);
+            var proposed = index >= 0 ? (transform ? snapshot.Values.GetTransform(index) : snapshot.Values.GetPrimitive(index)) : null;
             return proposed != null && proposed.SequenceEqual(values)
                 ? new Change(text, snapshot, entry.Name, proposed) : null;
         }

@@ -19,8 +19,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private string _text;
         private readonly bool _readOnly;
         private readonly bool _bindable;
+        private readonly string _unit;
 
-        public DraftField(string label, double initial, double defaultValue, bool positive, bool readOnly, bool bindable, StyleParameterOption savedParameter, string savedFormula)
+        public DraftField(string label, double initial, double defaultValue, bool positive, bool readOnly, bool bindable, StyleParameterOption savedParameter, string savedFormula, string unit = "мм")
         {
             Label = label;
             _resolvedValue = initial;
@@ -33,6 +34,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Positive = positive;
             _readOnly = readOnly;
             _bindable = bindable;
+            _unit = unit;
         }
 
         public string Label { get; }
@@ -41,8 +43,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
         public bool HasFormula => Formula != null || _savedFormula != null;
         public bool IsInputReadOnly => _readOnly && !_bindable;
         internal double DefaultValue { get; }
-        public string ValueHint => HasFormula ? $"{_resolvedValue.ToString("G10", CultureInfo.CurrentCulture)} мм"
-            : HasParameter ? "" : "мм";
+        public string ValueHint => HasFormula ? (_resolvedValue.ToString("G10", CultureInfo.CurrentCulture) + " " + _unit).TrimEnd()
+            : HasParameter ? "" : _unit;
         internal string Formula { get; private set; }
         public bool HasParameter => Parameter != null || _savedParameter != null;
         public string ParameterPath => (Parameter ?? _savedParameter)?.Path;
@@ -152,10 +154,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
     internal sealed class ConstructionDraft
     {
-        public ConstructionDraft(string sourceText, string operation, Guid? targetId, params DraftField[] fields)
+        public ConstructionDraft(string sourceText, string operation, Guid? targetId, Guid? inputId, params DraftField[] fields)
         {
             SourceText = sourceText;
             TargetId = targetId;
+            InputId = inputId;
             Fields = Array.AsReadOnly(fields);
             Operation = operation;
         }
@@ -163,6 +166,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal string SourceText { get; }
         internal string Operation { get; }
         internal Guid? TargetId { get; }
+        internal Guid? InputId { get; }
+        public bool IsRotation => Operation == LuaPrimitiveSignatures.RotateOperation;
+        public string Header => IsRotation ? "Повернуть" : Operation == LuaPrimitiveSignatures.ShiftOperation ? "Переместить" : "Параметры тела";
         public IReadOnlyList<DraftField> Fields { get; }
         internal bool HasChanges => Fields.Any(field => field.HasChanges);
         internal int OriginIndex => Fields.Count - 3;
@@ -178,8 +184,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal StyleParameterOption[] ParameterBindings => Fields.Select(field => field.Parameter).ToArray();
 
         internal string[] Formulas => Fields.Select(field => field.Formula).ToArray();
-
-        internal PrimitivePreview BuildPreview(double[] values) => PrimitivePreview.Build(Operation, values);
 
         internal bool TryReadValues(StyleParameterValues parameters, out double[] values, out string error, int omit = -1, Point3D? origin = null)
         {

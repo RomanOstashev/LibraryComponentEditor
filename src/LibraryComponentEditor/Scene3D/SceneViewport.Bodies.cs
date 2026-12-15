@@ -22,6 +22,8 @@ namespace LibraryComponentEditor.Scene3D
         {
             IsPickingWorkPlanePoint = enabled;
             Viewport.Cursor = enabled ? Cursors.Cross : Cursors.Arrow;
+            GridSnap.IsEnabled = enabled;
+            GridLines.ShowSnapPoint(null);
         }
         private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null;
 
@@ -97,13 +99,34 @@ namespace LibraryComponentEditor.Scene3D
         {
             if (!IsPickingWorkPlanePoint)
                 return;
-            var size = Viewport.Viewport.RenderSize;
-            if (Viewport.Camera is ProjectionCamera camera && size.Width > 0 && size.Height > 0
-                && new ViewportProjection(camera, size).TryPickWorkPlane(point, out var hit))
-                WorkPlanePointRequested?.Invoke(hit);
-            else
-                WorkPlanePointRequested?.Invoke(null);
+            WorkPlanePointRequested?.Invoke(WorkPlaneHit(point));
         }
+
+        private Point3D? WorkPlaneHit(Point screen)
+        {
+            var size = Viewport.Viewport.RenderSize;
+            if (!(Viewport.Camera is ProjectionCamera camera) || size.Width <= 0 || size.Height <= 0
+                || !new ViewportProjection(camera, size).TryPickWorkPlane(screen, out var hit))
+                return null;
+            return GridSnap.IsChecked == true ? SnapWorkPlanePoint(hit) : hit;
+        }
+
+        internal static Point3D SnapWorkPlanePoint(Point3D point)
+        {
+            double step = WorkPlaneGrid.MinorSpacing;
+            return new Point3D(Math.Round(point.X / step, MidpointRounding.AwayFromZero) * step,
+                Math.Round(point.Y / step, MidpointRounding.AwayFromZero) * step, point.Z);
+        }
+
+        private void ShowWorkPlaneSnap(object sender, MouseEventArgs args)
+        {
+            bool hovering = IsPickingWorkPlanePoint && GridSnap.IsChecked == true
+                && args.RightButton != MouseButtonState.Pressed && args.MiddleButton != MouseButtonState.Pressed;
+            GridLines.ShowSnapPoint(hovering ? WorkPlaneHit(args.GetPosition(Viewport.Viewport)) : null);
+        }
+
+        private void ClearWorkPlaneSnap(object sender, MouseEventArgs args) => GridLines.ShowSnapPoint(null);
+        private void GridSnapChanged(object sender, RoutedEventArgs args) => GridLines.ShowSnapPoint(null);
 
         internal void SelectAt(Point point)
         {

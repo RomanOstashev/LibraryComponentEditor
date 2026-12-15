@@ -7,6 +7,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         internal const string BlockOperation = "CreateBlock";
         internal const string CylinderOperation = "CreateRightCircularCylinder";
+        internal const string ShiftOperation = "Shift";
+        internal const string RotateOperation = "Rotate";
+        internal const string CloneOperation = "Clone";
+
+        internal static bool IsTransform(string operation) => operation == ShiftOperation || operation == RotateOperation;
+        internal static bool HasEditableArguments(string operation) => HasEditablePlacement(operation) || IsTransform(operation);
+        internal static int TransformCount(string operation) => operation == RotateOperation ? 7 : operation == ShiftOperation ? 3 : 0;
+
         internal static bool HasEditablePlacement(string operation) => operation == BlockOperation || operation == CylinderOperation;
 
         private static readonly string[] Block = { "xSize", "ySize", "zSize" };

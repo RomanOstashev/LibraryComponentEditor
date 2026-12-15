@@ -57,24 +57,27 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal bool IsCurrent(string text) => _parsedText != null && text == _parsedText;
 
-        internal IEnumerable<(Guid Id, string Operation, double[] Values)> ResultPrimitives
+        internal IEnumerable<(Guid Id, SolidRecipe Shape)> ResultBodies
         {
             get
             {
                 var values = _trialValues ?? _snapshot.Values;
                 foreach (var node in Model.ResultSolids)
-                {
-                    var entry = _snapshot.EntryFor(node.Id);
-                    if (IsEditablePrimitive(entry) && values.GetPrimitive(_snapshot.IndexOf(node.Id)) is double[] dimensions)
-                        yield return (node.Id, entry.Operation, dimensions);
-                }
+                    if (values.GetSolid(_snapshot.IndexOf(node.Id)) is SolidRecipe shape)
+                        yield return (node.Id, shape);
             }
         }
 
-        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters, string[] Formulas, string Operation) GetEditablePrimitive(string text, Guid id)
+        internal SolidRecipe GetWorkingBody(Guid id) => Model.Nodes.Any(node => node.Id == id)
+            ? _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) : null;
+
+        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters,
+            string[] Formulas, string Operation, Guid? InputId) GetEditablePrimitive(string text, Guid id)
         {
             var entry = IsCurrent(text) ? _snapshot.EditableEntryFor(id) : null;
-            var values = IsEditablePrimitive(entry) ? GetPrimitiveValues(id) : null;
+            bool transform = LuaPrimitiveSignatures.IsTransform(entry?.Operation);
+            var values = transform ? _snapshot.Values.GetTransform(_snapshot.IndexOf(id))
+                : IsEditablePrimitive(entry) ? GetPrimitiveValues(id) : null;
             if (values == null)
                 return default;
             var readOnly = new bool[values.Length];
@@ -85,14 +88,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 var number = i < entry.Numbers.Length ? entry.Numbers[i] : null;
                 readOnly[i] = number != null && !number.CanEditLiteral;
-                bindable[i] = number == null || number.Length > 0;
+                bindable[i] = entry.Operation != LuaPrimitiveSignatures.RotateOperation && (number == null || number.Length > 0);
                 var reference = number == null ? null : LuaParameterLocals.FindReference(_snapshot.Analysis, number);
                 if (reference != null)
                     boundParameters[i] = _parameters?.FindLengthOption(reference.Group.Name, reference.Parameter.Name);
                 if (readOnly[i] && bindable[i] && boundParameters[i] == null)
                     formulas[i] = DisplayFormula(text, number);
             }
-            return (values, readOnly, bindable, boundParameters, formulas, entry.Operation);
+            return (values, readOnly, bindable, boundParameters, formulas, entry.Operation,
+                transform ? (Guid?)Model.Nodes[entry.Inputs[0]].Id : null);
         }
 
         internal string PrepareParameterReferenceEdit(string text, string group, string parameter, string replacement)

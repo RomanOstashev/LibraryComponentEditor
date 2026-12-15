@@ -60,9 +60,57 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return sizes;
         }
 
+        internal double[] GetTransform(int index)
+        {
+            string operation = _analysis.Constructions[index].Operation;
+            var arguments = _values[index];
+            if (arguments.Length != LuaPrimitiveSignatures.TransformCount(operation))
+                return null;
+            var numbers = GetValues(index);
+            if (numbers == null || numbers.Any(value => double.IsNaN(value) || double.IsInfinity(value)))
+                return null;
+
+            if (operation == LuaPrimitiveSignatures.ShiftOperation)
+                return arguments.All(argument => argument.Unit == Unit.Number || argument.Unit == Unit.Millimeters) ? numbers : null;
+            if (operation != LuaPrimitiveSignatures.RotateOperation
+                || arguments.Take(3).Any(argument => argument.Unit == Unit.Degrees || argument.Unit == Unit.Radians)
+                || arguments.Skip(3).Take(3).Any(argument => argument.Unit != Unit.Number)
+                || !numbers.Skip(3).Take(3).Any(value => value != 0)
+                || arguments[6].Unit == Unit.Radians || arguments[6].Unit == Unit.Millimeters)
+                return null;
+            return numbers;
+        }
+
+        internal SolidRecipe GetSolid(int index)
+        {
+            var steps = new List<(string Operation, double[] Values)>();
+            while (true)
+            {
+                var entry = _analysis.Constructions[index];
+                if (LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation))
+                {
+                    var values = GetPrimitive(index);
+                    steps.Reverse();
+                    return values == null ? null : new SolidRecipe(entry.Operation, values, steps);
+                }
+                if (LuaPrimitiveSignatures.IsTransform(entry.Operation))
+                {
+                    var values = GetTransform(index);
+                    if (values == null)
+                        return null;
+                    steps.Add((entry.Operation, values));
+                }
+                else if (entry.Operation != LuaPrimitiveSignatures.CloneOperation)
+                    return null;
+                index = entry.Inputs[0];
+            }
+        }
+
         internal string CheckPrimitive(int index)
         {
             var entry = _analysis.Constructions[index];
+            if (LuaPrimitiveSignatures.IsTransform(entry.Operation) && GetTransform(index) == null)
+                return $"Проверьте величины и направление оси построения «{entry.Name}».";
             int dimensions = LuaPrimitiveSignatures.Dimensions(entry.Operation).Count;
             if (dimensions == 0)
                 return null;
