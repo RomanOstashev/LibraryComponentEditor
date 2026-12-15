@@ -72,7 +72,7 @@ Style.SetDetailedGeometry(detailedGeometry)
         $script = [IO.File]::ReadAllText($lua)
         Assert ($script.Contains('CreateRightCircularCylinder((Dimensions_D/2), 60, Placement3D(Point3D(125, -70, 0)') -and
             $script.Contains('local block = CreateBlock(90, 90, 90) -- keep this body') -and
-            ([regex]::Matches($script, 'Style.SetDetailedGeometry(')).Count -eq 1 -and
+            $script.Split([string[]]@('Style.SetDetailedGeometry('), [StringSplitOptions]::None).Count -eq 2 -and
             $script.Contains('detailedGeometry:AddSolid(cylinder_1)') -and $accepted.Content.Children.Count -eq 2) 'Applying did not publish the cylinder alongside the existing block.'
 
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen the saved cylinder.'
