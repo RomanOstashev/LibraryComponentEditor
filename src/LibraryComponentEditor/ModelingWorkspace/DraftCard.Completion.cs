@@ -18,6 +18,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private StyleParameterOption[] _completionParameters;
         private bool _choosingParameter;
         private bool _inParameters;
+        private bool _navigatingCompletion;
         private int _insertionIndex;
         private int _replacementLength;
         private string _insertionPrefix;
@@ -83,7 +84,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             int marker = text.IndexOf('=');
             if (!text.TrimStart().StartsWith("=", StringComparison.Ordinal))
             {
-                ShowCompletion(input, field, 0, text.Length, "=");
+                ShowCompletion(input, field, 0, text.Length, "=", navigate: true);
                 return true;
             }
             int start = Math.Max(input.SelectionStart, marker + 1);
@@ -106,7 +107,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                         end++;
                 }
             }
-            ShowCompletion(input, field, start, end - start, "");
+            ShowCompletion(input, field, start, end - start, "", navigate: true);
             return true;
         }
 
@@ -130,12 +131,19 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (trigger < 0 || "=+-*/%^,(".IndexOf(input.Text[trigger]) < 0)
                 return;
 
-            ShowCompletion(input, field, end, 0, "");
+            int next = end;
+            while (next < input.Text.Length && char.IsWhiteSpace(input.Text[next]))
+                next++;
+            if (next < input.Text.Length && input.Text[next] != ')' && input.Text[next] != ',')
+                return;
+
+            ShowCompletion(input, field, end, 0, "", navigate: false);
         }
 
-        private void ShowCompletion(TextBox input, DraftField field, int start, int length, string prefix)
+        private void ShowCompletion(TextBox input, DraftField field, int start, int length, string prefix, bool navigate)
         {
             _completionInput = input;
+            _navigatingCompletion = navigate;
             _insertionIndex = start;
             _replacementLength = length;
             _insertionPrefix = prefix;
@@ -170,6 +178,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
             _completionInput = null;
         }
 
+        internal void DismissCompletionForCaretMove(object origin)
+        {
+            if (origin == _completionInput)
+                CloseCompletion();
+        }
+
+        private void MoveCaretWithMouse(object sender, MouseButtonEventArgs args) =>
+            DismissCompletionForCaretMove(sender);
+
         internal bool HandleInlineKey(KeyEventArgs args)
         {
             if (ParameterCompletion.IsOpen && args.OriginalSource == _completionInput)
@@ -178,6 +195,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 {
                     case Key.Up:
                     case Key.Down:
+                        _navigatingCompletion = true;
                         int step = args.Key == Key.Up ? -1 : 1;
                         if (_inParameters)
                         {
@@ -187,11 +205,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
                         else
                             SelectCompletionGroup(MoveSelection(CompletionGroups, step), showParameters: false);
                         return true;
-                    case Key.Left when CompletionParameters.Visibility == Visibility.Visible:
+                    case Key.Left when _navigatingCompletion && CompletionParameters.Visibility == Visibility.Visible:
                         SelectCompletionGroup(CompletionGroups.SelectedIndex, showParameters: false);
                         return true;
-                    case Key.Right:
+                    case Key.Right when _navigatingCompletion:
                     case Key.Enter when !_inParameters:
+                        _navigatingCompletion = true;
                         if (!_inParameters)
                             SelectCompletionGroup(CompletionGroups.SelectedIndex, showParameters: true);
                         _inParameters = true;
@@ -205,6 +224,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                         CloseCompletion();
                         return true;
                     case Key.Left:
+                    case Key.Right:
                     case Key.Home:
                     case Key.End:
                         CloseCompletion();
@@ -268,12 +288,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return;
 
             string path = _insertionPrefix + ParameterFormula.DisplayPath(_completionParameters[index], field.ParameterChoices);
-            input.Select(_insertionIndex, _replacementLength);
-            _choosingParameter = true;
-            input.SelectedText = path;
-            _choosingParameter = false;
-            input.Select(_insertionIndex + path.Length, 0);
+            int start = _insertionIndex;
+            int length = _replacementLength;
             CloseCompletion();
+            _choosingParameter = true;
+            try
+            {
+                input.Select(start, length);
+                input.SelectedText = path;
+                input.CaretIndex = start + path.Length;
+            }
+            finally
+            {
+                _choosingParameter = false;
+            }
         }
     }
 }

@@ -37,11 +37,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (_names.TryGetValue(key, out string name))
                 return name;
 
-            name = LuaTextEdits.GetIndexedName(_occupied, "parameter_", 1);
+            string stem = IdentifierPart(option.Group) + "_" + IdentifierPart(option.Name);
+            if (stem[0] >= '0' && stem[0] <= '9')
+                stem = "_" + stem;
+            name = _occupied.Add(stem) ? stem : LuaTextEdits.GetIndexedName(_occupied, stem + "_", 2);
             _names.Add(key, name);
             _declarations.Add($"local {name} = {ParameterFormula.Reference(option)}");
             return name;
         }
+
+        private static string IdentifierPart(string value) => new string(value.Select(character =>
+            character >= 'A' && character <= 'Z' || character >= 'a' && character <= 'z'
+                || character >= '0' && character <= '9' ? character : '_').ToArray());
 
         internal string InsertDeclarations(string source) => source == null || _declarations.Count == 0
             ? source : LuaTextEdits.InsertLines(source, _insertAt, _declarations);

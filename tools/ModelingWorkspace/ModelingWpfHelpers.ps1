@@ -2,14 +2,14 @@
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
 
-function Invoke-ModelingKey($control, [Windows.Input.Key]$key) {
+function Invoke-ModelingKey($control, [Windows.Input.Key]$key, [bool]$handled = $true) {
     $inputSource = [Windows.PresentationSource]::FromVisual($control)
     Assert ($null -ne $inputSource) "The field for $key is no longer in the visible table."
     $event = [Windows.Input.KeyEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice,
         $inputSource, [Environment]::TickCount, $key)
     $event.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
     $control.RaiseEvent($event)
-    Assert $event.Handled "Modeling did not handle $key."
+    Assert ($event.Handled -eq $handled) "Unexpected handling for $key."
 }
 
 function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueInput') {

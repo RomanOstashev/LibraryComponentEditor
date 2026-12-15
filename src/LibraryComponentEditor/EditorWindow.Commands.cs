@@ -72,7 +72,11 @@ namespace LibraryComponentEditor
             }
 
             if (Keyboard.Modifiers != ModifierKeys.None)
+            {
+                if (args.Key == Key.Left || args.Key == Key.Right || args.Key == Key.Home || args.Key == Key.End)
+                    ModelingDraft.DismissCompletionForCaretMove(args.OriginalSource);
                 return;
+            }
 
             if (ModelingDraft.HandleInlineKey(args))
             {

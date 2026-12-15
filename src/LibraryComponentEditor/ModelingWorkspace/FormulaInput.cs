@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Globalization;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ParametersJson;
@@ -13,7 +12,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     public sealed class FormulaInput : TextBox
     {
-        private FormulaColorLayer _colors;
+        private static readonly Brush[] Palette =
+        {
+            Swatch(0xA61C00), Swatch(0xCC0000), Swatch(0xE69138), Swatch(0xF1C232), Swatch(0x6AA84F),
+            Swatch(0x45818E), Swatch(0x3C78D8), Swatch(0x3D85C6), Swatch(0x674EA7), Swatch(0xA64D79)
+        };
+
         private DraftField _field;
 
         public FormulaInput()
@@ -21,16 +25,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Loaded += (sender, args) => ObserveField(DataContext as DraftField);
             Unloaded += (sender, args) => ObserveField(null);
             DataContextChanged += (sender, args) => ObserveField(args.NewValue as DraftField);
-            AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((sender, args) => _colors?.InvalidateVisual()));
-        }
-
-        public override void OnApplyTemplate()
-        {
-            base.OnApplyTemplate();
-            _colors = GetTemplateChild("PART_Colors") as FormulaColorLayer;
-            if (_colors != null)
-                _colors.Input = this;
-            ObserveField(DataContext as DraftField);
         }
 
         protected override void OnTextChanged(TextChangedEventArgs args)
@@ -58,68 +52,40 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private void RefreshColors()
         {
             string text = Text;
-            var matches = _colors != null && _field != null && text.TrimStart().StartsWith("=", StringComparison.Ordinal)
-                && !SystemParameters.HighContrast
-                ? ParameterFormula.For(_field.ParameterChoices).ReferencesIn(text).ToArray()
-                : Array.Empty<(int Start, int Length, StyleParameterOption Option)>();
-
-            _colors?.Update(text, matches);
-            if (matches.Length != 0)
-                SetCurrentValue(ForegroundProperty, Brushes.Transparent);
-            else
-                ClearValue(ForegroundProperty);
-        }
-    }
-
-    public sealed class FormulaColorLayer : FrameworkElement
-    {
-        private static readonly Brush[] Palette =
-        {
-            Brushes.DarkBlue, Brushes.DarkGreen, Brushes.DarkMagenta, Brushes.Firebrick,
-            Brushes.Teal, Brushes.SaddleBrown, Brushes.DarkSlateBlue, Brushes.DarkCyan
-        };
-
-        private static readonly int FirstColor = (Guid.NewGuid().GetHashCode() & int.MaxValue) % Palette.Length;
-        private string _text;
-        private (int Start, int Length, StyleParameterOption Option)[] _matches = Array.Empty<(int, int, StyleParameterOption)>();
-
-        internal FormulaInput Input { get; set; }
-
-        internal void Update(string text, (int Start, int Length, StyleParameterOption Option)[] matches)
-        {
-            _text = text;
-            _matches = matches;
-            InvalidateVisual();
-        }
-
-        protected override void OnRender(DrawingContext drawing)
-        {
-            if (_matches.Length == 0)
+            if (_field == null || !text.TrimStart().StartsWith("=", StringComparison.Ordinal)
+                || SystemParameters.HighContrast)
+            {
+                ClearValue(TextElement.TextEffectsProperty);
                 return;
-            var origin = Input.GetRectFromCharacterIndex(0);
-            if (origin.IsEmpty)
-                return;
+            }
 
-            var glyph = Input.TryFindResource("Renga.WPF.Styles.Brush.Glyph") as Brush ?? SystemColors.ControlTextBrush;
-            var typeface = new Typeface(Input.FontFamily, Input.FontStyle, Input.FontWeight, Input.FontStretch);
-            var text = new FormattedText(_text, CultureInfo.CurrentCulture, Input.FlowDirection, typeface,
-                Input.FontSize, glyph, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            // Effects color the native text runs, so caret, selection, and scrolling share their layout.
+            var effects = new TextEffectCollection();
             var colors = new Dictionary<StyleParameterOption, Brush>();
-            foreach (var match in _matches)
+            foreach (var match in ParameterFormula.For(_field.ParameterChoices).ReferencesIn(text))
             {
                 if (!colors.TryGetValue(match.Option, out Brush color))
                 {
-                    color = Palette[(FirstColor + colors.Count) % Palette.Length];
+                    color = Palette[colors.Count % Palette.Length];
                     colors.Add(match.Option, color);
                 }
-                text.SetForegroundBrush(color, match.Start, match.Length);
+                effects.Add(new TextEffect(null, color, null, match.Start, match.Length));
             }
 
-            double left = Input.Padding.Left;
-            drawing.PushClip(new RectangleGeometry(new Rect(left, 0,
-                Math.Max(0, ActualWidth - left - Input.Padding.Right), ActualHeight)));
-            drawing.DrawText(text, new Point(origin.X, origin.Y + (origin.Height - text.Height) / 2));
-            drawing.Pop();
+            if (effects.Count == 0)
+                ClearValue(TextElement.TextEffectsProperty);
+            else
+            {
+                effects.Freeze();
+                SetValue(TextElement.TextEffectsProperty, effects);
+            }
+        }
+
+        private static Brush Swatch(int rgb)
+        {
+            var brush = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+            brush.Freeze();
+            return brush;
         }
     }
 }

@@ -23,6 +23,14 @@ namespace LibraryComponentEditor
             return type == "Integer" || type == "Real" || type == "Length" || type == "Angle";
         }
 
+        internal static string Unit(string type) => type == "Length" ? "мм" : type == "Angle" ? "°" : "";
+
+        internal static string UnitSuffix(string type)
+        {
+            string unit = Unit(type);
+            return unit.Length == 0 ? "" : " " + unit;
+        }
+
         // Accept a decimal comma in the editor and write invariant JSON numbers.
         internal static string Number(string type, string text)
         {

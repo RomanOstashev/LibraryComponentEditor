@@ -132,9 +132,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public int ParameterScopeOffset { get; private set; }
 
         internal bool IsFragment => Operation == null;
-        internal bool IsParameterLocal => Operation == "number" && Numbers[0].ParameterReference >= 0 && !Numbers[0].ToRadians
-            && Name.StartsWith("parameter_", StringComparison.Ordinal) && Name.Length > "parameter_".Length
-            && Name.Skip("parameter_".Length).All(character => character >= '0' && character <= '9');
+        internal bool IsParameterLocal => Operation == "number" && Numbers[0].ParameterReference >= 0 && !Numbers[0].ToRadians;
     }
 
     [DataContract]

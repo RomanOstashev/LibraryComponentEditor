@@ -16,6 +16,7 @@ function Select-DraftParameter($editor, $card, [int]$index, [string]$group, [str
     $groups = $card.FindName('CompletionGroups')
     $parameters = $card.FindName('CompletionParameters')
     Assert ($completion.IsOpen -and $groups.Items.Count -eq 2) 'Expected both parameter groups after =.'
+    Invoke-ModelingKey $inputBox Up
     while ($groups.SelectedIndex -lt $groups.Items.Count - 1 -and $groups.SelectedItem -notlike "*($group)") {
         Invoke-ModelingKey $inputBox Down
     }
@@ -23,6 +24,9 @@ function Select-DraftParameter($editor, $card, [int]$index, [string]$group, [str
     Assert ($parameters.Visibility -eq 'Collapsed') 'The parameter submenu is visible before entering a group.'
     Invoke-ModelingKey $inputBox Right
     Assert ($parameters.Visibility -eq 'Visible') 'The parameter submenu did not open on Right.'
+    $count = $parameters.Items | Where-Object ChoiceHint -ceq 'Dimensions.Count'
+    $ratio = $parameters.Items | Where-Object ChoiceHint -ceq 'Dimensions.Ratio'
+    Assert ($count.ChoiceValue -ceq '2' -and $ratio.ChoiceValue -ceq (1.5).ToString([Globalization.CultureInfo]::CurrentCulture)) 'Integer and Real suggestions must be unitless.'
     Assert (-not ($parameters.Items | Where-Object { $_.ChoiceHint -match 'Turn|Title|BadRange' })) 'An incompatible parameter was offered.'
     while ($parameters.SelectedIndex -lt $parameters.Items.Count - 1 -and $parameters.SelectedItem.ChoiceHint -cne "$group.$name") {
         Invoke-ModelingKey $inputBox Down
@@ -41,6 +45,8 @@ function Test-DraftParameterChoice($editor, [string]$json, [string]$lua) {
         @{ name = 'Dimensions'; text = 'Габариты'; params = @(
             @{ name = 'Width'; text = 'Ширина'; type = 'Length'; default = 800; min = 200; max = 1100 },
             @{ name = 'OriginX'; text = 'Координата X'; type = 'Length'; default = 0 },
+            @{ name = 'Count'; text = 'Целое число'; type = 'Integer'; default = 2 },
+            @{ name = 'Ratio'; text = 'Коэффициент'; type = 'Real'; default = 1.5 },
             @{ name = 'Turn'; text = 'Угол'; type = 'Angle'; default = 90 },
             @{ name = 'Title'; text = 'Надпись'; type = 'String'; default = 'Корпус' },
             @{ name = 'BadRange'; text = 'Ошибочный диапазон'; type = 'Length'; default = 170; max = 100 }
@@ -50,6 +56,7 @@ function Test-DraftParameterChoice($editor, [string]$json, [string]$lua) {
         ) }
     )
     $source = @'
+local Dimensions_Width = 15
 local earlier = CreateBlock(100, 120, 140)
 local shape = CreateBlock(650, -- комментарий к соседнему размеру
     300, 500)
@@ -96,8 +103,8 @@ Style.SetDetailedGeometry(result)
         Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800' 'Габариты.Ширина'
         $width = Get-ModelingField $editor $card 0
         $newline = if ($source.Contains("`r`n")) { "`r`n" } else { "`n" }
-        $widthLocal = 'local parameter_1 = Style.GetParameterValues()["Dimensions"]["Width"]'
-        $one = $widthLocal + $newline + $source.Replace('CreateBlock(650,', 'CreateBlock(parameter_1,')
+        $widthLocal = 'local Dimensions_Width_2 = Style.GetParameterValues()["Dimensions"]["Width"]'
+        $one = $widthLocal + $newline + $source.Replace('CreateBlock(650,', 'CreateBlock(Dimensions_Width_2,')
         Assert (-not $width.IsReadOnly -and $width.Text -ceq '=Габариты.Ширина' -and (Get-ModelingField $editor $card 1).Text -ceq '330' -and
             $preview.Content.Bounds.SizeX -eq 800 -and $preview.Content.Bounds.X -eq -400 -and
             $code.Text -ceq $one -and [IO.File]::ReadAllText($lua) -ceq $one -and [IO.File]::ReadAllText($json) -ceq $jsonOnDisk) 'Choosing the parameter did not commit only the binding and preserve the other draft edit.'
@@ -107,7 +114,7 @@ Style.SetDetailedGeometry(result)
         $earlierId = ($root.Items | Where-Object { $_.Node.Name -ceq 'earlier' }).Node.Id
         [void]$edit.Invoke($editor, @($earlierId))
         Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800' 'Габариты.Ширина'
-        $two = $one.Replace('CreateBlock(100, 120,', 'CreateBlock(parameter_1, 120,')
+        $two = $one.Replace('CreateBlock(100, 120,', 'CreateBlock(Dimensions_Width_2, 120,')
         Assert ($code.Text -ceq $two -and $preview.Content.Bounds.SizeX -eq 800 -and
             $code.Text.Split([string[]]@('Style.GetParameterValues()'), [StringSplitOptions]::None).Count -eq 2) 'The second body did not reuse the only lookup, or the declaration came after its first use.'
         Click-ModelingButton $undo
@@ -117,8 +124,8 @@ Style.SetDetailedGeometry(result)
 
         [void]$edit.Invoke($editor, @($id))
         Select-DraftParameter $editor $card 3 'Dimensions' 'OriginX' '0' 'Габариты.Координата X'
-        $originLocal = 'local parameter_2 = Style.GetParameterValues()["Dimensions"]["OriginX"]'
-        $placement = 'Placement3D(Point3D(parameter_2, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0))'
+        $originLocal = 'local Dimensions_OriginX = Style.GetParameterValues()["Dimensions"]["OriginX"]'
+        $placement = 'Placement3D(Point3D(Dimensions_OriginX, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0))'
         $bound = $two.Replace($widthLocal + $newline, $widthLocal + $newline + $originLocal + $newline).Replace('300, 500)', "300, 500, $placement)")
         Assert ($code.Text -ceq $bound -and [IO.File]::ReadAllText($lua) -ceq $bound -and
             (Get-ModelingField $editor $card 3).Text -ceq '=Габариты.Координата X') 'The zero-valued placement did not get its own named binding.'
@@ -142,7 +149,7 @@ Style.SetDetailedGeometry(result)
         Select-DraftParameter $editor $card 2 'Dimensions' 'Width' '1000' 'Габариты.Ширина корпуса'
         Assert ($code.Text -ceq $bound -and $preview.Content.Bounds.SizeZ -eq 1000) 'Binding a draft created a body before Apply.'
         Click-ModelingButton $apply
-        Assert ($code.Text -cmatch 'CreateBlock\(100, 100, parameter_1\)' -and
+        Assert ($code.Text -cmatch 'CreateBlock\(100, 100, Dimensions_Width_2\)' -and
             $code.Text.Split([string[]]@($widthLocal), [StringSplitOptions]::None).Count -eq 2) 'Creation did not reuse the previously assigned variable.'
 
         $parameters.styleParameters = @()

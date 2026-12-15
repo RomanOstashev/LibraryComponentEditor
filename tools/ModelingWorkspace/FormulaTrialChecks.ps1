@@ -47,8 +47,55 @@ Style.SetDetailedGeometry(result)
         [void]$edit.Invoke($editor, @($id))
         $inputBox = Get-ModelingField $editor $card 1
         [void]$inputBox.Focus()
+        $completion = $card.FindName('ParameterCompletion')
+        $complete = $card.GetType().GetMethod('OpenCompletionAtCaret', $flags)
+        Set-ModelingInput $inputBox '=()'
+        $inputBox.CaretIndex = 2
+        Assert ($complete.Invoke($card, @($inputBox))) 'Completion did not open inside parentheses.'
+        Invoke-ModelingKey $inputBox Right
+        Invoke-ModelingKey $inputBox Enter
+        Assert ($inputBox.Text -ceq '=(Габариты.Диаметр)' -and $inputBox.Text[$inputBox.CaretIndex] -eq ')') 'Insertion misplaced the caret or the closing parenthesis.'
+        Invoke-ModelingKey $inputBox Right $false
+        [Windows.Documents.EditingCommands]::MoveRightByCharacter.Execute($null, $inputBox)
+        $inputBox.SelectedText = '/2'
+        Assert ($inputBox.Text -ceq '=(Габариты.Диаметр)/2') 'An operator intended for the outside of parentheses was placed inside.'
+
+        Set-ModelingInput $inputBox '=Габариты.Диаметр+Габариты.Ширина/2+Габариты.Диаметр'
+        $index = $inputBox.Text.IndexOf('+')
+        $inputBox.ScrollToHome()
+        $editor.UpdateLayout()
+        $left = $inputBox.GetRectFromCharacterIndex($index)
+        $right = $inputBox.GetRectFromCharacterIndex($index + 1)
+        $point = [Windows.Point]::new($left.X + ($right.X - $left.X) / 4, $left.Y + $left.Height / 2)
+        Assert ($inputBox.GetCharacterIndexFromPoint($point, $false) -eq $index) 'Mouse hit-testing missed the visible operator.'
+        $effects = $inputBox.GetValue([Windows.Documents.TextElement]::TextEffectsProperty)
+        Assert ($effects.Count -eq 3 -and $effects[0].PositionStart -eq 1 -and
+            $effects[0].PositionCount -eq ($index - 1) -and $effects[1].PositionStart -eq ($index + 1) -and
+            $effects[0].Foreground.Color.ToString() -ceq '#FFA61C00' -and
+            $effects[1].Foreground.Color.ToString() -ceq '#FFCC0000' -and
+            $effects[0].Foreground.Color -eq $effects[2].Foreground.Color) 'Native text effects did not color each parameter consistently.'
+        $width = [int][Math]::Ceiling($inputBox.ActualWidth)
+        $height = [int][Math]::Ceiling($inputBox.ActualHeight)
+        $bitmap = [Windows.Media.Imaging.RenderTargetBitmap]::new($width, $height, 96, 96, [Windows.Media.PixelFormats]::Pbgra32)
+        $bitmap.Render($inputBox)
+        $pixels = [byte[]]::new($width * $height * 4)
+        $bitmap.CopyPixels($pixels, $width * 4, 0)
+        $colored = $false
+        for ($i = 0; $i -lt $pixels.Length; $i += 4) {
+            if ([int]$pixels[$i + 2] - [int]$pixels[$i] -gt 40 -and [int]$pixels[$i + 1] - [int]$pixels[$i] -gt 5) {
+                $colored = $true
+                break
+            }
+        }
+        Assert $colored 'WPF did not draw the reference with the supplied palette.'
+        $inputBox.Select($index, 1)
+        $inputBox.SelectedText = '-'
+        Assert ($inputBox.Text[$index] -eq '-' -and -not $completion.IsOpen) 'Replacing an internal operator reopened the menu over a valid operand.'
+
         Set-ModelingInput $inputBox '=Габариты.Диаметр /'
-        Assert ($card.FindName('ParameterCompletion').IsOpen) 'Completion did not reopen after an operator.'
+        Assert ($completion.IsOpen) 'Completion did not reopen after an operator.'
+        Invoke-ModelingKey $inputBox Right $false
+        Assert (-not $completion.IsOpen) 'Automatic completion consumed the caret movement.'
         Set-ModelingInput $inputBox '=Габариты.Диаметр / 0'
         Invoke-ModelingKey $inputBox Enter
         Assert ($inputBox.Text -ceq '=Габариты.Диаметр / 0' -and
@@ -64,9 +111,9 @@ Style.SetDetailedGeometry(result)
         $right = $resultText.TranslatePoint([Windows.Point]::new(0, 0), $inputBox)
         Assert ($resultText.Text -ceq '20 мм' -and $right.X -ge $inputBox.ActualWidth -and
             $resultText.Foreground.Color -eq [Windows.Media.Colors]::Gray) 'The formula result is not right-aligned in gray.'
-        Assert ($inputBox.Foreground.Color -eq [Windows.Media.Colors]::Transparent) 'The formula reference is not rendered by the color layer.'
+        $effects = $inputBox.GetValue([Windows.Documents.TextElement]::TextEffectsProperty)
+        Assert ($effects.Count -eq 1 -and $inputBox.Foreground.Color -ne [Windows.Media.Colors]::Transparent) 'Coloring replaced the native text rendering.'
         $inputBox.CaretIndex = $inputBox.Text.IndexOf('Диаметр') + 2
-        $complete = $card.GetType().GetMethod('OpenCompletionAtCaret', $flags)
         Assert ($complete.Invoke($card, @($inputBox)) -and $card.FindName('ParameterCompletion').IsOpen) 'Opening completion at an existing reference failed.'
         Invoke-ModelingKey $inputBox Right
         Invoke-ModelingKey $inputBox Enter
@@ -78,6 +125,9 @@ Style.SetDetailedGeometry(result)
         $editor.UpdateLayout()
         $table = $trials.FindName('TrialFields')
         Assert ($table.IsEnabled -and $table.CanUserResizeColumns) 'Trial headers cannot be resized while trial mode is off.'
+        $headers = Find-ModelingVisual $table { param($element) $element -is [Windows.Controls.Primitives.DataGridColumnHeadersPresenter] }
+        Assert ($table.Columns.Count -eq 3 -and $headers -and
+            $null -eq $headers.Template.FindName('PART_FillerColumnHeader', $headers)) 'The trial table still renders a filler column header.'
         Test-ModelingColumnResize $editor $table
         Test-ModelingColumnResize $editor $table 2
         $enabled.IsChecked = $true

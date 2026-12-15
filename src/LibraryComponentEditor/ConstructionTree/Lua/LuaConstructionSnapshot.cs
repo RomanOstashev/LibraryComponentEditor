@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private static string DeclaredParameter(LuaAnalysis analysis, LuaConstruction entry)
         {
-            if (entry.Operation != "number" || entry.Numbers[0].ParameterReference < 0 || entry.Numbers[0].ToRadians)
+            if (!entry.IsParameterLocal)
                 return null;
             return ParameterPath(LuaParameterLocals.FindReference(analysis, entry.Numbers[0]));
         }

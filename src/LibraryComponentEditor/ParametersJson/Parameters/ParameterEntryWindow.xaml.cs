@@ -73,7 +73,7 @@ namespace LibraryComponentEditor
             IdRow.Visibility = Visible(type == "Id");
             DefaultRow.Visibility = Visible(type != null && type != "Id");
             RangeRows.Visibility = Visible(ParameterValues.IsNumeric(type));
-            MinUnit.Text = type == "Length" ? "мм" : type == "Angle" ? "°" : "";
+            MinUnit.Text = ParameterValues.Unit(type);
             DefaultChoice.Visibility = Visible(ChoiceDefault);
             DefaultInput.Visibility = Visible(!ChoiceDefault);
             ConfigureChoices();
