@@ -71,13 +71,25 @@
                 <TextBlock x:Name="DraftError" DockPanel.Dock="Bottom" Margin="6" MaxHeight="32"
                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                            AutomationProperties.LiveSetting="Polite" />
-                <DataGrid x:Name="Fields" Style="{StaticResource EntryTable}" ItemsSource="{Binding Fields}"
+                <DataGrid x:Name="Fields" Style="{StaticResource EntryTableWithoutFiller}" ItemsSource="{Binding Fields}"
                           IsReadOnly="True" MinHeight="0" RowHeight="{x:Static system:Double.NaN}" MinRowHeight="24" MaxHeight="{x:Static system:Double.PositiveInfinity}" BorderThickness="0"
-                          AutomationProperties.Name="Параметры тела">
+                          GridLinesVisibility="Horizontal" AutomationProperties.Name="Параметры тела">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Параметр" Width="*" MinWidth="72" Binding="{Binding Label}"
-                                            ElementStyle="{StaticResource EntryTableText}" />
+                                            ElementStyle="{StaticResource EntryTableText}">
+                            <DataGridTextColumn.CellStyle>
+                                <Style TargetType="DataGridCell" BasedOn="{StaticResource EntryTableCell}">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
+                                    <Setter Property="BorderThickness" Value="0,0,1,0" />
+                                </Style>
+                            </DataGridTextColumn.CellStyle>
+                        </DataGridTextColumn>
                         <DataGridTemplateColumn Header="Значение" Width="*" MinWidth="64">
+                            <DataGridTemplateColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource EntryTableHeader}">
+                                    <Setter Property="BorderThickness" Value="0,0,0,1" />
+                                </Style>
+                            </DataGridTemplateColumn.HeaderStyle>
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <DockPanel ClipToBounds="True"

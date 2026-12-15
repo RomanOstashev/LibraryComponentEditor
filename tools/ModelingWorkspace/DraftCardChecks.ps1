@@ -65,11 +65,18 @@
     $fields = $card.FindName('Fields')
     Assert ($fields -is [Windows.Controls.DataGrid] -and $fields.Columns.Count -eq 2 -and $fields.Items.Count -eq 6 -and
         $fields.Columns[0].Header -ceq 'Параметр' -and $fields.Columns[1].Header -ceq 'Значение' -and
-        $fields.GridLinesVisibility -eq [Windows.Controls.DataGridGridLinesVisibility]::All -and
+        $fields.GridLinesVisibility -eq [Windows.Controls.DataGridGridLinesVisibility]::Horizontal -and
         $fields.MinRowHeight -eq 24 -and $fields.CanUserResizeColumns) 'The body parameters do not use the shared entry table.'
     $tableStart = $fields.TranslatePoint($origin, $tab.Content)
     Assert ($tableStart -eq $origin -and [Math]::Abs($fields.ActualWidth - $tab.Content.ActualWidth) -le 1 -and
         [Math]::Abs($fields.ActualHeight - $tab.Content.ActualHeight) -le 1) 'The table does not fill the tab content.'
+    $labelCell = $fields.Columns[0].GetCellContent($fields.Items[0]).Parent
+    $lastHeader = Find-ModelingVisual $fields {
+        param($element)
+        $element -is [Windows.Controls.Primitives.DataGridColumnHeader] -and $element.Column -eq $fields.Columns[1]
+    }
+    Assert ($labelCell.BorderThickness.Right -eq 1 -and $lastHeader.BorderThickness.Right -eq 0 -and
+        $fields.BorderThickness.Right -eq 0) 'The body table must have a single vertical divider and use the tab border at the right edge.'
     Test-ModelingColumnResize $editor $fields
     $treeWidth = $treePane.ActualWidth
     Move-PaneSplitter $editor 'ConstructionSplitter' -1000 0

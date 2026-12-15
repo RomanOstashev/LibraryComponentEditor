@@ -128,6 +128,7 @@ Style.SetDetailedGeometry(result)
         $headers = Find-ModelingVisual $table { param($element) $element -is [Windows.Controls.Primitives.DataGridColumnHeadersPresenter] }
         Assert ($table.Columns.Count -eq 3 -and $headers -and
             $null -eq $headers.Template.FindName('PART_FillerColumnHeader', $headers)) 'The trial table still renders a filler column header.'
+        Test-TrialTableWidth $editor $trials $table
         Test-ModelingColumnResize $editor $table
         Test-ModelingColumnResize $editor $table 2
         $enabled.IsChecked = $true
@@ -192,5 +193,35 @@ Style.SetDetailedGeometry(result)
         [IO.File]::WriteAllText($json, $beforeJson)
         [IO.File]::WriteAllText($lua, $beforeLua)
         Assert ($open.Invoke($editor, $folder)) 'Could not restore the template after B03-B05.'
+    }
+}
+
+
+function Test-TrialTableWidth($editor, $view, $table) {
+    $width = $editor.Width
+    $inspector = $editor.FindName('ParametersPane')
+    $editor.Width = [Math]::Max(1000, $width)
+    $editor.UpdateLayout()
+    $panelWidth = $inspector.ActualWidth
+    try {
+        Move-PaneSplitter $editor 'InspectorSplitter' -150 0
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        $viewport = Find-ModelingVisual $table {
+            param($element)
+            $element -is [Windows.Controls.ScrollViewer] -and $element.TemplatedParent -eq $table
+        }
+        $wide = $table.Columns[0].ActualWidth
+        $total = ($table.Columns | Measure-Object -Property ActualWidth -Sum).Sum
+        Assert ($viewport -and $wide -gt 80 -and [Math]::Abs($total - $viewport.ViewportWidth) -le 1 -and
+            [Math]::Abs($table.ActualWidth - ($view.ActualWidth - 16)) -le 1) "The trial columns do not fill their viewport ($total / $($viewport.ViewportWidth))."
+
+        Move-PaneSplitter $editor 'InspectorSplitter' 50 0
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        $total = ($table.Columns | Measure-Object -Property ActualWidth -Sum).Sum
+        Assert ($table.Columns[0].ActualWidth -lt $wide -and [Math]::Abs($total - $viewport.ViewportWidth) -le 1) 'The trial columns did not follow the narrowed pane.'
+    } finally {
+        Move-PaneSplitter $editor 'InspectorSplitter' ($inspector.ActualWidth - $panelWidth) 0
+        $editor.Width = $width
+        $editor.UpdateLayout()
     }
 }

@@ -12,9 +12,33 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         private TrialRow[] _rows = Array.Empty<TrialRow>();
         private bool _updating;
+        private readonly double _minimumParameterWidth;
+        private ScrollViewer _trialViewport;
         internal event Action<IReadOnlyDictionary<(string Group, string Name), double>> Changed;
 
-        public SizeTrialView() => InitializeComponent();
+        public SizeTrialView()
+        {
+            InitializeComponent();
+            _minimumParameterWidth = ParameterColumn.MinWidth;
+        }
+
+        private void TrialScrollChanged(object sender, ScrollChangedEventArgs args)
+        {
+            if (args.OriginalSource is ScrollViewer viewport && viewport.TemplatedParent == TrialFields)
+                _trialViewport = viewport;
+        }
+
+        private void FitTrialColumns(object sender, EventArgs args)
+        {
+            if (!TrialFields.IsVisible || _trialViewport == null || _trialViewport.ViewportWidth <= 0)
+                return;
+
+            double otherColumns = TrialFields.Columns[1].ActualWidth + TrialFields.Columns[2].ActualWidth;
+            double minimum = Math.Max(_minimumParameterWidth, _trialViewport.ViewportWidth - otherColumns);
+            // Coerce the displayed width without replacing the width chosen with the resize handle.
+            if (Math.Abs(ParameterColumn.MinWidth - minimum) > 0.01)
+                ParameterColumn.MinWidth = minimum;
+        }
 
         internal void Reset()
         {

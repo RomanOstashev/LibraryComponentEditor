@@ -19,12 +19,13 @@
         <Setter Property="Foreground" Value="{DynamicResource Renga.WPF.Styles.Brush.Glyph}" />
         <Setter Property="Padding" Value="5,0" />
         <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
+        <Setter Property="BorderThickness" Value="0,0,1,1" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="DataGridColumnHeader">
                     <Grid>
                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="0,0,1,1" Padding="{TemplateBinding Padding}">
+                                BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter VerticalAlignment="Center" />
                         </Border>
                         <Thumb x:Name="PART_LeftHeaderGripper" Style="{StaticResource EntryTableColumnGrip}"
@@ -106,5 +107,18 @@
         <Setter Property="SelectionUnit" Value="FullRow" />
         <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
         <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+    </Style>
+    <Style x:Key="EntryTableWithoutFiller" TargetType="DataGrid" BasedOn="{StaticResource EntryTable}">
+        <Style.Resources>
+            <Style TargetType="DataGridColumnHeadersPresenter">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="DataGridColumnHeadersPresenter">
+                            <ItemsPresenter />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </Style.Resources>
     </Style>
 </ResourceDictionary>

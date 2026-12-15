@@ -9,22 +9,11 @@
         <CheckBox x:Name="TrialEnabled" DockPanel.Dock="Top" Margin="0,0,0,8" Content="Проверить типоразмер"
                   Checked="TrialChanged" Unchecked="TrialChanged" />
         <TextBlock x:Name="TrialError" DockPanel.Dock="Bottom" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-        <DataGrid x:Name="TrialFields" Style="{StaticResource EntryTable}" IsReadOnly="True"
+        <DataGrid x:Name="TrialFields" Style="{StaticResource EntryTableWithoutFiller}" IsReadOnly="True"
                   Tag="{Binding IsChecked, ElementName=TrialEnabled}" MaxHeight="{x:Static system:Double.PositiveInfinity}"
-                  HorizontalAlignment="Left">
-            <DataGrid.Resources>
-                <Style TargetType="DataGridColumnHeadersPresenter">
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="DataGridColumnHeadersPresenter">
-                                <ItemsPresenter />
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </Style>
-            </DataGrid.Resources>
+                  ScrollViewer.ScrollChanged="TrialScrollChanged" LayoutUpdated="FitTrialColumns">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Параметр" Width="136" MinWidth="80" Binding="{Binding Caption}"
+                <DataGridTextColumn x:Name="ParameterColumn" Header="Параметр" Width="80" MinWidth="80" Binding="{Binding Caption}"
                                     ElementStyle="{StaticResource EntryTableText}" />
                 <DataGridTextColumn Header="Значение по умолчанию" Width="Auto" MinWidth="64" Binding="{Binding Working}"
                                     ElementStyle="{StaticResource EntryTableText}" />
