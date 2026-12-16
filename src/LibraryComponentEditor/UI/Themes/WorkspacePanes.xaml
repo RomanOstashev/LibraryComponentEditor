@@ -45,6 +45,7 @@
     </Style>
     <Style x:Key="PaneTabs" TargetType="TabControl">
         <Setter Property="ItemContainerStyle" Value="{StaticResource PaneTab}" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -65,8 +66,11 @@
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,0,1" />
                         <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="1,0,0,0">
-                            <StackPanel x:Name="TabHeaders" Orientation="Horizontal" IsItemsHost="True"
-                                        KeyboardNavigation.TabNavigation="Once" />
+                            <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                          VerticalScrollBarVisibility="Disabled" Focusable="False">
+                                <StackPanel x:Name="TabHeaders" Orientation="Horizontal" IsItemsHost="True"
+                                            KeyboardNavigation.TabNavigation="Once" />
+                            </ScrollViewer>
                         </Border>
                         <ContentPresenter Grid.Column="1" Content="{TemplateBinding Tag}" VerticalAlignment="Center" />
                         <Border x:Name="PaneContentBorder" Grid.Row="1" Grid.ColumnSpan="2"

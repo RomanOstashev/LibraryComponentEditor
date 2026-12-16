@@ -41,6 +41,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             _parameterChoices = null;
             bool transform = draft?.IsTransform == true;
             bool clone = draft?.IsClone == true;
+            BodyTab.ToolTip = draft != null && !transform && !clone && !draft.TargetId.HasValue
+                ? "Enter — создать тело, Esc — закрыть параметры" : null;
             RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
             CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
             PickPointButton.Visibility = draft != null && !transform && !clone ? Visibility.Visible : Visibility.Collapsed;
@@ -82,6 +84,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 target.Content = EditorContent;
             }
             SelectedItem = target;
+            target.BringIntoView();
         }
 
         protected override void OnSelectionChanged(SelectionChangedEventArgs args)

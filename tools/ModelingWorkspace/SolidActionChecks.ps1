@@ -90,6 +90,11 @@ Style.SetDetailedGeometry(geometry)
             $transformed.Contains('geometry:AddSolid(cylinder)') -and $transformed.Contains('geometry:AddSolid(rotate_1)') -and
             $transformed.Split([string[]]@('Style.SetDetailedGeometry('), [StringSplitOptions]::None).Count -eq 2) 'Rotate did not preserve the transformation order, source body or single publication.'
 
+        Assert (($card.Items.Header -join '|') -ceq 'Параметры тела|Копия тела|Перемещение|Поворот') 'Action tabs no longer follow the body in creation order.'
+        $card.SelectedIndex = 0
+        Assert ($editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'cylinder') 'Switching to body parameters selected a different primitive.'
+        $card.SelectedIndex = 3
+        Assert ($editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'rotate_1') 'Switching to the last action did not select the rotation.'
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen the transformed scene.'
         $trials = $editor.FindName('SizeTrials')
         $editor.FindName('InspectorTabs').SelectedItem = $editor.FindName('SizeTrialTab')

@@ -211,11 +211,14 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
     Assert ($tree.SelectedItem.Node.Name -ceq 'block_2' -and $code.Text -ceq $pending -and -not $card.IsVisible -and
         $geometry.Content.Children[1].Bounds.SizeX -eq 100 -and $outline.Color -eq $editColor) 'Cancel did not restore the selected body and preserve Lua.'
     [void]$pick.Invoke($scene, @($pickPoint))
-    (Get-ModelingField $editor $card 0).Text = '160'
-    Submit-ModelingBody $editor $card
+    $width = Get-ModelingField $editor $card 0
+    Set-ModelingInput $width '160'
+    Finish-ModelingInput $width
     $edited = $pending.Replace('local block_2 = CreateBlock(100,', 'local block_2 = CreateBlock(160,')
     Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -ceq $edited -and
-        $geometry.Content.Children[1].Bounds.SizeX -eq 160 -and -not $card.IsVisible) 'Editing selection modified the wrong Lua call.'
+        $draft.Content.Bounds.SizeX -eq 160 -and $card.IsVisible) 'Leaving a body field should save its value and keep the card open.'
+    Close-ModelingCard $editor $card
+    Assert ($geometry.Content.Children[1].Bounds.SizeX -eq 160) 'Closing the card lost the saved width.'
 
     $code.Text = $edited.Replace('local block_2 = CreateBlock(160,', 'local block_2 = CreateBlock(175,')
     Save-Source $luaView
