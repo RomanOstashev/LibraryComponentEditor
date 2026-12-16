@@ -31,7 +31,6 @@ Style.SetDetailedGeometry(result)
     $accepted = $scene.FindName('AcceptedGeometry')
     $preview = $scene.FindName('DraftGeometry')
     $card = $editor.FindName('ModelingDraft')
-    $cancel = $card.FindName('CancelButton')
     $undo = $editor.FindName('UndoModelingButton')
     $trialTab = $editor.FindName('SizeTrialTab')
     $trials = $editor.FindName('SizeTrials')
@@ -118,7 +117,7 @@ Style.SetDetailedGeometry(result)
         Invoke-ModelingKey $inputBox Right
         Invoke-ModelingKey $inputBox Enter
         Assert ($inputBox.Text -ceq '=math.max(Габариты.Диаметр / 2, math.min(math.pi, 4))') 'Completion at the caret duplicated an existing path.'
-        Click-ModelingButton $cancel
+        Close-ModelingCard $editor $card
 
         Assert ($trialTab.Visibility -eq 'Visible') 'The size trial is unavailable with numeric parameters.'
         $editor.FindName('InspectorTabs').SelectedItem = $trialTab
@@ -166,7 +165,7 @@ Style.SetDetailedGeometry(result)
         Assert ($code.Text -ceq $frozen -and [IO.File]::ReadAllText($lua) -ceq $frozen -and
             @($accepted.Content.Children | Where-Object { $_.Bounds.SizeX -eq 100 }).Count -eq 1 -and
             @($accepted.Content.Children | Where-Object { $_.Bounds.SizeX -eq 1000 }).Count -eq 1) 'Clearing the field did not restore the primitive default or changed the neighbouring linked body.'
-        Click-ModelingButton $cancel
+        Close-ModelingCard $editor $card
         $unsaved = $frozen + "`n-- черновик"
         $code.Text = $unsaved
         $enabled.IsChecked = $false

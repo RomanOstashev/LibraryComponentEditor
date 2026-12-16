@@ -103,7 +103,7 @@ Style.SetDetailedGeometry(detailedGeometry)
             (Get-ModelingField $editor $card 2).Text -ceq '250' -and (Get-ModelingField $editor $card 3).Text -ceq '110' -and
             [IO.File]::ReadAllText($lua) -ceq $moved) 'The click did not save just the origin and preserve the draft height.'
 
-        Click-ModelingButton $card.FindName('CancelButton')
+        Close-ModelingCard $editor $card
         Click-ModelingButton $undo
         Assert ([IO.File]::ReadAllText($lua) -ceq $script) 'One undo did not restore all three coordinates.'
         Click-ModelingButton $redo

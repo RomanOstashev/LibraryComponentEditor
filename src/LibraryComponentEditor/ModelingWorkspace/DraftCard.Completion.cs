@@ -33,7 +33,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             CloseCompletion();
 
             var draft = Draft;
-            int index = Fields.Items.IndexOf(input.DataContext);
+            int index = Array.IndexOf(draft?.Fields.ToArray() ?? Array.Empty<DraftField>(), input.DataContext);
             if (draft == null || index < 0)
                 return true;
 

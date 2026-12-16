@@ -168,7 +168,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal Guid? TargetId { get; }
         internal Guid? InputId { get; }
         public bool IsRotation => Operation == LuaPrimitiveSignatures.RotateOperation;
-        public string Header => IsRotation ? "Повернуть" : Operation == LuaPrimitiveSignatures.ShiftOperation ? "Переместить" : "Параметры тела";
+        internal bool IsTransform => LuaPrimitiveSignatures.IsTransform(Operation);
+        internal bool IsClone => Operation == LuaPrimitiveSignatures.CloneOperation;
+        public string Header => ActionHeader(Operation);
+        internal static string ActionHeader(string operation) =>
+            operation == LuaPrimitiveSignatures.RotateOperation ? "Поворот"
+            : operation == LuaPrimitiveSignatures.ShiftOperation ? "Перемещение"
+            : operation == LuaPrimitiveSignatures.CloneOperation ? "Копия тела" : "Параметры тела";
         public IReadOnlyList<DraftField> Fields { get; }
         internal bool HasChanges => Fields.Any(field => field.HasChanges);
         internal int OriginIndex => Fields.Count - 3;

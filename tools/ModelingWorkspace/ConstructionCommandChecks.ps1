@@ -45,7 +45,7 @@
     Assert (-not $remove.IsEnabled -and -not $undo.IsEnabled -and -not $redo.IsEnabled) 'An empty model exposes a history or deletion command.'
 
     Click-ModelingButton $palette.FindName('CreateBlockButton')
-    Click-ModelingButton $card.FindName('ApplyButton')
+    Submit-ModelingBody $editor $card
     $created = $code.Text
     Assert ($undo.IsEnabled -and $remove.IsEnabled -and -not $code.Document.UndoStack.CanUndo) 'An accepted modeling change entered the local text undo stack.'
     $root.IsSelected = $true

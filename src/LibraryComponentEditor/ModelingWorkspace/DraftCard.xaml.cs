@@ -5,12 +5,19 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
     public partial class DraftCard : TabControl
     {
         private bool _changingDraft;
+        private IReadOnlyList<ConstructionNode> _actions = Array.Empty<ConstructionNode>();
+        private Guid? _bodyId;
+        internal event Action<Guid?> DraftTabRequested;
+        internal event Action PrimitiveEditFinished;
+        internal bool ShowsCustomAxis => Draft?.IsRotation == true && AxisPreset.SelectedIndex == 3;
         private IReadOnlyList<StyleParameterOption> _parameterChoices;
         internal ConstructionDraft Draft { get; private set; }
         internal event Action DraftChanged;
@@ -24,21 +31,79 @@ namespace LibraryComponentEditor.ModelingWorkspace
             InitializeComponent();
         }
 
-        internal void ShowDraft(ConstructionDraft draft)
+        internal void ShowDraft(ConstructionDraft draft, Guid? bodyId, IReadOnlyList<ConstructionNode> actions)
         {
             _changingDraft = true;
             CloseCompletion();
             _editingInput = null;
             Draft = draft;
+            _bodyId = bodyId;
             _parameterChoices = null;
-            DataContext = draft;
+            bool transform = draft?.IsTransform == true;
+            bool clone = draft?.IsClone == true;
             RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
+            CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
+            PickPointButton.Visibility = draft != null && !transform && !clone ? Visibility.Visible : Visibility.Collapsed;
+            Fields.Visibility = clone ? Visibility.Collapsed : Visibility.Visible;
+            Fields.IsEnabled = draft != null;
             if (draft?.IsRotation == true)
                 ShowAxisPreset();
+            RefreshFields();
+
+            bool sameTabs = _actions.Select(node => node.Id).SequenceEqual(actions.Select(node => node.Id))
+                && Items.Count == actions.Count + 1 + (transform && !draft.TargetId.HasValue ? 1 : 0);
+            _actions = actions;
+            if (!sameTabs || transform && !draft.TargetId.HasValue)
+            {
+                if (SelectedItem is TabItem selectedTab)
+                    selectedTab.Content = null;
+                while (Items.Count > 1)
+                    Items.RemoveAt(Items.Count - 1);
+                foreach (var action in actions)
+                    Items.Add(new TabItem { Header = ConstructionDraft.ActionHeader(action.Operation), Tag = action.Id, ToolTip = action.Name });
+                if (transform && !draft.TargetId.HasValue)
+                    Items.Add(new TabItem { Header = draft.Header });
+            }
+            int actionIndex = draft?.TargetId == null ? -1 : Array.FindIndex(actions.ToArray(), action => action.Id == draft.TargetId);
+            SelectEditorTab(actionIndex >= 0 ? actionIndex + 1 : transform && !draft.TargetId.HasValue ? Items.Count - 1 : 0);
             Visibility = draft == null ? Visibility.Collapsed : Visibility.Visible;
             _changingDraft = false;
             DraftChanged?.Invoke();
         }
+
+        private void SelectEditorTab(int index)
+        {
+            var target = (TabItem)Items[index];
+            if (!ReferenceEquals(target.Content, EditorContent))
+            {
+                foreach (TabItem tab in Items)
+                    if (ReferenceEquals(tab.Content, EditorContent))
+                        tab.Content = null;
+                target.Content = EditorContent;
+            }
+            SelectedItem = target;
+        }
+
+        protected override void OnSelectionChanged(SelectionChangedEventArgs args)
+        {
+            base.OnSelectionChanged(args);
+            if (_changingDraft || Draft == null || !ReferenceEquals(args.Source, this)
+                || !(SelectedItem is TabItem selected))
+                return;
+            var targetId = ReferenceEquals(selected, BodyTab) ? _bodyId : selected.Tag as Guid?;
+            if (!targetId.HasValue || targetId == Draft.TargetId
+                || !(args.RemovedItems.OfType<TabItem>().FirstOrDefault() is TabItem previous))
+                return;
+
+            // Keep the current editor alive until the window accepts the switch.
+            _changingDraft = true;
+            SelectedItem = previous;
+            _changingDraft = false;
+            DraftTabRequested?.Invoke(targetId.Value);
+        }
+
+        private void RefreshFields() => Fields.ItemsSource = Draft?.IsRotation == true && !ShowsCustomAxis
+            ? Draft.Fields.Skip(6) : Draft?.Fields;
 
         internal void SetParameterChoices(IReadOnlyList<StyleParameterOption> choices)
         {
@@ -76,23 +141,30 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private void ChooseAxis(object sender, SelectionChangedEventArgs args)
         {
-            if (_changingDraft || Draft?.IsRotation != true || AxisPreset.SelectedIndex < 0 || AxisPreset.SelectedIndex >= 3)
+            if (_changingDraft || Draft?.IsRotation != true || AxisPreset.SelectedIndex < 0)
                 return;
 
             ChangeDraftExpression(() =>
             {
-                for (int i = 0; i < 3; i++)
-                    Draft.Fields[i + 3].SetLiteral(i == AxisPreset.SelectedIndex ? 1 : 0);
+                if (!ShowsCustomAxis)
+                {
+                    for (int i = 0; i < 3; i++)
+                    {
+                        Draft.Fields[i].SetLiteral(0);
+                        Draft.Fields[i + 3].SetLiteral(i == AxisPreset.SelectedIndex ? 1 : 0);
+                    }
+                }
+                RefreshFields();
             });
         }
 
         private void ShowAxisPreset()
         {
-            var direction = Draft.Fields.Skip(3).Take(3)
+            var axis = Draft.Fields.Take(6)
                 .Select(field => field.TryRead(null, out double value) ? value : double.NaN).ToArray();
-            int axis = Array.IndexOf(direction, 1d);
-            AxisPreset.SelectedIndex = axis >= 0 && direction.Count(value => value == 0) == 2 ? axis : 3;
-            AxisPreset.IsEnabled = Draft.Fields.Skip(3).Take(3).All(field => !field.IsReadOnly);
+            int direction = Array.IndexOf(axis, 1d, 3) - 3;
+            AxisPreset.SelectedIndex = direction >= 0 && axis.Count(value => value == 0) == 5 ? direction : 3;
+            AxisPreset.IsEnabled = Draft.Fields.Take(6).All(field => !field.IsReadOnly);
         }
 
         internal void SetCanApply(bool canApply) => ApplyButton.IsEnabled = canApply;
@@ -123,12 +195,17 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (input == _completionInput)
                 CloseCompletion();
             if (input == _editingInput)
+            {
                 FinishInlineInput();
-            else if (!field.IsReadOnly && input.Text.IndexOf(',') >= 0 && field.TryRead(null, out _))
+                return;
+            }
+            if (!field.IsReadOnly && input.Text.IndexOf(',') >= 0 && field.TryRead(null, out _))
             {
                 field.Text = NumberInput.NormalizeDecimalSeparator(input.Text);
                 input.SetCurrentValue(TextBox.TextProperty, field.Text);
             }
+            if (Draft?.TargetId.HasValue == true && !Draft.IsTransform)
+                PrimitiveEditFinished?.Invoke();
         }
 
         private void FieldChanged(object sender, TextChangedEventArgs args)
@@ -169,12 +246,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
             _editingInput = null;
             CloseCompletion();
             field.Text = input.Text;
-            if (Draft.IsRotation)
-            {
-                _changingDraft = true;
-                ShowAxisPreset();
-                _changingDraft = false;
-            }
             DraftChanged?.Invoke();
         }
     }

@@ -20,7 +20,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (!(expression is MethodCallExpressionSyntax method)
                 || !(method.Argument is ExpressionListFunctionArgumentSyntax args)
-                || !TryReadClone(method.Expression, out input))
+                || (!TryReadClone(method.Expression, out input) && !TryReadBody(method.Expression, out input)))
                 return false;
 
             operation = method.Identifier.ValueText;

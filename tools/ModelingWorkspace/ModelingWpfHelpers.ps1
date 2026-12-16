@@ -37,11 +37,41 @@ function Find-ModelingVisual($root, [scriptblock]$matches) {
     }
 }
 
+function Submit-ModelingBody($editor, $card) {
+    Invoke-ModelingKey (Get-ModelingField $editor $card 0) Enter
+}
+
+function Close-ModelingCard($editor, $card) {
+    Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
+    if ($card.IsVisible) {
+        Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
+    }
+}
+
 function Select-ModelingNode($editor, $root, [string]$name) {
     $editor.UpdateLayout()
-    $row = $root.Items | Where-Object { $_.Node.Name -ceq $name }
-    Assert ($null -ne $row) "No row for $name."
-    $item = $root.ItemContainerGenerator.ContainerFromItem($row)
-    Assert ($null -ne $item) "No tree container for $name."
-    $item.IsSelected = $true
+    $direct = $root.Items | Where-Object { $_.Node.Name -ceq $name }
+    if ($direct) {
+        $item = $root.ItemContainerGenerator.ContainerFromItem($direct)
+        Assert ($null -ne $item) "No tree container for $name."
+        $item.IsSelected = $true
+        return
+    }
+
+    $rows = [Collections.Generic.Queue[object]]::new()
+    foreach ($row in $root.Items) { $rows.Enqueue($row) }
+    $match = $null
+    while ($rows.Count -gt 0) {
+        $row = $rows.Dequeue()
+        if ($row.Node.Name -ceq $name) {
+            $match = $row
+            break
+        }
+        foreach ($child in $row.Inputs) { $rows.Enqueue($child) }
+    }
+    Assert ($null -ne $match) "No row for $name."
+    $tree = $editor.FindName('Constructions')
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $tree.GetType().GetMethod('RestoreSelection', $flags).Invoke($tree, @($match.Node.Id, $false))
+    $editor.GetType().GetMethod('ActivateConstructionSelection', $flags).Invoke($editor, $null)
 }

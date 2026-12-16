@@ -78,8 +78,6 @@ Style.SetDetailedGeometry(result)
     $preview = $scene.FindName('DraftGeometry')
     $geometry = $scene.FindName('AcceptedGeometry')
     $card = $editor.FindName('ModelingDraft')
-    $apply = $card.FindName('ApplyButton')
-    $cancel = $card.FindName('CancelButton')
     $undo = $editor.FindName('UndoModelingButton')
 
     try {
@@ -93,7 +91,7 @@ Style.SetDetailedGeometry(result)
         Select-DraftParameter $editor $card 0 'Dimensions' 'Width' '800' 'Габариты.Ширина'
         Assert ($card.FindName('DraftError').Text -match 'Сохраните или отмените правки Lua' -and
             $code.Text -ceq $unsavedLua -and [IO.File]::ReadAllText($lua) -ceq $source) 'Choosing a binding saved or replaced unsaved source.'
-        Click-ModelingButton $cancel
+        Close-ModelingCard $editor $card
         $code.Text = $source
 
         [void]$edit.Invoke($editor, @($id))
@@ -108,7 +106,7 @@ Style.SetDetailedGeometry(result)
         Assert (-not $width.IsReadOnly -and $width.Text -ceq '=Габариты.Ширина' -and (Get-ModelingField $editor $card 1).Text -ceq '330' -and
             $preview.Content.Bounds.SizeX -eq 800 -and $preview.Content.Bounds.X -eq -400 -and
             $code.Text -ceq $one -and [IO.File]::ReadAllText($lua) -ceq $one -and [IO.File]::ReadAllText($json) -ceq $jsonOnDisk) 'Choosing the parameter did not commit only the binding and preserve the other draft edit.'
-        Click-ModelingButton $cancel
+        Close-ModelingCard $editor $card
         Assert (-not $card.IsVisible -and $geometry.Content.Bounds.SizeX -eq 800 -and $code.Text -ceq $one) 'Closing the card discarded the saved binding.'
 
         $earlierId = ($root.Items | Where-Object { $_.Node.Name -ceq 'earlier' }).Node.Id
@@ -142,13 +140,13 @@ Style.SetDetailedGeometry(result)
         Save-Source $jsonView
         Assert ($code.Text -ceq $bound -and (Get-ModelingField $editor $card 0).Text -ceq '=Габариты.Ширина корпуса' -and
             $preview.Content.Bounds.SizeX -eq 1000 -and $preview.Content.Bounds.X -eq -500) 'The open linked card did not refresh symmetrically.'
-        Click-ModelingButton $cancel
+        Close-ModelingCard $editor $card
         Assert ($geometry.Content.Bounds.SizeX -eq 1000 -and $geometry.Content.Bounds.X -eq -500) 'The accepted geometry did not refresh symmetrically.'
 
         Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreateBlockButton')
         Select-DraftParameter $editor $card 2 'Dimensions' 'Width' '1000' 'Габариты.Ширина корпуса'
         Assert ($code.Text -ceq $bound -and $preview.Content.Bounds.SizeZ -eq 1000) 'Binding a draft created a body before Apply.'
-        Click-ModelingButton $apply
+        Submit-ModelingBody $editor $card
         Assert ($code.Text -cmatch 'CreateBlock\(100, 100, Dimensions_Width_2\)' -and
             $code.Text.Split([string[]]@($widthLocal), [StringSplitOptions]::None).Count -eq 2) 'Creation did not reuse the previously assigned variable.'
 
@@ -162,7 +160,7 @@ Style.SetDetailedGeometry(result)
         Assert (-not $card.FindName('ParameterCompletion').IsOpen) 'Completion opened with no compatible parameters.'
         Finish-ModelingInput $inputBox
         Assert ($preview.Content.Bounds.SizeX -eq 50) 'An arithmetic formula without parameters did not evaluate.'
-        Click-ModelingButton $cancel
+        Close-ModelingCard $editor $card
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)
         [IO.File]::WriteAllText($lua, $beforeLua)

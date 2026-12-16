@@ -26,7 +26,9 @@
     Assert (-not $fit.IsEnabled) 'Fit is enabled without visible geometry.'
     $tools = $palette.FindName('Tools')
     $panel = $tools.ItemsPanel.LoadContent()
-    Assert ($palette.Content.Child.Children[0] -eq $tools -and $tools.Items.Count -eq 2 -and $tools.Items[0] -eq $button -and
+    $actions = $palette.FindName('Actions')
+    Assert ($palette.Content.Children[0].Child -eq $tools -and $palette.Content.Children[1].Child -eq $actions -and
+        $actions.Children.Count -eq 3 -and $tools.Items.Count -eq 2 -and $tools.Items[0] -eq $button -and
         $tools.Items[1] -eq $palette.FindName('CreateCylinderButton') -and
         $panel -is [Windows.Controls.Primitives.UniformGrid] -and $panel.Columns -eq 5) 'The 3D palette should contain only creation tools in its five-column grid.'
 
@@ -49,19 +51,16 @@
     Assert-PaneResize $editor 'ModelingDraftSplitter' 'ModelingDraft' 'ActualHeight' 0 -12
     $resizedHeight = $card.ActualHeight
 
-    $apply = $card.FindName('ApplyButton')
-    $cancel = $card.FindName('CancelButton')
+    $pick = $card.FindName('PickPointButton')
     $tab = $card.Items[0]
-    Assert-ActionIcon $apply 'ApplyActionIcon' 24
-    Assert-ActionIcon $cancel 'CancelActionIcon' 24
+    Assert-ActionIcon $pick 'ConstructionPlacementIcon' 24
     Assert ($tab.Header -ceq 'Параметры тела') 'The draft tab has the wrong label.'
     $tabRight = $tab.TranslatePoint([Windows.Point]::new($tab.ActualWidth, 0), $card).X
-    $cancelLeft = $cancel.TranslatePoint($origin, $card).X
-    $applyRight = $apply.TranslatePoint([Windows.Point]::new($apply.ActualWidth, 0), $card).X
+    $pickRight = $pick.TranslatePoint([Windows.Point]::new($pick.ActualWidth, 0), $card).X
     $tabBar = $card.Template.FindName('TabStripBackground', $card)
-    Assert ($cancel.IsVisible -and $apply.IsVisible -and $cancelLeft -ge $tabRight - 1 -and
-        $applyRight -le $card.ActualWidth + 1 -and
-        $apply.TranslatePoint($origin, $card).Y -lt $tabBar.ActualHeight) 'The draft actions are not aligned to the right of the tabs.'
+    Assert ($pick.IsVisible -and -not $card.FindName('CancelButton').IsVisible -and -not $card.FindName('ApplyButton').IsVisible -and
+        $pick.TranslatePoint($origin, $card).X -ge $tabRight - 1 -and $pickRight -le $card.ActualWidth + 1 -and
+        $pick.TranslatePoint($origin, $card).Y -lt $tabBar.ActualHeight) 'The body tab should only show coordinate placement on the right.'
 
     $fields = $card.FindName('Fields')
     Assert ($fields -is [Windows.Controls.DataGrid] -and $fields.Columns.Count -eq 2 -and $fields.Items.Count -eq 6 -and
@@ -94,10 +93,10 @@
     foreach ($decimal in '0.6', '0,6') {
         $textBox.Text = $decimal
         Assert ($textBox.Text -ceq $decimal -and $visual.Content -and
-            [Math]::Abs($visual.Content.Bounds.SizeX - 0.6) -lt 0.00001 -and $apply.IsEnabled) "Decimal preview did not accept $decimal."
+            [Math]::Abs($visual.Content.Bounds.SizeX - 0.6) -lt 0.00001) "Decimal preview did not accept $decimal."
     }
     $textBox.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.UIElement]::LostFocusEvent))
-    Assert ($textBox.Text -ceq '0.6' -and $apply.IsEnabled) 'Finishing decimal input did not normalize the separator to a dot.'
+    Assert ($textBox.Text -ceq '0.6') 'Finishing decimal input did not normalize the separator to a dot.'
     Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $treePane.ActualWidth) 0
     $textBox.Text = '1000'
     Assert ($visual.Content.Bounds.SizeX -eq 1000 -and $visual.Content.Bounds.X -eq -500 -and

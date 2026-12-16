@@ -25,7 +25,7 @@ namespace LibraryComponentEditor
                 return;
 
             Scene.SetWorkPlanePicking(true);
-            ModelingDraft.ShowError("Щёлкните на рабочей плоскости XY, чтобы применить координаты. Esc отменяет выбор точки.");
+            ModelingDraft.ShowError("Щёлкните по плоскости XY. Shift — привязка к сетке 100 мм, Esc — выход из выбора точки.");
         }
 
         private void StopWorkPlanePicking()

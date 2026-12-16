@@ -15,9 +15,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 || !publication.AvailableSolids.Contains(entry.Name))
                 return false;
 
-            return operation == LuaPrimitiveSignatures.CloneOperation
-                || (LuaPrimitiveSignatures.IsTransform(operation) && Model.ResultSolids.Any(node => node.Id == id)
-                    && _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) != null);
+            return Model.GetRole(id) == ConstructionRole.Result
+                && (operation == LuaPrimitiveSignatures.CloneOperation
+                    || LuaPrimitiveSignatures.IsTransform(operation) && _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) != null);
         }
 
         private Change PrepareDerived(string source, string operation, Guid? id, Guid? inputId, double[] values,
@@ -112,7 +112,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (references == null)
                 return null;
             var args = values.Select((value, i) => PrimitiveLuaEdit.Argument(value, references[i])).ToArray();
-            string expression = sourceBody.Name + ":Clone()";
+            // A private copy or a previous transform can be updated in place if Lua never reads it again.
+            bool privateBody = sourceBody.Operation == LuaPrimitiveSignatures.CloneOperation
+                || LuaPrimitiveSignatures.IsTransform(sourceBody.Operation);
+            bool direct = replaces && privateBody && !_snapshot.Analysis.OtherReferences.Contains(inputIndex)
+                && _snapshot.Analysis.Additions.Count(add => add.Body == inputIndex) == additions.Length;
+            string expression = sourceBody.Name + (direct ? "" : ":Clone()");
             if (operation == LuaPrimitiveSignatures.ShiftOperation)
                 expression += $":Shift({string.Join(", ", args)})";
             else if (operation == LuaPrimitiveSignatures.RotateOperation)

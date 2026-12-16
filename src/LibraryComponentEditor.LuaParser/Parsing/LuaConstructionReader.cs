@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
@@ -44,7 +45,28 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var otherReferences = Enumerable.Range(0, _nodes.Count).Where(i => !_nodes[i].IsFragment
                 && otherUses[_nodes[i].Name].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
-                otherReferences.ToArray(), _style.References, identifiers, offset);
+                otherReferences.ToArray(), _style.References, identifiers, offset, ReadLocalReferences(root, parameterLocals));
+        }
+
+        private int[][] ReadLocalReferences(CompilationUnitSyntax root, HashSet<int> parameterLocals)
+        {
+            if (parameterLocals.Count == 0)
+                return null;
+
+            var script = new Script(ImmutableArray.Create(root.SyntaxTree));
+            var declarations = root.Statements.Statements.OfType<LocalVariableDeclarationStatementSyntax>()
+                .Where(local => parameterLocals.Contains(local.Span.Start))
+                .ToDictionary(local => local.Span.Start, local => local.Names[0].IdentifierName);
+            return _nodes.Select(node =>
+            {
+                if (!declarations.TryGetValue(node.Start, out var declaration))
+                    return Array.Empty<int>();
+
+                var variable = script.GetVariable(declaration);
+                return variable == null ? Array.Empty<int>() : variable.ReadLocations.Concat(variable.WriteLocations)
+                    .OfType<IdentifierNameSyntax>().Select(reference => reference.Span.Start)
+                    .Append(declaration.Span.Start).Distinct().ToArray();
+            }).ToArray();
         }
 
         private void ReadStatement(StatementSyntax statement)

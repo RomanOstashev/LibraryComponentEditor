@@ -80,7 +80,7 @@ function Test-TemplateUndo($editor, [string]$json, [string]$lua) {
     $palette = $editor.FindName('ModelingTools')
     $card = $editor.FindName('ModelingDraft')
     Click-ModelingButton $palette.FindName('CreateBlockButton')
-    Click-ModelingButton $card.FindName('ApplyButton')
+    Submit-ModelingBody $editor $card
     $modeledLua = [IO.File]::ReadAllText($lua)
 
     $tabs.SelectedIndex = 1

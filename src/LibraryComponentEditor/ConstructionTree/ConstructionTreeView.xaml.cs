@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -60,11 +61,18 @@ namespace LibraryComponentEditor.ConstructionTree
             {
                 if (SelectedNodeId == id)
                     return;
-                var row = TemplateRoot.Items.Cast<ConstructionRow>().FirstOrDefault(candidate => candidate.Node?.Id == id);
-                if (row != null)
-                    SelectContainer(TemplateRoot, row);
-                else
-                    RestoreDeclarationSelection(id.Value);
+                var path = FindRowPath(TemplateRoot.Items.Cast<ConstructionRow>(), id.Value);
+                var parent = TemplateRoot;
+                foreach (var row in path)
+                {
+                    parent.IsExpanded = true;
+                    UpdateLayout();
+                    if (!(parent.ItemContainerGenerator.ContainerFromItem(row) is TreeViewItem child))
+                        return;
+                    parent = child;
+                }
+                if (path.Length > 0)
+                    parent.IsSelected = true;
             }
             else if (templateSelected && TemplateRoot.Visibility == Visibility.Visible)
             {
@@ -72,25 +80,22 @@ namespace LibraryComponentEditor.ConstructionTree
             }
         }
 
-        private void RestoreDeclarationSelection(Guid id)
+        private static ConstructionRow[] FindRowPath(IEnumerable<ConstructionRow> rows, Guid id)
         {
-            var group = TemplateRoot.Items.Cast<ConstructionRow>().FirstOrDefault(row => row.Icon == "ParameterDeclaration");
-            var declaration = group?.Inputs.FirstOrDefault(row => row.Node?.Id == id);
-            if (declaration == null)
-                return;
-            UpdateLayout();
-            if (TemplateRoot.ItemContainerGenerator.ContainerFromItem(group) is TreeViewItem parent)
-            {
-                parent.IsExpanded = true;
-                SelectContainer(parent, declaration);
-            }
-        }
+            var direct = rows.FirstOrDefault(row => row.Node?.Id == id);
+            if (direct != null)
+                return new[] { direct };
 
-        private void SelectContainer(TreeViewItem parent, ConstructionRow row)
-        {
-            UpdateLayout();
-            if (parent.ItemContainerGenerator.ContainerFromItem(row) is TreeViewItem item)
-                item.IsSelected = true;
+            foreach (var row in rows)
+            {
+                // Traverse actual construction rows, skipping operand and parameter reference links.
+                var children = row.Icon == "ParameterDeclaration" && row.Node == null ? row.Inputs
+                    : row.Inputs.Where(child => child.Node != null && ConstructionModel.IsSolidAction(child.Node));
+                var path = FindRowPath(children, id);
+                if (path.Length > 0)
+                    return new[] { row }.Concat(path).ToArray();
+            }
+            return Array.Empty<ConstructionRow>();
         }
 
         protected override void OnSelectedItemChanged(RoutedPropertyChangedEventArgs<object> args)

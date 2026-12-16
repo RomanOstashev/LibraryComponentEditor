@@ -27,8 +27,41 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 throw new IOException($"«{(parameter == null ? group : group + "." + parameter)}» используется в script.lua. "
                     + "Перед удалением измените связанные ссылки.");
 
-            return LuaTextEdits.Apply(source, keys.SelectMany(key => Rename(key, replacement)));
+            return LuaTextEdits.Apply(source, keys.SelectMany(key => Rename(key, replacement))
+                .Concat(RenameLocals(analysis, group, parameter, replacement)));
         }
+
+        private static IEnumerable<(int Start, int Length, string Text)> RenameLocals(
+            LuaAnalysis analysis, string group, string parameter, string replacement)
+        {
+            if (analysis.LocalReferences == null)
+                yield break;
+
+            var occupied = new HashSet<string>(analysis.Identifiers, StringComparer.Ordinal);
+            for (int i = 0; i < analysis.Constructions.Length; i++)
+            {
+                var node = analysis.Constructions[i];
+                if (!node.IsParameterLocal || analysis.LocalReferences[i].Length == 0)
+                    continue;
+                var reference = analysis.ParameterReferences[node.Numbers[0].ParameterReference];
+                string oldParameter = reference.Parameter?.Name;
+                if (reference.Group.Name != group || oldParameter == null || parameter != null && parameter != oldParameter)
+                    continue;
+
+                string oldStem = LuaParameterLocals.NameStem(group, oldParameter);
+                string newStem = LuaParameterLocals.NameStem(parameter == null ? replacement : group, parameter == null ? oldParameter : replacement);
+                if (newStem == oldStem || !IsGeneratedName(node.Name, oldStem))
+                    continue;
+
+                string name = occupied.Add(newStem) ? newStem : LuaTextEdits.GetIndexedName(occupied, newStem + "_", 2);
+                foreach (int start in analysis.LocalReferences[i])
+                    yield return (start, node.Name.Length, name);
+            }
+        }
+
+        private static bool IsGeneratedName(string name, string stem) => name == stem
+            || name.StartsWith(stem + "_", StringComparison.Ordinal)
+                && int.TryParse(name.Substring(stem.Length + 1), out int suffix) && suffix >= 2;
 
         private static IEnumerable<(int Start, int Length, string Text)> Rename(LuaParameterKey key, string replacement)
         {

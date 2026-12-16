@@ -53,6 +53,8 @@ namespace LibraryComponentEditor
             }
             ShowModelingDraft(null);
             RestoreConstructionSelection(id);
+            if (id.HasValue)
+                EditPrimitive(id.Value);
         }
 
         private void RequestConstructionRemoval(object sender, RoutedEventArgs args)
@@ -80,6 +82,8 @@ namespace LibraryComponentEditor
         protected override void OnPreviewKeyDown(KeyEventArgs args)
         {
             base.OnPreviewKeyDown(args);
+            if (args.Key == Key.LeftShift || args.Key == Key.RightShift)
+                Scene.UpdateSnapModifier(true);
 
             bool redo = args.Key == Key.Y;
             if (!args.Handled && (args.Key == Key.Z || redo) && Keyboard.Modifiers == ModifierKeys.Control
@@ -129,6 +133,13 @@ namespace LibraryComponentEditor
                 args.Handled = true;
                 ApplyModelingDraft();
             }
+        }
+
+        protected override void OnPreviewKeyUp(KeyEventArgs args)
+        {
+            base.OnPreviewKeyUp(args);
+            if (args.Key == Key.LeftShift || args.Key == Key.RightShift)
+                Scene.UpdateSnapModifier(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
         }
 
         private bool CanMoveHistoryFrom(object origin, bool redo) =>

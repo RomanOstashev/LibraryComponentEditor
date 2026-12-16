@@ -234,7 +234,7 @@
             <DrawingGroup>
                 <StaticResource ResourceKey="ActionIconCanvas" />
                 <GeometryDrawing Pen="{StaticResource ActionIconPen}"
-                                 Geometry="M20,6 V11 H15 M20,11 A8,8 0 1 0 18,18 M12,10 V14" />
+                                 Geometry="M19,6 A8,8 0 1 0 20,15 M19,2 V7 H14" />
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>

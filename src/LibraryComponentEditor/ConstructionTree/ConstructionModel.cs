@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ConstructionTree
 {
@@ -75,6 +76,19 @@ namespace LibraryComponentEditor.ConstructionTree
         public IReadOnlyList<ConstructionNode> ResultSolids { get; }
 
         public ConstructionNode GetNode(Guid id) => _nodesById[id];
+
+        internal static bool IsSolidAction(ConstructionNode node) => LuaPrimitiveSignatures.IsTransform(node.Operation)
+            || node.Operation == LuaPrimitiveSignatures.CloneOperation;
+
+        internal ConstructionNode GetActionRoot(ConstructionNode node)
+        {
+            while (IsSolidAction(node))
+                node = GetNode(node.Inputs[0].NodeId);
+            return node;
+        }
+
+        internal IEnumerable<ConstructionNode> GetActions(Guid rootId) => Nodes
+            .Where(node => IsSolidAction(node) && GetActionRoot(node).Id == rootId);
 
         internal IEnumerable<ConstructionNode> GetDependents(Guid id) => _dependents[id].Distinct();
 

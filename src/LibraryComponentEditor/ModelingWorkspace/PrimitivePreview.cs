@@ -30,6 +30,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             double[] initial = null, bool[] readOnly = null, bool[] bindable = null,
             StyleParameterOption[] boundParameters = null, string[] formulas = null, Guid? inputId = null)
         {
+            if (operation == LuaPrimitiveSignatures.CloneOperation)
+                return new ConstructionDraft(sourceText, operation, targetId, inputId);
+
             bool cylinder = operation == LuaPrimitiveSignatures.CylinderOperation;
             bool rotate = operation == LuaPrimitiveSignatures.RotateOperation;
             bool transform = LuaPrimitiveSignatures.IsTransform(operation);

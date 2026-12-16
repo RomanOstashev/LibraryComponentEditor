@@ -18,9 +18,8 @@
             </ItemsPanelTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Border Padding="6,3" Width="150"
-            Style="{StaticResource ViewportToolFrame}">
-        <StackPanel>
+    <StackPanel Width="150">
+        <Border Padding="6,3" Style="{StaticResource ViewportToolFrame}">
             <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}"
                           AutomationProperties.Name="Инструменты">
                 <Button x:Name="CreateBlockButton" Width="26" Height="26" Padding="1"
@@ -36,7 +35,9 @@
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CylinderActionIcon}" />
                 </Button>
             </ItemsControl>
-            <StackPanel Orientation="Horizontal" AutomationProperties.Name="Действия">
+        </Border>
+        <Border Padding="6,3" Margin="0,6,0,0" Style="{StaticResource ViewportToolFrame}">
+            <UniformGrid x:Name="Actions" Columns="5" Rows="1" AutomationProperties.Name="Действия">
                 <Button x:Name="ShiftButton" Style="{StaticResource SolidActionButton}" Tag="Shift"
                         ToolTip="Переместить" AutomationProperties.Name="Переместить" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ShiftActionIcon}" />
@@ -49,7 +50,7 @@
                         ToolTip="Копировать тело" AutomationProperties.Name="Копировать тело" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CopyActionIcon}" />
                 </Button>
-            </StackPanel>
-        </StackPanel>
-    </Border>
+            </UniformGrid>
+        </Border>
+    </StackPanel>
 </UserControl>

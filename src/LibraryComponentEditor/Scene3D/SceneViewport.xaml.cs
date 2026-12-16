@@ -15,7 +15,6 @@ namespace LibraryComponentEditor.Scene3D
         public SceneViewport()
         {
             InitializeComponent();
-            GridSnap.Content = $"{WorkPlaneGrid.MinorSpacing} мм";
 
             var solidColor = (Color)FindResource("SceneSolidColor");
             _solidMaterial = CreateMaterial(solidColor, 1);
@@ -24,7 +23,12 @@ namespace LibraryComponentEditor.Scene3D
 
             GridLines.SetLineColor((Color)FindResource("SceneGridColor"));
             GridLines.Refresh(Viewport.Camera);
-            Viewport.CameraChanged += (sender, args) => GridLines.Refresh(Viewport.Camera);
+            Viewport.CameraChanged += (sender, args) =>
+            {
+                GridLines.Refresh(Viewport.Camera);
+                RefreshGuides();
+            };
+            SizeChanged += (sender, args) => RefreshGuides();
         }
 
         private void UpdateFitModelAvailability() => FitModelButton.IsEnabled = HasVisibleGeometry;

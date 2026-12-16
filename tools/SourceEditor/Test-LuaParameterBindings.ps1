@@ -15,16 +15,17 @@
     $source = @'
 local parameters = Style.GetParameterValues()
 local dimensions = parameters.Dimensions
-local width = dimensions.Width
+local Dimensions_Width = dimensions.Width
 local depth = Style.GetParameter("Other", "Depth"):GetValue()
 local title = dimensions.Title
 local degrees = dimensions.Turn
 local quarter = math.rad(degrees)
-local shape = CreateBlock(width, depth, 50)
+local shape = CreateBlock(Dimensions_Width, depth, 50)
 local geometry = ModelGeometry()
 geometry:AddSolid(shape)
 Style.SetDetailedGeometry(geometry)
-local function keep(dimensions) return dimensions.Width + 1 end
+local function keep(dimensions, Dimensions_Width) return dimensions.Width + Dimensions_Width end
+local function readWidth() return Dimensions_Width end
 -- dimensions.Width is part of this comment
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
@@ -69,8 +70,8 @@ local function keep(dimensions) return dimensions.Width + 1 end
         Assert (-not $boundWidth.IsReadOnly -and -not $boundDepth.IsReadOnly -and
             $boundWidth.Text -cmatch 'Dimensions.*Width' -and $boundDepth.Text -cmatch 'Other.*Depth') 'Inline input could not distinguish duplicate display names.'
         (Get-ModelingField $editor $card 2).Text = '60'
-        Click-ModelingButton $card.FindName('ApplyButton')
-        $source = $source.Replace('CreateBlock(width, depth, 50)', 'CreateBlock(width, depth, 60)')
+        Submit-ModelingBody $editor $card
+        $source = $source.Replace('CreateBlock(Dimensions_Width, depth, 50)', 'CreateBlock(Dimensions_Width, depth, 60)')
         Assert ($luaCode.Text -ceq $source -and [IO.File]::ReadAllText($lua) -ceq $source) 'Editing a literal replaced a linked argument or another Lua fragment.'
 
         $editor.FindName('InspectorTabs').SelectedIndex = 1
@@ -95,7 +96,9 @@ local function keep(dimensions) return dimensions.Width + 1 end
             $dialog.FindName('NameInput').Text = 'end'
             Invoke-ParameterButton $dialog.FindName('SaveButton')
         }
-        $renamed = $source.Replace('local width = dimensions.Width', 'local width = dimensions["end"]')
+        $renamed = $source.Replace('local Dimensions_Width = dimensions.Width', 'local Dimensions_end = dimensions["end"]').
+            Replace('CreateBlock(Dimensions_Width,', 'CreateBlock(Dimensions_end,').
+            Replace('readWidth() return Dimensions_Width', 'readWidth() return Dimensions_end')
         $renamedJson = [IO.File]::ReadAllText($json)
         Assert ($luaCode.Text -ceq $renamed -and [IO.File]::ReadAllText($lua) -ceq $renamed -and
             $parameters.SelectedItem.Name -ceq 'end' -and $geometry.Content.Bounds.SizeX -eq 150) 'The linked rename touched shadowed code or broke geometry.'
@@ -115,7 +118,7 @@ local function keep(dimensions) return dimensions.Width + 1 end
             $dialog.FindName('NameInput').Text = 'Body'
             Invoke-ParameterButton $dialog.FindName('SaveButton')
         }
-        $renamedGroup = $renamed.Replace('parameters.Dimensions', 'parameters.Body')
+        $renamedGroup = $renamed.Replace('parameters.Dimensions', 'parameters.Body').Replace('Dimensions_end', 'Body_end')
         Assert ($luaCode.Text -ceq $renamedGroup -and $groups.SelectedItem.Name -ceq 'Body' -and
             $geometry.Content.Bounds.SizeX -eq 150) 'Renaming the group lost its Lua reference.'
         Invoke-ParameterButton $groupButtons[3]

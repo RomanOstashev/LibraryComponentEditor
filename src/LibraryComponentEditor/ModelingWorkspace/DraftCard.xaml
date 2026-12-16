@@ -55,11 +55,6 @@
     </TabControl.Resources>
     <TabControl.Tag>
         <StackPanel Orientation="Horizontal">
-            <Button x:Name="PickPointButton" Style="{StaticResource EntryActionButton}"
-                    ToolTip="Указать систему координат" Click="RequestWorkPlanePoint"
-                    AutomationProperties.Name="Указать систему координат">
-                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ConstructionPlacementIcon}" />
-            </Button>
             <Button x:Name="CancelButton" Style="{StaticResource EntryActionButton}"
                     ToolTip="Отменить (Esc)" Click="RequestCancel">
                 <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource CancelActionIcon}" />
@@ -68,10 +63,15 @@
                     ToolTip="Применить (Enter)" IsEnabled="False" Click="RequestApply">
                 <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ApplyActionIcon}" />
             </Button>
+            <Button x:Name="PickPointButton" Style="{StaticResource EntryActionButton}"
+                    ToolTip="Указать систему координат" Click="RequestWorkPlanePoint"
+                    AutomationProperties.Name="Указать систему координат">
+                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ConstructionPlacementIcon}" />
+            </Button>
         </StackPanel>
     </TabControl.Tag>
-    <TabItem Header="{Binding Header, FallbackValue=Параметры тела}">
-        <Grid>
+    <TabItem x:Name="BodyTab" Header="Параметры тела">
+        <Grid x:Name="EditorContent">
             <DockPanel ClipToBounds="True">
                 <TextBlock x:Name="DraftError" DockPanel.Dock="Bottom" Margin="6" MaxHeight="32"
                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
@@ -85,7 +85,7 @@
                         <ComboBoxItem Content="Произвольная" />
                     </ComboBox>
                 </DockPanel>
-                <DataGrid x:Name="Fields" Style="{StaticResource EntryTableWithoutFiller}" ItemsSource="{Binding Fields}"
+                <DataGrid x:Name="Fields" Style="{StaticResource EntryTableWithoutFiller}"
                           IsReadOnly="True" MinHeight="0" RowHeight="{x:Static system:Double.NaN}" MinRowHeight="24" MaxHeight="{x:Static system:Double.PositiveInfinity}" BorderThickness="0"
                           GridLinesVisibility="Horizontal" AutomationProperties.Name="Параметры тела">
                     <DataGrid.Columns>

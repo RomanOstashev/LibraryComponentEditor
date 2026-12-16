@@ -59,6 +59,10 @@
             <helix:LinesVisual3D x:Name="DraftEdges" Color="{StaticResource SceneDraftEdgeColor}"
                                  Thickness="{StaticResource SolidEdgeThickness}" DepthOffset="{StaticResource SolidEdgeDepthOffset}" />
         </helix:HelixViewport3D>
+        <Canvas IsHitTestVisible="False">
+            <Line x:Name="RotationGuide" Stroke="Gold" StrokeThickness="2" StrokeDashArray="5,4" Visibility="Collapsed" />
+            <Ellipse x:Name="SnapMarker" Width="8" Height="8" Fill="Black" Visibility="Collapsed" />
+        </Canvas>
         <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" Padding="2"
                 Style="{StaticResource ViewportToolFrame}">
             <Button x:Name="FitModelButton" Width="26" Height="26" Padding="1" IsEnabled="False"
@@ -66,13 +70,6 @@
                     ToolTip="Вписать модель" AutomationProperties.Name="Вписать модель" Click="FitView">
                 <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource FitActionIcon}" />
             </Button>
-        </Border>
-        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="42,6,6,6" Padding="2"
-                Style="{StaticResource ViewportToolFrame}">
-            <ToggleButton x:Name="GridSnap" Height="26" Padding="6,0" IsEnabled="False"
-                          Style="{DynamicResource {x:Static ToolBar.ToggleButtonStyleKey}}"
-                          ToolTip="Привязка к сетке" AutomationProperties.Name="Привязка к сетке"
-                          Checked="GridSnapChanged" Unchecked="GridSnapChanged" />
         </Border>
     </Grid>
 </UserControl>

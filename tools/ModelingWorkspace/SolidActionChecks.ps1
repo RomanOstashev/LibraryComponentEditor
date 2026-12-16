@@ -25,12 +25,12 @@ Style.SetDetailedGeometry(geometry)
     $clone = $palette.FindName('CloneButton')
     $card = $editor.FindName('ModelingDraft')
     $apply = $card.FindName('ApplyButton')
-    $cancel = $card.FindName('CancelButton')
     $scene = $editor.FindName('Scene')
     $accepted = $scene.FindName('AcceptedGeometry')
     $previewBody = $scene.FindName('DraftGeometry')
     $viewport = $scene.FindName('Viewport')
-    $snap = $scene.FindName('GridSnap')
+    $snap = $scene.FindName('SnapMarker')
+    $guide = $scene.FindName('RotationGuide')
     $camera = $viewport.Camera
     $oldPosition = $camera.Position
     $oldDirection = $camera.LookDirection
@@ -41,7 +41,7 @@ Style.SetDetailedGeometry(geometry)
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not load the transform fixture.'
         $hash = (Get-FileHash $json).Hash
-        Assert (-not $shift.IsEnabled -and -not $rotate.IsEnabled -and -not $clone.IsEnabled -and -not $snap.IsEnabled) 'Actions were enabled with no selection.'
+        Assert (-not $shift.IsEnabled -and -not $rotate.IsEnabled -and -not $clone.IsEnabled -and $snap.Visibility -eq 'Collapsed') 'Actions were enabled with no selection.'
 
         Select-ModelingNode $editor $root 'block'
         Assert ($shift.IsEnabled -and $rotate.IsEnabled -and $clone.IsEnabled) 'Selected solid did not enable the actions.'
@@ -55,8 +55,14 @@ Style.SetDetailedGeometry(geometry)
         Assert ($committed.Contains('local shift_1 = block:Clone():Shift((Dimensions_Width/2), 0, 0)') -and
             $committed.Contains('geometry:AddSolid(shift_1) -- original publication') -and $committed.Contains('local block = CreateBlock(80, 80, 100) -- keep')) 'Shift did not preserve the operation, body, or publication comment.'
 
-        $row = $root.Items | Where-Object { $_.Node.Name -ceq 'shift_1' }
-        [void]$editor.GetType().GetMethod('EditPrimitive', $flags).Invoke($editor, @($row.Node.Id))
+        $rootBlock = $root.Items | Where-Object { $_.Node.Name -ceq 'block' }
+        Assert ($rootBlock.Inputs.Node.Name -contains 'shift_1' -and $root.Items.Node.Name -notcontains 'shift_1' -and
+            $card.Items.Count -eq 2 -and $card.Items[0].Header -ceq 'Параметры тела' -and
+            $card.Items[1].Header -ceq 'Перемещение') 'Shift was not nested below the body or shown after the body tab.'
+        $card.SelectedIndex = 0
+        Assert ($editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'block') 'The body tab did not select the original construction.'
+        $card.SelectedIndex = 1
+        Assert ($editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'shift_1') 'The action tab did not select the corresponding tree row.'
         Set-ModelingInput (Get-ModelingField $editor $card 1) '10'
         Click-ModelingButton $apply
         $updated = [IO.File]::ReadAllText($lua)
@@ -69,12 +75,18 @@ Style.SetDetailedGeometry(geometry)
         Set-ModelingInput (Get-ModelingField $editor $card 0) '75'
         Click-ModelingButton $apply
         Click-ModelingButton $rotate
-        $card.FindName('AxisPreset').SelectedIndex = 1
+        $axes = $card.FindName('AxisPreset')
+        $fields = $card.FindName('Fields')
+        $axes.SelectedIndex = 3
+        Assert ($fields.Items.Count -eq 7 -and $guide.Visibility -eq 'Visible' -and $guide.StrokeDashArray.Count -eq 2) 'The custom axis fields or dashed guide are missing.'
+        $axes.SelectedIndex = 1
+        Assert ($fields.Items.Count -eq 1 -and $fields.Items[0].Label -ceq 'Угол' -and
+            $guide.Visibility -eq 'Collapsed') 'A preset axis should show only the angle.'
         Assert ([Math]::Abs($previewBody.Content.Bounds.SizeX - 60) -lt 1e-7 -and
             [Math]::Abs($previewBody.Content.Bounds.Z + 95) -lt 1e-7) 'The +Z cylinder was not rotated towards +X around Y.'
         Click-ModelingButton $apply
         $transformed = [IO.File]::ReadAllText($lua)
-        Assert ($transformed.Contains('local rotate_1 = shift_2:Clone():Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 1, 0)), math.rad(90))') -and
+        Assert ($transformed.Contains('local shift_2 = clone_1:Shift(75, 0, 0)') -and $transformed.Contains('local rotate_1 = shift_2:Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 1, 0)), math.rad(90))') -and
             $transformed.Contains('geometry:AddSolid(cylinder)') -and $transformed.Contains('geometry:AddSolid(rotate_1)') -and
             $transformed.Split([string[]]@('Style.SetDetailedGeometry('), [StringSplitOptions]::None).Count -eq 2) 'Rotate did not preserve the transformation order, source body or single publication.'
 
@@ -96,23 +108,23 @@ Style.SetDetailedGeometry(geometry)
         $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
         $blockTool = $palette.FindName('CreateBlockButton')
         $pickButton = $card.FindName('PickPointButton')
-        $pick = $scene.GetType().GetMethod('PickWorkPlaneAt', $flags)
+        $pick = $scene.GetType().GetMethod('PickWorkPlanePoint', $flags)
+        $marker = $scene.GetType().GetMethod('UpdateSnapMarker', $flags)
         $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
         Click-ModelingButton $blockTool
         Click-ModelingButton $pickButton
-        Assert ($snap.IsEnabled -and $snap.Content -ceq '100 мм') 'Grid snap is unavailable during point picking.'
-        $snap.IsChecked = $true
-        Assert ([IO.File]::ReadAllText($lua) -ceq $transformed) 'Turning on snap wrote Lua without a click.'
-        [void]$pick.Invoke($scene, @($center))
-        Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(200, -100, 0)') -and -not $snap.IsEnabled) 'Snap did not round to the nearest grid intersection.'
+        [void]$marker.Invoke($scene, @($center, $true))
+        Assert ($snap.Visibility -eq 'Visible' -and $snap.Fill.Color.ToString() -ceq '#FF000000') 'Holding Shift did not show a black marker.'
+        [void]$marker.Invoke($scene, @($center, $false))
+        Assert ($snap.Visibility -eq 'Collapsed' -and [IO.File]::ReadAllText($lua) -ceq $transformed) 'Releasing Shift left a marker or saved Lua.'
+        [void]$pick.Invoke($scene, @($center, $true))
+        Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(200, -100, 0)') -and $snap.Visibility -eq 'Collapsed') 'Snap did not round to the nearest grid intersection.'
 
         Click-ModelingButton $blockTool
         Click-ModelingButton $pickButton
-        $snap.IsChecked = $false
-        [void]$pick.Invoke($scene, @($center))
+        [void]$pick.Invoke($scene, @($center, $false))
         Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(198, -103, 0)')) 'Disabling snap did not preserve the picked coordinates.'
     } finally {
-        $snap.IsChecked = $false
         $camera.Position = $oldPosition
         $camera.LookDirection = $oldDirection
         $camera.UpDirection = $oldUp

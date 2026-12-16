@@ -13,7 +13,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal LuaAnalysis(string diagnostic, LuaConstruction[] constructions, int[] publishedSolids = null,
             LuaPublication publication = null, LuaSolidAddition[] additions = null, int[] otherReferences = null,
             LuaParameterReference[] parameterReferences = null, string[] identifiers = null,
-            int parameterInsertionOffset = 0)
+            int parameterInsertionOffset = 0, int[][] localReferences = null)
         {
             Diagnostic = diagnostic;
             Constructions = constructions;
@@ -24,6 +24,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             ParameterReferences = parameterReferences;
             Identifiers = identifiers;
             ParameterInsertionOffset = parameterInsertionOffset;
+            LocalReferences = localReferences;
         }
 
         [DataMember]
@@ -47,6 +48,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public string[] Identifiers { get; private set; }
         [DataMember]
         public int ParameterInsertionOffset { get; private set; }
+
+        [DataMember]
+        public int[][] LocalReferences { get; private set; }
 
         internal byte[] Serialize()
         {

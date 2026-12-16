@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
 
@@ -37,6 +38,13 @@ namespace LibraryComponentEditor
         {
             if (ModelingDraft.Draft != null)
                 return;
+            var node = _shownConstructionModel?.Nodes.FirstOrDefault(candidate => candidate.Id == id);
+            if (node?.Operation == LuaPrimitiveSignatures.CloneOperation)
+            {
+                OpenModelingDraft(PrimitivePreview.CreateDraft(SourcesPane.LuaText, node.Operation, id));
+                return;
+            }
+
             var block = SourcesPane.GetEditablePrimitive(id);
             if (block.Values != null)
                 OpenModelingDraft(PrimitivePreview.CreateDraft(SourcesPane.LuaText, block.Operation, id, block.Values, block.ReadOnly, block.Bindable, block.BoundParameters, block.Formulas, block.InputId));
@@ -118,7 +126,16 @@ namespace LibraryComponentEditor
             return null;
         }
 
-        private void ApplyModelingDraft()
+        private void ApplyPrimitiveEdit()
+        {
+            var draft = ModelingDraft.Draft;
+            if (draft?.TargetId.HasValue == true && !draft.IsTransform && !draft.IsClone && draft.HasChanges)
+                ApplyModelingDraft(keepEditor: true);
+        }
+
+        private void ApplyModelingDraft() => ApplyModelingDraft(keepEditor: false);
+
+        private void ApplyModelingDraft(bool keepEditor)
         {
             if (!ModelingDraft.FinishInlineInput())
                 return;
@@ -127,19 +144,26 @@ namespace LibraryComponentEditor
             if (draft == null || (draft.TargetId.HasValue && !draft.HasChanges))
                 return;
 
-            if (!TryCommitDraft(draft, out string error))
+            if (!TryCommitDraft(draft, out string error, keepEditor: keepEditor))
                 ModelingDraft.ShowError(error);
         }
 
-        private bool TryCommitDraft(ConstructionDraft draft, out string error, Point3D? origin = null)
+        private bool TryCommitDraft(ConstructionDraft draft, out string error, Point3D? origin = null, bool keepEditor = false)
         {
             if (BuildDraftPreview(draft, out var values, out error, origin) == null
                 || !SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, draft.TargetId,
                     values, draft.ParameterBindings, out var id, out error, draft.Formulas, draft.InputId))
                 return false;
 
-            ShowModelingDraft(null);
-            RestoreConstructionSelection(id);
+            if (keepEditor && draft.TargetId.HasValue && !draft.IsTransform)
+                ReloadBoundDraft(draft, id.Value, -1, draft.Fields.Count + 1);
+            else
+            {
+                ShowModelingDraft(null);
+                RestoreConstructionSelection(id);
+                if (draft.IsTransform && id.HasValue)
+                    EditPrimitive(id.Value);
+            }
             return true;
         }
 
@@ -147,8 +171,11 @@ namespace LibraryComponentEditor
         {
             if (ModelingDraft.Draft == null)
                 return;
+            var draft = ModelingDraft.Draft;
             ShowModelingDraft(null);
             RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft);
+            if (draft.IsTransform && _selectionBeforeDraft is Guid id)
+                EditPrimitive(id);
         }
 
         private void ShowModelingDraft(ConstructionDraft draft)
@@ -173,7 +200,11 @@ namespace LibraryComponentEditor
                 ModelingDraftSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             }
             Scene.SetWorkPlanePicking(false);
-            ModelingDraft.ShowDraft(draft);
+            var selected = draft?.TargetId ?? draft?.InputId;
+            var model = _shownConstructionModel;
+            var owner = selected.HasValue ? model?.Nodes.FirstOrDefault(node => node.Id == selected) : null;
+            var root = owner == null ? null : model.GetActionRoot(owner);
+            ModelingDraft.ShowDraft(draft, root?.Id, root == null ? Array.Empty<ConstructionNode>() : model.GetActions(root.Id).ToArray());
             if (previousTarget != draft?.TargetId || previous?.InputId != draft?.InputId)
                 RefreshAcceptedGeometry();
         }
@@ -182,17 +213,21 @@ namespace LibraryComponentEditor
         {
             string error = "";
             var draft = ModelingDraft.Draft;
-            var preview = draft == null ? null : BuildDraftPreview(draft, out _, out error);
+            double[] values = null;
+            var preview = draft == null || draft.IsClone ? null : BuildDraftPreview(draft, out values, out error);
             if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
                 && draft.Fields.Any(field => field.IsReadOnly) && !SourcesPane.HasResolvedPrimitive(id))
             {
                 preview = null;
                 error = "Проверьте связанные параметры построения.";
             }
-            Scene.ShowDraft(SourcesPane.TrialActive && draft?.TargetId.HasValue == true ? null : preview);
+            bool hidden = draft?.TargetId is Guid target && (SourcesPane.TrialActive
+                || !draft.HasChanges && _shownConstructionModel?.GetRole(target) == ConstructionRole.Operand);
+            Scene.ShowDraft(hidden ? null : preview);
+            Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);
             ModelingDraft.SetCanPickPoint(CanPickWorkPlanePoint(draft));
             ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
-            ModelingDraft.ShowError(error);
+            ModelingDraft.ShowError(draft?.IsClone == true ? "Копия создаётся на месте оригинала. Выберите «Переместить», чтобы разнести тела." : error);
             UpdateModelingActions();
         }
 
@@ -229,7 +264,7 @@ namespace LibraryComponentEditor
             var editingId = ModelingDraft.Draft?.TargetId;
             var draft = ModelingDraft.Draft;
             Guid? beingTransformed = draft?.TargetId == null ? draft?.InputId : null;
-            Scene.ShowAccepted(SourcesPane.ResultBodies.Where(body => (SourcesPane.TrialActive || body.Id != editingId)
+            Scene.ShowAccepted(SourcesPane.ResultBodies.Where(body => (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
                     && body.Id != beingTransformed)
                 .Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.FromRecipe(body.Shape))));
         }

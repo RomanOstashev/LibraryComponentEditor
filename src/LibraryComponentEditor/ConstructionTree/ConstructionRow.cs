@@ -29,8 +29,16 @@ namespace LibraryComponentEditor.ConstructionTree
             if (declarations.Length != 0)
                 yield return new ConstructionRow(null, "Объявление параметра", "ParameterDeclaration", null, declarations);
 
-            foreach (var node in model.Nodes.Where(node => node.DeclaredParameter == null))
-                yield return CreateConstruction(node, RoleLabel(model.GetRole(node.Id)), CreateInputs(model, node));
+            foreach (var node in model.Nodes.Where(node => node.DeclaredParameter == null && !ConstructionModel.IsSolidAction(node)))
+                yield return CreateTree(model, node);
+        }
+
+        private static ConstructionRow CreateTree(ConstructionModel model, ConstructionNode node)
+        {
+            var actions = model.GetDependents(node.Id).Where(action =>
+                ConstructionModel.IsSolidAction(action) && action.Inputs[0].NodeId == node.Id)
+                .Select(action => CreateTree(model, action));
+            return CreateConstruction(node, RoleLabel(model.GetRole(node.Id)), CreateInputs(model, node).Concat(actions).ToArray());
         }
 
         private static ConstructionRow CreateConstruction(ConstructionNode node, string role,
@@ -57,14 +65,17 @@ namespace LibraryComponentEditor.ConstructionTree
 
         private static IReadOnlyList<ConstructionRow> CreateInputs(ConstructionModel model, ConstructionNode node)
         {
+            bool action = ConstructionModel.IsSolidAction(node);
             if (node.Arguments.Count == 0)
             {
+                if (action)
+                    return Array.Empty<ConstructionRow>();
                 // Operand rows link to existing nodes without repeating the entire subgraph.
                 return node.Inputs.Select(input => CreateConstruction(model.GetNode(input.NodeId),
                     input.ConsumesSolid ? "Операнд" : "Значение")).ToArray();
             }
 
-            var rows = node.Inputs.Select(input => model.GetNode(input.NodeId)).Where(input => input.Output == ConstructionOutput.Solid)
+            var rows = node.Inputs.Select(input => model.GetNode(input.NodeId)).Where(input => !action && input.Output == ConstructionOutput.Solid)
                 .Select(input => CreateConstruction(input, "Исходное тело")).ToList();
             rows.AddRange(CreateArguments(model, node, node.Arguments.Where(argument => !argument.InPlacement)));
             var placement = CreateArguments(model, node, node.Arguments.Where(argument => argument.InPlacement)).ToArray();
