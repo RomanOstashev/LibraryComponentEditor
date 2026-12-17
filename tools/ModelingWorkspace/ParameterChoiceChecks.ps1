@@ -31,9 +31,13 @@ function Select-DraftParameter($editor, $card, [int]$index, [string]$group, [str
         Invoke-ModelingKey $inputBox Down
     }
     Assert ($parameters.SelectedItem.ChoiceHint -ceq "$group.$name" -and $parameters.SelectedItem.ChoiceValue -ceq "$value мм") "Missing parameter $group.$name."
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $completionTarget = $card.GetType().GetField('_completionInput', $flags).GetValue($card)
+    $state = "open=$($completion.IsOpen), matching field=$([object]::ReferenceEquals($completionTarget, $inputBox)), keyboard focus=$($inputBox.IsKeyboardFocused), selected=$($parameters.SelectedIndex), completion index=$($card.GetType().GetField('_insertionIndex', $flags).GetValue($card))"
     Invoke-ModelingKey $inputBox Enter
+    $afterKey = $inputBox.Text
     $inputBox = Get-ModelingField $editor $card $index
-    Assert (-not $completion.IsOpen -and $inputBox.Text -ceq "=$path") "Selection did not insert $path. Input: <$($inputBox.Text)>, completion open: $($completion.IsOpen), field: $index."
+    Assert (-not $completion.IsOpen -and $inputBox.Text -ceq "=$path") "Selection did not insert $path. Before Enter: $state. After Enter: <$afterKey>. Visible: <$($inputBox.Text)>, completion open: $($completion.IsOpen), field: $index. $($card.FindName('DraftError').Text)"
     Finish-ModelingInput $inputBox
 }
 
