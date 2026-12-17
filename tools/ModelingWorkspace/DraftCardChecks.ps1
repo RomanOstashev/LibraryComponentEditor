@@ -28,9 +28,17 @@
     $panel = $tools.ItemsPanel.LoadContent()
     $actions = $palette.FindName('Actions')
     Assert ($palette.Content.Children[0].Child -eq $tools -and $palette.Content.Children[1].Child -eq $actions -and
-        $actions.Children.Count -eq 3 -and $tools.Items.Count -eq 2 -and $tools.Items[0] -eq $button -and
+        $actions.Items.Count -eq 3 -and $tools.Items.Count -eq 2 -and $tools.Items[0] -eq $button -and
         $tools.Items[1] -eq $palette.FindName('CreateCylinderButton') -and
         $panel -is [Windows.Controls.Primitives.UniformGrid] -and $panel.Columns -eq 5) 'The 3D palette should contain only creation tools in its five-column grid.'
+
+    $editor.UpdateLayout()
+    $zero = [Windows.Point]::new(0, 0)
+    $origins = @($actions.Items | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
+    $primitiveOrigins = @($tools.Items | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
+    Assert ([Math]::Abs(($origins[1] - $origins[0]) - ($origins[2] - $origins[1])) -le 1 -and
+        [Math]::Abs($origins[0] - $primitiveOrigins[0]) -le 1 -and
+        [Math]::Abs($origins[1] - $primitiveOrigins[1]) -le 1) 'Primitive and action buttons use different column spacing.'
 
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $editor.UpdateLayout()
@@ -63,7 +71,7 @@
         $pick.TranslatePoint($origin, $card).Y -lt $tabBar.ActualHeight) 'The body tab should only show coordinate placement on the right.'
 
     $fields = $card.FindName('Fields')
-    Assert ($fields -is [Windows.Controls.DataGrid] -and $fields.Columns.Count -eq 2 -and $fields.Items.Count -eq 6 -and
+    Assert ($fields -is [Windows.Controls.DataGrid] -and $fields.Columns.Count -eq 2 -and $fields.Items.Count -eq 3 -and $card.Items.Count -eq 1 -and
         $fields.Columns[0].Header -ceq 'Параметр' -and $fields.Columns[1].Header -ceq 'Значение' -and
         $fields.GridLinesVisibility -eq [Windows.Controls.DataGridGridLinesVisibility]::Horizontal -and
         $fields.MinRowHeight -eq 24 -and $fields.CanUserResizeColumns) 'The body parameters do not use the shared entry table.'

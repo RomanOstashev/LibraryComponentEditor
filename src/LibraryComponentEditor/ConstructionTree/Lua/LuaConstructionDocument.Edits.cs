@@ -8,13 +8,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed partial class LuaConstructionDocument
     {
         internal Change PreparePrimitive(string source, string operation, Guid? id, double[] values, StyleParameterOption[] bindings,
-            out string error, string[] formulas = null, Guid? inputId = null)
+            out string error, string[] formulas = null, Guid? inputId = null, bool forcePlacement = false)
         {
             if (LuaPrimitiveSignatures.IsTransform(operation) || operation == LuaPrimitiveSignatures.CloneOperation)
                 return PrepareDerived(source, operation, id, inputId, values, bindings, formulas, out error);
 
             error = "Для текущего Lua нельзя безопасно применить построение. Проверьте синтаксис и связанные параметры.";
-            string text = MakePrimitiveEdit(source, operation, id, values, bindings, formulas, out string name, ref error);
+            string text = MakePrimitiveEdit(source, operation, id, values, bindings, formulas, out string name, ref error, forcePlacement);
             if (text == null)
                 return null;
 
@@ -118,7 +118,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         private string MakePrimitiveEdit(string source, string operation, Guid? id, double[] values, StyleParameterOption[] bindings, string[] formulas,
-            out string name, ref string error)
+            out string name, ref string error, bool forcePlacement)
         {
             name = null;
             int dimensions = LuaPrimitiveSignatures.Dimensions(operation).Count;
@@ -139,8 +139,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var references = ResolvePrimitiveExpressions(bindings, formulas, locals, publication.SolidOffset, ref error);
                 if (references == null)
                     return null;
-                var text = PrimitiveLuaEdit.Create(source, publication, Model.ResultSolids, _snapshot.Analysis.Identifiers,
-                    ordinal, operation, dimensions, values, references, out name);
+                var text = PrimitiveLuaEdit.Create(source, publication, Model.ResultSolids.Select(node => _snapshot.EntryFor(node.Id).SolidName), _snapshot.Analysis.Identifiers,
+                    ordinal, operation, dimensions, values, references, out name, forcePlacement);
                 return locals.InsertDeclarations(text);
             }
 
@@ -156,7 +156,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var parameterReferences = ResolvePrimitiveExpressions(bindings, formulas, parameterLocals, entry.Start, ref error);
             if (parameterReferences == null)
                 return null;
-            return parameterLocals.InsertDeclarations(PrimitiveLuaEdit.Edit(source, entry, dimensions, before, values, parameterReferences));
+            return parameterLocals.InsertDeclarations(PrimitiveLuaEdit.Edit(source, entry, dimensions, before, values, parameterReferences, forcePlacement));
         }
 
         internal bool TryGetNumberEdit(string text, Guid id, int index, double value,

@@ -12,7 +12,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var entry = IsCurrent(source) ? _snapshot.EditableEntryFor(id) : null;
             var publication = _snapshot.Analysis.Publication;
             if (entry?.Output != ConstructionOutput.Solid || publication == null
-                || !publication.AvailableSolids.Contains(entry.Name))
+                || !publication.AvailableSolids.Contains(entry.SolidName))
                 return false;
 
             return Model.GetRole(id) == ConstructionRole.Result
@@ -41,8 +41,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return null;
                 name = entry.Name;
                 input = _snapshot.Analysis.Constructions[entry.Inputs[0]].Name;
-                var locals = new LuaParameterLocals(_snapshot.Analysis, entry.Start, entry.ParameterScopeOffset);
-                var references = ResolvePrimitiveExpressions(bindings, formulas, locals, entry.Start, ref error);
+                var locals = new LuaParameterLocals(_snapshot.Analysis, entry.DeclarationStart, entry.ParameterScopeOffset);
+                var references = ResolvePrimitiveExpressions(bindings, formulas, locals, entry.DeclarationStart, ref error, operation);
                 if (references == null)
                     return null;
                 text = locals.InsertDeclarations(PrimitiveLuaEdit.Edit(source, entry, values.Length, previous, values, references));
@@ -99,42 +99,45 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 ? _snapshot.Analysis.Additions.Where(add => add.GeometryOffset == publication.GeometryOffset
                     && add.Body == inputIndex && add.Start < publication.Offset).ToArray()
                 : Array.Empty<LuaSolidAddition>();
-            int offset = additions.Length > 0
-                ? Math.Min(publication.SolidOffset, additions.Min(add => add.Start))
-                : publication.SolidOffset;
-            if (sourceBody.Start + sourceBody.Length > offset)
-                offset = additions.Length > 0 ? additions.Min(add => add.Start) : publication.Offset;
+            bool inline = replaces && (sourceBody.InlineOrdinal > 0 || LuaPrimitiveSignatures.HasEditablePlacement(sourceBody.Operation))
+                && !_snapshot.Analysis.OtherReferences.Contains(inputIndex)
+                && _snapshot.Analysis.Additions.Count(add => add.Body == inputIndex) == additions.Length;
+            int offset = inline ? sourceBody.DeclarationStart : additions.Length > 0
+                ? additions.Min(add => add.Start) : publication.SolidOffset;
+            if (!inline && sourceBody.Start + sourceBody.Length > offset)
+                offset = publication.Offset;
 
             var occupied = new HashSet<string>(_snapshot.Analysis.Identifiers, StringComparer.Ordinal);
-            name = LuaTextEdits.GetIndexedName(occupied, operation.ToLowerInvariant() + "_", 1);
+            name = inline ? LuaPrimitiveSignatures.InlineActionName(sourceBody.SolidName, operation, sourceBody.InlineOrdinal + 1)
+                : LuaTextEdits.GetIndexedName(occupied, operation.ToLowerInvariant() + "_", 1);
+            if (replaces && !inline && Model.GetDependents(inputId).Any(dependent => _snapshot.EntryFor(dependent.Id).Start >= offset))
+                return null;
             var locals = new LuaParameterLocals(_snapshot.Analysis, offset, sourceBody.ParameterScopeOffset);
-            var references = ResolvePrimitiveExpressions(bindings, formulas, locals, offset, ref error);
+            var references = ResolvePrimitiveExpressions(bindings, formulas, locals, offset, ref error, operation);
             if (references == null)
                 return null;
             var args = values.Select((value, i) => PrimitiveLuaEdit.Argument(value, references[i])).ToArray();
-            // A private copy or a previous transform can be updated in place if Lua never reads it again.
-            bool privateBody = sourceBody.Operation == LuaPrimitiveSignatures.CloneOperation
-                || LuaPrimitiveSignatures.IsTransform(sourceBody.Operation);
-            bool direct = replaces && privateBody && !_snapshot.Analysis.OtherReferences.Contains(inputIndex)
-                && _snapshot.Analysis.Additions.Count(add => add.Body == inputIndex) == additions.Length;
-            string expression = sourceBody.Name + (direct ? "" : ":Clone()");
-            if (operation == LuaPrimitiveSignatures.ShiftOperation)
-                expression += $":Shift({string.Join(", ", args)})";
-            else if (operation == LuaPrimitiveSignatures.RotateOperation)
-                expression += $":Rotate(Axis3D(Point3D({string.Join(", ", args.Take(3))}), "
-                    + $"Vector3D({string.Join(", ", args.Skip(3).Take(3))})), math.rad({args[6]}))";
-            string declaration = $"local {name} = {expression}";
+            string method = operation == LuaPrimitiveSignatures.ShiftOperation
+                ? $":Shift({string.Join(", ", args)})"
+                : operation == LuaPrimitiveSignatures.RotateOperation
+                    ? $":Rotate(Axis3D(Point3D({string.Join(", ", args.Take(3))}), "
+                        + $"Vector3D({string.Join(", ", args.Skip(3).Take(3))})), math.rad({args[6]}))"
+                    : ":Clone()";
+            if (inline)
+                return locals.InsertDeclarations(source.Insert(sourceBody.Start + sourceBody.Length, method));
+
+            string declaration = $"local {name} = {sourceBody.SolidName}{method}";
 
             if (additions.Length > 0)
             {
                 string newName = name;
-                string edited = LuaTextEdits.Apply(source, additions.Select(add => (add.BodyOffset, sourceBody.Name.Length, newName)));
+                string edited = LuaTextEdits.Apply(source, additions.Select(add => (add.BodyOffset, sourceBody.SolidName.Length, newName)));
                 return locals.InsertDeclarations(LuaTextEdits.InsertLines(edited, offset, new[] { declaration }));
             }
 
             var target = new LuaPublication(publication.Offset, offset, publication.GeometryName, publication.AvailableSolids);
             return locals.InsertDeclarations(PrimitiveLuaEdit.Publish(source, target,
-                Model.ResultSolids.Where(node => !replaces || node.Id != inputId), occupied, declaration, name));
+                Model.ResultSolids.Where(node => !replaces || node.Id != inputId).Select(node => _snapshot.EntryFor(node.Id).SolidName), occupied, declaration, name));
         }
     }
 }

@@ -38,7 +38,7 @@ Style.SetDetailedGeometry(detailedGeometry)
         $hash = (Get-FileHash $json).Hash
         Click-ModelingButton $button
         $radius = Get-ModelingField $editor $card 0
-        Assert ($card.IsVisible -and $radius.DataContext.Label -ceq 'Радиус' -and $card.FindName('Fields').Items.Count -eq 5) 'Cylinder did not open in the shared card.'
+        Assert ($card.IsVisible -and $radius.DataContext.Label -ceq 'Радиус' -and $card.FindName('Fields').Items.Count -eq 2 -and $card.Items.Count -eq 1) 'Cylinder did not open in the shared card.'
         Assert ($radius.Text -ceq '100' -and (Get-ModelingField $editor $card 1).Text -ceq '100' -and
             $draftVisual.Content.Bounds.SizeX -eq 200 -and $draftVisual.Content.Bounds.SizeZ -eq 100) 'Cylinder radius and height must default to 100 mm.'
         Assert-ActionIcon $pointButton 'ConstructionPlacementIcon'
@@ -51,6 +51,8 @@ Style.SetDetailedGeometry(detailedGeometry)
             $draftVisual.Content.Bounds.SizeZ -eq 60 -and (Get-ModelingField $editor $card 0 'ValueUnit').Text -ceq '20 мм') 'Cylinder radius formula was not evaluated.'
 
         Click-ModelingButton $pointButton
+        Assert ($card.SelectedItem.Header -ceq 'Система координат' -and
+            ($card.FindName('Fields').Items.Label -join '|') -ceq 'X основания|Y основания|Z основания') 'The point tool did not open a separate coordinate tab.'
         $camera.Position = [Windows.Media.Media3D.Point3D]::new(-1200, 500, 300)
         $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(1500, 0, 0)
         $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
@@ -79,7 +81,8 @@ Style.SetDetailedGeometry(detailedGeometry)
 
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen the saved cylinder.'
         $row = $root.Items | Where-Object Caption -ceq 'Цилиндр'
-        Assert ($row.Node.Name -ceq 'cylinder_1') 'Reopening lost the cylinder tree node.'
+        $assignment = $row.Inputs | Where-Object Caption -ceq 'Назначение параметров'
+        Assert ($row.Node.Name -ceq 'cylinder_1' -and $assignment.Inputs.Caption -contains 'Система координат') 'The cylinder lost its literal placement node.'
         [void]$editor.GetType().GetMethod('EditPrimitive', $flags).Invoke($editor, @($row.Node.Id))
         Assert ((Get-ModelingField $editor $card 0).Text -ceq '=Габариты.Диаметр/2' -and (Get-ModelingField $editor $card 2).Text -ceq '125') 'Reopening lost the expression or placement.'
 

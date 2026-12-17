@@ -101,7 +101,7 @@
 
     Click-ModelingButton $blockButton
     (Get-ModelingField $editor $card 3).Text = '2500'
-    Submit-ModelingBody $editor $card
+    Invoke-ModelingKey $editor.FindName('Constructions') Enter
     Assert ([IO.File]::ReadAllText($lua) -ceq $code.Text -and $code.Text -cmatch 'local block_2 = CreateBlock') 'Apply did not save the second block.'
     Click-ModelingButton $blockButton
     Submit-ModelingBody $editor $card

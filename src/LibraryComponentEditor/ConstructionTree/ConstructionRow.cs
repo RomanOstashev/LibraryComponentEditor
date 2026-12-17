@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ConstructionTree
 {
@@ -66,7 +67,7 @@ namespace LibraryComponentEditor.ConstructionTree
         private static IReadOnlyList<ConstructionRow> CreateInputs(ConstructionModel model, ConstructionNode node)
         {
             bool action = ConstructionModel.IsSolidAction(node);
-            if (node.Arguments.Count == 0)
+            if (node.Arguments.Count == 0 && !node.HasPlacement)
             {
                 if (action)
                     return Array.Empty<ConstructionRow>();
@@ -77,10 +78,14 @@ namespace LibraryComponentEditor.ConstructionTree
 
             var rows = node.Inputs.Select(input => model.GetNode(input.NodeId)).Where(input => !action && input.Output == ConstructionOutput.Solid)
                 .Select(input => CreateConstruction(input, "Исходное тело")).ToList();
-            rows.AddRange(CreateArguments(model, node, node.Arguments.Where(argument => !argument.InPlacement)));
+            var arguments = CreateArguments(model, node, node.Arguments.Where(argument => !argument.InPlacement)).ToList();
             var placement = CreateArguments(model, node, node.Arguments.Where(argument => argument.InPlacement)).ToArray();
-            if (placement.Length != 0)
-                rows.Add(new ConstructionRow(null, "Система координат", "Placement", "oPlacement · Placement3D", placement));
+            if (node.HasPlacement)
+                arguments.Add(new ConstructionRow(null, "Система координат", "Placement", "oPlacement · Placement3D", placement));
+            if (LuaPrimitiveSignatures.HasEditablePlacement(node.Operation) && arguments.Count > 0)
+                rows.Add(new ConstructionRow(null, "Назначение параметров", null, null, arguments));
+            else
+                rows.AddRange(arguments);
             return rows;
         }
 
@@ -89,7 +94,7 @@ namespace LibraryComponentEditor.ConstructionTree
         {
             foreach (var group in arguments.GroupBy(argument => argument.Name))
             {
-                var inputs = group.Select(argument =>
+                var inputs = group.Where(argument => argument.InputId.HasValue || argument.ParameterPath != null).Select(argument =>
                 {
                     var target = argument.InputId.HasValue ? model.GetNode(argument.InputId.Value) : node;
                     string name = argument.InputId.HasValue ? target.Name : argument.ParameterPath;

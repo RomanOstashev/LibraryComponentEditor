@@ -24,7 +24,8 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
     $fragment = $root.Items | Where-Object { $_.Node.Name -eq 'Фрагмент Lua' }
     $result = $root.Items | Where-Object { $_.Node.Name -eq 'result' }
     $outside = $root.Items | Where-Object { $_.Node.Name -eq 'extra' }
-    Assert ($root.Items.Count -eq 6 -and $block.Inputs[0].Caption -eq 'xSize' -and $block.Inputs[0].Inputs[0].Node.Name -eq 'width' -and
+    Assert ($root.Items.Count -eq 6 -and $block.Inputs[0].Caption -eq 'Назначение параметров' -and $block.Inputs[0].Inputs[0].Caption -eq 'xSize' -and
+        $block.Inputs[0].Inputs[0].Inputs[0].Node.Name -eq 'width' -and
         $result.Inputs.Count -eq 2 -and $result.Caption -ceq 'result · Результат' -and
         $outside.Caption -ceq 'extra · Вне геометрии' -and $block.Caption -ceq 'Параллелепипед' -and
         $result.Inputs[0].Caption -ceq 'Параллелепипед') 'The Lua program was not represented in the tree.'
@@ -108,15 +109,17 @@ local function preserved() return 42 end
     $cylinder = $root.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }
     $radians = $root.Items | Where-Object { $_.Node.Name -ceq 'radians' }
     $fragment = $root.Items | Where-Object { $_.Node.Name -ceq 'Фрагмент Lua' }
+    $assignments = $body.Inputs[0]
+    Assert ($assignments.Caption -ceq 'Назначение параметров') 'The primitive is missing its parameter assignment group.'
     Assert ($root.Items[0] -eq $declarations -and ($declarations.Inputs.Caption -join '|') -ceq 'parameter_1|parameter_2' -and
-        ($body.Inputs.Caption -join '|') -ceq 'xSize|ySize|zSize|Система координат' -and
-        ($body.Inputs[2].Inputs.Caption -join '|') -ceq 'parameter_1|parameter_2' -and
-        $body.Inputs[1].Inputs[0].Caption -ceq 'Dimensions.Depth' -and
+        ($assignments.Inputs.Caption -join '|') -ceq 'xSize|ySize|zSize|Система координат' -and
+        ($assignments.Inputs[2].Inputs.Caption -join '|') -ceq 'parameter_1|parameter_2' -and
+        $assignments.Inputs[1].Inputs[0].Caption -ceq 'Dimensions.Depth' -and
         $sphere.Inputs[0].Caption -ceq 'radius' -and $sphere.Inputs[0].Inputs[0].Caption -ceq 'parameter_1' -and
-        ($cylinder.Inputs.Caption -join '|') -ceq 'radius|height' -and
+        ($cylinder.Inputs[0].Inputs.Caption -join '|') -ceq 'radius|height' -and
         $radians.Inputs[0].Caption -ceq 'angle' -and $radians.Inputs[0].Inputs[0].Caption -ceq 'Dimensions.Turn' -and
         $body.Node.Inputs.Count -eq 2) 'A declaration or STDL argument is missing its dependencies.'
-    $coordinates = $body.Inputs[3]
+    $coordinates = $assignments.Inputs[3]
     Assert ($coordinates.Hint -like 'oPlacement*' -and ($coordinates.Inputs.Caption -join '|') -ceq 'point.x|point.z' -and
         $coordinates.Inputs[0].Inputs[0].Caption -ceq 'parameter_1') 'Placement3D inputs are not grouped by coordinate.'
 
@@ -128,10 +131,13 @@ local function preserved() return 42 end
     $bodyContainer = Assert-ConstructionTreeDrawing $root $body 'BlockActionIcon'
     $bodyContainer.IsExpanded = $true
     $editor.UpdateLayout()
-    $zSize = $bodyContainer.ItemContainerGenerator.ContainerFromItem($body.Inputs[2])
+    $assignmentContainer = $bodyContainer.ItemContainerGenerator.ContainerFromItem($assignments)
+    $assignmentContainer.IsExpanded = $true
+    $editor.UpdateLayout()
+    $zSize = $assignmentContainer.ItemContainerGenerator.ContainerFromItem($assignments.Inputs[2])
     $zSize.IsExpanded = $true
     $editor.UpdateLayout()
-    [void](Assert-ConstructionTreeDrawing $zSize $body.Inputs[2].Inputs[0] 'ConstructionParameterUseIcon')
-    [void](Assert-ConstructionTreeDrawing $zSize $body.Inputs[2].Inputs[1] 'ConstructionParameterUseIcon')
+    [void](Assert-ConstructionTreeDrawing $zSize $assignments.Inputs[2].Inputs[0] 'ConstructionParameterUseIcon')
+    [void](Assert-ConstructionTreeDrawing $zSize $assignments.Inputs[2].Inputs[1] 'ConstructionParameterUseIcon')
     [void](Assert-ConstructionTreeDrawing $bodyContainer $coordinates 'ConstructionPlacementIcon')
 }

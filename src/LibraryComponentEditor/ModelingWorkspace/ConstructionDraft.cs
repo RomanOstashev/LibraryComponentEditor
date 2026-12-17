@@ -66,9 +66,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool AcceptsValue(double value) => !Positive || value > 0;
         private bool Positive { get; }
 
-        internal void SetParameterChoices(IReadOnlyList<StyleParameterOption> choices)
+        internal void SetParameterChoices(StyleParameterValues parameters)
         {
-            ParameterChoices = _bindable ? choices : Array.Empty<StyleParameterOption>();
+            ParameterChoices = _bindable && parameters != null ? parameters.Options(_unit == "°") : Array.Empty<StyleParameterOption>();
             Notify(nameof(ParameterChoices));
             if (IsReadOnly)
                 ShowReadOnlyText();
@@ -118,7 +118,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal void RefreshReadOnlyValue(StyleParameterValues parameters, double? existing, StyleParameterOption savedParameter, string savedFormula)
         {
             if (Parameter != null)
-                Parameter = parameters?.FindLengthOption(Parameter.Group, Parameter.Name) ?? Parameter;
+                Parameter = parameters?.FindOption(Parameter.Group, Parameter.Name, _unit == "°") ?? Parameter;
             else if (_readOnly && existing.HasValue)
             {
                 _resolvedValue = existing.Value;
@@ -144,7 +144,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool TryRead(StyleParameterValues parameters, out double value)
         {
             value = _resolvedValue;
-            if (Parameter != null && parameters?.TryGetLength(Parameter.Group, Parameter.Name, out value) != true)
+            if (Parameter != null && parameters?.TryGetBinding(Parameter, out value) != true)
                 return false;
             if (!IsReadOnly && !NumberInput.TryReadReal(Text, out value))
                 return false;
@@ -168,6 +168,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal Guid? TargetId { get; }
         internal Guid? InputId { get; }
         public bool IsRotation => Operation == LuaPrimitiveSignatures.RotateOperation;
+        internal bool IsPrimitive => LuaPrimitiveSignatures.HasEditablePlacement(Operation);
         internal bool IsTransform => LuaPrimitiveSignatures.IsTransform(Operation);
         internal bool IsClone => Operation == LuaPrimitiveSignatures.CloneOperation;
         public string Header => ActionHeader(Operation);

@@ -24,6 +24,7 @@ namespace LibraryComponentEditor
                 || !CanSaveWorkPlanePoint())
                 return;
 
+            ModelingDraft.ShowPlacement();
             Scene.SetWorkPlanePicking(true);
             ModelingDraft.ShowError("Щёлкните по плоскости XY. Shift — привязка к сетке 100 мм, Esc — выход из выбора точки.");
         }
@@ -86,7 +87,7 @@ namespace LibraryComponentEditor
             }
 
             var bindings = new StyleParameterOption[current.Values.Length];
-            if (!SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, id, current.Values, bindings, out _, out error))
+            if (!SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, id, current.Values, bindings, out _, out error, forcePlacement: true))
                 return false;
 
             ReloadBoundDraft(draft, id, draft.OriginIndex, editedCount: 3);

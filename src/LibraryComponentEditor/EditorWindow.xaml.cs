@@ -30,7 +30,12 @@ namespace LibraryComponentEditor
             ModelingTools.PrimitiveRequested += ShowPrimitiveDraft;
             ModelingTools.SolidActionRequested += RequestSolidAction;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
-            ModelingDraft.DraftTabRequested += SelectSceneBody;
+            ModelingDraft.DraftTabRequested += SelectModelingTab;
+            ModelingDraft.PlacementTabLeft += () =>
+            {
+                if (Scene.IsPickingWorkPlanePoint)
+                    StopWorkPlanePicking();
+            };
             ModelingDraft.PrimitiveEditFinished += ApplyPrimitiveEdit;
             ModelingDraft.CommitFieldInput = CommitFieldInput;
             SizeTrials.Changed += ApplyTrials;

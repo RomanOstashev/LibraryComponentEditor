@@ -6,7 +6,7 @@ namespace LibraryComponentEditor.Scene3D
 {
     public sealed class WorkPlaneGrid : FrameworkElement
     {
-        private const int HalfSize = 3000;
+        internal const int HalfSize = 3000;
         internal const int MinorSpacing = 100;
         private const int MajorSpacing = 1000;
 

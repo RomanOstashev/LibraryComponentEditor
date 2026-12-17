@@ -116,7 +116,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool HasResolvedPrimitive(Guid id) => _luaDocument?.GetEditablePrimitive(LuaText, id).Values != null;
 
         internal bool TryApplyPrimitive(string expectedText, string operation, Guid? id, double[] values, StyleParameterOption[] bindings,
-            out Guid? resultId, out string error, string[] formulas = null, Guid? inputId = null)
+            out Guid? resultId, out string error, string[] formulas = null, Guid? inputId = null, bool forcePlacement = false)
         {
             resultId = null;
             string source = LuaText;
@@ -129,7 +129,7 @@ namespace LibraryComponentEditor.SourceEditor
             SynchronizeLuaIfChanged(source);
             if (!CheckParameterBindings(bindings, values, out error))
                 return false;
-            var change = _luaDocument.PreparePrimitive(source, operation, id, values, bindings, out error, formulas, inputId);
+            var change = _luaDocument.PreparePrimitive(source, operation, id, values, bindings, out error, formulas, inputId, forcePlacement);
             if (change == null)
                 return false;
 
@@ -169,7 +169,7 @@ namespace LibraryComponentEditor.SourceEditor
             for (int i = 0; i < bindings.Length; i++)
             {
                 var binding = bindings[i];
-                if (binding != null && (ParameterValues?.TryGetLength(binding.Group, binding.Name, out double current) != true
+                if (binding != null && (ParameterValues?.TryGetBinding(binding, out double current) != true
                     || current != values[i]))
                 {
                     error = "Параметры стиля изменились. Проверьте значения в черновике.";

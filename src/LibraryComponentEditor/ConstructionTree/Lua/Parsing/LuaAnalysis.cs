@@ -100,7 +100,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         internal LuaConstruction(string name, string operation, ConstructionOutput output, int start, int length,
             int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1,
-            string[] comments = null, int parameterScopeOffset = 0)
+            string[] comments = null, int parameterScopeOffset = 0, string solidName = null,
+            int inlineOrdinal = 0, int declarationStart = -1)
         {
             Name = name;
             Operation = operation;
@@ -113,6 +114,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             PlacementOffset = placementOffset;
             Comments = comments;
             ParameterScopeOffset = parameterScopeOffset;
+            SolidName = solidName ?? name;
+            InlineOrdinal = inlineOrdinal;
+            DeclarationStart = declarationStart < 0 ? start : declarationStart;
         }
 
         [DataMember]
@@ -138,6 +142,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         [DataMember]
         public int ParameterScopeOffset { get; private set; }
+
+        [DataMember]
+        public string SolidName { get; private set; }
+
+        [DataMember]
+        public int InlineOrdinal { get; private set; }
+
+        [DataMember]
+        public int DeclarationStart { get; private set; }
 
         internal bool IsFragment => Operation == null;
         internal bool IsParameterLocal => Operation == "number" && Numbers[0].ParameterReference >= 0 && !Numbers[0].ToRadians;

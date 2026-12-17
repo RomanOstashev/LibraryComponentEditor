@@ -11,6 +11,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal const string RotateOperation = "Rotate";
         internal const string CloneOperation = "Clone";
 
+        internal static string InlineActionName(string owner, string operation, int ordinal) => $"{owner}:{operation}:{ordinal}";
+
+        internal static bool IsAngle(string operation, int index) => operation == RotateOperation && index == 6;
+
         internal static bool IsTransform(string operation) => operation == ShiftOperation || operation == RotateOperation;
         internal static bool HasEditableArguments(string operation) => HasEditablePlacement(operation) || IsTransform(operation);
         internal static int TransformCount(string operation) => operation == RotateOperation ? 7 : operation == ShiftOperation ? 3 : 0;
@@ -20,6 +24,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private static readonly string[] Block = { "xSize", "ySize", "zSize" };
         private static readonly string[] Sphere = { "radius" };
         private static readonly string[] Cylinder = { "radius", "height" };
+        internal static readonly IReadOnlyList<string> ShiftArguments = new[] { "dx", "dy", "dz" };
         internal static readonly IReadOnlyList<string> PlacementPoint = new[] { "point.x", "point.y", "point.z" };
 
         internal static IReadOnlyList<string> Dimensions(string operation)

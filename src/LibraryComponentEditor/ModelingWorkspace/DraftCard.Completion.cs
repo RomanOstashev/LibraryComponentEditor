@@ -208,7 +208,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     case Key.Left when _navigatingCompletion && CompletionParameters.Visibility == Visibility.Visible:
                         SelectCompletionGroup(CompletionGroups.SelectedIndex, showParameters: false);
                         return true;
-                    case Key.Right when _navigatingCompletion:
+                    case Key.Right when _navigatingCompletion || _completionInput.Text.Trim() == "=":
                     case Key.Enter when !_inParameters:
                         _navigatingCompletion = true;
                         if (!_inParameters)

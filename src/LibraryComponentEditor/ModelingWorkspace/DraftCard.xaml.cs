@@ -15,10 +15,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private bool _changingDraft;
         private IReadOnlyList<ConstructionNode> _actions = Array.Empty<ConstructionNode>();
         private Guid? _bodyId;
-        internal event Action<Guid?> DraftTabRequested;
+        private readonly TabItem _placementTab = new TabItem { Header = "Система координат" };
+        internal event Action<Guid, bool> DraftTabRequested;
+        internal event Action PlacementTabLeft;
+        internal bool IsPlacementSelected => ReferenceEquals(SelectedItem, _placementTab);
         internal event Action PrimitiveEditFinished;
         internal bool ShowsCustomAxis => Draft?.IsRotation == true && AxisPreset.SelectedIndex == 3;
-        private IReadOnlyList<StyleParameterOption> _parameterChoices;
+        private StyleParameterValues _parameterChoices;
         internal ConstructionDraft Draft { get; private set; }
         internal event Action DraftChanged;
         internal Func<int, string, string> CommitFieldInput { get; set; }
@@ -31,7 +34,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             InitializeComponent();
         }
 
-        internal void ShowDraft(ConstructionDraft draft, Guid? bodyId, IReadOnlyList<ConstructionNode> actions)
+        internal void ShowDraft(ConstructionDraft draft, Guid? bodyId, bool hasPlacement,
+            IReadOnlyList<ConstructionNode> actions, bool placementSelected)
         {
             _changingDraft = true;
             CloseCompletion();
@@ -50,32 +54,48 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Fields.IsEnabled = draft != null;
             if (draft?.IsRotation == true)
                 ShowAxisPreset();
-            RefreshFields();
-
-            bool sameTabs = _actions.Select(node => node.Id).SequenceEqual(actions.Select(node => node.Id))
-                && Items.Count == actions.Count + 1 + (transform && !draft.TargetId.HasValue ? 1 : 0);
-            _actions = actions;
-            if (!sameTabs || transform && !draft.TargetId.HasValue)
+            bool showPlacement = hasPlacement || placementSelected && draft?.IsPrimitive == true;
+            bool pendingAction = transform && !draft.TargetId.HasValue;
+            if (!_actions.Select(node => node.Id).SequenceEqual(actions.Select(node => node.Id))
+                || Items.Contains(_placementTab) != showPlacement
+                || Items.Count != actions.Count + (showPlacement ? 2 : 1) + (pendingAction ? 1 : 0)
+                || pendingAction)
             {
-                if (SelectedItem is TabItem selectedTab)
-                    selectedTab.Content = null;
+                foreach (TabItem tab in Items)
+                    tab.Content = null;
                 while (Items.Count > 1)
                     Items.RemoveAt(Items.Count - 1);
+                if (showPlacement)
+                    Items.Add(_placementTab);
                 foreach (var action in actions)
                     Items.Add(new TabItem { Header = ConstructionDraft.ActionHeader(action.Operation), Tag = action.Id, ToolTip = action.Name });
-                if (transform && !draft.TargetId.HasValue)
+                if (pendingAction)
                     Items.Add(new TabItem { Header = draft.Header });
             }
-            int actionIndex = draft?.TargetId == null ? -1 : Array.FindIndex(actions.ToArray(), action => action.Id == draft.TargetId);
-            SelectEditorTab(actionIndex >= 0 ? actionIndex + 1 : transform && !draft.TargetId.HasValue ? Items.Count - 1 : 0);
+            _actions = actions;
+            var target = Items.OfType<TabItem>().FirstOrDefault(tab => tab.Tag is Guid id && id == draft?.TargetId)
+                ?? (pendingAction ? (TabItem)Items[Items.Count - 1]
+                    : placementSelected && showPlacement ? _placementTab : BodyTab);
+            SelectEditorTab(target);
             Visibility = draft == null ? Visibility.Collapsed : Visibility.Visible;
             _changingDraft = false;
             DraftChanged?.Invoke();
         }
 
-        private void SelectEditorTab(int index)
+        internal void ShowPlacement()
         {
-            var target = (TabItem)Items[index];
+            if (Draft?.IsPrimitive != true)
+                return;
+            _changingDraft = true;
+            if (!Items.Contains(_placementTab))
+                Items.Insert(1, _placementTab);
+            SelectEditorTab(_placementTab);
+            _changingDraft = false;
+            DraftChanged?.Invoke();
+        }
+
+        private void SelectEditorTab(TabItem target)
+        {
             if (!ReferenceEquals(target.Content, EditorContent))
             {
                 foreach (TabItem tab in Items)
@@ -84,6 +104,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 target.Content = EditorContent;
             }
             SelectedItem = target;
+            RefreshFields();
             target.BringIntoView();
         }
 
@@ -93,22 +114,41 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (_changingDraft || Draft == null || !ReferenceEquals(args.Source, this)
                 || !(SelectedItem is TabItem selected))
                 return;
-            var targetId = ReferenceEquals(selected, BodyTab) ? _bodyId : selected.Tag as Guid?;
-            if (!targetId.HasValue || targetId == Draft.TargetId
-                || !(args.RemovedItems.OfType<TabItem>().FirstOrDefault() is TabItem previous))
+            if (!(args.RemovedItems.OfType<TabItem>().FirstOrDefault() is TabItem previous))
                 return;
+            bool placement = ReferenceEquals(selected, _placementTab);
+            bool body = placement || ReferenceEquals(selected, BodyTab);
+            if (body && Draft.IsPrimitive)
+            {
+                _changingDraft = true;
+                SelectEditorTab(selected);
+                _changingDraft = false;
+                if (!placement)
+                    PlacementTabLeft?.Invoke();
+                DraftChanged?.Invoke();
+                return;
+            }
 
-            // Keep the current editor alive until the window accepts the switch.
+            var targetId = body ? _bodyId : selected.Tag as Guid?;
             _changingDraft = true;
             SelectedItem = previous;
             _changingDraft = false;
-            DraftTabRequested?.Invoke(targetId.Value);
+            if (targetId.HasValue && targetId != Draft.TargetId)
+                DraftTabRequested?.Invoke(targetId.Value, placement);
         }
 
-        private void RefreshFields() => Fields.ItemsSource = Draft?.IsRotation == true && !ShowsCustomAxis
-            ? Draft.Fields.Skip(6) : Draft?.Fields;
+        private void RefreshFields()
+        {
+            var draft = Draft;
+            if (draft?.IsPrimitive == true)
+                Fields.ItemsSource = IsPlacementSelected ? draft.Fields.Skip(draft.OriginIndex) : draft.Fields.Take(draft.OriginIndex);
+            else if (draft?.IsRotation == true && !ShowsCustomAxis)
+                Fields.ItemsSource = draft.Fields.Skip(6);
+            else
+                Fields.ItemsSource = draft?.Fields;
+        }
 
-        internal void SetParameterChoices(IReadOnlyList<StyleParameterOption> choices)
+        internal void SetParameterChoices(StyleParameterValues choices)
         {
             if (Draft == null || ReferenceEquals(choices, _parameterChoices))
                 return;

@@ -55,14 +55,38 @@ namespace LibraryComponentEditor.Scene3D
             {
                 var origin = new Point3D(values[0], values[1], values[2]);
                 var direction = new Vector3D(values[3], values[4], values[5]);
-                direction.Normalize();
-                if (!double.IsNaN(direction.X))
-                {
-                    const double reach = 100000;
-                    _rotationAxis = (origin - reach * direction, origin + reach * direction);
-                }
+                _rotationAxis = ClipRotationAxis(origin, direction);
             }
             RefreshGuides();
+        }
+
+        internal static (Point3D Start, Point3D End)? ClipRotationAxis(Point3D origin, Vector3D direction)
+        {
+            direction.Normalize();
+            if (double.IsNaN(direction.X))
+                return null;
+
+            double first = double.NegativeInfinity;
+            double last = double.PositiveInfinity;
+            if (!ClipAxisCoordinate(origin.X, direction.X, ref first, ref last)
+                || !ClipAxisCoordinate(origin.Y, direction.Y, ref first, ref last)
+                || !ClipAxisCoordinate(origin.Z, direction.Z, ref first, ref last))
+                return null;
+
+            return (origin + first * direction, origin + last * direction);
+        }
+
+        private static bool ClipAxisCoordinate(double origin, double direction, ref double first, ref double last)
+        {
+            const double bound = WorkPlaneGrid.HalfSize;
+            if (direction == 0)
+                return Math.Abs(origin) <= bound;
+
+            double a = (-bound - origin) / direction;
+            double b = (bound - origin) / direction;
+            first = Math.Max(first, Math.Min(a, b));
+            last = Math.Min(last, Math.Max(a, b));
+            return first < last;
         }
 
         private ViewportProjection GetGuideProjection()

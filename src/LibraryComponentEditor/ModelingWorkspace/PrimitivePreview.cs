@@ -46,7 +46,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             int positiveCount = LuaPrimitiveSignatures.Dimensions(operation).Count;
             var fields = names.Select((name, i) =>
                 new DraftField(name, values[i], defaults[i], i < positiveCount,
-                    readOnly?[i] == true, !rotate && bindable?[i] != false, boundParameters?[i], formulas?[i],
+                    readOnly?[i] == true, (!rotate || LuaPrimitiveSignatures.IsAngle(operation, i)) && bindable?[i] != false, boundParameters?[i], formulas?[i],
                     rotate && i >= 3 ? (i == 6 ? "°" : "") : "мм")).ToArray();
             return new ConstructionDraft(sourceText, operation, targetId, inputId, fields);
         }

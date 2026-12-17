@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Loretta.CodeAnalysis.Lua.Syntax;
 
@@ -18,12 +19,51 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
-            if (!(expression is MethodCallExpressionSyntax method)
-                || !(method.Argument is ExpressionListFunctionArgumentSyntax args)
-                || (!TryReadClone(method.Expression, out input) && !TryReadBody(method.Expression, out input)))
+            return expression is MethodCallExpressionSyntax method
+                && (TryReadClone(method.Expression, out input) || TryReadBody(method.Expression, out input))
+                && TryReadTransform(method, out operation, out numbers);
+        }
+
+        private bool TryReadInlineTransforms(LocalVariableDeclarationStatementSyntax local, string name, ExpressionSyntax expression)
+        {
+            var steps = new Stack<(MethodCallExpressionSyntax Call, string Operation, LuaNumber[] Numbers)>();
+            while (expression is MethodCallExpressionSyntax call && TryReadTransform(call, out string op, out var args))
+            {
+                steps.Push((call, op, args));
+                expression = call.Expression;
+            }
+
+            if (steps.Count == 0 || !TryReadSimpleCall(expression, out string operation, out var arguments)
+                || !TryReadPrimitiveArguments(operation, arguments, out var numbers, out int placementOffset))
                 return false;
 
+            int previous = _nodes.Count;
+            _nodes.Add(new LuaConstruction(name, operation, ConstructionOutput.Solid, local.Span.Start,
+                expression.Span.End - local.Span.Start, Dependencies(numbers), numbers, placementOffset: placementOffset,
+                comments: GetInternalComments(expression), parameterScopeOffset: _parameterScopeOffset));
+            int ordinal = 0;
+            foreach (var step in steps)
+            {
+                int start = step.Call.Expression.Span.End;
+                int index = _nodes.Count;
+                _nodes.Add(new LuaConstruction(LuaPrimitiveSignatures.InlineActionName(name, step.Operation, ++ordinal),
+                    step.Operation, ConstructionOutput.Solid, start, step.Call.Span.End - start,
+                    new[] { previous }.Concat(Dependencies(step.Numbers)).ToArray(), step.Numbers, consumesInputs: true,
+                    comments: GetInternalComments(step.Call, start),
+                    parameterScopeOffset: _parameterScopeOffset, solidName: name, inlineOrdinal: ordinal,
+                    declarationStart: local.Span.Start));
+                previous = index;
+            }
+            Bind(name, previous);
+            return true;
+        }
+
+        private bool TryReadTransform(MethodCallExpressionSyntax method, out string operation, out LuaNumber[] numbers)
+        {
             operation = method.Identifier.ValueText;
+            numbers = null;
+            if (!(method.Argument is ExpressionListFunctionArgumentSyntax args))
+                return false;
             if (operation == LuaPrimitiveSignatures.ShiftOperation)
             {
                 return args.Expressions.Count == 3 && TryReadNumbers(args, 3, out numbers)

@@ -15,6 +15,22 @@ function Invoke-ModelingKey($control, [Windows.Input.Key]$key, [bool]$handled = 
 function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueInput') {
     $editor.UpdateLayout()
     $table = $card.FindName('Fields')
+    # Existing field checks use STDL argument order, regardless of which body tab shows the field.
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $draft = $card.GetType().GetProperty('Draft', $flags).GetValue($card)
+    if ($draft.GetType().GetProperty('IsPrimitive', $flags).GetValue($draft)) {
+        $originIndex = $draft.GetType().GetProperty('OriginIndex', $flags).GetValue($draft)
+        if ($index -ge $originIndex) {
+            if ($card.SelectedItem.Header -cne 'Система координат') {
+                $card.GetType().GetMethod('ShowPlacement', $flags).Invoke($card, $null)
+                $editor.UpdateLayout()
+            }
+            $index -= $originIndex
+        } elseif ($card.SelectedIndex -ne 0) {
+            $card.SelectedIndex = 0
+            $editor.UpdateLayout()
+        }
+    }
     $item = $table.Items[$index]
     $column = $table.Columns[1]
     $table.ScrollIntoView($item, $column)

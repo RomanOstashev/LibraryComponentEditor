@@ -4,7 +4,8 @@
     $parameters = $originalJson | ConvertFrom-Json
     $parameters | Add-Member NoteProperty styleParameters @(@{ name = 'Dimensions'; text = 'Габариты'; params = @(
         @{ name = 'Width'; text = 'Ширина'; type = 'Length'; default = 800 },
-        @{ name = 'Radius'; text = 'Радиус'; type = 'Length'; default = 20 }
+        @{ name = 'Radius'; text = 'Радиус'; type = 'Length'; default = 20 },
+        @{ name = 'Turn'; text = 'Поворот'; type = 'Angle'; default = 180 }
     ) }) -Force
     $source = @'
 local radius = Style.GetParameterValues()["Dimensions"]["Radius"]
@@ -52,25 +53,47 @@ Style.SetDetailedGeometry(geometry)
         Assert ($previewBody.Content.Bounds.X -eq 360 -and [IO.File]::ReadAllText($lua) -ceq $source) 'Shift did not preview the formula before committing.'
         Click-ModelingButton $apply
         $committed = [IO.File]::ReadAllText($lua)
-        Assert ($committed.Contains('local shift_1 = block:Clone():Shift((Dimensions_Width/2), 0, 0)') -and
-            $committed.Contains('geometry:AddSolid(shift_1) -- original publication') -and $committed.Contains('local block = CreateBlock(80, 80, 100) -- keep')) 'Shift did not preserve the operation, body, or publication comment.'
+        Assert ($committed.Contains('local block = CreateBlock(80, 80, 100):Shift((Dimensions_Width/2), 0, 0) -- keep') -and
+            $committed.Contains('geometry:AddSolid(block) -- original publication') -and -not $committed.Contains(':Clone()')) 'Shift did not extend the original solid or preserve its publication.'
 
         $rootBlock = $root.Items | Where-Object { $_.Node.Name -ceq 'block' }
-        Assert ($rootBlock.Inputs.Node.Name -contains 'shift_1' -and $root.Items.Node.Name -notcontains 'shift_1' -and
+        $shiftRow = $rootBlock.Inputs | Where-Object Caption -ceq 'Перемещение'
+        Assert (($shiftRow.Inputs.Caption -join '|') -ceq 'dx|dy|dz' -and $root.Items.Caption -notcontains 'Перемещение' -and
             $card.Items.Count -eq 2 -and $card.Items[0].Header -ceq 'Параметры тела' -and
             $card.Items[1].Header -ceq 'Перемещение') 'Shift was not nested below the body or shown after the body tab.'
         $card.SelectedIndex = 0
         Assert ($editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'block') 'The body tab did not select the original construction.'
         $card.SelectedIndex = 1
-        Assert ($editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'shift_1') 'The action tab did not select the corresponding tree row.'
+        Assert ($editor.FindName('Constructions').SelectedItem.Node.Operation -ceq 'Shift') 'The action tab did not select the corresponding tree row.'
         Set-ModelingInput (Get-ModelingField $editor $card 1) '10'
         Click-ModelingButton $apply
         $updated = [IO.File]::ReadAllText($lua)
         Assert ($updated -ceq $committed.Replace('Shift((Dimensions_Width/2), 0, 0)', 'Shift((Dimensions_Width/2), 10, 0)')) 'Editing accumulated a second shift or rewrote other code.'
 
+        Click-ModelingButton $rotate
+        $zeroAngle = Get-ModelingField $editor $card 0
+        Set-ModelingInput $zeroAngle '=180-180'
+        Invoke-ModelingKey $zeroAngle Enter
+        Click-ModelingButton $apply
+        $chained = [IO.File]::ReadAllText($lua)
+        Assert ($chained.Contains('CreateBlock(80, 80, 100):Shift((Dimensions_Width/2), 10, 0):Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 0, 1)), math.rad((180-180))) -- keep') -and
+            $chained.Contains('geometry:AddSolid(block)') -and -not $chained.Contains(':Clone()')) 'Rotate should extend the inline shift, with the angle formula inside math.rad.'
+        $nested = ($root.Items | Where-Object { $_.Node.Name -ceq 'block' }).Inputs | Where-Object Caption -ceq 'Перемещение'
+        Assert ($nested.Inputs.Caption -contains 'Поворот') 'Rotate is not shown as a dependency of the preceding shift.'
+        Invoke-ModelingKey $editor.FindName('Constructions') Delete
+        Assert ([IO.File]::ReadAllText($lua) -ceq $updated) 'Delete did not restore the original publication after removing an inline rotation.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $chained) 'Undo did not restore the inline rotation.'
+
         Select-ModelingNode $editor $root 'cylinder'
         Click-ModelingButton $clone
         Assert ([IO.File]::ReadAllText($lua).Contains('local clone_1 = cylinder:Clone()')) 'Copy did not persist as a dependent clone.'
+        Assert ($card.SelectedItem.Header -ceq 'Копия тела') 'Copy did not activate its own tab.'
+        $card.SelectedIndex = 0
+        Assert ($card.SelectedItem.Header -ceq 'Параметры тела' -and
+            $editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'cylinder') 'The body tab is inaccessible from the copy tab.'
+        $card.SelectedIndex = 2
+        Assert ($card.SelectedItem.Header -ceq 'Копия тела') 'Switching back to the copy did not activate its tab.'
         Click-ModelingButton $shift
         Set-ModelingInput (Get-ModelingField $editor $card 0) '75'
         Click-ModelingButton $apply
@@ -78,22 +101,31 @@ Style.SetDetailedGeometry(geometry)
         $axes = $card.FindName('AxisPreset')
         $fields = $card.FindName('Fields')
         $axes.SelectedIndex = 3
+        $clip = $scene.GetType().GetMethod('ClipRotationAxis', [Reflection.BindingFlags]'Static, NonPublic')
+        $alongX = [Windows.Media.Media3D.Vector3D]::new(1, 0, 0)
+        $segment = $clip.Invoke($null, @([Windows.Media.Media3D.Point3D]::new(50, 0, 0), $alongX))
+        Assert ($segment.Item1.X -eq -3000 -and $segment.Item2.X -eq 3000 -and
+            $null -eq $clip.Invoke($null, @([Windows.Media.Media3D.Point3D]::new(0, 3500, 0), $alongX))) 'The axis extends beyond the grid-sized cube.'
         Assert ($fields.Items.Count -eq 7 -and $guide.Visibility -eq 'Visible' -and $guide.StrokeDashArray.Count -eq 2) 'The custom axis fields or dashed guide are missing.'
         $axes.SelectedIndex = 1
         Assert ($fields.Items.Count -eq 1 -and $fields.Items[0].Label -ceq 'Угол' -and
             $guide.Visibility -eq 'Collapsed') 'A preset axis should show only the angle.'
+        $angle = Get-ModelingField $editor $card 0
+        Set-ModelingInput $angle '=Габариты.Поворот/2'
+        Invoke-ModelingKey $angle Enter
+        Assert ((Get-ModelingField $editor $card 0 'ValueUnit').Text -ceq '90 °') 'The rotation formula does not show its result in degrees.'
         Assert ([Math]::Abs($previewBody.Content.Bounds.SizeX - 60) -lt 1e-7 -and
             [Math]::Abs($previewBody.Content.Bounds.Z + 95) -lt 1e-7) 'The +Z cylinder was not rotated towards +X around Y.'
         Click-ModelingButton $apply
         $transformed = [IO.File]::ReadAllText($lua)
-        Assert ($transformed.Contains('local shift_2 = clone_1:Shift(75, 0, 0)') -and $transformed.Contains('local rotate_1 = shift_2:Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 1, 0)), math.rad(90))') -and
+        Assert ($transformed.Contains('local shift_1 = clone_1:Shift(75, 0, 0)') -and $transformed.Contains('local rotate_1 = shift_1:Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 1, 0)), math.rad((Dimensions_Turn/2)))') -and
             $transformed.Contains('geometry:AddSolid(cylinder)') -and $transformed.Contains('geometry:AddSolid(rotate_1)') -and
             $transformed.Split([string[]]@('Style.SetDetailedGeometry('), [StringSplitOptions]::None).Count -eq 2) 'Rotate did not preserve the transformation order, source body or single publication.'
 
-        Assert (($card.Items.Header -join '|') -ceq 'Параметры тела|Копия тела|Перемещение|Поворот') 'Action tabs no longer follow the body in creation order.'
+        Assert (($card.Items.Header -join '|') -ceq 'Параметры тела|Система координат|Копия тела|Перемещение|Поворот') 'Action tabs no longer follow the body in creation order.'
         $card.SelectedIndex = 0
         Assert ($editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'cylinder') 'Switching to body parameters selected a different primitive.'
-        $card.SelectedIndex = 3
+        $card.SelectedIndex = 4
         Assert ($editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'rotate_1') 'Switching to the last action did not select the rotation.'
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen the transformed scene.'
         $trials = $editor.FindName('SizeTrials')

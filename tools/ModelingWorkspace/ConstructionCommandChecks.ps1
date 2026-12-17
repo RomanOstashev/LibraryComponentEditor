@@ -47,6 +47,7 @@
     Click-ModelingButton $palette.FindName('CreateBlockButton')
     Submit-ModelingBody $editor $card
     $created = $code.Text
+    Assert ($created -notmatch 'Placement3D') 'Creating with default placement should omit the optional Placement3D.'
     Assert ($undo.IsEnabled -and $remove.IsEnabled -and -not $code.Document.UndoStack.CanUndo) 'An accepted modeling change entered the local text undo stack.'
     $root.IsSelected = $true
     Select-ModelingNode $editor $root 'block_1'
@@ -88,7 +89,7 @@
     Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -ceq $edited -and
         $geometry.Content.Bounds.SizeX -eq 260 -and $tree.SelectedItem.Node.Name -ceq 'block_1') 'Redo did not restore the accepted size and selected body.'
     Click-ModelingButton $undo
-    Click-ModelingButton $remove
+    Invoke-ModelingKey $tree Delete
     $deleted = $code.Text
     Assert (-not $redo.IsEnabled -and -not $card.IsVisible -and -not $remove.IsEnabled -and $root.Items.Count -eq 0 -and
         $geometry.Content.Children.Count -eq 0 -and $code.Text.StartsWith($neighbor) -and

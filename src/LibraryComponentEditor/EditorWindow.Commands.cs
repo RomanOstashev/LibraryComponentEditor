@@ -20,8 +20,8 @@ namespace LibraryComponentEditor
         {
             var id = Constructions.SelectedNodeId;
             var draft = ModelingDraft.Draft;
-            var choices = draft?.SourceText == SourcesPane.LuaText ? SourcesPane.ParameterValues?.LengthOptions : null;
-            ModelingDraft.SetParameterChoices(choices ?? Array.Empty<StyleParameterOption>());
+            var choices = draft?.SourceText == SourcesPane.LuaText ? SourcesPane.ParameterValues : null;
+            ModelingDraft.SetParameterChoices(choices);
             bool canDerive = CanRunModelingAction && id.HasValue && draft?.TargetId.HasValue != false;
             ModelingTools.SetSolidActions(canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.ShiftOperation),
                 canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.RotateOperation),
@@ -94,6 +94,14 @@ namespace LibraryComponentEditor
                 return;
             }
 
+            if (!args.Handled && args.Key == Key.Delete && Keyboard.Modifiers == ModifierKeys.None
+                && RemoveConstructionButton.IsEnabled && IsModelingShortcutSource(args.OriginalSource))
+            {
+                args.Handled = true;
+                RequestConstructionRemoval(this, args);
+                return;
+            }
+
             if (args.Handled || ModelingDraft.Draft == null)
                 return;
 
@@ -125,15 +133,26 @@ namespace LibraryComponentEditor
                 else
                     CancelModelingDraft();
             }
-            else if (args.Key == Key.Enter && args.OriginalSource is Visual origin && ModelingDraft.IsAncestorOf(origin))
+            else if (args.Key == Key.Enter && IsModelingShortcutSource(args.OriginalSource, allowDraftField: true))
             {
-                // A focused button handles Enter according to its label.
-                if (origin is Button)
+                if (args.OriginalSource is Button button && !ModelingTools.IsAncestorOf(button))
                     return;
                 args.Handled = true;
                 ApplyModelingDraft();
             }
         }
+
+        private bool IsModelingShortcutSource(object source, bool allowDraftField = false)
+        {
+            if (!(source is Visual visual) || SourcesPane.ContainsTextInput(source)
+                || source is ComboBox || source is TextBoxBase && !(allowDraftField && ModelingDraft.IsAncestorOf(visual)))
+                return false;
+
+            return ReferenceEquals(this, visual) || IsInPane(Constructions, visual) || IsInPane(Scene, visual)
+                || IsInPane(ModelingTools, visual) || IsInPane(ModelingDraft, visual);
+        }
+
+        private static bool IsInPane(Visual pane, Visual source) => ReferenceEquals(pane, source) || pane.IsAncestorOf(source);
 
         protected override void OnPreviewKeyUp(KeyEventArgs args)
         {

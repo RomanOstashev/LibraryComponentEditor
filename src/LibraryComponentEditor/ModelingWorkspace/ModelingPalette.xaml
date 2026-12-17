@@ -7,10 +7,14 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ViewportTools.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <Style x:Key="SolidActionButton" TargetType="Button" BasedOn="{StaticResource {x:Static ToolBar.ButtonStyleKey}}">
+            <Style x:Key="ModelingButton" TargetType="Button" BasedOn="{StaticResource {x:Static ToolBar.ButtonStyleKey}}">
                 <Setter Property="Width" Value="26" />
                 <Setter Property="Height" Value="26" />
                 <Setter Property="Padding" Value="1" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="SolidActionButton" TargetType="Button" BasedOn="{StaticResource ModelingButton}">
                 <Setter Property="IsEnabled" Value="False" />
             </Style>
             <ItemsPanelTemplate x:Key="ModelingButtonRows">
@@ -22,14 +26,12 @@
         <Border Padding="6,3" Style="{StaticResource ViewportToolFrame}">
             <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}"
                           AutomationProperties.Name="Инструменты">
-                <Button x:Name="CreateBlockButton" Width="26" Height="26" Padding="1"
-                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                <Button x:Name="CreateBlockButton" Style="{StaticResource ModelingButton}"
                         ToolTip="Параллелепипед" AutomationProperties.Name="Параллелепипед"
                         Click="RequestBlock">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource BlockActionIcon}" />
                 </Button>
-                <Button x:Name="CreateCylinderButton" Width="26" Height="26" Padding="1"
-                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                <Button x:Name="CreateCylinderButton" Style="{StaticResource ModelingButton}"
                         ToolTip="Цилиндр" AutomationProperties.Name="Цилиндр"
                         Click="RequestCylinder">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CylinderActionIcon}" />
@@ -37,7 +39,7 @@
             </ItemsControl>
         </Border>
         <Border Padding="6,3" Margin="0,6,0,0" Style="{StaticResource ViewportToolFrame}">
-            <UniformGrid x:Name="Actions" Columns="5" Rows="1" AutomationProperties.Name="Действия">
+            <ItemsControl x:Name="Actions" ItemsPanel="{StaticResource ModelingButtonRows}" AutomationProperties.Name="Действия">
                 <Button x:Name="ShiftButton" Style="{StaticResource SolidActionButton}" Tag="Shift"
                         ToolTip="Переместить" AutomationProperties.Name="Переместить" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ShiftActionIcon}" />
@@ -50,7 +52,7 @@
                         ToolTip="Копировать тело" AutomationProperties.Name="Копировать тело" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CopyActionIcon}" />
                 </Button>
-            </UniformGrid>
+            </ItemsControl>
         </Border>
     </StackPanel>
 </UserControl>

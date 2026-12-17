@@ -12,18 +12,15 @@ namespace LibraryComponentEditor.ParametersJson
         private readonly ILookup<string, XElement> _groups;
         private readonly string _diagnostic;
         private IReadOnlyList<StyleParameterOption> _lengthOptions;
+        private IReadOnlyList<StyleParameterOption> _angleOptions;
         private IReadOnlyList<StyleParameterOption> _numericOptions;
-        private Dictionary<(string Group, string Name), StyleParameterOption> _optionsByName;
 
-        internal StyleParameterOption FindLengthOption(string group, string name)
-        {
-            if (_optionsByName == null)
-                _optionsByName = LengthOptions.ToDictionary(option => (option.Group, option.Name));
-            return _optionsByName.TryGetValue((group, name), out var result) ? result : null;
-        }
+        internal StyleParameterOption FindOption(string group, string name, bool angle = false) =>
+            Options(angle).FirstOrDefault(option => option.Group == group && option.Name == name);
 
-        internal IReadOnlyList<StyleParameterOption> LengthOptions =>
-            _lengthOptions ?? (_lengthOptions = NumericOptions.Where(option => option.Type != "Angle").ToArray());
+        internal IReadOnlyList<StyleParameterOption> Options(bool angle) => angle
+            ? _angleOptions ?? (_angleOptions = NumericOptions.Where(option => option.Type != "Length").ToArray())
+            : _lengthOptions ?? (_lengthOptions = NumericOptions.Where(option => option.Type != "Angle").ToArray());
 
         internal IReadOnlyList<StyleParameterOption> NumericOptions =>
             _numericOptions ?? (_numericOptions = ReadNumericOptions().ToArray());
@@ -46,8 +43,8 @@ namespace LibraryComponentEditor.ParametersJson
             }
         }
 
-        internal bool TryGetLength(string group, string name, out double value) =>
-            TryGet(group, name, out value, out string type, out _) && type != "Angle";
+        internal bool TryGetBinding(StyleParameterOption option, out double value) =>
+            TryGet(option.Group, option.Name, out value, out string type, out _) && type == option.Type;
 
         private StyleParameterValues(ILookup<string, XElement> groups, string diagnostic)
         {

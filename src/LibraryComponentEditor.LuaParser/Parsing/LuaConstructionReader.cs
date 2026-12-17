@@ -43,7 +43,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 .Where(name => !_additionArguments.Contains(name.Span.Start))
                 .ToLookup(name => name.Identifier.ValueText, StringComparer.Ordinal);
             var otherReferences = Enumerable.Range(0, _nodes.Count).Where(i => !_nodes[i].IsFragment
-                && otherUses[_nodes[i].Name].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
+                && otherUses[_nodes[i].SolidName].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
                 otherReferences.ToArray(), _style.References, identifiers, offset, ReadLocalReferences(root, parameterLocals));
         }
@@ -149,6 +149,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
+            if (TryReadInlineTransforms(local, name, expression))
+                return true;
+
             if (TryReadDerivedSolid(expression, out string derivative, out int input, out var argumentsInOperation))
             {
                 var inputs = new[] { input }.Concat(Dependencies(argumentsInOperation)).ToArray();
@@ -165,25 +168,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
-            int count = LuaPrimitiveSignatures.Dimensions(operation).Count;
-            bool editablePlacement = LuaPrimitiveSignatures.HasEditablePlacement(operation);
-            bool hasPlacement = editablePlacement && arguments.Expressions.Count == count + 1;
-            if (count != 0 && (arguments.Expressions.Count == count || hasPlacement))
+            if (TryReadPrimitiveArguments(operation, arguments, out var numbers, out int placementOffset))
             {
-                if (!TryReadNumbers(arguments, count, out var numbers))
-                    return false;
-
-                if (hasPlacement)
-                {
-                    if (!TryReadPlacement(arguments.Expressions[count], out var origin))
-                        return false;
-                    numbers = numbers.Concat(origin).ToArray();
-                }
-
-                int placementOffset = editablePlacement && !hasPlacement
-                    ? arguments.Expressions[count - 1].Span.End : -1;
-                var inputs = Dependencies(numbers);
-                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, inputs, numbers, placementOffset: placementOffset));
+                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, Dependencies(numbers), numbers, placementOffset: placementOffset));
                 return true;
             }
 
@@ -199,6 +186,30 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return false;
         }
 
+        private bool TryReadPrimitiveArguments(string operation, ExpressionListFunctionArgumentSyntax arguments,
+            out LuaNumber[] numbers, out int placementOffset)
+        {
+            numbers = null;
+            placementOffset = -1;
+            int count = LuaPrimitiveSignatures.Dimensions(operation).Count;
+            bool editablePlacement = LuaPrimitiveSignatures.HasEditablePlacement(operation);
+            bool hasPlacement = editablePlacement && arguments.Expressions.Count == count + 1;
+            if (count == 0 || arguments.Expressions.Count != count && !hasPlacement
+                || !TryReadNumbers(arguments, count, out numbers))
+                return false;
+
+            if (hasPlacement)
+            {
+                if (!TryReadPlacement(arguments.Expressions[count], out var origin))
+                    return false;
+                numbers = numbers.Concat(origin).ToArray();
+            }
+            else if (editablePlacement)
+                placementOffset = arguments.Expressions[count - 1].Span.End;
+
+            return true;
+        }
+
         private static int[] Dependencies(IEnumerable<LuaNumber> numbers) =>
             numbers.SelectMany(number => number.Leaves).Where(value => value.Dependency >= 0)
                 .Select(value => value.Dependency).Distinct().ToArray();
@@ -212,8 +223,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return index;
         }
 
-        private static string[] GetInternalComments(LuaSyntaxNode node) =>
-            node.DescendantTrivia().Where(trivia => trivia.Span.Start >= node.Span.Start
+        private static string[] GetInternalComments(LuaSyntaxNode node, int start = -1) =>
+            node.DescendantTrivia().Where(trivia => trivia.Span.Start >= (start < 0 ? node.Span.Start : start)
                 && trivia.Span.End <= node.Span.End
                 && (trivia.Kind() == SyntaxKind.SingleLineCommentTrivia || trivia.Kind() == SyntaxKind.MultiLineCommentTrivia))
                 .Select(trivia => trivia.ToString()).ToArray();

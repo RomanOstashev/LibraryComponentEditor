@@ -50,6 +50,13 @@ namespace LibraryComponentEditor
                 OpenModelingDraft(PrimitivePreview.CreateDraft(SourcesPane.LuaText, block.Operation, id, block.Values, block.ReadOnly, block.Bindable, block.BoundParameters, block.Formulas, block.InputId));
         }
 
+        private void SelectModelingTab(Guid id, bool placement)
+        {
+            SelectSceneBody(id);
+            if (placement && ModelingDraft.Draft?.TargetId == id)
+                ModelingDraft.ShowPlacement();
+        }
+
         private void SelectSceneBody(Guid? id)
         {
             Constructions.RestoreSelection(id, templateSelected: !id.HasValue);
@@ -152,7 +159,7 @@ namespace LibraryComponentEditor
         {
             if (BuildDraftPreview(draft, out var values, out error, origin) == null
                 || !SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, draft.TargetId,
-                    values, draft.ParameterBindings, out var id, out error, draft.Formulas, draft.InputId))
+                    values, draft.ParameterBindings, out var id, out error, draft.Formulas, draft.InputId, forcePlacement: origin.HasValue))
                 return false;
 
             if (keepEditor && draft.TargetId.HasValue && !draft.IsTransform)
@@ -204,7 +211,9 @@ namespace LibraryComponentEditor
             var model = _shownConstructionModel;
             var owner = selected.HasValue ? model?.Nodes.FirstOrDefault(node => node.Id == selected) : null;
             var root = owner == null ? null : model.GetActionRoot(owner);
-            ModelingDraft.ShowDraft(draft, root?.Id, root == null ? Array.Empty<ConstructionNode>() : model.GetActions(root.Id).ToArray());
+            bool placementSelected = previous?.TargetId == draft?.TargetId && ModelingDraft.IsPlacementSelected;
+            ModelingDraft.ShowDraft(draft, root?.Id, root?.HasPlacement == true,
+                root == null ? Array.Empty<ConstructionNode>() : model.GetActions(root.Id).ToArray(), placementSelected);
             if (previousTarget != draft?.TargetId || previous?.InputId != draft?.InputId)
                 RefreshAcceptedGeometry();
         }

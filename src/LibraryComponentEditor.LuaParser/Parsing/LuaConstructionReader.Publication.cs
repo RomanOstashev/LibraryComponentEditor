@@ -47,8 +47,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 bucket.Solids.Add(body);
                 var entry = _nodes[body];
                 var visibleInputs = entry.ConsumesInputs
-                    ? entry.Inputs.Where(input => _nodes[input].Output == ConstructionOutput.Solid && _bindings.TryGetValue(_nodes[input].Name, out int visible)
-                        && visible == input).ToArray()
+                    ? entry.Inputs.Where(input => _nodes[input].Output == ConstructionOutput.Solid && _bindings.TryGetValue(_nodes[input].SolidName, out int visible)
+                        && (visible == input || entry.InlineOrdinal > 0 && _nodes[input].SolidName == entry.SolidName)).ToArray()
                     : Array.Empty<int>();
                 _additions.Add(new LuaSolidAddition(body, bucket.Offset, model.Identifier.ValueText,
                     statement.Span.Start, statement.Span.Length, visibleInputs, GetInternalComments(statement), add.Expressions[0].Span.Start));

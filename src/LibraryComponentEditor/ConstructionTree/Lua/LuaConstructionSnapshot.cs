@@ -37,7 +37,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var inputs = entry.Inputs.Select(index => new ConstructionInput(ids[index], entry.ConsumesInputs && entries[index].Output == ConstructionOutput.Solid)).ToArray();
                 nodes[i] = new ConstructionNode(id, entry.Name, entry.Operation, entry.Output,
                     new LuaSourceRange(entry.Start, entry.Length), DeclaredParameter(analysis, entry),
-                    GetArguments(analysis, entry, ids).ToArray(), inputs);
+                    GetArguments(analysis, entry, ids).ToArray(), inputs,
+                    LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation) && entry.PlacementOffset < 0);
             }
 
             Model = analysis.PublishedSolids == null
@@ -59,18 +60,22 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 var value = entry.Numbers[i];
                 bool inPlacement = dimensions.Count > 0 && i >= dimensions.Count;
+                bool shift = entry.Operation == LuaPrimitiveSignatures.ShiftOperation;
                 string name = inPlacement ? LuaPrimitiveSignatures.PlacementPoint[i - dimensions.Count]
-                    : dimensions.Count > 0 ? dimensions[i] : value.ToRadians ? "angle" : "Значение";
+                    : dimensions.Count > 0 ? dimensions[i] : shift ? LuaPrimitiveSignatures.ShiftArguments[i]
+                    : LuaPrimitiveSignatures.IsAngle(entry.Operation, i) || value.ToRadians ? "angle" : "Значение";
                 var seen = new HashSet<(Guid? Input, string Path)>();
                 foreach (var leaf in value.Leaves)
                 {
                     Guid? input = leaf.Dependency < 0 ? (Guid?)null : ids[leaf.Dependency];
                     string path = ParameterPath(LuaParameterLocals.FindReference(analysis, leaf, includeConverted: true));
-                    if (input == null && (path == null || dimensions.Count == 0 && !value.ToRadians && !value.IsFormula))
+                    if (input == null && (path == null || dimensions.Count == 0 && !shift && !LuaPrimitiveSignatures.IsAngle(entry.Operation, i) && !value.ToRadians && !value.IsFormula))
                         continue;
                     if (seen.Add((input, path)))
                         yield return new ConstructionArgument(name, input, path, inPlacement);
                 }
+                if (shift && seen.Count == 0)
+                    yield return new ConstructionArgument(name, null, null, false);
             }
         }
 
