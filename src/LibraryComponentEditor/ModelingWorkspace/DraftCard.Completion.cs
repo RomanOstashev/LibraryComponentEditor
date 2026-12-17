@@ -158,11 +158,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             CompletionGroups.SelectedIndex = index;
             CompletionGroups.ScrollIntoView(CompletionGroups.SelectedItem);
-            _inParameters = false;
+            _inParameters = showParameters && _navigatingCompletion;
             CompletionParameters.Visibility = showParameters ? Visibility.Visible : Visibility.Collapsed;
             _completionParameters = _completionGroups[index].ToArray();
             CompletionParameters.ItemsSource = _completionParameters;
-            CompletionParameters.SelectedIndex = -1;
+            CompletionParameters.SelectedIndex = _inParameters ? 0 : -1;
 
             if (showParameters && CompletionGroups.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item)
             {
@@ -205,11 +205,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
                         else
                             SelectCompletionGroup(MoveSelection(CompletionGroups, step), showParameters: false);
                         return true;
-                    case Key.Left when _navigatingCompletion && CompletionParameters.Visibility == Visibility.Visible:
+                    case Key.Left when CompletionParameters.Visibility == Visibility.Visible:
                         SelectCompletionGroup(CompletionGroups.SelectedIndex, showParameters: false);
                         return true;
                     case Key.Right when _navigatingCompletion || _completionInput.Text.Trim() == "=":
-                    case Key.Enter when !_inParameters:
+                    case Key.Enter when CompletionParameters.Visibility != Visibility.Visible || CompletionParameters.SelectedIndex < 0:
                         _navigatingCompletion = true;
                         if (!_inParameters)
                             SelectCompletionGroup(CompletionGroups.SelectedIndex, showParameters: true);

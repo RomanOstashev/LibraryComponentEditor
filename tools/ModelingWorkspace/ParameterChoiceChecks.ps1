@@ -32,7 +32,7 @@ function Select-DraftParameter($editor, $card, [int]$index, [string]$group, [str
     }
     Assert ($parameters.SelectedItem.ChoiceHint -ceq "$group.$name" -and $parameters.SelectedItem.ChoiceValue -ceq "$value мм") "Missing parameter $group.$name."
     Invoke-ModelingKey $inputBox Enter
-    Assert (-not $completion.IsOpen -and $inputBox.Text -ceq "=$path") 'Selection did not insert the parameter path into the field.'
+    Assert (-not $completion.IsOpen -and $inputBox.Text -ceq "=$path") "Selection did not insert $path. Input: <$($inputBox.Text)>, completion open: $($completion.IsOpen), field: $index."
     Finish-ModelingInput $inputBox
 }
 
