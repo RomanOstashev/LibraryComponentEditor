@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace LibraryComponentEditor.ConstructionTree.Lua
+{
+    internal sealed partial class LuaConstructionDocument
+    {
+        internal Change PrepareRemoval(string source, Guid id, out string error)
+        {
+            string text = MakeRemoval(source, id, out error);
+            if (text == null)
+                return null;
+
+            error = "Удаление изменит связанные построения. Проверьте Lua и публикацию геометрии.";
+            var analysis = _parser.Analyze(text);
+            if (analysis.Diagnostic != null)
+                return null;
+
+            var candidate = CreateSnapshot(analysis);
+            return MatchesRemoval(id, candidate) ? new Change(text, candidate, Model.GetNode(id).Name) : null;
+        }
+
+        internal Change PrepareCascadeRemoval(string source, Guid id, out string error)
+        {
+            error = "Выберите распознанное построение в актуальном дереве.";
+            if (!CanRemove(source, id))
+                return null;
+
+            // Work on an isolated document: neither the source nor the original snapshot
+            // changes unless every dependent can be removed safely.
+            var order = Model.GetRemovalOrder(id).ToArray();
+            var working = new LuaConstructionDocument(_parser)
+            {
+                _parameters = _parameters,
+                _parsedText = source,
+                _snapshot = _snapshot
+            };
+            foreach (var node in order)
+            {
+                var change = working.PrepareRemoval(working._parsedText, node.Id, out error);
+                if (change == null)
+                    return null;
+                working.Accept(change);
+            }
+            return new Change(working._parsedText, working._snapshot, Model.GetNode(id).Name);
+        }
+
+        private string MakeRemoval(string text, Guid id, out string error)
+        {
+            error = "Выберите распознанное построение в актуальном дереве.";
+            if (!CanRemove(text, id))
+                return null;
+
+            var entry = _snapshot.EntryFor(id);
+            var dependents = Model.GetDependents(id).Select(node => $"«{node.Name}»").ToArray();
+            if (dependents.Length != 0)
+            {
+                error = $"Построение «{entry.Name}» используется в построениях {string.Join(", ", dependents)}.";
+                return null;
+            }
+            int index = _snapshot.IndexOf(id);
+            if (_snapshot.Analysis.OtherReferences.Contains(index))
+            {
+                error = $"Построение «{entry.Name}» используется во фрагменте Lua.";
+                return null;
+            }
+
+            error = "Исходные тела операции недоступны в месте публикации геометрии.";
+            var released = ReleasedInputs(id).Select(input => _snapshot.IndexOf(input)).ToArray();
+            return ConstructionLuaRemoval.Apply(text, entry, index, released, _snapshot.Analysis);
+        }
+
+        private bool MatchesRemoval(Guid id, LuaConstructionSnapshot proposed)
+        {
+            if (!Model.Nodes.Where(node => node.Id != id)
+                .Select(node => (node.Name, node.Operation))
+                .SequenceEqual(proposed.Analysis.Constructions.Select(node => (node.Name, node.Operation))))
+                return false;
+
+            var expected = Model.ResultSolids.Where(node => node.Id != id).Select(node => node.Id);
+            if (Model.GetRole(id) == ConstructionRole.Result)
+                expected = expected.Union(ReleasedInputs(id));
+            return expected.Select(Model.GetNode).Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal)
+                .SequenceEqual(proposed.Model.ResultSolids.Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal));
+        }
+
+        private IEnumerable<Guid> ReleasedInputs(Guid id) => Model.GetNode(id).Inputs
+            .Where(input => input.ConsumesSolid && !Model.HasOtherSolidConsumer(input.NodeId, id))
+            .Select(input => input.NodeId);
+    }
+}

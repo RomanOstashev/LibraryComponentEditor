@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ParametersJson;
 using LibraryComponentEditor.ModelingWorkspace;
@@ -76,36 +75,44 @@ namespace LibraryComponentEditor
             var updated = SourcesPane.GetEditablePrimitive(id);
             if (updated.Values == null)
                 return;
-            var next = PrimitivePreview.CreateDraft(SourcesPane.LuaText, updated.Operation, id, updated.Values, updated.ReadOnly,
-                updated.Bindable, updated.BoundParameters, updated.Formulas, updated.InputId);
+            var next = ConstructionDraftFactory.FromEditable(SourcesPane.LuaText, id, updated);
             next.KeepLiteralEdits(previous, editedIndex, editedCount);
             ShowModelingDraft(next);
             RestoreConstructionSelection(id);
         }
 
-        private PrimitivePreview PreviewGeometry(ConstructionDraft draft, double[] values) =>
-            draft.InputId is Guid input ? PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(input), draft.Operation, values)
-                : PrimitivePreview.Build(draft.Operation, values);
-
-        private PrimitivePreview BuildDraftPreview(ConstructionDraft draft, out double[] values, out string error, Point3D? origin = null)
+        private string BindPrimitiveParameter(int index, StyleParameterOption parameter)
         {
-            if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error, origin: origin))
-                return null;
-
-            if (draft.Formulas.Any(formula => formula != null))
+            var draft = ModelingDraft.Draft;
+            if (!draft.Fields[index].AcceptsUnit(parameter))
+                return "Единица измерения параметра не подходит для этого поля. В формуле можно использовать отношение величин с одинаковыми единицами.";
+            if (!(draft.TargetId is Guid id))
             {
-                values = SourcesPane.PreviewFormulas(draft.SourceText, draft.Operation, draft.TargetId, values, draft.ParameterBindings,
-                    draft.Formulas, out error, draft.InputId);
-                if (values == null)
-                    return null;
-                for (int i = 0; i < values.Length; i++)
-                    draft.Fields[i].SetCalculatedValue(values[i]);
+                if (!draft.Fields[index].AcceptsValue(parameter.Value))
+                    return "Выберите параметр с положительным значением для габарита.";
+                ModelingDraft.ChooseDraftParameter(index, parameter);
+                return null;
             }
 
-            var geometry = PreviewGeometry(draft, values);
-            error = geometry == null ? draft.IsRotation ? "Задайте ненулевое направление оси и допустимый угол."
-                : "Проверьте габариты и параметры построения." : null;
-            return geometry;
+            if (SourcesPane.HasUnsavedLua)
+                return "Сохраните или отмените правки Lua перед привязкой параметра.";
+
+            var block = SourcesPane.GetEditablePrimitive(id);
+            if (block.Values == null || draft.SourceText != SourcesPane.LuaText || !block.Bindable[index])
+                return "Lua изменился. Откройте карточку построения заново.";
+
+            block.Values[index] = parameter.Value;
+            if (PreviewGeometry(draft, block.Values) == null)
+                return "Габариты выходят за допустимый диапазон.";
+
+            var bindings = new StyleParameterOption[block.Values.Length];
+            bindings[index] = parameter;
+            if (!SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, id, block.Values, bindings, out var resultId, out var error))
+                return error;
+
+            ReloadBoundDraft(draft, resultId.Value, index);
+            return null;
         }
+
     }
 }

@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Media.Media3D;
+using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ModelingWorkspace;
+
+namespace LibraryComponentEditor
+{
+    public partial class EditorWindow
+    {
+        private ConstructionModel _shownConstructionModel;
+
+        private PrimitivePreview PreviewGeometry(ConstructionDraft draft, double[] values) =>
+            draft.InputId is Guid input ? PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(input), draft.Operation, values)
+                : PrimitivePreview.Build(draft.Operation, values);
+
+        private PrimitivePreview BuildDraftPreview(ConstructionDraft draft, out double[] values, out string error, Point3D? origin = null)
+        {
+            if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error, origin: origin))
+                return null;
+
+            if (draft.Formulas.Any(formula => formula != null))
+            {
+                values = SourcesPane.PreviewFormulas(draft.SourceText, draft.Operation, draft.TargetId, values, draft.ParameterBindings,
+                    draft.Formulas, out error, draft.InputId);
+                if (values == null)
+                    return null;
+                for (int i = 0; i < values.Length; i++)
+                    draft.Fields[i].SetCalculatedValue(values[i]);
+            }
+
+            var geometry = PreviewGeometry(draft, values);
+            error = geometry == null ? draft.IsRotation ? "Задайте ненулевое направление оси и допустимый угол."
+                : "Проверьте габариты и параметры построения." : null;
+            return geometry;
+        }
+
+        private void UpdateDraftPreview()
+        {
+            string error = "";
+            var draft = ModelingDraft.Draft;
+            double[] values = null;
+            var preview = draft == null || draft.IsClone ? null : BuildDraftPreview(draft, out values, out error);
+            if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
+                && draft.Fields.Any(field => field.IsReadOnly) && !SourcesPane.HasResolvedPrimitive(id))
+            {
+                preview = null;
+                error = "Проверьте связанные параметры построения.";
+            }
+            bool hidden = draft?.TargetId is Guid target && (SourcesPane.TrialActive
+                || !draft.HasChanges && _shownConstructionModel?.GetRole(target) == ConstructionRole.Operand);
+            Scene.ShowDraft(hidden ? null : preview);
+            Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);
+            ModelingDraft.SetCanPickPoint(CanPickWorkPlanePoint(draft));
+            ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
+            ModelingDraft.ShowError(draft?.IsClone == true ? "Копия создаётся на месте оригинала. Выберите «Переместить», чтобы разнести тела." : error);
+            UpdateModelingActions();
+        }
+
+        private void ShowConstructionModel(ConstructionModel model, string status)
+        {
+            if (!ReferenceEquals(model, _shownConstructionModel))
+            {
+                _shownConstructionModel = model;
+                if (_pickedSolid.HasValue && !model.ResultSolids.Any(node => node.Id == _pickedSolid))
+                    _pickedSolid = null;
+                Constructions.ShowModel(model);
+                RefreshAcceptedGeometry();
+                Scene.SelectBody(_pickedSolid ?? Constructions.SelectedEditorNodeId);
+                var draft = ModelingDraft.Draft;
+                if (draft?.TargetId is Guid target && !draft.HasChanges && draft.SourceText != SourcesPane.LuaText)
+                {
+                    var block = SourcesPane.GetEditablePrimitive(target);
+                    if (block.Values != null)
+                        ReloadBoundDraft(draft, target, -1);
+                }
+                else if (draft != null && draft.SourceText == SourcesPane.LuaText
+                    && draft.Fields.Any(field => field.IsReadOnly))
+                {
+                    var block = draft.TargetId is Guid id ? SourcesPane.GetEditablePrimitive(id) : default;
+                    ModelingDraft.RefreshReadOnlyValues(SourcesPane.ParameterValues, block.Values, block.BoundParameters, block.Formulas);
+                }
+            }
+
+            RefreshTrialOptions();
+            ShowConstructionStatus(status);
+            UpdateModelingActions();
+        }
+
+        private void RefreshAcceptedGeometry()
+        {
+            var editingId = ModelingDraft.Draft?.TargetId;
+            var draft = ModelingDraft.Draft;
+            Guid? beingTransformed = draft?.TargetId == null ? draft?.InputId : null;
+            Scene.ShowAccepted(SourcesPane.ResultBodies.Where(body => (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
+                    && body.Id != beingTransformed)
+                .Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.FromRecipe(body.Shape))));
+        }
+    }
+}

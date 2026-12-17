@@ -71,8 +71,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal SolidRecipe GetWorkingBody(Guid id) => Model.Nodes.Any(node => node.Id == id)
             ? _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) : null;
 
-        internal (double[] Values, bool[] ReadOnly, bool[] Bindable, StyleParameterOption[] BoundParameters,
-            string[] Formulas, string Operation, Guid? InputId) GetEditablePrimitive(string text, Guid id)
+        internal EditableConstruction GetEditablePrimitive(string text, Guid id)
         {
             var entry = IsCurrent(text) ? _snapshot.EditableEntryFor(id) : null;
             bool transform = LuaPrimitiveSignatures.IsTransform(entry?.Operation);
@@ -96,7 +95,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (readOnly[i] && bindable[i] && boundParameters[i] == null)
                     formulas[i] = DisplayFormula(text, number, rotationExpression);
             }
-            return (values, readOnly, bindable, boundParameters, formulas, entry.Operation,
+            return new EditableConstruction(values, readOnly, bindable, boundParameters, formulas, entry.Operation,
                 transform ? (Guid?)Model.Nodes[entry.Inputs[0]].Id : null);
         }
 
