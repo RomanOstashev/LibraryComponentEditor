@@ -175,9 +175,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private void CloseCompletion()
         {
+            _completionInput = null;
             ParameterCompletion.IsOpen = false;
             ParameterCompletion.PlacementTarget = null;
-            _completionInput = null;
         }
 
         internal void DismissCompletionForCaretMove(object origin)
@@ -191,7 +191,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal bool HandleInlineKey(KeyEventArgs args)
         {
-            if (ParameterCompletion.IsOpen && args.OriginalSource == _completionInput)
+            // WPF can temporarily close a popup while its parameter list is being laid out.
+            if (_completionInput != null && args.OriginalSource == _completionInput)
             {
                 switch (args.Key)
                 {
@@ -218,6 +219,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                         _inParameters = true;
                         CompletionParameters.SelectedIndex = Math.Max(CompletionParameters.SelectedIndex, 0);
                         CompletionParameters.ScrollIntoView(CompletionParameters.SelectedItem);
+                        KeepCompletionOpen(_completionInput);
                         return true;
                     case Key.Enter:
                         InsertParameter(CompletionParameters.SelectedIndex);
@@ -249,6 +251,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
             input.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
             DraftChanged?.Invoke();
             return true;
+        }
+
+        private void KeepCompletionOpen(TextBox input)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                if (_completionInput == input && input.IsKeyboardFocused && !ParameterCompletion.IsOpen)
+                    ParameterCompletion.IsOpen = true;
+            }));
         }
 
         private static int MoveSelection(ListBox list, int step) =>
@@ -291,12 +302,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
             string path = _insertionPrefix + ParameterFormula.DisplayPath(_completionParameters[index], field.ParameterChoices);
             int start = _insertionIndex;
-            string text = input.Text.Remove(start, _replacementLength).Insert(start, path);
+            int length = _replacementLength;
             _choosingParameter = true;
             try
             {
                 // Commit the insertion before closing the popup can change keyboard focus.
-                input.SetCurrentValue(TextBox.TextProperty, text);
+                input.Select(start, length);
+                input.SelectedText = path;
                 input.CaretIndex = start + path.Length;
             }
             finally
