@@ -1,0 +1,97 @@
+using System;
+using System.Linq;
+using System.Windows.Media.Media3D;
+using LibraryComponentEditor.ModelingWorkspace;
+using LibraryComponentEditor.ConstructionTree.Lua;
+using LibraryComponentEditor.ParametersJson;
+
+namespace LibraryComponentEditor
+{
+    public partial class EditorWindow
+    {
+        private static bool CanPickWorkPlanePoint(ConstructionDraft draft) =>
+            draft != null && LuaPrimitiveSignatures.HasEditablePlacement(draft.Operation) && draft.Fields.Skip(draft.OriginIndex).All(field => !field.IsReadOnly);
+
+        private void ToggleWorkPlanePoint()
+        {
+            if (Scene.IsPickingWorkPlanePoint)
+            {
+                StopWorkPlanePicking();
+                return;
+            }
+
+            if (!ModelingDraft.FinishInlineInput() || !CanPickWorkPlanePoint(ModelingDraft.Draft)
+                || !CanSaveWorkPlanePoint())
+                return;
+
+            ModelingDraft.ShowPlacement();
+            Scene.SetWorkPlanePicking(true);
+            ModelingDraft.ShowError("Щёлкните по плоскости XY. Shift — привязка к сетке 100 мм, Esc — выход из выбора точки.");
+        }
+
+        private void StopWorkPlanePicking()
+        {
+            Scene.SetWorkPlanePicking(false);
+            UpdateDraftPreview();
+        }
+
+        private bool CanSaveWorkPlanePoint()
+        {
+            if (ModelingDraft.Draft?.TargetId.HasValue != true || !SourcesPane.HasUnsavedLua)
+                return true;
+            ModelingDraft.ShowError("Сохраните или отмените правки Lua перед выбором системы координат.");
+            return false;
+        }
+
+        private void ApplyWorkPlanePoint(Point3D? point)
+        {
+            if (!Scene.IsPickingWorkPlanePoint || !ModelingDraft.FinishInlineInput() || !CanSaveWorkPlanePoint())
+                return;
+            var draft = ModelingDraft.Draft;
+            if (!CanPickWorkPlanePoint(draft))
+            {
+                StopWorkPlanePicking();
+                return;
+            }
+
+            if (!point.HasValue)
+            {
+                ModelingDraft.ShowError("Точка недоступна с этого ракурса. Поверните вид к рабочей плоскости XY.");
+                return;
+            }
+
+            var hit = point.Value;
+            var origin = new Point3D(Math.Round(hit.X, 3), Math.Round(hit.Y, 3), hit.Z);
+            bool saved = draft.TargetId is Guid id
+                ? TryMovePrimitiveOrigin(draft, id, origin, out string error)
+                : TryCommitDraft(draft, out error, origin);
+            if (!saved)
+                ModelingDraft.ShowError(error);
+        }
+
+        private bool TryMovePrimitiveOrigin(ConstructionDraft draft, Guid id, Point3D origin, out string error)
+        {
+            error = "Lua изменился. Откройте карточку построения заново.";
+            if (draft.SourceText != SourcesPane.LuaText)
+                return false;
+
+            var current = SourcesPane.GetEditablePrimitive(id);
+            if (current.Values == null || current.ReadOnly.Skip(draft.OriginIndex).Any(readOnly => readOnly))
+                return false;
+
+            ConstructionDraft.SetOrigin(current.Values, origin);
+            if (PreviewGeometry(draft, current.Values) == null)
+            {
+                error = "Габариты выходят за допустимый диапазон.";
+                return false;
+            }
+
+            var bindings = new StyleParameterOption[current.Values.Length];
+            if (!SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, id, current.Values, bindings, out _, out error, forcePlacement: true))
+                return false;
+
+            ReloadBoundDraft(draft, id, draft.OriginIndex, editedCount: 3);
+            return true;
+        }
+    }
+}

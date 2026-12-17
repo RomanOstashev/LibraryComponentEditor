@@ -10,6 +10,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             LuaAnalysis analysis)
         {
             string newline = LuaTextEdits.NewlineFor(text);
+            if (node.InlineOrdinal > 0)
+                return LuaTextEdits.Apply(text, new[] { (node.Start, node.Length,
+                    string.Concat(node.Comments.Select(comment => " " + comment + newline))) });
             var edits = new List<(int Start, int Length, string Text)>
             {
                 ReplaceStatement(text, node.Start, node.Length, node.Comments, Array.Empty<string>(), newline)
@@ -27,7 +30,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return null;
 
                 var commands = toRestore.Select(input =>
-                    LuaTextEdits.AddSolid(first.GeometryName, analysis.Constructions[input].Name)).ToArray();
+                    LuaTextEdits.AddSolid(first.GeometryName, analysis.Constructions[input].SolidName)).ToArray();
                 foreach (var add in group)
                     edits.Add(ReplaceStatement(text, add.Start, add.Length, add.Comments,
                         add == first ? commands : Array.Empty<string>(), newline));

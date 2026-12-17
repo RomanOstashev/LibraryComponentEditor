@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows.Threading;
 using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.Files;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.SourceEditor
 {
@@ -19,8 +21,50 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal event Action<ConstructionModel, string> ConstructionsChanged;
         internal string LuaText => LuaSource.Text;
-        internal IEnumerable<KeyValuePair<Guid, double[]>> ResultBlocks =>
-            _luaDocument?.ResultBlocks ?? Enumerable.Empty<KeyValuePair<Guid, double[]>>();
+        internal bool HasUnsavedLua => LuaSource.HasChanges;
+        internal StyleParameterValues ParameterValues => _luaDocument?.ParameterValues;
+        internal IEnumerable<(Guid Id, SolidRecipe Shape)> ResultBodies =>
+            _luaDocument?.ResultBodies ?? Enumerable.Empty<(Guid, SolidRecipe)>();
+
+        internal SolidRecipe GetWorkingBody(Guid id) => _luaDocument?.GetWorkingBody(id);
+
+        internal bool CanDerive(Guid id, string operation) =>
+            !HasUnsavedLua && _luaDocument?.CanDerive(LuaText, id, operation) == true;
+
+        private void RefreshParameterValues()
+        {
+            string json = ParametersSource.SavedText;
+            if (_luaDocument == null || json == null || json == _modelParameters)
+                return;
+
+            _modelParameters = json;
+            _luaDocument.SetParameterValues(StyleParameterValues.Read(json));
+            if (_luaDocument.IsCurrent(LuaText))
+                PublishLuaModel();
+            else
+                SynchronizeLua();
+        }
+
+        internal TemplateScriptEdit PrepareParameterReferenceEdit(string group, string parameter, string replacement)
+        {
+            if (_template == null)
+                return null;
+            LuaSource.Refresh();
+            if (!LuaSource.IsEditing || LuaSource.HasChanges)
+                throw new IOException("Перед изменением технического имени или удалением сохраните правки script.lua.");
+
+            string source = LuaText;
+            // Reuse the analysis only when it belongs to this exact source.
+            SynchronizeLuaIfChanged(source);
+            string updated = _luaDocument.PrepareParameterReferenceEdit(source, group, parameter, replacement);
+            if (source != updated)
+            {
+                var diagnostic = _luaDiagnostics.Check(updated);
+                if (diagnostic != null)
+                    throw new IOException(diagnostic);
+            }
+            return new TemplateScriptEdit(_template.ScriptPath, source, updated);
+        }
 
         private void ScheduleLuaSync()
         {
@@ -61,80 +105,26 @@ namespace LibraryComponentEditor.SourceEditor
             ConstructionsChanged?.Invoke(_luaDocument.Model, _luaDocument.Status);
         }
 
-        internal double[] GetEditableBlock(Guid id)
+        internal EditableConstruction GetEditablePrimitive(Guid id)
         {
             if (_luaDocument == null || !LuaSource.IsEditing)
-                return null;
+                return default;
             SynchronizeLuaIfChanged(LuaText);
-            return _luaDocument.GetEditableBlock(LuaText, id);
+            return _luaDocument.GetEditablePrimitive(LuaText, id);
         }
 
-        internal bool TryApplyBlock(string expectedText, Guid? id, double[] values, out Guid? resultId, out string error)
-        {
-            resultId = null;
-            string source = LuaText;
-            if (_luaDocument == null || !LuaSource.IsEditing || source != expectedText)
-            {
-                error = "Текст Lua изменился после открытия карточки. Черновик сохранён. Отмените построение и откройте карточку заново.";
-                return false;
-            }
-
-            SynchronizeLuaIfChanged(source);
-
-            var change = _luaDocument.PrepareBlock(source, id, values, out error);
-            if (change == null)
-                return false;
-
-            var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
-            if (!TryCommitModelingChange(source, change, id.HasValue ? selection : (TemplateSelection?)null,
-                selection, out error))
-                return false;
-
-            resultId = FindConstruction(change.Name);
-            return true;
-        }
-
-        internal bool CanRemoveConstruction(Guid id) =>
-            LuaSource.IsEditing && _luaDocument?.CanRemove(LuaText, id) == true;
-
-        internal bool TryRemoveConstruction(Guid id, out string error)
-        {
-            error = "Выберите распознанное построение в актуальном дереве.";
-            if (!LuaSource.IsEditing || _luaDocument == null)
-                return false;
-
-            string source = LuaText;
-            var change = _luaDocument.PrepareRemoval(source, id, out error);
-            if (change == null)
-                return false;
-
-            var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
-            return TryCommitModelingChange(source, change, selection, null, out error);
-        }
-
-        private bool TryCommitModelingChange(string source, LuaConstructionDocument.Change change,
-            TemplateSelection? undoSelection, TemplateSelection? redoSelection, out string error)
-        {
-            if (!LuaSource.TrySaveText(change.Text, out error, resetTextUndo: true))
-                return false;
-            _history.Record(TemplateFile.Script, source, change.Text, undoSelection, redoSelection);
-            _luaDocument.Accept(change);
-            PublishLuaModel();
-            return true;
-        }
+        internal bool HasResolvedPrimitive(Guid id) => _luaDocument?.GetEditablePrimitive(LuaText, id).Values != null;
 
         internal Guid? FindConstruction(string name) => _luaDocument?.FindConstruction(name);
 
-        internal bool TryEditLuaNumber(string expectedText, Guid nodeId, int argumentIndex, double value)
-        {
-            string source = LuaSource.Text;
-            if (_luaDocument == null || !LuaSource.IsEditing || source != expectedText ||
-                !_luaDocument.TryGetNumberEdit(source, nodeId, argumentIndex, value, out var range, out var replacement))
-                return false;
+        internal bool TrialActive => _luaDocument?.TrialActive == true;
+        internal IEnumerable<StyleParameterOption> TrialOptions =>
+            _luaDocument?.TrialOptions ?? Enumerable.Empty<StyleParameterOption>();
 
-            LuaSource.ReplaceText(range.Start, range.Length, replacement);
-            SynchronizeLua();
-            return true;
+        internal bool TrySetTrials(IReadOnlyDictionary<(string Group, string Name), double> values, out string error)
+        {
+            error = null;
+            return _luaDocument != null && _luaDocument.TrySetTrials(values, out error);
         }
     }
 }

@@ -45,8 +45,9 @@
     Assert (-not $remove.IsEnabled -and -not $undo.IsEnabled -and -not $redo.IsEnabled) 'An empty model exposes a history or deletion command.'
 
     Click-ModelingButton $palette.FindName('CreateBlockButton')
-    Click-ModelingButton $card.FindName('ApplyButton')
+    Submit-ModelingBody $editor $card
     $created = $code.Text
+    Assert ($created -notmatch 'Placement3D') 'Creating with default placement should omit the optional Placement3D.'
     Assert ($undo.IsEnabled -and $remove.IsEnabled -and -not $code.Document.UndoStack.CanUndo) 'An accepted modeling change entered the local text undo stack.'
     $root.IsSelected = $true
     Select-ModelingNode $editor $root 'block_1'
@@ -88,7 +89,7 @@
     Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -ceq $edited -and
         $geometry.Content.Bounds.SizeX -eq 260 -and $tree.SelectedItem.Node.Name -ceq 'block_1') 'Redo did not restore the accepted size and selected body.'
     Click-ModelingButton $undo
-    Click-ModelingButton $remove
+    Invoke-ModelingKey $tree Delete
     $deleted = $code.Text
     Assert (-not $redo.IsEnabled -and -not $card.IsVisible -and -not $remove.IsEnabled -and $root.Items.Count -eq 0 -and
         $geometry.Content.Children.Count -eq 0 -and $code.Text.StartsWith($neighbor) -and
@@ -130,14 +131,31 @@
     Save-Source $view
     [void]$sync.Invoke($sources, $null)
     Assert (-not $redo.IsEnabled) 'Saving manual Lua did not clear the redo branch.'
-    foreach ($case in @(@{Name = 'width'; Dependent = 'left'}, @{Name = 'left'; Dependent = 'result'},
-        @{Name = 'note'; Dependent = 'фрагменте Lua'})) {
-        Select-ModelingNode $editor $root $case.Name
-        Assert $remove.IsEnabled 'The selected node cannot report why it is used.'
-        Click-ModelingButton $remove
-        Assert ($status.Text.Contains($case.Dependent) -and $code.Text -ceq $boolean -and
-            [IO.File]::ReadAllText($lua) -ceq $boolean -and -not $undo.IsEnabled) 'Deleting a used node changed Lua or failed to name its reference.'
+    foreach ($name in @('width', 'left')) {
+        Select-ModelingNode $editor $root $name
+        Assert $remove.IsEnabled 'The selected node cannot be removed.'
+        Invoke-ConfirmationDialog $editor { Click-ModelingButton $remove } 'Удаление построения' 'CancelButton' 'Удалить'
+        Assert ($code.Text -ceq $boolean -and [IO.File]::ReadAllText($lua) -ceq $boolean -and
+            -not $undo.IsEnabled) 'Cancelling cascade deletion changed Lua or history.'
     }
+    Select-ModelingNode $editor $root 'note'
+    Click-ModelingButton $remove
+    Assert ($status.Text.Contains('фрагменте Lua') -and $code.Text -ceq $boolean -and
+        -not $undo.IsEnabled) 'Deletion did not protect an unrecognized Lua reference.'
+
+    Select-ModelingNode $editor $root 'width'
+    Invoke-ConfirmationDialog $editor { Click-ModelingButton $remove } 'Удаление построения' 'ConfirmButton' 'Удалить'
+    $cascade = $code.Text
+    Assert ($cascade -cnotmatch 'local width|local left|local result|AddSolid\(left\)|AddSolid\(result\)' -and
+        $cascade.Contains('g:AddSolid(right)') -and $cascade.Contains('local function keep() return note end') -and
+        $cascade.Contains('-- оставить комментарий') -and [IO.File]::ReadAllText($lua) -ceq $cascade -and
+        $geometry.Content.Children.Count -eq 1) 'Cascade deletion did not remove transitive dependents while preserving independent geometry and Lua.'
+    Click-ModelingButton $undo
+    Assert ($code.Text -ceq $boolean -and [IO.File]::ReadAllText($lua) -ceq $boolean -and
+        -not $undo.IsEnabled) 'One undo did not recover the complete cascade.'
+    Click-ModelingButton $redo
+    Assert ($code.Text -ceq $cascade -and $geometry.Content.Children.Count -eq 1) 'Redo did not replay the complete cascade.'
+    Click-ModelingButton $undo
 
     Select-ModelingNode $editor $root 'result'
     Click-ModelingButton $remove

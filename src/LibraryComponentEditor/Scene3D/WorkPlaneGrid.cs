@@ -6,14 +6,13 @@ namespace LibraryComponentEditor.Scene3D
 {
     public sealed class WorkPlaneGrid : FrameworkElement
     {
-        private const int HalfSize = 3000;
-        private const int MinorSpacing = 100;
+        internal const int HalfSize = 3000;
+        internal const int MinorSpacing = 100;
         private const int MajorSpacing = 1000;
 
         private ProjectionCamera _camera;
         private Pen _minorPen;
         private Pen _majorPen;
-
         internal Point3DCollection MinorLines { get; } = new Point3DCollection();
         internal Point3DCollection MajorLines { get; } = new Point3DCollection();
 

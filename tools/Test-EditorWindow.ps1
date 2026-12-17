@@ -130,9 +130,14 @@ function Invoke-ConfirmationDialog(
 . "$PSScriptRoot/ParametersJson/Test-StylePortEditing.ps1"
 . "$PSScriptRoot/SourceEditor/Test-SourceEditor.ps1"
 . "$PSScriptRoot/SourceEditor/Test-LuaConstructionSync.ps1"
+. "$PSScriptRoot/SourceEditor/Test-LuaParameterBindings.ps1"
 . "$PSScriptRoot/Scene3D/Test-SceneViewport.ps1"
 . "$PSScriptRoot/ConstructionTree/Test-ConstructionTree.ps1"
 . "$PSScriptRoot/ModelingWorkspace/Test-ModelingWorkspace.ps1"
+. "$PSScriptRoot/ModelingWorkspace/ParameterChoiceChecks.ps1"
+. "$PSScriptRoot/ModelingWorkspace/FormulaTrialChecks.ps1"
+. "$PSScriptRoot/ModelingWorkspace/CylinderAndPointChecks.ps1"
+. "$PSScriptRoot/ModelingWorkspace/SolidActionChecks.ps1"
 
 function Move-PaneSplitter($editor, $splitterName, [double]$dx, [double]$dy) {
     $splitter = $editor.FindName($splitterName)
@@ -193,7 +198,7 @@ function Assert-PaneTabs($editor) {
     foreach ($index in 0..2) {
         $inspector.SelectedIndex = $index
         $editor.UpdateLayout()
-        foreach ($tab in $inspector.Items) {
+        foreach ($tab in ($inspector.Items | Where-Object IsVisible)) {
             $edge = $tab.Template.FindName('TabEdge', $tab)
             Assert ($edge.BorderThickness.Bottom -eq [int](-not $tab.IsSelected)) 'The active tab retained its bottom line.'
         }
@@ -205,7 +210,7 @@ function Assert-PaneTabs($editor) {
     $minimumContentWidth = [Math]::Max([Math]::Ceiling($headers.ActualWidth), $parametersView.MinWidth)
     $minimum = $minimumContentWidth + $inspector.BorderThickness.Left + $inspector.BorderThickness.Right
     Assert ([Math]::Abs($inspector.ActualWidth - $minimum) -le 1) 'The inspector minimum does not fit its tabs and action rows.'
-    foreach ($tab in $inspector.Items) {
+    foreach ($tab in ($inspector.Items | Where-Object IsVisible)) {
         Assert ($tab.TranslatePoint($origin, $editor).Y -eq $top) 'The tabs wrapped at the minimum inspector width.'
     }
 }

@@ -1,9 +1,9 @@
+using System;
+using System.Linq;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
-using System.Windows.Media;
 using LibraryComponentEditor.Files;
+using LibraryComponentEditor.ConstructionTree.Lua;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
 {
@@ -15,10 +15,44 @@ namespace LibraryComponentEditor
 
         private void UpdateModelingActions()
         {
-            var id = Constructions.SelectedNodeId;
-            RemoveConstructionButton.IsEnabled = CanRunModelingAction && id.HasValue && SourcesPane.CanRemoveConstruction(id.Value);
+            var id = _pickedSolid ?? Constructions.SelectedEditorNodeId;
+            var draft = ModelingDraft.Draft;
+            var choices = draft?.SourceText == SourcesPane.LuaText ? SourcesPane.ParameterValues : null;
+            ModelingDraft.SetParameterChoices(choices);
+            bool canDerive = CanRunModelingAction && id.HasValue && draft?.TargetId.HasValue != false;
+            ModelingTools.SetSolidActions(canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.ShiftOperation),
+                canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.RotateOperation),
+                canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.CloneOperation));
+            var removal = Constructions.SelectedNodeId;
+            RemoveConstructionButton.IsEnabled = CanRunModelingAction && removal.HasValue && SourcesPane.CanRemoveConstruction(removal.Value);
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);
+        }
+
+        private void RequestSolidAction(string operation)
+        {
+            var selected = _pickedSolid ?? Constructions.SelectedEditorNodeId;
+            if (!CanRunModelingAction || ModelingDraft.Draft?.TargetId.HasValue == false || !selected.HasValue
+                || !SourcesPane.CanDerive(selected.Value, operation))
+                return;
+
+            if (operation != LuaPrimitiveSignatures.CloneOperation)
+            {
+                OpenModelingDraft(ModelingWorkspace.ConstructionDraftFactory.Create(
+                    SourcesPane.LuaText, operation, inputId: selected.Value));
+                return;
+            }
+
+            if (!SourcesPane.TryApplyPrimitive(SourcesPane.LuaText, operation, null, Array.Empty<double>(),
+                Array.Empty<StyleParameterOption>(), out var id, out string error, inputId: selected.Value))
+            {
+                ShowConstructionStatus(error);
+                return;
+            }
+            ShowModelingDraft(null);
+            RestoreConstructionSelection(id);
+            if (id.HasValue)
+                EditPrimitive(id.Value);
         }
 
         private void RequestConstructionRemoval(object sender, RoutedEventArgs args)
@@ -26,7 +60,13 @@ namespace LibraryComponentEditor
             var id = Constructions.SelectedNodeId;
             if (!CanRunModelingAction || !id.HasValue)
                 return;
-            if (!SourcesPane.TryRemoveConstruction(id.Value, out string error))
+            var dependents = SourcesPane.GetRemovalDependents(id.Value);
+            bool cascade = dependents.Length > 0;
+            if (cascade && !ConfirmationWindow.Confirm(this, "Удаление построения",
+                $"При удалении выбранного построения будут также удалены зависимые построения ({dependents.Length}): "
+                + string.Join(", ", dependents.Select(name => $"«{name}»")) + ". Продолжить?", "Удалить"))
+                return;
+            if (!SourcesPane.TryRemoveConstruction(id.Value, out string error, cascade))
             {
                 ShowConstructionStatus(error);
                 return;
@@ -35,41 +75,6 @@ namespace LibraryComponentEditor
             ShowModelingDraft(null);
             RestoreConstructionSelection(null, templateSelected: true);
         }
-
-        protected override void OnPreviewKeyDown(KeyEventArgs args)
-        {
-            base.OnPreviewKeyDown(args);
-
-            bool redo = args.Key == Key.Y;
-            if (!args.Handled && (args.Key == Key.Z || redo) && Keyboard.Modifiers == ModifierKeys.Control
-                && CanMoveHistoryFrom(args.OriginalSource, redo))
-            {
-                args.Handled = true;
-                MoveHistory(redo);
-                return;
-            }
-
-            if (args.Handled || ModelingDraft.Draft == null || Keyboard.Modifiers != ModifierKeys.None)
-                return;
-
-            if (args.Key == Key.Escape)
-            {
-                args.Handled = true;
-                CancelModelingDraft();
-            }
-            else if (args.Key == Key.Enter && args.OriginalSource is Visual origin && ModelingDraft.IsAncestorOf(origin))
-            {
-                // A focused button handles Enter according to its label.
-                if (origin is Button)
-                    return;
-                args.Handled = true;
-                ApplyModelingDraft();
-            }
-        }
-
-        private bool CanMoveHistoryFrom(object origin, bool redo) =>
-            CanMoveHistory(redo) && !(origin is TextBoxBase)
-            && !SourcesPane.ContainsTextInput(origin);
 
         private void RequestModelingUndo(object sender, RoutedEventArgs args) => MoveHistory(false);
         private void RequestModelingRedo(object sender, RoutedEventArgs args) => MoveHistory(true);

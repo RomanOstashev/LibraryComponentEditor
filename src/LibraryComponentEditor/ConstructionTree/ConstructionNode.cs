@@ -19,6 +19,22 @@ namespace LibraryComponentEditor.ConstructionTree
         public bool ConsumesSolid { get; }
     }
 
+    internal sealed class ConstructionArgument
+    {
+        internal ConstructionArgument(string name, Guid? inputId, string parameterPath, bool inPlacement)
+        {
+            Name = name;
+            InputId = inputId;
+            ParameterPath = parameterPath;
+            InPlacement = inPlacement;
+        }
+
+        internal string Name { get; }
+        internal Guid? InputId { get; }
+        internal string ParameterPath { get; }
+        internal bool InPlacement { get; }
+    }
+
     // Offsets are measured in UTF-16 code units within the current script.lua snapshot.
     internal sealed class LuaSourceRange
     {
@@ -41,10 +57,10 @@ namespace LibraryComponentEditor.ConstructionTree
     {
         public ConstructionNode(Guid id, string name, ConstructionOutput output, LuaSourceRange source,
             params ConstructionInput[] inputs)
-            : this(id, name, null, output, source, inputs) { }
+            : this(id, name, null, output, source, null, Array.Empty<ConstructionArgument>(), inputs) { }
 
         internal ConstructionNode(Guid id, string name, string operation, ConstructionOutput output, LuaSourceRange source,
-            params ConstructionInput[] inputs)
+            string declaredParameter, ConstructionArgument[] arguments, ConstructionInput[] inputs, bool hasPlacement = false, string luaName = null)
         {
             if (id == Guid.Empty)
                 throw new ArgumentException("Ожидался идентификатор построения.", nameof(id));
@@ -59,9 +75,13 @@ namespace LibraryComponentEditor.ConstructionTree
 
             Id = id;
             Name = name;
+            LuaName = luaName ?? name;
             Operation = operation;
             Output = output;
             Source = source;
+            DeclaredParameter = declaredParameter;
+            HasPlacement = hasPlacement;
+            Arguments = Array.AsReadOnly(arguments);
             Inputs = Array.AsReadOnly((ConstructionInput[])inputs.Clone());
         }
 
@@ -71,5 +91,9 @@ namespace LibraryComponentEditor.ConstructionTree
         public ConstructionOutput Output { get; }
         public LuaSourceRange Source { get; }
         public IReadOnlyList<ConstructionInput> Inputs { get; }
+        internal string LuaName { get; }
+        internal bool HasPlacement { get; }
+        internal string DeclaredParameter { get; }
+        internal IReadOnlyList<ConstructionArgument> Arguments { get; }
     }
 }

@@ -24,9 +24,23 @@ namespace LibraryComponentEditor
             SourcesPane.ParametersSaved += ReloadInspector;
             StyleMetadataEditor.ChangeSaved += SourcesPane.RecordParametersChange;
             ParameterLists.ChangeSaved += SourcesPane.RecordParametersChange;
+            ParameterLists.PrepareReferenceEdit = SourcesPane.PrepareParameterReferenceEdit;
+            ParameterLists.LinkedChangeSaved += SourcesPane.RecordLinkedParameterChange;
             Ports.ChangeSaved += SourcesPane.RecordParametersChange;
-            ModelingTools.BlockRequested += ShowBlockDraft;
+            ModelingTools.PrimitiveRequested += ShowPrimitiveDraft;
+            ModelingTools.SolidActionRequested += RequestSolidAction;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
+            ModelingDraft.DraftTabRequested += SelectModelingTab;
+            ModelingDraft.PlacementTabLeft += () =>
+            {
+                if (Scene.IsPickingWorkPlanePoint)
+                    StopWorkPlanePicking();
+            };
+            ModelingDraft.PrimitiveEditFinished += ApplyPrimitiveEdit;
+            ModelingDraft.CommitFieldInput = CommitFieldInput;
+            SizeTrials.Changed += ApplyTrials;
+            ModelingDraft.WorkPlanePointRequested += ToggleWorkPlanePoint;
+            Scene.WorkPlanePointRequested += ApplyWorkPlanePoint;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.SelectionRequested += ActivateConstructionSelection;

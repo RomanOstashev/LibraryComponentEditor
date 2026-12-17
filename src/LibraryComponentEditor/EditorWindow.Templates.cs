@@ -72,6 +72,7 @@ namespace LibraryComponentEditor
             ShowModelingDraft(null);
             _parametersPath = template.ParametersPath;
             ShowInspector(template.Metadata);
+            SizeTrials.Reset();
             SourcesPane.OpenTemplate(template);
             RestoreConstructionSelection(null, templateSelected: true);
             InspectorTabs.SelectedItem = MetadataTab;

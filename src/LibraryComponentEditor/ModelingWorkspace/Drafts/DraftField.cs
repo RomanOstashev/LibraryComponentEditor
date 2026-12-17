@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.ConstructionTree.Lua;
+
+namespace LibraryComponentEditor.ModelingWorkspace
+{
+    internal sealed class DraftField : INotifyPropertyChanged
+    {
+        private readonly string _initialText;
+        private double _resolvedValue;
+        private StyleParameterOption _savedParameter;
+        private string _savedFormula;
+        private string _formulaText;
+        private string _text;
+        private readonly bool _readOnly;
+        private readonly bool _bindable;
+        private readonly string _unit;
+
+        public DraftField(string label, double initial, double defaultValue, bool positive, bool readOnly, bool bindable, StyleParameterOption savedParameter, string savedFormula, string unit = "мм")
+        {
+            Label = label;
+            _resolvedValue = initial;
+            _savedParameter = savedParameter;
+            _savedFormula = savedFormula;
+            DefaultValue = defaultValue;
+            Text = _initialText = savedParameter == null
+                ? (savedFormula == null ? initial.ToString("R", CultureInfo.InvariantCulture) : "=" + savedFormula)
+                : "=" + savedParameter.Path;
+            Positive = positive;
+            _readOnly = readOnly;
+            _bindable = bindable;
+            _unit = unit;
+        }
+
+        public string Label { get; }
+        public bool IsReadOnly => _readOnly || Parameter != null || Formula != null;
+        public bool CanEditExpression => _bindable;
+        public bool HasFormula => Formula != null || _savedFormula != null;
+        public bool IsInputReadOnly => _readOnly && !_bindable;
+        internal double DefaultValue { get; }
+        public string ValueHint => HasFormula ? (_resolvedValue.ToString("G10", CultureInfo.CurrentCulture) + " " + _unit).TrimEnd()
+            : HasParameter ? "" : _unit;
+        internal string Formula { get; private set; }
+        public bool HasParameter => Parameter != null || _savedParameter != null;
+        public string ParameterPath => (Parameter ?? _savedParameter)?.Path;
+        internal StyleParameterOption Parameter { get; private set; }
+        internal IReadOnlyList<StyleParameterOption> ParameterChoices { get; private set; } = Array.Empty<StyleParameterOption>();
+        public event PropertyChangedEventHandler PropertyChanged;
+        public string Text
+        {
+            get => _text;
+            set
+            {
+                if (_text == value)
+                    return;
+                _text = value;
+                Notify(nameof(Text));
+            }
+        }
+        internal bool HasChanges => Parameter != null || Formula != null || (!_readOnly && Text != _initialText);
+        internal bool AcceptsValue(double value) => !Positive || value > 0;
+
+        internal bool AcceptsUnit(StyleParameterOption option) =>
+            option.Type != "Length" && option.Type != "Angle" || ParameterValues.Unit(option.Type) == _unit;
+        private bool Positive { get; }
+
+        internal void SetParameterChoices(StyleParameterValues parameters)
+        {
+            ParameterChoices = _bindable && parameters != null ? parameters.Options(_unit != "мм") : Array.Empty<StyleParameterOption>();
+            Notify(nameof(ParameterChoices));
+            if (IsReadOnly)
+                ShowReadOnlyText();
+        }
+
+        internal void ChooseParameter(StyleParameterOption choice)
+        {
+            Parameter = choice;
+            Formula = null;
+            UpdateExpression();
+        }
+
+        internal void ChooseFormula(string formula, string display, double value)
+        {
+            Parameter = null;
+            Formula = formula;
+            _formulaText = display;
+            _resolvedValue = value;
+            UpdateExpression();
+        }
+
+        internal void SetLiteral(double value)
+        {
+            Parameter = null;
+            Formula = null;
+            _resolvedValue = value;
+            UpdateExpression();
+        }
+
+        internal void SetCalculatedValue(double value)
+        {
+            if (Formula == null)
+                return;
+            _resolvedValue = value;
+            Notify(nameof(ValueHint));
+        }
+
+        private void UpdateExpression()
+        {
+            Notify(nameof(IsReadOnly));
+            Notify(nameof(HasFormula));
+            Notify(nameof(HasParameter));
+            Notify(nameof(ParameterPath));
+            ShowReadOnlyText();
+        }
+
+        internal void RefreshReadOnlyValue(StyleParameterValues parameters, double? existing, StyleParameterOption savedParameter, string savedFormula)
+        {
+            if (Parameter != null)
+                Parameter = parameters?.FindOption(Parameter.Group, Parameter.Name, _unit != "мм") ?? Parameter;
+            else if (_readOnly && existing.HasValue)
+            {
+                _resolvedValue = existing.Value;
+                _savedParameter = savedParameter;
+                _savedFormula = savedFormula;
+            }
+            if (IsReadOnly)
+                ShowReadOnlyText();
+        }
+
+        private void ShowReadOnlyText()
+        {
+            var parameter = Parameter ?? _savedParameter;
+            string formula = Formula != null ? _formulaText : _savedFormula;
+            Text = parameter != null
+                ? "=" + ParameterFormula.DisplayPath(parameter, ParameterChoices)
+                : formula != null ? "=" + formula : _resolvedValue.ToString("R", CultureInfo.InvariantCulture);
+            Notify(nameof(ValueHint));
+        }
+
+        private void Notify(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+
+        internal bool TryRead(StyleParameterValues parameters, out double value)
+        {
+            value = _resolvedValue;
+            if (Parameter != null && parameters?.TryGetBinding(Parameter, out value) != true)
+                return false;
+            if (!IsReadOnly && !NumberInput.TryReadReal(Text, out value))
+                return false;
+            return AcceptsValue(value);
+        }
+    }
+}

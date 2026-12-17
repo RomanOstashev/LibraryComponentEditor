@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
@@ -14,21 +15,58 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly Dictionary<string, int> _bindings = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly HashSet<string> _locals = new HashSet<string>(StringComparer.Ordinal);
         private bool _hasUnknownEffects;
+        private int _parameterScopeOffset;
+        private bool _startParameterScope = true;
+        private LuaStyleReferences _style;
 
         internal LuaConstructionReader(string text) => _text = text;
 
         internal LuaAnalysis Read(CompilationUnitSyntax root)
         {
+            _style = new LuaStyleReferences(root, _text);
             foreach (var statement in root.Statements.Statements)
+            {
+                if (_startParameterScope)
+                {
+                    _parameterScopeOffset = statement.Span.Start;
+                    _startParameterScope = false;
+                }
                 ReadStatement(statement);
-            var publication = ReadPublication(root);
+            }
+            var publication = ReadPublication();
+            var identifiers = root.DescendantTokens().Where(token => token.Kind() == SyntaxKind.IdentifierToken)
+                .Select(token => token.ValueText).Distinct(StringComparer.Ordinal).ToArray();
+            var parameterLocals = new HashSet<int>(_nodes.Where(node => node.IsParameterLocal).Select(node => node.Start));
+            int offset = root.Statements.Statements.SkipWhile(statement => parameterLocals.Contains(statement.Span.Start))
+                .FirstOrDefault()?.Span.Start ?? _text.Length;
             var otherUses = root.DescendantNodes().OfType<IdentifierNameSyntax>()
                 .Where(name => !_additionArguments.Contains(name.Span.Start))
                 .ToLookup(name => name.Identifier.ValueText, StringComparer.Ordinal);
             var otherReferences = Enumerable.Range(0, _nodes.Count).Where(i => !_nodes[i].IsFragment
-                && otherUses[_nodes[i].Name].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
+                && otherUses[_nodes[i].SolidName].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
-                otherReferences.ToArray());
+                otherReferences.ToArray(), _style.References, identifiers, offset, ReadLocalReferences(root, parameterLocals));
+        }
+
+        private int[][] ReadLocalReferences(CompilationUnitSyntax root, HashSet<int> parameterLocals)
+        {
+            if (parameterLocals.Count == 0)
+                return null;
+
+            var script = new Script(ImmutableArray.Create(root.SyntaxTree));
+            var declarations = root.Statements.Statements.OfType<LocalVariableDeclarationStatementSyntax>()
+                .Where(local => parameterLocals.Contains(local.Span.Start))
+                .ToDictionary(local => local.Span.Start, local => local.Names[0].IdentifierName);
+            return _nodes.Select(node =>
+            {
+                if (!declarations.TryGetValue(node.Start, out var declaration))
+                    return Array.Empty<int>();
+
+                var variable = script.GetVariable(declaration);
+                return variable == null ? Array.Empty<int>() : variable.ReadLocations.Concat(variable.WriteLocations)
+                    .OfType<IdentifierNameSyntax>().Select(reference => reference.Span.Start)
+                    .Append(declaration.Span.Start).Distinct().ToArray();
+            }).ToArray();
         }
 
         private void ReadStatement(StatementSyntax statement)
@@ -71,6 +109,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private void ForgetValues()
         {
             _hasUnknownEffects = true;
+            _startParameterScope = true;
             _bindings.Clear();
             _geometry.Clear();
         }
@@ -99,8 +138,25 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var expression = local.EqualsValues.Values[0];
             if (TryReadNumber(expression, out var number))
             {
-                int[] inputs = number.Dependency < 0 ? Array.Empty<int>() : new[] { number.Dependency };
+                int[] inputs = Dependencies(new[] { number });
                 Bind(name, AddNode(name, "number", ConstructionOutput.Auxiliary, local, inputs, new[] { number }));
+                return true;
+            }
+
+            if (_style.IsTableDeclaration(expression) || _style.IsGroupDeclaration(expression))
+            {
+                Bind(name);
+                return true;
+            }
+
+            if (TryReadInlineTransforms(local, name, expression))
+                return true;
+
+            if (TryReadDerivedSolid(expression, out string derivative, out int input, out var argumentsInOperation))
+            {
+                var inputs = new[] { input }.Concat(Dependencies(argumentsInOperation)).ToArray();
+                Bind(name, AddNode(name, derivative, ConstructionOutput.Solid, local, inputs, argumentsInOperation,
+                    consumesInputs: LuaPrimitiveSignatures.IsTransform(derivative)));
                 return true;
             }
 
@@ -112,24 +168,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
-            int count = PrimitiveArgumentCount(operation);
-            bool hasPlacement = operation == "CreateBlock" && arguments.Expressions.Count == 4;
-            if (count != 0 && (arguments.Expressions.Count == count || hasPlacement))
+            if (TryReadPrimitiveArguments(operation, arguments, out var numbers, out int placementOffset))
             {
-                if (!TryReadNumbers(arguments, count, out var numbers))
-                    return false;
-
-                if (hasPlacement)
-                {
-                    if (!TryReadPlacement(arguments.Expressions[3], out var origin))
-                        return false;
-                    numbers = numbers.Concat(origin).ToArray();
-                }
-
-                int placementOffset = operation == "CreateBlock" && !hasPlacement
-                    ? arguments.Expressions[2].Span.End : -1;
-                var inputs = numbers.Where(value => value.Dependency >= 0).Select(value => value.Dependency).Distinct().ToArray();
-                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, inputs, numbers, placementOffset: placementOffset));
+                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, Dependencies(numbers), numbers, placementOffset: placementOffset));
                 return true;
             }
 
@@ -145,18 +186,46 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return false;
         }
 
+        private bool TryReadPrimitiveArguments(string operation, ExpressionListFunctionArgumentSyntax arguments,
+            out LuaNumber[] numbers, out int placementOffset)
+        {
+            numbers = null;
+            placementOffset = -1;
+            int count = LuaPrimitiveSignatures.Dimensions(operation).Count;
+            bool editablePlacement = LuaPrimitiveSignatures.HasEditablePlacement(operation);
+            bool hasPlacement = editablePlacement && arguments.Expressions.Count == count + 1;
+            if (count == 0 || arguments.Expressions.Count != count && !hasPlacement
+                || !TryReadNumbers(arguments, count, out numbers))
+                return false;
+
+            if (hasPlacement)
+            {
+                if (!TryReadPlacement(arguments.Expressions[count], out var origin))
+                    return false;
+                numbers = numbers.Concat(origin).ToArray();
+            }
+            else if (editablePlacement)
+                placementOffset = arguments.Expressions[count - 1].Span.End;
+
+            return true;
+        }
+
+        private static int[] Dependencies(IEnumerable<LuaNumber> numbers) =>
+            numbers.SelectMany(number => number.Leaves).Where(value => value.Dependency >= 0)
+                .Select(value => value.Dependency).Distinct().ToArray();
+
         private int AddNode(string name, string operation, ConstructionOutput output, StatementSyntax statement,
             int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1)
         {
             int index = _nodes.Count;
             _nodes.Add(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
-                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement)));
+                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset));
             return index;
         }
 
-        private static string[] GetInternalComments(StatementSyntax statement) =>
-            statement.DescendantTrivia().Where(trivia => trivia.Span.Start >= statement.Span.Start
-                && trivia.Span.End <= statement.Span.End
+        private static string[] GetInternalComments(LuaSyntaxNode node, int start = -1) =>
+            node.DescendantTrivia().Where(trivia => trivia.Span.Start >= (start < 0 ? node.Span.Start : start)
+                && trivia.Span.End <= node.Span.End
                 && (trivia.Kind() == SyntaxKind.SingleLineCommentTrivia || trivia.Kind() == SyntaxKind.MultiLineCommentTrivia))
                 .Select(trivia => trivia.ToString()).ToArray();
 

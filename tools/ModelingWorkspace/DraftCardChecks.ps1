@@ -25,9 +25,19 @@
         $null -eq $palette.FindName('FitModelButton')) 'Fit is not in the camera controls.'
     Assert (-not $fit.IsEnabled) 'Fit is enabled without visible geometry.'
     $tools = $palette.FindName('Tools')
-    $panel = $tools.ItemsPanel.LoadContent()
-    Assert ($palette.Content.Child -eq $tools -and $tools.Items.Count -eq 1 -and $tools.Items[0] -eq $button -and
-        $panel -is [Windows.Controls.Primitives.UniformGrid] -and $panel.Columns -eq 5) 'The 3D palette should contain only creation tools in its five-column grid.'
+    $actions = $palette.FindName('Actions')
+    Assert ($palette.Content.Children[0].Child -eq $tools -and $palette.Content.Children[1].Child -eq $actions -and
+        $actions.Children.Count -eq 3 -and $tools.Children.Count -eq 2 -and $tools.Children[0] -eq $button -and
+        $tools.Children[1] -eq $palette.FindName('CreateCylinderButton') -and
+        $tools.Columns -eq 5 -and $actions.Columns -eq 5) 'The 3D palette should contain only creation tools in its five-column grid.'
+
+    $editor.UpdateLayout()
+    $zero = [Windows.Point]::new(0, 0)
+    $origins = @($actions.Children | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
+    $primitiveOrigins = @($tools.Children | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
+    Assert ([Math]::Abs(($origins[1] - $origins[0]) - ($origins[2] - $origins[1])) -le 1 -and
+        [Math]::Abs($origins[0] - $primitiveOrigins[0]) -le 1 -and
+        [Math]::Abs($origins[1] - $primitiveOrigins[1]) -le 1) ("Primitive and action buttons use different column spacing. Tools: " + ($primitiveOrigins -join ', ') + " Actions: " + ($origins -join ', '))
 
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $editor.UpdateLayout()
@@ -48,28 +58,32 @@
     Assert-PaneResize $editor 'ModelingDraftSplitter' 'ModelingDraft' 'ActualHeight' 0 -12
     $resizedHeight = $card.ActualHeight
 
-    $apply = $card.FindName('ApplyButton')
-    $cancel = $card.FindName('CancelButton')
+    $pick = $card.FindName('PickPointButton')
     $tab = $card.Items[0]
-    Assert-ActionIcon $apply 'ApplyActionIcon' 24
-    Assert-ActionIcon $cancel 'CancelActionIcon' 24
+    Assert-ActionIcon $pick 'ConstructionPlacementIcon' 24
     Assert ($tab.Header -ceq 'Параметры тела') 'The draft tab has the wrong label.'
     $tabRight = $tab.TranslatePoint([Windows.Point]::new($tab.ActualWidth, 0), $card).X
-    $cancelLeft = $cancel.TranslatePoint($origin, $card).X
-    $applyRight = $apply.TranslatePoint([Windows.Point]::new($apply.ActualWidth, 0), $card).X
+    $pickRight = $pick.TranslatePoint([Windows.Point]::new($pick.ActualWidth, 0), $card).X
     $tabBar = $card.Template.FindName('TabStripBackground', $card)
-    Assert ($cancel.IsVisible -and $apply.IsVisible -and $cancelLeft -ge $tabRight - 1 -and
-        $applyRight -le $card.ActualWidth + 1 -and
-        $apply.TranslatePoint($origin, $card).Y -lt $tabBar.ActualHeight) 'The draft actions are not aligned to the right of the tabs.'
+    Assert ($pick.IsVisible -and -not $card.FindName('CancelButton').IsVisible -and -not $card.FindName('ApplyButton').IsVisible -and
+        $pick.TranslatePoint($origin, $card).X -ge $tabRight - 1 -and $pickRight -le $card.ActualWidth + 1 -and
+        $pick.TranslatePoint($origin, $card).Y -lt $tabBar.ActualHeight) 'The body tab should only show coordinate placement on the right.'
 
     $fields = $card.FindName('Fields')
-    Assert ($fields -is [Windows.Controls.DataGrid] -and $fields.Columns.Count -eq 2 -and $fields.Items.Count -eq 6 -and
+    Assert ($fields -is [Windows.Controls.DataGrid] -and $fields.Columns.Count -eq 2 -and $fields.Items.Count -eq 3 -and $card.Items.Count -eq 1 -and
         $fields.Columns[0].Header -ceq 'Параметр' -and $fields.Columns[1].Header -ceq 'Значение' -and
-        $fields.GridLinesVisibility -eq [Windows.Controls.DataGridGridLinesVisibility]::All -and
-        $fields.RowHeight -eq 24 -and $fields.CanUserResizeColumns) 'The body parameters do not use the shared entry table.'
+        $fields.GridLinesVisibility -eq [Windows.Controls.DataGridGridLinesVisibility]::Horizontal -and
+        $fields.MinRowHeight -eq 24 -and $fields.CanUserResizeColumns) 'The body parameters do not use the shared entry table.'
     $tableStart = $fields.TranslatePoint($origin, $tab.Content)
     Assert ($tableStart -eq $origin -and [Math]::Abs($fields.ActualWidth - $tab.Content.ActualWidth) -le 1 -and
         [Math]::Abs($fields.ActualHeight - $tab.Content.ActualHeight) -le 1) 'The table does not fill the tab content.'
+    $labelCell = $fields.Columns[0].GetCellContent($fields.Items[0]).Parent
+    $lastHeader = Find-ModelingVisual $fields {
+        param($element)
+        $element -is [Windows.Controls.Primitives.DataGridColumnHeader] -and $element.Column -eq $fields.Columns[1]
+    }
+    Assert ($labelCell.BorderThickness.Right -eq 1 -and $lastHeader.BorderThickness.Right -eq 0 -and
+        $fields.BorderThickness.Right -eq 0) 'The body table must have a single vertical divider and use the tab border at the right edge.'
     Test-ModelingColumnResize $editor $fields
     $treeWidth = $treePane.ActualWidth
     Move-PaneSplitter $editor 'ConstructionSplitter' -1000 0
@@ -86,10 +100,10 @@
     foreach ($decimal in '0.6', '0,6') {
         $textBox.Text = $decimal
         Assert ($textBox.Text -ceq $decimal -and $visual.Content -and
-            [Math]::Abs($visual.Content.Bounds.SizeX - 0.6) -lt 0.00001 -and $apply.IsEnabled) "Decimal preview did not accept $decimal."
+            [Math]::Abs($visual.Content.Bounds.SizeX - 0.6) -lt 0.00001) "Decimal preview did not accept $decimal."
     }
     $textBox.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.UIElement]::LostFocusEvent))
-    Assert ($textBox.Text -ceq '0.6' -and $apply.IsEnabled) 'Finishing decimal input did not normalize the separator to a dot.'
+    Assert ($textBox.Text -ceq '0.6') 'Finishing decimal input did not normalize the separator to a dot.'
     Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $treePane.ActualWidth) 0
     $textBox.Text = '1000'
     Assert ($visual.Content.Bounds.SizeX -eq 1000 -and $visual.Content.Bounds.X -eq -500 -and
@@ -117,25 +131,26 @@
         (Get-FileHash -LiteralPath $lua).Hash -eq $initialLua) 'Editing the draft changed the template.'
 }
 
-function Test-ModelingColumnResize($editor, $table) {
+function Test-ModelingColumnResize($editor, $table, [int]$columnIndex = 0) {
+    $column = $table.Columns[$columnIndex]
+    $table.ScrollIntoView($table.Items[0], $column)
+    $editor.UpdateLayout()
     $header = Find-ModelingVisual $table {
         param($element)
-        $element -is [Windows.Controls.Primitives.DataGridColumnHeader] -and $element.Column -eq $table.Columns[0]
+        $element -is [Windows.Controls.Primitives.DataGridColumnHeader] -and $element.Column -eq $column
     }
-    Assert ($null -ne $header) 'The first table header is missing.'
+    Assert ($null -ne $header) "Column $columnIndex has no header."
     $grip = $header.Template.FindName('PART_RightHeaderGripper', $header)
     Assert ($grip.IsVisible -and $grip.Cursor -eq [Windows.Input.Cursors]::SizeWE) 'The shared column resize handle is missing.'
-    $label = $table.Columns[0]
-    $value = $table.Columns[1]
-    $labelWidth = $label.Width
-    $valueWidth = $value.Width
-    $before = $label.ActualWidth
+    $widths = @($table.Columns | ForEach-Object Width)
+    $before = $column.ActualWidth
     $grip.RaiseEvent([Windows.Controls.Primitives.DragStartedEventArgs]::new(0, 0))
     $grip.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(12, 0))
     $grip.RaiseEvent([Windows.Controls.Primitives.DragCompletedEventArgs]::new(12, 0, $false))
     $editor.UpdateLayout()
-    Assert ($label.ActualWidth -gt $before) 'Dragging the column separator did not move it.'
-    $label.Width = $labelWidth
-    $value.Width = $valueWidth
+    Assert ($column.ActualWidth -gt $before) "Dragging the separator for column $columnIndex did not move it."
+    for ($i = 0; $i -lt $widths.Count; $i++) {
+        $table.Columns[$i].Width = $widths[$i]
+    }
     [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
 }

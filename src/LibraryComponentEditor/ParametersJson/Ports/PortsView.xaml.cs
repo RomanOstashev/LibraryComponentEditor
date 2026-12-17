@@ -47,7 +47,7 @@ namespace LibraryComponentEditor
 
         private void OpenPort(StyleEntry original)
         {
-            var dialog = new PortWindow(original, _catalog.UsedNames(true, original),
+            var dialog = new PortWindow(original, _catalog.UsedNames(null, original),
                 draft => Change(catalog => catalog.Save(null, original, draft)))
             {
                 Owner = Window.GetWindow(this)

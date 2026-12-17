@@ -1,0 +1,118 @@
+using System;
+using System.Linq;
+using LibraryComponentEditor.ConstructionTree.Lua;
+using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.ModelingWorkspace;
+
+namespace LibraryComponentEditor
+{
+    public partial class EditorWindow
+    {
+        private string CommitFieldInput(int index, string text)
+        {
+            var draft = ModelingDraft.Draft;
+            var field = draft.Fields[index];
+            if (text.Length == 0 || text[0] != '=')
+            {
+                double literal = field.DefaultValue;
+                if ((text.Length != 0 && !NumberInput.TryReadReal(text, out literal)) || !field.AcceptsValue(literal))
+                    return $"Проверьте значение поля «{field.Label}».";
+                if (field.IsReadOnly && draft.TargetId is Guid existing)
+                {
+                    if (!SourcesPane.TrySetArgumentLiteral(draft.SourceText, draft.Operation, existing, index, literal, out string problem))
+                        return problem;
+                    ReloadBoundDraft(draft, existing, index);
+                }
+                else
+                    ModelingDraft.UpdateDraftAndNotify(() => field.SetLiteral(literal));
+                return null;
+            }
+
+            string display = text.Substring(1).Trim();
+            var options = field.ParameterChoices;
+            var parameter = options.FirstOrDefault(option => display == ParameterFormula.DisplayPath(option, options));
+            if (parameter != null)
+                return BindPrimitiveParameter(index, parameter);
+
+            if (display.Length == 0)
+                return "Введите формулу после знака «=».";
+
+            string formula = ParameterFormula.ToLua(display, options);
+            double[] values;
+            if (draft.TargetId is Guid id)
+            {
+                if (SourcesPane.HasUnsavedLua)
+                    return "Перед изменением формулы сохраните правки Lua.";
+                values = SourcesPane.GetEditablePrimitive(id).Values;
+                if (values == null)
+                    return "Lua изменился. Откройте карточку построения заново.";
+            }
+            else if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out string error, index))
+                return error;
+
+            var bindings = draft.ParameterBindings;
+            var formulas = draft.Formulas;
+            bindings[index] = null;
+            formulas[index] = formula;
+            var proposed = SourcesPane.PreviewFormulas(draft.SourceText, draft.Operation, draft.TargetId, values, bindings, formulas, out string problemFormula, draft.InputId);
+            if (proposed == null)
+                return problemFormula;
+            if (PreviewGeometry(draft, proposed) == null)
+                return "Габариты выходят за допустимый диапазон.";
+
+            if (!draft.TargetId.HasValue)
+                ModelingDraft.UpdateDraftAndNotify(() => field.ChooseFormula(formula, display, proposed[index]));
+            else if (SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, draft.TargetId, values, bindings, out var result, out problemFormula, formulas))
+                ReloadBoundDraft(draft, result.Value, index);
+            else
+                return problemFormula;
+
+            return null;
+        }
+
+        private void ReloadBoundDraft(ConstructionDraft previous, Guid id, int editedIndex, int editedCount = 1)
+        {
+            var updated = SourcesPane.GetEditablePrimitive(id);
+            if (updated.Values == null)
+                return;
+            var next = ConstructionDraftFactory.FromEditable(SourcesPane.LuaText, id, updated);
+            next.KeepLiteralEdits(previous, editedIndex, editedCount);
+            ShowModelingDraft(next);
+            RestoreConstructionSelection(id);
+        }
+
+        private string BindPrimitiveParameter(int index, StyleParameterOption parameter)
+        {
+            var draft = ModelingDraft.Draft;
+            if (!draft.Fields[index].AcceptsUnit(parameter))
+                return "Единица измерения параметра не подходит для этого поля. В формуле можно использовать отношение величин с одинаковыми единицами.";
+            if (!(draft.TargetId is Guid id))
+            {
+                if (!draft.Fields[index].AcceptsValue(parameter.Value))
+                    return "Выберите параметр с положительным значением для габарита.";
+                ModelingDraft.ChooseDraftParameter(index, parameter);
+                return null;
+            }
+
+            if (SourcesPane.HasUnsavedLua)
+                return "Сохраните или отмените правки Lua перед привязкой параметра.";
+
+            var block = SourcesPane.GetEditablePrimitive(id);
+            if (block.Values == null || draft.SourceText != SourcesPane.LuaText || !block.Bindable[index])
+                return "Lua изменился. Откройте карточку построения заново.";
+
+            block.Values[index] = parameter.Value;
+            if (PreviewGeometry(draft, block.Values) == null)
+                return "Габариты выходят за допустимый диапазон.";
+
+            var bindings = new StyleParameterOption[block.Values.Length];
+            bindings[index] = parameter;
+            if (!SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, id, block.Values, bindings, out var resultId, out var error))
+                return error;
+
+            ReloadBoundDraft(draft, resultId.Value, index);
+            return null;
+        }
+
+    }
+}

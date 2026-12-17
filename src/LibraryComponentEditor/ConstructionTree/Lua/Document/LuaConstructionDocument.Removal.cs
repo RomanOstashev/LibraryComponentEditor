@@ -6,26 +6,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed partial class LuaConstructionDocument
     {
-        internal Change PrepareBlock(string source, Guid? id, double[] values, out string error)
-        {
-            error = "Для текущего Lua нельзя безопасно применить построение. Проверьте синтаксис и связанные параметры.";
-            string text = MakeBlockEdit(source, id, values, out string name);
-            if (text == null)
-                return null;
-
-            var analysis = _parser.Analyze(text);
-            int index = Array.FindIndex(analysis.Constructions, entry => entry.Name == name && entry.Operation == "CreateBlock");
-            if (analysis.Diagnostic != null || index < 0 ||
-                !values.SequenceEqual(GetBlockValues(analysis.Constructions[index]))
-                || (!id.HasValue && (analysis.PublishedSolids == null || !analysis.PublishedSolids.Contains(index))))
-            {
-                error = "Построение не удалось связать с Lua. Черновик сохранён.";
-                return null;
-            }
-
-            return new Change(text, new LuaConstructionSnapshot(analysis, _snapshot), name);
-        }
-
         internal Change PrepareRemoval(string source, Guid id, out string error)
         {
             string text = MakeRemoval(source, id, out error);
@@ -37,8 +17,33 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (analysis.Diagnostic != null)
                 return null;
 
-            var candidate = new LuaConstructionSnapshot(analysis, _snapshot);
+            var candidate = CreateSnapshot(analysis);
             return MatchesRemoval(id, candidate) ? new Change(text, candidate, Model.GetNode(id).Name) : null;
+        }
+
+        internal Change PrepareCascadeRemoval(string source, Guid id, out string error)
+        {
+            error = "Выберите распознанное построение в актуальном дереве.";
+            if (!CanRemove(source, id))
+                return null;
+
+            // Work on an isolated document: neither the source nor the original snapshot
+            // changes unless every dependent can be removed safely.
+            var order = Model.GetRemovalOrder(id).ToArray();
+            var working = new LuaConstructionDocument(_parser)
+            {
+                _parameters = _parameters,
+                _parsedText = source,
+                _snapshot = _snapshot
+            };
+            foreach (var node in order)
+            {
+                var change = working.PrepareRemoval(working._parsedText, node.Id, out error);
+                if (change == null)
+                    return null;
+                working.Accept(change);
+            }
+            return new Change(working._parsedText, working._snapshot, Model.GetNode(id).Name);
         }
 
         private string MakeRemoval(string text, Guid id, out string error)
@@ -83,49 +88,5 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private IEnumerable<Guid> ReleasedInputs(Guid id) => Model.GetNode(id).Inputs
             .Where(input => input.ConsumesSolid && !Model.HasOtherSolidConsumer(input.NodeId, id))
             .Select(input => input.NodeId);
-
-        private string MakeBlockEdit(string source, Guid? id, double[] values, out string name)
-        {
-            name = null;
-            if (!IsCurrent(source) || values.Length != 6 || values.Any(value => double.IsNaN(value) || double.IsInfinity(value))
-                || values.Take(3).Any(value => value <= 0))
-                return null;
-
-            if (!id.HasValue)
-            {
-                var publication = _snapshot.Analysis.Publication;
-                if (publication == null)
-                    return null;
-                int ordinal = Model.Nodes.Count(node => IsBlock(_snapshot.EntryFor(node.Id))
-                    && node.Source.Start < publication.Offset) + 1;
-                return BlockLuaEdit.Create(source, publication, Model.ResultSolids, ordinal, values, out name);
-            }
-
-            var entry = _snapshot.EditableEntryFor(id.Value);
-            if (entry?.Operation != "CreateBlock")
-                return null;
-
-            name = entry.Name;
-            return BlockLuaEdit.Edit(source, entry, values);
-        }
-
-        internal bool TryGetNumberEdit(string text, Guid id, int index, double value,
-            out LuaSourceRange range, out string replacement)
-        {
-            range = null;
-            replacement = null;
-            var entry = _snapshot.EditableEntryFor(id);
-            if (!IsCurrent(text) || entry == null || index < 0 || index >= entry.Numbers.Length
-                || double.IsNaN(value) || double.IsInfinity(value))
-                return false;
-
-            var argument = entry.Numbers[index];
-            if (argument.Length == 0 || (entry.Output == ConstructionOutput.Solid && value <= 0))
-                return false;
-
-            range = new LuaSourceRange(argument.Start, argument.Length);
-            replacement = LuaTextEdits.FormatNumber(value);
-            return true;
-        }
     }
 }

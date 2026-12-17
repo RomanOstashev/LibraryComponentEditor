@@ -23,7 +23,12 @@ namespace LibraryComponentEditor.Scene3D
 
             GridLines.SetLineColor((Color)FindResource("SceneGridColor"));
             GridLines.Refresh(Viewport.Camera);
-            Viewport.CameraChanged += (sender, args) => GridLines.Refresh(Viewport.Camera);
+            Viewport.CameraChanged += (sender, args) =>
+            {
+                GridLines.Refresh(Viewport.Camera);
+                RefreshGuides();
+            };
+            SizeChanged += (sender, args) => RefreshGuides();
         }
 
         private void UpdateFitModelAvailability() => FitModelButton.IsEnabled = HasVisibleGeometry;
@@ -47,7 +52,7 @@ namespace LibraryComponentEditor.Scene3D
             double distance = Math.Max(1.08 * radius / Math.Sin(Math.Atan(Math.Min(horizontalTangent, verticalTangent))),
                 radius + 1.08 * camera.NearPlaneDistance);
             double far = distance + 1.08 * radius;
-            if (double.IsInfinity(far) || double.IsNaN(far))
+            if (!NumericValue.IsFinite(far))
                 return;
 
             Viewport.CameraController.PushCameraSetting();

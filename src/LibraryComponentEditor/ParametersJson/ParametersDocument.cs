@@ -37,7 +37,8 @@ namespace LibraryComponentEditor.ParametersJson
             return document;
         }
 
-        internal static T Update<T>(string path, Func<XElement, T> update, Action<string, string> committed)
+        internal static T Update<T>(string path, Func<XElement, T> update, Action<string, string> committed,
+            TemplateScriptEdit script = null)
         {
             // Multiple LCE windows can edit different sections of the same file.
             T result;
@@ -50,7 +51,12 @@ namespace LibraryComponentEditor.ParametersJson
                 result = update(document);
                 after = Serialize(document);
                 if (before != after)
-                    AtomicFile.ReplaceText(path, before, after);
+                {
+                    if (script == null)
+                        AtomicFile.ReplaceText(path, before, after);
+                    else
+                        AtomicFile.ReplaceWithScript(path, before, after, script);
+                }
             }
             if (before != after)
                 committed?.Invoke(before, after);
@@ -64,6 +70,15 @@ namespace LibraryComponentEditor.ParametersJson
 
             lock (DocumentLock)
                 AtomicFile.ReplaceText(path, original, text);
+            Saved?.Invoke(path);
+        }
+
+        internal static void SaveWithScript(string path, string original, string text, TemplateScriptEdit script)
+        {
+            ReadSource(text);
+
+            lock (DocumentLock)
+                AtomicFile.ReplaceWithScript(path, original, text, script);
             Saved?.Invoke(path);
         }
 

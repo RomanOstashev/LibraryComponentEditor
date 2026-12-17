@@ -1,0 +1,65 @@
+using System.Runtime.Serialization;
+
+namespace LibraryComponentEditor.ConstructionTree.Lua
+{
+    [DataContract]
+    internal sealed class LuaConstruction
+    {
+        internal LuaConstruction(string name, string operation, ConstructionOutput output, int start, int length,
+            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1,
+            string[] comments = null, int parameterScopeOffset = 0, string solidName = null,
+            int inlineOrdinal = 0, int declarationStart = -1)
+        {
+            Name = name;
+            Operation = operation;
+            Output = output;
+            Start = start;
+            Length = length;
+            Inputs = inputs;
+            Numbers = numbers;
+            ConsumesInputs = consumesInputs;
+            PlacementOffset = placementOffset;
+            Comments = comments;
+            ParameterScopeOffset = parameterScopeOffset;
+            SolidName = solidName ?? name;
+            InlineOrdinal = inlineOrdinal;
+            DeclarationStart = declarationStart < 0 ? start : declarationStart;
+        }
+
+        [DataMember]
+        public string Name { get; private set; }
+        [DataMember]
+        public string Operation { get; private set; }
+        [DataMember]
+        public ConstructionOutput Output { get; private set; }
+        [DataMember]
+        public int Start { get; private set; }
+        [DataMember]
+        public int Length { get; private set; }
+        [DataMember]
+        public int[] Inputs { get; private set; }
+        [DataMember]
+        public LuaNumber[] Numbers { get; private set; }
+        [DataMember]
+        public bool ConsumesInputs { get; private set; }
+        [DataMember]
+        public int PlacementOffset { get; private set; }
+        [DataMember]
+        public string[] Comments { get; private set; }
+
+        [DataMember]
+        public int ParameterScopeOffset { get; private set; }
+
+        [DataMember]
+        public string SolidName { get; private set; }
+
+        [DataMember]
+        public int InlineOrdinal { get; private set; }
+
+        [DataMember]
+        public int DeclarationStart { get; private set; }
+
+        internal bool IsFragment => Operation == null;
+        internal bool IsParameterLocal => Operation == "number" && Numbers[0].ParameterReference >= 0 && !Numbers[0].ToRadians;
+    }
+}

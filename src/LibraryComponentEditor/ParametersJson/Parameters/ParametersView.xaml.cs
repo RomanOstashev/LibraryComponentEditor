@@ -13,6 +13,8 @@ namespace LibraryComponentEditor
         private StyleEntry SelectedGroup => (StyleEntry)GroupList.SelectedItem;
         private StyleEntry SelectedParameter => (StyleEntry)ParameterList.SelectedItem;
         internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
+        internal Func<string, string, string, TemplateScriptEdit> PrepareReferenceEdit { get; set; }
+        internal event Action<string, string, TemplateSelection?, TemplateSelection?, TemplateScriptEdit> LinkedChangeSaved;
         private TemplateSelection CurrentSelection =>
             new TemplateSelection(TemplateSelectionKind.Parameters, SelectedParameter?.Name, SelectedGroup?.Name);
 
@@ -61,8 +63,13 @@ namespace LibraryComponentEditor
         {
             var parent = groups ? null : SelectedGroup;
             var original = edit ? (groups ? SelectedGroup : SelectedParameter) : null;
-            var dialog = new ParameterEntryWindow(groups, original, _catalog.UsedNames(groups, original),
-                draft => Change(parent, catalog => catalog.Save(parent, original, draft)));
+            var dialog = new ParameterEntryWindow(groups, original, _catalog.UsedNames(parent, original),
+                draft =>
+                {
+                    string name = (string)draft.Element("name");
+                    var script = original != null && original.Name != name ? PrepareEdit(parent, original, name) : null;
+                    Change(parent, catalog => catalog.Save(parent, original, draft), script);
+                });
             dialog.Owner = Window.GetWindow(this);
             dialog.ShowDialog();
         }
@@ -82,23 +89,36 @@ namespace LibraryComponentEditor
             var original = groups ? SelectedGroup : SelectedParameter;
             string message = groups ? $"Удалить группу «{original.Text}» и все её параметры?"
                 : $"Удалить параметр «{original.Text}»?";
-            if (!ConfirmationWindow.Confirm(this, groups ? "Удаление группы" : "Удаление параметра", message, "Удалить"))
-                return;
-            StyleEntryList.TryAction(StatusText, () => Change(parent, catalog =>
+            StyleEntryList.TryAction(StatusText, () =>
             {
-                catalog.Delete(parent, original);
-                return null;
-            }));
+                var script = PrepareEdit(parent, original, null);
+                if (!ConfirmationWindow.Confirm(this, groups ? "Удаление группы" : "Удаление параметра", message, "Удалить"))
+                    return;
+                Change(parent, catalog =>
+                {
+                    catalog.Delete(parent, original);
+                    return null;
+                }, script);
+            });
         }
 
-        private void Change(StyleEntry parent, Func<StyleEntryCatalog, StyleEntry> action)
+        private TemplateScriptEdit PrepareEdit(StyleEntry parent, StyleEntry original, string name) =>
+            PrepareReferenceEdit?.Invoke(parent?.Name ?? original.Name, parent == null ? null : original.Name, name);
+
+        private void Change(StyleEntry parent, Func<StyleEntryCatalog, StyleEntry> action, TemplateScriptEdit script = null)
         {
             var selection = CurrentSelection;
             StyleEntryList.CommitChange(_path, false, action, StatusText,
                 () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name),
                 (catalog, changed) => ShowCatalog(catalog, parent == null ? changed?.Name : parent.Name,
                     parent == null ? null : changed?.Name),
-                (before, after) => ChangeSaved?.Invoke(before, after, selection, CurrentSelection));
+                (before, after) =>
+                {
+                    if (script?.HasChanges == true)
+                        LinkedChangeSaved?.Invoke(before, after, selection, CurrentSelection, script);
+                    else
+                        ChangeSaved?.Invoke(before, after, selection, CurrentSelection);
+                }, script);
         }
     }
 }

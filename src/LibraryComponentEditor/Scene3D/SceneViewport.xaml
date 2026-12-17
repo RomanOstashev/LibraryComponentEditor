@@ -25,7 +25,8 @@
                                RotateGesture="RightClick" PanGesture="MiddleClick" PanGesture2="{x:Null}"
                                ZoomGesture="{x:Null}" IsInertiaEnabled="False"
                                RotateCursor="Arrow" PanCursor="Arrow" ZoomCursor="Arrow"
-                               PreviewMouseLeftButtonDown="SelectFromScene"
+                               PreviewMouseLeftButtonDown="SelectFromScene" PreviewMouseMove="ShowWorkPlaneSnap"
+                               MouseLeave="ClearWorkPlaneSnap"
                                ZoomRectangleCursor="Arrow" ChangeFieldOfViewCursor="Arrow"
                                ShowCoordinateSystem="False" ShowViewCube="False" ShowCameraTarget="False">
             <helix:HelixViewport3D.DefaultCamera>
@@ -58,6 +59,10 @@
             <helix:LinesVisual3D x:Name="DraftEdges" Color="{StaticResource SceneDraftEdgeColor}"
                                  Thickness="{StaticResource SolidEdgeThickness}" DepthOffset="{StaticResource SolidEdgeDepthOffset}" />
         </helix:HelixViewport3D>
+        <Canvas IsHitTestVisible="False">
+            <Line x:Name="RotationGuide" Stroke="Gold" StrokeThickness="2" StrokeDashArray="5,4" Visibility="Collapsed" />
+            <Ellipse x:Name="SnapMarker" Width="8" Height="8" Fill="Black" Visibility="Collapsed" />
+        </Canvas>
         <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" Padding="2"
                 Style="{StaticResource ViewportToolFrame}">
             <Button x:Name="FitModelButton" Width="26" Height="26" Padding="1" IsEnabled="False"

@@ -19,12 +19,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private int _publicationCount;
         private string _publicationName;
 
-        private LuaPublication ReadPublication(CompilationUnitSyntax root)
+        private LuaPublication ReadPublication()
         {
             if (!_hasUnknownEffects && _publicationCount <= 1 && !_locals.Overlaps(new[] { "CreateBlock", "ModelGeometry", "Style" }))
             {
-                var identifiers = root.DescendantTokens().Where(token => token.Kind() == SyntaxKind.IdentifierToken)
-                    .Select(token => token.ValueText).Distinct(StringComparer.Ordinal).ToArray();
                 var availableSolids = _bindings.Where(pair => _nodes[pair.Value].Output == ConstructionOutput.Solid)
                     .Select(pair => pair.Key).ToArray();
                 int publishAt = _publicationName == null ? _text.Length : _publicationOffset;
@@ -32,7 +30,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 bool interleaved = _nodes.Any(node => node.Output == ConstructionOutput.Solid
                     && node.Start >= _geometryOffset && node.Start < publishAt);
                 int declareAt = _publicationName == null || interleaved ? publishAt : _geometryOffset;
-                return new LuaPublication(publishAt, declareAt, _publicationName, identifiers, availableSolids);
+                return new LuaPublication(publishAt, declareAt, _publicationName, availableSolids, _geometryOffset);
             }
             return null;
         }
@@ -49,11 +47,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 bucket.Solids.Add(body);
                 var entry = _nodes[body];
                 var visibleInputs = entry.ConsumesInputs
-                    ? entry.Inputs.Where(input => _bindings.TryGetValue(_nodes[input].Name, out int visible)
-                        && visible == input).ToArray()
+                    ? entry.Inputs.Where(input => _nodes[input].Output == ConstructionOutput.Solid && _bindings.TryGetValue(_nodes[input].SolidName, out int visible)
+                        && (visible == input || entry.InlineOrdinal > 0 && _nodes[input].SolidName == entry.SolidName)).ToArray()
                     : Array.Empty<int>();
                 _additions.Add(new LuaSolidAddition(body, bucket.Offset, model.Identifier.ValueText,
-                    statement.Span.Start, statement.Span.Length, visibleInputs, GetInternalComments(statement)));
+                    statement.Span.Start, statement.Span.Length, visibleInputs, GetInternalComments(statement), add.Expressions[0].Span.Start));
                 _additionArguments.Add(add.Expressions[0].Span.Start);
                 return true;
             }

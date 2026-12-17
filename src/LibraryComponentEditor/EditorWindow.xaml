@@ -120,6 +120,9 @@
                     <TabItem Header="Порты">
                         <local:PortsView x:Name="Ports" />
                     </TabItem>
+                    <TabItem x:Name="SizeTrialTab" Header="Проверка типоразмера" Visibility="Collapsed">
+                        <modeling:SizeTrialView x:Name="SizeTrials" />
+                    </TabItem>
             </TabControl>
         </Border>
 

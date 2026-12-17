@@ -1,0 +1,94 @@
+using System;
+using System.Linq;
+using LibraryComponentEditor.ParametersJson;
+
+namespace LibraryComponentEditor.ConstructionTree.Lua
+{
+    internal sealed partial class LuaConstructionDocument
+    {
+        internal Change PreparePrimitive(string source, string operation, Guid? id, double[] values, StyleParameterOption[] bindings,
+            out string error, string[] formulas = null, Guid? inputId = null, bool forcePlacement = false)
+        {
+            if (LuaPrimitiveSignatures.IsTransform(operation) || operation == LuaPrimitiveSignatures.CloneOperation)
+                return PrepareDerived(source, operation, id, inputId, values, bindings, formulas, out error);
+
+            error = "Для текущего Lua нельзя безопасно применить построение. Проверьте синтаксис и связанные параметры.";
+            string text = MakePrimitiveEdit(source, operation, id, values, bindings, formulas, out string name, ref error, forcePlacement);
+            var snapshot = AnalyzeEditedConstruction(text, name, operation, out int index, ref error,
+                "Выражение недоступно в месте использования. Проверьте имена и порядок объявления.");
+            if (snapshot == null)
+                return null;
+
+            var proposed = snapshot.Values.GetPrimitive(index);
+            var analysis = snapshot.Analysis;
+            if (!MatchesEditedArguments(analysis, index, values, proposed, bindings, formulas)
+                || (!id.HasValue && (analysis.PublishedSolids == null || !analysis.PublishedSolids.Contains(index))))
+            {
+                error = "Построение не удалось связать с Lua. Черновик сохранён.";
+                return null;
+            }
+
+            return new Change(text, snapshot, name, proposed);
+        }
+
+        private string MakePrimitiveEdit(string source, string operation, Guid? id, double[] values, StyleParameterOption[] bindings, string[] formulas,
+            out string name, ref string error, bool forcePlacement)
+        {
+            name = null;
+            int dimensions = LuaPrimitiveSignatures.Dimensions(operation).Count;
+            if (!IsCurrent(source) || !LuaPrimitiveSignatures.HasEditablePlacement(operation)
+                || !HasValidEditArguments(values, bindings, dimensions + 3)
+                || values.Take(dimensions).Any(value => value <= 0))
+                return null;
+
+            if (!id.HasValue)
+            {
+                var publication = _snapshot.Analysis.Publication;
+                if (publication == null)
+                    return null;
+                int ordinal = Model.Nodes.Count(node => node.Operation == operation
+                    && node.Source.Start < publication.Offset) + 1;
+                var locals = new LuaParameterLocals(_snapshot.Analysis, publication.SolidOffset, 0);
+                var references = ResolvePrimitiveExpressions(bindings, formulas, locals, publication.SolidOffset, ref error);
+                if (references == null)
+                    return null;
+                var text = PrimitiveLuaEdit.Create(source, publication, Model.ResultSolids.Select(node => _snapshot.EntryFor(node.Id).SolidName), _snapshot.Analysis.Identifiers,
+                    ordinal, operation, dimensions, values, references, out name, forcePlacement);
+                return locals.InsertDeclarations(text);
+            }
+
+            var entry = _snapshot.EditableEntryFor(id.Value);
+            if (entry?.Operation != operation)
+                return null;
+
+            name = entry.Name;
+            var before = GetPrimitiveValues(id.Value);
+            if (before == null)
+                return null;
+            var parameterLocals = new LuaParameterLocals(_snapshot.Analysis, entry.Start, entry.ParameterScopeOffset);
+            var parameterReferences = ResolvePrimitiveExpressions(bindings, formulas, parameterLocals, entry.Start, ref error);
+            if (parameterReferences == null)
+                return null;
+            return parameterLocals.InsertDeclarations(PrimitiveLuaEdit.Edit(source, entry, dimensions, before, values, parameterReferences, forcePlacement));
+        }
+
+        internal bool TryGetNumberEdit(string text, Guid id, int index, double value,
+            out LuaSourceRange range, out string replacement)
+        {
+            range = null;
+            replacement = null;
+            var entry = _snapshot.EditableEntryFor(id);
+            if (!IsCurrent(text) || entry == null || index < 0 || index >= entry.Numbers.Length
+                || !NumericValue.IsFinite(value))
+                return false;
+
+            var argument = entry.Numbers[index];
+            if (!argument.CanEditLiteral || (index < LuaPrimitiveSignatures.Dimensions(entry.Operation).Count && value <= 0))
+                return false;
+
+            range = new LuaSourceRange(argument.Start, argument.Length);
+            replacement = LuaTextEdits.FormatNumber(value);
+            return true;
+        }
+    }
+}

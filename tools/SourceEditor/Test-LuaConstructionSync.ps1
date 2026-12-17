@@ -24,7 +24,8 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
     $fragment = $root.Items | Where-Object { $_.Node.Name -eq 'Фрагмент Lua' }
     $result = $root.Items | Where-Object { $_.Node.Name -eq 'result' }
     $outside = $root.Items | Where-Object { $_.Node.Name -eq 'extra' }
-    Assert ($root.Items.Count -eq 6 -and $block.Inputs[0].Node.Name -eq 'width' -and
+    Assert ($root.Items.Count -eq 6 -and $block.Inputs[0].Caption -eq 'Назначение параметров' -and $block.Inputs[0].Inputs[0].Caption -eq 'xSize' -and
+        $block.Inputs[0].Inputs[0].Inputs[0].Node.Name -eq 'width' -and
         $result.Inputs.Count -eq 2 -and $result.Caption -ceq 'result · Результат' -and
         $outside.Caption -ceq 'extra · Вне геометрии' -and $block.Caption -ceq 'Параллелепипед' -and
         $result.Inputs[0].Caption -ceq 'Параллелепипед') 'The Lua program was not represented in the tree.'
@@ -47,7 +48,7 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
 
     $code.Text = 'local broken = )'
     [void]$sync.Invoke($pane, $null)
-    Assert ($status.Text -match 'последнее корректное' -and $root.Items.Count -eq 6) 'Invalid Lua removed the last valid result.'
+    Assert ($status.Text -match 'последний корректный' -and $root.Items.Count -eq 6) 'Invalid Lua removed the last valid result.'
     Assert (-not $edit.Invoke($pane, @($code.Text, $id, [int]1, [double]1000))) 'Invalid Lua accepted a tree edit.'
     $code.Text = ''
     [void]$sync.Invoke($pane, $null)
@@ -56,6 +57,87 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
     $code.Text = "local CreateBlock = function() return nil end`nlocal shadow = CreateBlock(1, 2, 3)"
     [void]$sync.Invoke($pane, $null)
     Assert ($root.Items.Count -eq 2 -and @($root.Items | Where-Object { $_.Node.Name -eq 'Фрагмент Lua' }).Count -eq 2) 'A shadowed STDL name was misidentified.'
-    $code.Text = ''
+    $parameters = $pane.FindName('ParametersSource')
+    $jsonCode = $parameters.FindName('Code')
+    $originalJson = $jsonCode.Text
+    $fixture = $originalJson | ConvertFrom-Json
+    $fixture | Add-Member NoteProperty styleParameters @(@{ name = 'Dimensions'; params = @(
+        @{ name = 'Width'; type = 'Length'; default = 100 },
+        @{ name = 'Height'; type = 'Length'; default = 150 },
+        @{ name = 'Depth'; type = 'Length'; default = 200 },
+        @{ name = 'Turn'; type = 'Angle'; default = 45 }
+    ) }) -Force
+    try {
+        $jsonCode.Text = $fixture | ConvertTo-Json -Depth 8
+        Save-Source $parameters
+        Test-ConstructionArgumentLabels $editor $pane $code $root $sync
+    } finally {
+        $code.Text = ''
+        [void]$sync.Invoke($pane, $null)
+        $jsonCode.Text = $originalJson
+        Save-Source $parameters
+    }
+}
+
+function Assert-ConstructionTreeDrawing($parent, $row, [string]$key) {
+    $container = $parent.ItemContainerGenerator.ContainerFromItem($row)
+    Assert ($null -ne $container) "Missing tree container for $($row.Caption)."
+    $icon = Find-ModelingVisual $container {
+        param($element)
+        $element -is [Windows.Controls.Image] -and $element.Name -eq 'ToolIcon'
+    }
+    Assert ($icon.IsVisible -and [object]::ReferenceEquals($icon.Source, $icon.TryFindResource($key))) "Wrong drawing for $($row.Caption)."
+    return $container
+}
+
+function Test-ConstructionArgumentLabels($editor, $pane, $code, $root, $sync) {
+    $code.Text = @'
+local parameter_1 = Style.GetParameterValues()["Dimensions"]["Width"]
+local parameter_2 = Style.GetParameterValues()["Dimensions"]["Height"]
+local shape = CreateBlock(parameter_1, Style.GetParameter("Dimensions", "Depth"):GetValue(), parameter_1 + parameter_2,
+    Placement3D(Point3D(parameter_1, 25, parameter_1), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))
+local sphere = CreateSphere(parameter_1)
+local cylinder = CreateRightCircularCylinder(parameter_1, parameter_1)
+local radians = math.rad(Style.GetParameter("Dimensions", "Turn"):GetValue())
+local function preserved() return 42 end
+'@
     [void]$sync.Invoke($pane, $null)
+    $editor.UpdateLayout()
+    $declarations = $root.Items | Where-Object Caption -ceq 'Объявление параметра'
+    $body = $root.Items | Where-Object { $_.Node.Name -ceq 'shape' }
+    $sphere = $root.Items | Where-Object { $_.Node.Name -ceq 'sphere' }
+    $cylinder = $root.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }
+    $radians = $root.Items | Where-Object { $_.Node.Name -ceq 'radians' }
+    $fragment = $root.Items | Where-Object { $_.Node.Name -ceq 'Фрагмент Lua' }
+    $assignments = $body.Inputs[0]
+    Assert ($assignments.Caption -ceq 'Назначение параметров') 'The primitive is missing its parameter assignment group.'
+    Assert ($root.Items[0] -eq $declarations -and ($declarations.Inputs.Caption -join '|') -ceq 'parameter_1|parameter_2' -and
+        ($assignments.Inputs.Caption -join '|') -ceq 'xSize|ySize|zSize|Система координат' -and
+        ($assignments.Inputs[2].Inputs.Caption -join '|') -ceq 'parameter_1|parameter_2' -and
+        $assignments.Inputs[1].Inputs[0].Caption -ceq 'Dimensions.Depth' -and
+        $sphere.Inputs[0].Caption -ceq 'radius' -and $sphere.Inputs[0].Inputs[0].Caption -ceq 'parameter_1' -and
+        ($cylinder.Inputs[0].Inputs.Caption -join '|') -ceq 'radius|height' -and
+        $radians.Inputs[0].Caption -ceq 'angle' -and $radians.Inputs[0].Inputs[0].Caption -ceq 'Dimensions.Turn' -and
+        $body.Node.Inputs.Count -eq 2) 'A declaration or STDL argument is missing its dependencies.'
+    $coordinates = $assignments.Inputs[3]
+    Assert ($coordinates.Hint -like 'oPlacement*' -and ($coordinates.Inputs.Caption -join '|') -ceq 'point.x|point.z' -and
+        $coordinates.Inputs[0].Inputs[0].Caption -ceq 'parameter_1') 'Placement3D inputs are not grouped by coordinate.'
+
+    $declarationsContainer = Assert-ConstructionTreeDrawing $root $declarations 'ConstructionParameterDeclarationIcon'
+    $declarationsContainer.IsExpanded = $true
+    $editor.UpdateLayout()
+    [void](Assert-ConstructionTreeDrawing $declarationsContainer $declarations.Inputs[0] 'ConstructionParameterDeclarationIcon')
+    [void](Assert-ConstructionTreeDrawing $root $fragment 'ConstructionCodeIcon')
+    $bodyContainer = Assert-ConstructionTreeDrawing $root $body 'BlockActionIcon'
+    $bodyContainer.IsExpanded = $true
+    $editor.UpdateLayout()
+    $assignmentContainer = $bodyContainer.ItemContainerGenerator.ContainerFromItem($assignments)
+    $assignmentContainer.IsExpanded = $true
+    $editor.UpdateLayout()
+    $zSize = $assignmentContainer.ItemContainerGenerator.ContainerFromItem($assignments.Inputs[2])
+    $zSize.IsExpanded = $true
+    $editor.UpdateLayout()
+    [void](Assert-ConstructionTreeDrawing $zSize $assignments.Inputs[2].Inputs[0] 'ConstructionParameterUseIcon')
+    [void](Assert-ConstructionTreeDrawing $zSize $assignments.Inputs[2].Inputs[1] 'ConstructionParameterUseIcon')
+    [void](Assert-ConstructionTreeDrawing $assignmentContainer $coordinates 'ConstructionPlacementIcon')
 }

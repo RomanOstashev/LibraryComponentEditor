@@ -13,13 +13,11 @@
     $solidEdgeColor = [Windows.Media.ColorConverter]::ConvertFromString('#303030')
     $draftEdgeColor = [Windows.Media.ColorConverter]::ConvertFromString('#FF36FF')
     $blockButton = $palette.FindName('CreateBlockButton')
-    $apply = $card.FindName('ApplyButton')
-    $cancel = $card.FindName('CancelButton')
     $sources = $editor.FindName('SourcesPane')
     $luaView = $sources.FindName('LuaSource')
     $code = $luaView.FindName('Code')
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $edit = $editor.GetType().GetMethod('EditBlock', $flags)
+    $edit = $editor.GetType().GetMethod('EditPrimitive', $flags)
     $sync = $sources.GetType().GetMethod('SynchronizeLua', $flags)
     $original = $code.Text
     $jsonHash = (Get-FileHash -LiteralPath $json).Hash
@@ -27,9 +25,9 @@
     Click-ModelingButton $blockButton
     $first = Get-ModelingField $editor $card 0
     $first.Text = '0'
-    Assert (-not $apply.IsEnabled) 'Apply remained active for an invalid width.'
+    Assert (-not $preview.Content) 'Apply remained active for an invalid width.'
     $first.Text = '910'
-    Assert $apply.IsEnabled 'Apply did not recover when the input became valid.'
+    Assert ($null -ne $preview.Content) 'Apply did not recover when the input became valid.'
     Invoke-ModelingKey $first Escape
     Assert (-not $card.IsVisible -and -not $preview.Content -and $root.Items.Count -eq 0 -and
         $code.Text -ceq $original) 'Escape left a construction after canceling creation.'
@@ -64,7 +62,7 @@
         $preview.Content.Bounds.SizeX -eq 1000 -and $preview.Content.Material.Brush.Opacity -eq 0.5 -and
         $draftEdges.Color -eq $draftEdgeColor -and $draftEdges.Points.Count -eq 24) 'Editing shows the accepted body together with its draft.'
     (Get-ModelingField $editor $card 0).Text = '760'
-    Click-ModelingButton $cancel
+    Close-ModelingCard $editor $card
     Assert ($root.Items[0].Node.Id -eq $id -and $tree.SelectedItem.Node.Id -eq $id -and
         $viewport.Content.Bounds.SizeX -eq 1000 -and $code.Text -ceq $created -and [IO.File]::ReadAllText($lua) -ceq $created -and
         $edges.Points.Count -eq 0 -and $selectedEdges.Points.Count -eq 24 -and
@@ -74,7 +72,7 @@
     (Get-ModelingField $editor $card 0).Text = '870'
     $newer = "-- Соседний комментарий`r`n" + $created
     $code.Text = $newer
-    Click-ModelingButton $apply
+    Submit-ModelingBody $editor $card
     Assert ($card.IsVisible -and $card.FindName('DraftError').Text -match 'Lua изменился' -and
         $code.Text -ceq $newer -and $preview.Content.Bounds.SizeX -eq 870) 'A Lua conflict closed the card, discarded the draft or overwrote Lua.'
     Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
@@ -84,7 +82,7 @@
     (Get-ModelingField $editor $card 0).Text = '640'
     $external = "-- Внешняя правка`r`n" + $created
     [IO.File]::WriteAllText($lua, $external)
-    Click-ModelingButton $apply
+    Submit-ModelingBody $editor $card
     Assert ($card.IsVisible -and $card.FindName('DraftError').Text -match 'Не удалось сохранить' -and
         $code.Text -ceq $newer -and [IO.File]::ReadAllText($lua) -ceq $external -and
         $preview.Content.Bounds.SizeX -eq 640 -and $root.Items[0].Node.Id -eq $id) 'A failed save changed the file or lost the draft.'
@@ -103,10 +101,10 @@
 
     Click-ModelingButton $blockButton
     (Get-ModelingField $editor $card 3).Text = '2500'
-    Click-ModelingButton $apply
+    Invoke-ModelingKey $editor.FindName('Constructions') Enter
     Assert ([IO.File]::ReadAllText($lua) -ceq $code.Text -and $code.Text -cmatch 'local block_2 = CreateBlock') 'Apply did not save the second block.'
     Click-ModelingButton $blockButton
-    Click-ModelingButton $apply
+    Submit-ModelingBody $editor $card
     $final = $code.Text
     $geometry = $final.IndexOf('local detailedGeometry = ModelGeometry()')
     $publication = $final.IndexOf('Style.SetDetailedGeometry(detailedGeometry)')
@@ -125,7 +123,7 @@
     Assert ($viewport.Content.Children.Count -eq 2 -and $edges.Points.Count -eq 24 -and $selectedEdges.Points.Count -eq 24 -and
         $viewport.Content.Bounds.Z -eq 0 -and $preview.Content.Bounds.Z -eq 35.25 -and
         $preview.Content.Bounds.SizeX -eq 640) 'Editing one body hid other bodies or kept its original visible.'
-    Click-ModelingButton $cancel
+    Close-ModelingCard $editor $card
     Assert ($viewport.Content.Children.Count -eq 3 -and $edges.Points.Count -eq 48 -and $selectedEdges.Points.Count -eq 24 -and
         -not $preview.Content -and $code.Text -ceq $final) 'Cancel did not restore the whole scene.'
     Assert ([IO.File]::ReadAllText($lua) -ceq $final -and
@@ -143,7 +141,7 @@
     $code.Text = $existing
     [void]$sync.Invoke($sources, $null)
     Click-ModelingButton $blockButton
-    Click-ModelingButton $apply
+    Submit-ModelingBody $editor $card
     Assert ($code.Text.StartsWith($existing) -and $code.Text -cmatch 'local block_3 = CreateBlock' -and
         $code.Text -cmatch 'detailedGeometry:AddSolid\(legacy\)' -and
         $code.Text -cmatch 'detailedGeometry:AddSolid\(globe\)') 'Manual names, primitive numbering or existing solids were lost.'
@@ -213,11 +211,14 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
     Assert ($tree.SelectedItem.Node.Name -ceq 'block_2' -and $code.Text -ceq $pending -and -not $card.IsVisible -and
         $geometry.Content.Children[1].Bounds.SizeX -eq 100 -and $outline.Color -eq $editColor) 'Cancel did not restore the selected body and preserve Lua.'
     [void]$pick.Invoke($scene, @($pickPoint))
-    (Get-ModelingField $editor $card 0).Text = '160'
-    Click-ModelingButton $card.FindName('ApplyButton')
+    $width = Get-ModelingField $editor $card 0
+    Set-ModelingInput $width '160'
+    Finish-ModelingInput $width
     $edited = $pending.Replace('local block_2 = CreateBlock(100,', 'local block_2 = CreateBlock(160,')
     Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -ceq $edited -and
-        $geometry.Content.Children[1].Bounds.SizeX -eq 160 -and -not $card.IsVisible) 'Editing selection modified the wrong Lua call.'
+        $draft.Content.Bounds.SizeX -eq 160 -and $card.IsVisible) 'Leaving a body field should save its value and keep the card open.'
+    Close-ModelingCard $editor $card
+    Assert ($geometry.Content.Children[1].Bounds.SizeX -eq 160) 'Closing the card lost the saved width.'
 
     $code.Text = $edited.Replace('local block_2 = CreateBlock(160,', 'local block_2 = CreateBlock(175,')
     Save-Source $luaView

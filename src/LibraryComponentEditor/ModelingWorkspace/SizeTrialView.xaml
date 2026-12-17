@@ -1,0 +1,115 @@
+<UserControl x:Class="LibraryComponentEditor.ModelingWorkspace.SizeTrialView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryTable.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryLists.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="TrialCell" TargetType="Border">
+                <Setter Property="Height" Value="24" />
+                <Setter Property="BorderThickness" Value="0,0,1,1" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
+            </Style>
+            <Style x:Key="TrialLastCell" TargetType="Border" BasedOn="{StaticResource TrialCell}">
+                <Setter Property="BorderThickness" Value="0,0,0,1" />
+            </Style>
+            <Style x:Key="TrialHeader" TargetType="Border" BasedOn="{StaticResource TrialCell}">
+                <Setter Property="Height" Value="26" />
+                <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}" />
+            </Style>
+            <Style x:Key="TrialColumnSplitter" TargetType="GridSplitter">
+                <Setter Property="Height" Value="26" />
+                <Setter Property="Width" Value="8" />
+                <Setter Property="Margin" Value="0,0,-4,0" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+                <Setter Property="ResizeDirection" Value="Columns" />
+                <Setter Property="ResizeBehavior" Value="CurrentAndNext" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Cursor" Value="SizeWE" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="GridSplitter">
+                            <Border Background="{TemplateBinding Background}" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <DockPanel Margin="8">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Button x:Name="ResetTrialsButton" DockPanel.Dock="Right" Style="{StaticResource EntryActionButton}"
+                    ToolTip="Сбросить пробные значения" IsEnabled="False" Click="ResetValues">
+                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ResetTrialsActionIcon}" />
+            </Button>
+            <CheckBox x:Name="TrialEnabled" VerticalAlignment="Center" Content="Проверить типоразмер"
+                      Checked="TrialChanged" Unchecked="TrialChanged" />
+        </DockPanel>
+        <TextBlock x:Name="TrialError" DockPanel.Dock="Bottom" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <Border BorderThickness="1" BorderBrush="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}"
+                Background="{DynamicResource Renga.WPF.Styles.Brush.ControlBackground}">
+            <ScrollViewer x:Name="TrialScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                          AutomationProperties.Name="Параметры проверки типоразмера">
+                <Grid x:Name="TrialFields" Width="{Binding ViewportWidth, ElementName=TrialScroll}" MinWidth="270">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.4*" MinWidth="80" />
+                        <ColumnDefinition Width="1.2*" MinWidth="130" />
+                        <ColumnDefinition Width="0.65*" MinWidth="60" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="26" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource TrialHeader}">
+                        <TextBlock Text="Параметр" Style="{StaticResource EntryTableText}" />
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource TrialHeader}">
+                        <TextBlock Text="Значение по умолчанию" Style="{StaticResource EntryTableText}" />
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource TrialHeader}" BorderThickness="0,0,0,1">
+                        <TextBlock Text="Пробное" Style="{StaticResource EntryTableText}" />
+                    </Border>
+
+                    <ItemsControl x:Name="TrialNames" Grid.Row="1">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource TrialCell}" ToolTip="{Binding Caption}">
+                                    <TextBlock Text="{Binding Caption}" Style="{StaticResource EntryTableText}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl Grid.Column="1" Grid.Row="1" ItemsSource="{Binding ItemsSource, ElementName=TrialNames}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource TrialCell}">
+                                    <TextBlock Text="{Binding Working}" Style="{StaticResource EntryTableText}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl x:Name="TrialInputs" Grid.Column="2" Grid.Row="1"
+                                  ItemsSource="{Binding ItemsSource, ElementName=TrialNames}"
+                                  IsEnabled="{Binding IsChecked, ElementName=TrialEnabled}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource TrialLastCell}">
+                                    <TextBox x:Name="TrialInput" Style="{StaticResource EntryTableEditor}"
+                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                             TextChanged="ValueChanged" AutomationProperties.Name="{Binding Caption}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <GridSplitter x:Name="ParameterDivider" Style="{StaticResource TrialColumnSplitter}"
+                                  AutomationProperties.Name="Ширина столбцов «Параметр» и «Значение по умолчанию»" />
+                    <GridSplitter x:Name="ValueDivider" Grid.Column="1" Style="{StaticResource TrialColumnSplitter}"
+                                  AutomationProperties.Name="Ширина столбцов «Значение по умолчанию» и «Пробное»" />
+                </Grid>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</UserControl>

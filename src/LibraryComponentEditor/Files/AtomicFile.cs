@@ -6,13 +6,60 @@ namespace LibraryComponentEditor.Files
 {
     internal static class AtomicFile
     {
+        private static readonly object TextLock = new object();
         private static readonly Encoding Utf8 = new UTF8Encoding(false);
 
         internal static void ReplaceText(string path, string expected, string text)
         {
-            if (!string.Equals(File.ReadAllText(path), expected, StringComparison.Ordinal))
-                throw new IOException("Файл изменился после загрузки. Скопируйте свои правки и перечитайте файл.");
+            lock (TextLock)
+            {
+                CheckText(path, expected);
+                WriteText(path, text);
+            }
+        }
 
+        internal static void ReplaceWithScript(string path, string before, string after, TemplateScriptEdit script)
+        {
+            lock (TextLock)
+            {
+                CheckText(path, before);
+                CheckText(script.Path, script.Before);
+                if (!script.HasChanges)
+                {
+                    WriteText(path, after);
+                    return;
+                }
+
+                WriteText(script.Path, script.After);
+                try
+                {
+                    // Recheck before committing to preserve any edit made by another process.
+                    ReplaceText(path, before, after);
+                }
+                catch (Exception failure) when (FileErrors.IsExpected(failure))
+                {
+                    try
+                    {
+                        ReplaceText(script.Path, script.After, script.Before);
+                    }
+                    catch (Exception rollback) when (FileErrors.IsExpected(rollback))
+                    {
+                        throw new IOException("Не удалось сохранить parameters.json и восстановить script.lua. "
+                            + failure.Message + " " + rollback.Message, new AggregateException(failure, rollback));
+                    }
+                    throw;
+                }
+            }
+        }
+
+        private static void CheckText(string path, string expected)
+        {
+            if (!string.Equals(File.ReadAllText(path), expected, StringComparison.Ordinal))
+                throw new IOException($"Файл {Path.GetFileName(path)} изменился после загрузки. Перечитайте файл.");
+        }
+
+        private static void WriteText(string path, string text)
+        {
             Replace(path, output =>
             {
                 using (var writer = new StreamWriter(output, Utf8, 1024, leaveOpen: true))

@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace LibraryComponentEditor.ConstructionTree.Lua
+{
+    internal static class PrimitiveLuaEdit
+    {
+        internal static string Create(string text, LuaPublication publication, IEnumerable<string> results,
+            IEnumerable<string> identifiers, int ordinal, string operation, int dimensionCount, double[] values, string[] references, out string name, bool forcePlacement = false)
+        {
+            name = null;
+            if (publication == null)
+                return null;
+
+            var occupied = new HashSet<string>(identifiers, StringComparer.Ordinal);
+            name = LuaTextEdits.GetIndexedName(occupied, operation == LuaPrimitiveSignatures.BlockOperation ? "block_" : "cylinder_", ordinal);
+            string dimensions = string.Join(", ", Enumerable.Range(0, dimensionCount).Select(i => Argument(values[i], references[i])));
+            string solid = $"local {name} = {operation}({dimensions}{Placement(dimensionCount, values, references, forcePlacement)})";
+            return Publish(text, publication, results, occupied, solid, name);
+        }
+
+        internal static string Publish(string text, LuaPublication publication, IEnumerable<string> results,
+            HashSet<string> occupied, string solid, string name)
+        {
+            string geometry = publication.GeometryName;
+            if (geometry != null)
+            {
+                string add = LuaTextEdits.AddSolid(geometry, name);
+                if (publication.SolidOffset == publication.Offset)
+                    return LuaTextEdits.InsertLines(text, publication.Offset, new[] { solid, add });
+
+                // Apply the later insertion first so the declaration offset still refers to the original text.
+                var withSolid = LuaTextEdits.InsertLines(text, publication.Offset, new[] { add });
+                return LuaTextEdits.InsertLines(withSolid, publication.SolidOffset, new[] { solid });
+            }
+
+            var available = new HashSet<string>(publication.AvailableSolids, StringComparer.Ordinal);
+            if (results.Any(node => !available.Remove(node)))
+                return null;
+            geometry = occupied.Add("detailedGeometry") ? "detailedGeometry" : LuaTextEdits.GetIndexedName(occupied, "detailedGeometry", 2);
+            var lines = new List<string> { solid, $"local {geometry} = ModelGeometry()" };
+            lines.AddRange(results.Select(node => LuaTextEdits.AddSolid(geometry, node)));
+            lines.Add(LuaTextEdits.AddSolid(geometry, name));
+            lines.Add($"Style.SetDetailedGeometry({geometry})");
+            return LuaTextEdits.InsertLines(text, publication.Offset, lines);
+        }
+
+        internal static string Edit(string text, LuaConstruction entry, int dimensionCount, double[] previous, double[] values,
+            string[] references, bool forcePlacement = false)
+        {
+            var edits = new List<(int Start, int Length, string Text)>();
+            for (int i = 0; i < entry.Numbers.Length; i++)
+            {
+                var before = entry.Numbers[i];
+                var binding = references[i];
+                if (binding == null && previous[i] == values[i])
+                    continue;
+                if (binding == null ? !before.CanEditLiteral : before.Length == 0)
+                    return null;
+                edits.Add((before.Start, before.Length, Argument(values[i], binding)));
+            }
+
+            if (entry.PlacementOffset >= 0)
+            {
+                string placement = Placement(dimensionCount, values, references, forcePlacement);
+                if (placement.Length != 0)
+                    edits.Add((entry.PlacementOffset, 0, placement));
+            }
+
+            return LuaTextEdits.Apply(text, edits);
+        }
+
+        internal static string Argument(double value, string reference) => reference ?? LuaTextEdits.FormatNumber(value);
+
+        private static string Placement(int dimensionCount, double[] values, string[] references, bool forcePlacement)
+        {
+            var coordinates = Enumerable.Range(dimensionCount, 3);
+            if (!forcePlacement && coordinates.All(i => values[i] == 0 && references[i] == null))
+                return "";
+            string origin = string.Join(", ", coordinates.Select(i => Argument(values[i], references[i])));
+            return $", Placement3D(Point3D({origin}), Vector3D(0, 0, 1), Vector3D(1, 0, 0))";
+        }
+    }
+}

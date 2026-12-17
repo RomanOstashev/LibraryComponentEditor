@@ -2,25 +2,43 @@
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
 
-function Invoke-ModelingKey($control, [Windows.Input.Key]$key) {
+function Invoke-ModelingKey($control, [Windows.Input.Key]$key, [bool]$handled = $true) {
     $inputSource = [Windows.PresentationSource]::FromVisual($control)
     Assert ($null -ne $inputSource) "The field for $key is no longer in the visible table."
     $event = [Windows.Input.KeyEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice,
         $inputSource, [Environment]::TickCount, $key)
     $event.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
     $control.RaiseEvent($event)
-    Assert $event.Handled "Modeling did not handle $key."
+    Assert ($event.Handled -eq $handled) "Unexpected handling for $key."
 }
 
 function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueInput') {
     $editor.UpdateLayout()
     $table = $card.FindName('Fields')
+    # Existing field checks use STDL argument order, regardless of which body tab shows the field.
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $draft = $card.GetType().GetProperty('Draft', $flags).GetValue($card)
+    if ($draft.GetType().GetProperty('IsPrimitive', $flags).GetValue($draft)) {
+        $originIndex = $draft.GetType().GetProperty('OriginIndex', $flags).GetValue($draft)
+        if ($index -ge $originIndex) {
+            if ($card.SelectedItem.Header -cne 'Система координат') {
+                [void]$card.GetType().GetMethod('ShowPlacement', $flags).Invoke($card, $null)
+                $editor.UpdateLayout()
+            }
+            $index -= $originIndex
+        } elseif ($card.SelectedIndex -ne 0) {
+            $card.SelectedIndex = 0
+            $editor.UpdateLayout()
+        }
+    }
     $item = $table.Items[$index]
     $column = $table.Columns[1]
     $table.ScrollIntoView($item, $column)
     $editor.UpdateLayout()
     $field = $column.GetCellContent($item)
-    return $field.ContentTemplate.FindName($name, $field)
+    $input = $field.ContentTemplate.FindName($name, $field)
+    Assert ($null -ne $input) "Missing editor $name at row $index on $($card.SelectedItem.Header)."
+    return $input
 }
 
 function Find-ModelingVisual($root, [scriptblock]$matches) {
@@ -37,11 +55,41 @@ function Find-ModelingVisual($root, [scriptblock]$matches) {
     }
 }
 
+function Submit-ModelingBody($editor, $card) {
+    Invoke-ModelingKey (Get-ModelingField $editor $card 0) Enter
+}
+
+function Close-ModelingCard($editor, $card) {
+    Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
+    if ($card.IsVisible) {
+        Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
+    }
+}
+
 function Select-ModelingNode($editor, $root, [string]$name) {
     $editor.UpdateLayout()
-    $row = $root.Items | Where-Object { $_.Node.Name -ceq $name }
-    Assert ($null -ne $row) "No row for $name."
-    $item = $root.ItemContainerGenerator.ContainerFromItem($row)
-    Assert ($null -ne $item) "No tree container for $name."
-    $item.IsSelected = $true
+    $direct = $root.Items | Where-Object { $_.Node.Name -ceq $name }
+    if ($direct) {
+        $item = $root.ItemContainerGenerator.ContainerFromItem($direct)
+        Assert ($null -ne $item) "No tree container for $name."
+        $item.IsSelected = $true
+        return
+    }
+
+    $rows = [Collections.Generic.Queue[object]]::new()
+    foreach ($row in $root.Items) { $rows.Enqueue($row) }
+    $match = $null
+    while ($rows.Count -gt 0) {
+        $row = $rows.Dequeue()
+        if ($row.Node.Name -ceq $name) {
+            $match = $row
+            break
+        }
+        foreach ($child in $row.Inputs) { $rows.Enqueue($child) }
+    }
+    Assert ($null -ne $match) "No row for $name."
+    $tree = $editor.FindName('Constructions')
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $tree.GetType().GetMethod('RestoreSelection', $flags).Invoke($tree, @($match.Node.Id, $false))
+    $editor.GetType().GetMethod('ActivateConstructionSelection', $flags).Invoke($editor, $null)
 }
