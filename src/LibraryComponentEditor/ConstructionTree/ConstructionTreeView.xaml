@@ -3,14 +3,15 @@
           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
           Background="Transparent" BorderThickness="0" Padding="4"
           AutomationProperties.Name="Дерево построений">
-    <TreeView.ItemContainerStyle>
-        <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
-            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+    <TreeView.Resources>
+        <Style x:Key="ConstructionRowContainer" TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         </Style>
-    </TreeView.ItemContainerStyle>
-    <TreeViewItem x:Name="TemplateRoot" Header="Шаблон стиля" IsExpanded="True" Visibility="Collapsed">
+    </TreeView.Resources>
+    <TreeViewItem x:Name="TemplateRoot" Header="Шаблон стиля" IsExpanded="True" Visibility="Collapsed"
+                  ItemContainerStyle="{StaticResource ConstructionRowContainer}">
         <TreeViewItem.ItemTemplate>
-            <HierarchicalDataTemplate ItemsSource="{Binding Inputs}">
+            <HierarchicalDataTemplate ItemsSource="{Binding Inputs}" ItemContainerStyle="{StaticResource ConstructionRowContainer}">
                 <StackPanel x:Name="RowHeader" Orientation="Horizontal" ToolTip="{Binding Hint}" MouseLeftButtonDown="ActivateSelectedRow">
                     <Image x:Name="ToolIcon" Width="16" Height="16" Margin="0,0,4,0">
                         <Image.Style>

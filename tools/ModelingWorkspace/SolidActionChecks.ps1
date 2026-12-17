@@ -94,6 +94,7 @@ Style.SetDetailedGeometry(geometry)
         $blockShift = $blockRow.Inputs | Where-Object Caption -ceq 'Перемещение'
         $shiftItem = $blockItem.ItemContainerGenerator.ContainerFromItem($blockShift)
         $shiftItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
+        Assert ($blockRow.IsExpanded -and $blockShift.IsExpanded) 'The tree containers did not record outer and nested expansion.'
         Select-ModelingNode $editor $root 'cylinder'
         $cylinderRow = $root.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }
         $cylinderItem = $root.ItemContainerGenerator.ContainerFromItem($cylinderRow)
