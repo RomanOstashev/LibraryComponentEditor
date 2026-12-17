@@ -38,7 +38,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 nodes[i] = new ConstructionNode(id, entry.Name, entry.Operation, entry.Output,
                     new LuaSourceRange(entry.Start, entry.Length), DeclaredParameter(analysis, entry),
                     GetArguments(analysis, entry, ids).ToArray(), inputs,
-                    LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation) && entry.PlacementOffset < 0);
+                    LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation) && entry.PlacementOffset < 0, entry.SolidName);
             }
 
             Model = analysis.PublishedSolids == null

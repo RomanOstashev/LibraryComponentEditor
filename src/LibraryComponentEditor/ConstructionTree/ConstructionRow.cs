@@ -50,9 +50,9 @@ namespace LibraryComponentEditor.ConstructionTree
             if (node.Operation == "CreateRightCircularCylinder")
                 return new ConstructionRow(node, "Цилиндр", "Cylinder", node.Name, inputs);
             if (node.Operation == "Shift")
-                return new ConstructionRow(node, "Перемещение", "Shift", node.Name, inputs);
+                return new ConstructionRow(node, "Перемещение", "Shift", node.LuaName, inputs);
             if (node.Operation == "Rotate")
-                return new ConstructionRow(node, "Поворот", "Rotate", node.Name, inputs);
+                return new ConstructionRow(node, "Поворот", "Rotate", node.LuaName, inputs);
             if (node.Operation == "Clone")
                 return new ConstructionRow(node, "Копия тела", "Clone", node.Name, inputs);
             if (node.Operation == null && node.Name == "Фрагмент Lua")

@@ -115,8 +115,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private void UpdateCompletion(TextBox input, DraftField field, TextChangedEventArgs args)
         {
+            if (_choosingParameter)
+                return;
             CloseCompletion();
-            if (_choosingParameter || field.ParameterChoices.Count == 0 || !input.IsKeyboardFocused
+            if (field.ParameterChoices.Count == 0 || !input.IsKeyboardFocused
                 || !input.Text.TrimStart().StartsWith("=", StringComparison.Ordinal))
                 return;
 
@@ -289,18 +291,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
             string path = _insertionPrefix + ParameterFormula.DisplayPath(_completionParameters[index], field.ParameterChoices);
             int start = _insertionIndex;
-            int length = _replacementLength;
-            CloseCompletion();
+            string text = input.Text.Remove(start, _replacementLength).Insert(start, path);
             _choosingParameter = true;
             try
             {
-                input.Select(start, length);
-                input.SelectedText = path;
+                // Commit the insertion before closing the popup can change keyboard focus.
+                input.SetCurrentValue(TextBox.TextProperty, text);
                 input.CaretIndex = start + path.Length;
             }
             finally
             {
                 _choosingParameter = false;
+                CloseCompletion();
             }
         }
     }

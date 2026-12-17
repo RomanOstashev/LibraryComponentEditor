@@ -68,7 +68,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 if (showPlacement)
                     Items.Add(_placementTab);
                 foreach (var action in actions)
-                    Items.Add(new TabItem { Header = ConstructionDraft.ActionHeader(action.Operation), Tag = action.Id, ToolTip = action.Name });
+                    Items.Add(new TabItem { Header = ConstructionDraft.ActionHeader(action.Operation), Tag = action.Id, ToolTip = action.LuaName });
                 if (pendingAction)
                     Items.Add(new TabItem { Header = draft.Header });
             }
