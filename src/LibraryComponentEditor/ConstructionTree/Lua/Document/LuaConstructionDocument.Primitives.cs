@@ -14,26 +14,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             error = "Для текущего Lua нельзя безопасно применить построение. Проверьте синтаксис и связанные параметры.";
             string text = MakePrimitiveEdit(source, operation, id, values, bindings, formulas, out string name, ref error, forcePlacement);
-            if (text == null)
+            var snapshot = AnalyzeEditedConstruction(text, name, operation, out int index, ref error,
+                "Выражение недоступно в месте использования. Проверьте имена и порядок объявления.");
+            if (snapshot == null)
                 return null;
 
-            var analysis = _parser.Analyze(text);
-            int index = Array.FindIndex(analysis.Constructions, entry => entry.Name == name && entry.Operation == operation);
-            if (analysis.Diagnostic != null || index < 0)
-            {
-                error = analysis.Diagnostic ?? "Выражение недоступно в месте использования. Проверьте имена и порядок объявления.";
-                return null;
-            }
-            var snapshot = CreateSnapshot(analysis);
             var proposed = snapshot.Values.GetPrimitive(index);
-            if (snapshot.Values.FormulaDiagnostic != null)
-            {
-                error = snapshot.Values.FormulaDiagnostic;
-                return null;
-            }
-
-            if (proposed == null || values.Where((value, i) => formulas?[i] == null && value != proposed[i]).Any()
-                || !MatchesParameterBindings(analysis, index, bindings)
+            var analysis = snapshot.Analysis;
+            if (!MatchesEditedArguments(analysis, index, values, proposed, bindings, formulas)
                 || (!id.HasValue && (analysis.PublishedSolids == null || !analysis.PublishedSolids.Contains(index))))
             {
                 error = "Построение не удалось связать с Lua. Черновик сохранён.";
@@ -43,29 +31,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return new Change(text, snapshot, name, proposed);
         }
 
-        private static bool MatchesParameterBindings(LuaAnalysis analysis, int index, StyleParameterOption[] bindings)
-        {
-            var numbers = analysis.Constructions[index].Numbers;
-            for (int i = 0; i < bindings.Length; i++)
-            {
-                var binding = bindings[i];
-                if (binding == null)
-                    continue;
-                var reference = i < numbers.Length ? LuaParameterLocals.FindReference(analysis, numbers[i]) : null;
-                if (reference?.Group.Name != binding.Group || reference.Parameter.Name != binding.Name)
-                    return false;
-            }
-            return true;
-        }
-
         private string MakePrimitiveEdit(string source, string operation, Guid? id, double[] values, StyleParameterOption[] bindings, string[] formulas,
             out string name, ref string error, bool forcePlacement)
         {
             name = null;
             int dimensions = LuaPrimitiveSignatures.Dimensions(operation).Count;
             if (!IsCurrent(source) || !LuaPrimitiveSignatures.HasEditablePlacement(operation)
-                || values.Length != dimensions + 3 || bindings.Length != values.Length
-                || values.Any(value => double.IsNaN(value) || double.IsInfinity(value))
+                || !HasValidEditArguments(values, bindings, dimensions + 3)
                 || values.Take(dimensions).Any(value => value <= 0))
                 return null;
 
@@ -107,7 +79,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             replacement = null;
             var entry = _snapshot.EditableEntryFor(id);
             if (!IsCurrent(text) || entry == null || index < 0 || index >= entry.Numbers.Length
-                || double.IsNaN(value) || double.IsInfinity(value))
+                || !NumericValue.IsFinite(value))
                 return false;
 
             var argument = entry.Numbers[index];

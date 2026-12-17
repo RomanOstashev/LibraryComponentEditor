@@ -9,7 +9,7 @@ namespace LibraryComponentEditor
         internal static bool TryReadReal(string text, out double value)
         {
             return double.TryParse(NormalizeDecimalSeparator(text), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-                && !double.IsNaN(value) && !double.IsInfinity(value);
+                && NumericValue.IsFinite(value);
         }
     }
 }

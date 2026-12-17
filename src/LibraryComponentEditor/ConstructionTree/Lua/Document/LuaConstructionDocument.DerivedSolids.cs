@@ -24,8 +24,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             StyleParameterOption[] bindings, string[] formulas, out string error)
         {
             error = "Для этого построения не удалось безопасно записать операцию в Lua.";
-            if (!IsCurrent(source) || values.Length != LuaPrimitiveSignatures.TransformCount(operation)
-                || bindings.Length != values.Length || values.Any(value => double.IsNaN(value) || double.IsInfinity(value)))
+            if (!IsCurrent(source) || !HasValidEditArguments(values, bindings, LuaPrimitiveSignatures.TransformCount(operation)))
                 return null;
 
             string text;
@@ -54,27 +53,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 input = Model.GetNode(inputId.Value).Name;
                 text = CreateDerived(source, operation, inputId.Value, values, bindings, formulas, out name, ref error);
             }
-            if (text == null)
+            var snapshot = AnalyzeEditedConstruction(text, name, operation, out int index, ref error);
+            if (snapshot == null)
                 return null;
 
-            var analysis = _parser.Analyze(text);
-            int index = Array.FindIndex(analysis.Constructions, entry => entry.Name == name && entry.Operation == operation);
-            if (analysis.Diagnostic != null || index < 0)
-            {
-                error = analysis.Diagnostic ?? error;
-                return null;
-            }
-
-            var snapshot = CreateSnapshot(analysis);
+            var analysis = snapshot.Analysis;
             var result = operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>() : snapshot.Values.GetTransform(index);
-            if (snapshot.Values.FormulaDiagnostic != null)
-            {
-                error = snapshot.Values.FormulaDiagnostic;
-                return null;
-            }
             if (analysis.Constructions[analysis.Constructions[index].Inputs[0]].Name != input
-                || result == null || values.Where((value, i) => formulas?[i] == null && value != result[i]).Any()
-                || !MatchesParameterBindings(analysis, index, bindings))
+                || !MatchesEditedArguments(analysis, index, values, result, bindings, formulas))
                 return null;
 
             if (!id.HasValue)

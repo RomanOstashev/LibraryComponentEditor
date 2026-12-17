@@ -65,8 +65,13 @@ namespace LibraryComponentEditor.ParametersJson
             }
         }
 
-        internal bool TryGet(string group, string name, out double value, out string type, out string error)
+        internal bool TryGet(string group, string name, out double value, out string type, out string error) =>
+            TryGetValidatedParameter(group, name, out _, out value, out type, out error);
+
+        private bool TryGetValidatedParameter(string group, string name, out XElement parameter, out double value,
+            out string type, out string error)
         {
+            parameter = null;
             value = 0;
             type = null;
             error = _diagnostic;
@@ -89,7 +94,7 @@ namespace LibraryComponentEditor.ParametersJson
                 return false;
             }
 
-            var parameter = entries[0];
+            parameter = entries[0];
             type = (string)parameter.Element("type");
             if (!ParameterValues.IsNumeric(type))
             {
@@ -114,16 +119,11 @@ namespace LibraryComponentEditor.ParametersJson
 
         internal bool IsTrialValueValid(StyleParameterOption option, double value)
         {
-            if (double.IsNaN(value) || double.IsInfinity(value)
-                || !TryGet(option.Group, option.Name, out _, out string type, out _))
+            if (!NumericValue.IsFinite(value)
+                || !TryGetValidatedParameter(option.Group, option.Name, out var parameter, out _, out string type, out _))
                 return false;
-            var parameter = _groups[option.Group].Single().Element("params").Elements("item")
-                .Single(entry => (string)entry.Element("name") == option.Name);
-            var min = parameter.Element("min");
-            var max = parameter.Element("max");
             return (type != "Integer" || value >= long.MinValue && value < 9223372036854775808d && Math.Truncate(value) == value)
-                && (min == null || TryReadNumber(min, type, out double lower) && value >= lower)
-                && (max == null || TryReadNumber(max, type, out double upper) && value <= upper);
+                && InDoubleRange(parameter.Element("min"), parameter.Element("max"), type, value);
         }
 
         private static bool InRange(XElement parameter, string type, double value)
@@ -138,9 +138,12 @@ namespace LibraryComponentEditor.ParametersJson
                     && (max == null || TryReadInteger(max, out long upper) && integer <= upper);
             }
 
-            return (min == null || TryReadNumber(min, type, out double lowerBound) && value >= lowerBound)
-                && (max == null || TryReadNumber(max, type, out double upperBound) && value <= upperBound);
+            return InDoubleRange(min, max, type, value);
         }
+
+        private static bool InDoubleRange(XElement min, XElement max, string type, double value) =>
+            (min == null || TryReadNumber(min, type, out double lower) && value >= lower)
+                && (max == null || TryReadNumber(max, type, out double upper) && value <= upper);
 
         private static bool TryReadInteger(XElement element, out long value)
         {
@@ -161,7 +164,7 @@ namespace LibraryComponentEditor.ParametersJson
 
             return (string)element?.Attribute("type") == "number"
                 && double.TryParse(element.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-                && !double.IsNaN(value) && !double.IsInfinity(value);
+                && NumericValue.IsFinite(value);
         }
     }
 }

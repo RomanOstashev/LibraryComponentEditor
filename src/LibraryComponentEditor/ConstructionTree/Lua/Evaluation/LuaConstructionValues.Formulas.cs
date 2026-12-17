@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 default: return new Argument("Операция формулы недоступна.");
             }
 
-            return double.IsNaN(result) || double.IsInfinity(result)
+            return !NumericValue.IsFinite(result)
                 ? new Argument("Результат формулы должен быть конечным числом.")
                 : new Argument(result, resultUnit);
         }

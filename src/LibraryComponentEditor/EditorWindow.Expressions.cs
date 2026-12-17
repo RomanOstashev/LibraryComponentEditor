@@ -24,7 +24,7 @@ namespace LibraryComponentEditor
                     ReloadBoundDraft(draft, existing, index);
                 }
                 else
-                    ModelingDraft.ChangeDraftExpression(() => field.SetLiteral(literal));
+                    ModelingDraft.UpdateDraftAndNotify(() => field.SetLiteral(literal));
                 return null;
             }
 
@@ -61,7 +61,7 @@ namespace LibraryComponentEditor
                 return "Габариты выходят за допустимый диапазон.";
 
             if (!draft.TargetId.HasValue)
-                ModelingDraft.ChangeDraftExpression(() => field.ChooseFormula(formula, display, proposed[index]));
+                ModelingDraft.UpdateDraftAndNotify(() => field.ChooseFormula(formula, display, proposed[index]));
             else if (SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, draft.TargetId, values, bindings, out var result, out problemFormula, formulas))
                 ReloadBoundDraft(draft, result.Value, index);
             else

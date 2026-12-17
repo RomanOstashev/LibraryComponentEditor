@@ -35,7 +35,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
             var mesh = preview.Mesh.Clone();
             mesh.Positions = new Point3DCollection(preview.Mesh.Positions.Select(point => matrix.Transform(point)));
-            if (mesh.Positions.Any(point => !IsFinite(point.X) || !IsFinite(point.Y) || !IsFinite(point.Z)))
+            if (mesh.Positions.Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z)))
                 return null;
             mesh.Normals = new Vector3DCollection(preview.Mesh.Normals.Select(normal => matrix.Transform(normal)));
             mesh.Freeze();
@@ -52,7 +52,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
             var direction = new Vector3D(values[3], values[4], values[5]);
             double scale = Math.Max(Math.Abs(direction.X), Math.Max(Math.Abs(direction.Y), Math.Abs(direction.Z)));
-            if (scale == 0 || !IsFinite(scale) || !IsFinite(values[6]))
+            if (scale == 0 || !NumericValue.IsFinite(scale) || !NumericValue.IsFinite(values[6]))
                 return false;
             direction /= scale;
             var axis = new Point3D(values[0], values[1], values[2]);
@@ -60,13 +60,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return true;
         }
 
-        private static bool IsFinite(double value) => !double.IsInfinity(value) && !double.IsNaN(value);
-
         internal static PrimitivePreview Build(string operation, double[] values)
         {
             int dimensions = LuaPrimitiveSignatures.Dimensions(operation).Count;
             if (!LuaPrimitiveSignatures.HasEditablePlacement(operation) || values.Length != dimensions + 3
-                || values.Any(value => double.IsNaN(value) || double.IsInfinity(value))
+                || !values.All(NumericValue.IsFinite)
                 || values.Take(dimensions).Any(value => value <= 0))
                 return null;
 

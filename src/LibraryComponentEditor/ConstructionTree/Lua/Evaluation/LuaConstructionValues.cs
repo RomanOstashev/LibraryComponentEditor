@@ -67,7 +67,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (arguments.Length != LuaPrimitiveSignatures.TransformCount(operation))
                 return null;
             var numbers = GetValues(index);
-            if (numbers == null || numbers.Any(value => double.IsNaN(value) || double.IsInfinity(value)))
+            if (numbers == null || !numbers.All(NumericValue.IsFinite))
                 return null;
 
             if (operation == LuaPrimitiveSignatures.ShiftOperation)

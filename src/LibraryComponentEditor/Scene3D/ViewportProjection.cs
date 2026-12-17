@@ -67,7 +67,7 @@ namespace LibraryComponentEditor.Scene3D
             if (double.IsNaN(distance) || distance < 0 || distance > 1)
                 return false;
             var hit = start + ray * distance;
-            if (double.IsNaN(hit.X) || double.IsNaN(hit.Y) || double.IsInfinity(hit.X) || double.IsInfinity(hit.Y))
+            if (!NumericValue.IsFinite(hit.X) || !NumericValue.IsFinite(hit.Y))
                 return false;
             point = new Point3D(hit.X, hit.Y, 0);
             return true;

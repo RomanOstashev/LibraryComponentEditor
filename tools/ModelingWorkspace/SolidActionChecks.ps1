@@ -162,6 +162,11 @@ Style.SetDetailedGeometry(geometry)
         Assert ($fields.Items.Count -eq 1 -and $fields.Items[0].Label -ceq 'Угол' -and
             $guide.Visibility -eq 'Collapsed') 'A preset axis should show only the angle.'
         $angle = Get-ModelingField $editor $card 0
+        $beforeRotation = [IO.File]::ReadAllText($lua)
+        Set-ModelingInput $angle '=180/0'
+        Invoke-ModelingKey $angle Enter
+        Assert ($card.FindName('DraftError').Text -match 'Деление на ноль' -and
+            [IO.File]::ReadAllText($lua) -ceq $beforeRotation) 'Invalid rotation formula changed the script or lost its diagnostic.'
         Set-ModelingInput $angle '=Габариты.Поворот/2'
         Invoke-ModelingKey $angle Enter
         Assert ((Get-ModelingField $editor $card 0 'ValueUnit').Text -ceq '90 °') 'The rotation formula does not show its result in degrees.'

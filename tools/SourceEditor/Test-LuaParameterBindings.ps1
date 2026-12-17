@@ -1,6 +1,7 @@
 ﻿function Test-LuaParameterBindings($editor, [string]$json, [string]$lua) {
     $beforeJson = [IO.File]::ReadAllText($json)
     $beforeLua = [IO.File]::ReadAllText($lua)
+    Test-StyleNumericValidation ($editor.GetType().Assembly) $beforeJson
     $template = $beforeJson | ConvertFrom-Json
     $template.styleParameters = @(
         @{ name = 'Dimensions'; text = 'Габариты'; params = @(
@@ -139,4 +140,52 @@ local function readWidth() return Dimensions_Width end
         [IO.File]::WriteAllText($lua, $beforeLua)
         Assert ($open.Invoke($editor, $arguments)) 'Could not restore the test template.'
     }
+}
+
+
+function Test-StyleNumericValidation($assembly, [string]$json) {
+    $template = $json | ConvertFrom-Json
+    $template.styleParameters = @(
+        @{ name = 'Numbers'; params = @(
+            @{ name = 'Count'; type = 'Integer'; default = 5; min = 1; max = 10 },
+            @{ name = 'Ratio'; type = 'Real'; default = 0.5; min = 0; max = 1 },
+            @{ name = 'Precise'; type = 'Integer'; default = [long]9007199254740992; min = [long]9007199254740993 }
+        ) }
+    )
+    $type = $assembly.GetType('LibraryComponentEditor.ParametersJson.StyleParameterValues', $true)
+    $read = $type.GetMethod('Read', [Reflection.BindingFlags]'Static, NonPublic')
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $get = $type.GetMethod('TryGet', $flags)
+    $find = $type.GetMethod('FindOption', $flags)
+    $trial = $type.GetMethod('IsTrialValueValid', $flags)
+    $values = $read.Invoke($null, @(($template | ConvertTo-Json -Depth 8)))
+    $count = $find.Invoke($values, @('Numbers', 'Count', $true))
+    $ratio = $find.Invoke($values, @('Numbers', 'Ratio', $true))
+    Assert ($null -ne $count -and $null -ne $ratio) 'Valid bounded numeric parameters were excluded.'
+    foreach ($value in @([double]1, [double]10)) {
+        Assert ($trial.Invoke($values, @($count, $value))) 'Integer trial rejected an inclusive range endpoint.'
+    }
+    foreach ($value in @([double]0, [double]11, [double]5.5, [double]::NaN, [double]::PositiveInfinity, [double]::NegativeInfinity)) {
+        Assert (-not $trial.Invoke($values, @($count, $value))) 'Integer trial accepted an invalid value.'
+    }
+    foreach ($value in @([double]0, [double]0.5, [double]1)) {
+        Assert ($trial.Invoke($values, @($ratio, $value))) 'Real trial rejected a valid value.'
+    }
+    Assert (-not $trial.Invoke($values, @($ratio, [double]1.01))) 'Real trial ignored its upper bound.'
+
+    $precise = [object[]]@('Numbers', 'Precise', [double]0, $null, $null)
+    Assert (-not $get.Invoke($values, $precise) -and $precise[4] -match 'диапазон') 'Integer default range validation lost exact precision above 2^53.'
+    $missing = [object[]]@('Numbers', 'Missing', [double]0, $null, $null)
+    Assert (-not $get.Invoke($values, $missing) -and $missing[4] -match 'отсутствует') 'Missing parameter did not report a diagnostic.'
+
+    $template.styleParameters[0].params += @{ name = 'Count'; type = 'Integer'; default = 5 }
+    $ambiguous = $read.Invoke($null, @(($template | ConvertTo-Json -Depth 8)))
+    $duplicate = [object[]]@('Numbers', 'Count', [double]0, $null, $null)
+    Assert (-not $get.Invoke($ambiguous, $duplicate) -and $duplicate[4] -match 'неоднозначен' -and
+        -not $trial.Invoke($ambiguous, @($count, [double]5))) 'An ambiguous parameter was accepted as a default or trial value.'
+    $template.styleParameters += @{ name = 'Numbers'; params = @(@{ name = 'Count'; type = 'Integer'; default = 5 }) }
+    $ambiguousGroup = $read.Invoke($null, @(($template | ConvertTo-Json -Depth 8)))
+    $duplicate = [object[]]@('Numbers', 'Count', [double]0, $null, $null)
+    Assert (-not $get.Invoke($ambiguousGroup, $duplicate) -and $duplicate[4] -match 'неоднозначна' -and
+        -not $trial.Invoke($ambiguousGroup, @($count, [double]5))) 'An ambiguous group was accepted as a default or trial value.'
 }
