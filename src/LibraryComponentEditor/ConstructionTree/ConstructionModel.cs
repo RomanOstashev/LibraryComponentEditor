@@ -87,6 +87,29 @@ namespace LibraryComponentEditor.ConstructionTree
             return node;
         }
 
+        // A copy is a distinct physical body, even if subsequent transforms are chained.
+        internal ConstructionNode GetSceneSelectionRoot(ConstructionNode node)
+        {
+            while (LuaPrimitiveSignatures.IsTransform(node.Operation))
+                node = GetNode(node.Inputs[0].NodeId);
+            return node;
+        }
+
+        internal IEnumerable<ConstructionNode> GetRemovalOrder(Guid id)
+        {
+            var affected = new HashSet<Guid>();
+            var pending = new Stack<Guid>();
+            pending.Push(id);
+            while (pending.Count != 0)
+            {
+                var current = pending.Pop();
+                if (affected.Add(current))
+                    foreach (var dependent in GetDependents(current))
+                        pending.Push(dependent.Id);
+            }
+            return EvaluationOrder.Reverse().Where(node => affected.Contains(node.Id));
+        }
+
         internal IEnumerable<ConstructionNode> GetActions(Guid rootId) => Nodes
             .Where(node => IsSolidAction(node) && GetActionRoot(node).Id == rootId);
 

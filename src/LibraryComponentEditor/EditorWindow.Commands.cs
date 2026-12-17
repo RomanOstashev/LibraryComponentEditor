@@ -64,7 +64,13 @@ namespace LibraryComponentEditor
             var id = Constructions.SelectedNodeId;
             if (!CanRunModelingAction || !id.HasValue)
                 return;
-            if (!SourcesPane.TryRemoveConstruction(id.Value, out string error))
+            var dependents = SourcesPane.GetRemovalDependents(id.Value);
+            bool cascade = dependents.Length > 0;
+            if (cascade && !ConfirmationWindow.Confirm(this, "Удаление построения",
+                $"При удалении выбранного построения будут также удалены зависимые построения ({dependents.Length}): "
+                + string.Join(", ", dependents.Select(name => $"«{name}»")) + ". Продолжить?", "Удалить"))
+                return;
+            if (!SourcesPane.TryRemoveConstruction(id.Value, out string error, cascade))
             {
                 ShowConstructionStatus(error);
                 return;

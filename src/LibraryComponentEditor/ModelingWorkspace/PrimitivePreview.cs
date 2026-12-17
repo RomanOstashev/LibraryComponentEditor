@@ -39,7 +39,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
             var names = rotate ? RotationFields : transform ? ShiftFields
                 : (cylinder ? CylinderFields : BlockFields).Concat(OriginFields).ToArray();
-            var defaults = rotate ? new[] { 0d, 0, 0, 0, 0, 1, 90 }
+            var defaults = rotate ? new[] { 0d, 0, 0, 0, 0, 1, 0 }
                 : transform ? new[] { 0d, 0, 0 }
                 : cylinder ? new[] { 100d, 100, 0, 0, 0 } : new[] { 100d, 100, 100, 0, 0, 0 };
             var values = initial ?? defaults;

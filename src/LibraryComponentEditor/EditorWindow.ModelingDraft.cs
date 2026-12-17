@@ -64,7 +64,7 @@ namespace LibraryComponentEditor
         {
             var model = _shownConstructionModel;
             var solid = id.HasValue ? model?.Nodes.FirstOrDefault(node => node.Id == id) : null;
-            var primitive = solid == null ? null : model.GetActionRoot(solid);
+            var primitive = solid == null ? null : model.GetSceneSelectionRoot(solid);
             Constructions.RestoreSelection(primitive?.Id, templateSelected: primitive == null);
             ActivateSelection(solid?.Id);
         }

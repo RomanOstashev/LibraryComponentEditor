@@ -59,6 +59,31 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return MatchesRemoval(id, candidate) ? new Change(text, candidate, Model.GetNode(id).Name) : null;
         }
 
+        internal Change PrepareCascadeRemoval(string source, Guid id, out string error)
+        {
+            error = "Выберите распознанное построение в актуальном дереве.";
+            if (!CanRemove(source, id))
+                return null;
+
+            // Work on an isolated document: neither the source nor the original snapshot
+            // changes unless every dependent can be removed safely.
+            var order = Model.GetRemovalOrder(id).ToArray();
+            var working = new LuaConstructionDocument(_parser)
+            {
+                _parameters = _parameters,
+                _parsedText = source,
+                _snapshot = _snapshot
+            };
+            foreach (var node in order)
+            {
+                var change = working.PrepareRemoval(working._parsedText, node.Id, out error);
+                if (change == null)
+                    return null;
+                working.Accept(change);
+            }
+            return new Change(working._parsedText, working._snapshot, Model.GetNode(id).Name);
+        }
+
         private string MakeRemoval(string text, Guid id, out string error)
         {
             error = "Выберите распознанное построение в актуальном дереве.";

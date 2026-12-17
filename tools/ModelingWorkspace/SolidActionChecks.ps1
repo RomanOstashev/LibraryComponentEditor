@@ -72,6 +72,7 @@ Style.SetDetailedGeometry(geometry)
 
         Click-ModelingButton $rotate
         $zeroAngle = Get-ModelingField $editor $card 0
+        Assert ($zeroAngle.Text -ceq '0') 'A new rotation must default to zero degrees.'
         Set-ModelingInput $zeroAngle '=180-180'
         Invoke-ModelingKey $zeroAngle Enter
         Click-ModelingButton $apply
@@ -180,8 +181,9 @@ Style.SetDetailedGeometry(geometry)
         $rotation = $tree.SelectedItem.Node
         Assert ($rotation.Operation -ceq 'Rotate') 'Switching to the last action did not select the rotation.'
         [void]$editor.GetType().GetMethod('SelectSceneBody', $flags).Invoke($editor, @($rotation.Id))
-        Assert ($tree.SelectedItem.Node.Name -ceq 'cylinder' -and $card.SelectedItem.Header -ceq 'Параметры тела' -and
-            $rotate.IsEnabled) 'Picking a transformed copy did not select its primitive or keep the picked body available for actions.'
+        Assert ($tree.SelectedItem.Node.Name -ceq 'clone_1' -and $card.SelectedItem.Header -ceq 'Копия тела' -and
+            $rotate.IsEnabled) 'Picking a transformed copy did not select the clone or keep the picked body available for actions.'
+        $card.SelectedIndex = 0
         $switch = $editor.GetType().GetMethod('TrySwitchWorkspaceTab', $flags)
         Assert ($switch.Invoke($editor, @($card, $false)) -and $card.SelectedItem.Header -ceq 'Система координат') 'Ctrl+Tab did not advance to placement.'
         Assert ($switch.Invoke($editor, @($card, $true)) -and $card.SelectedItem.Header -ceq 'Параметры тела') 'Ctrl+Shift+Tab did not return to body parameters.'

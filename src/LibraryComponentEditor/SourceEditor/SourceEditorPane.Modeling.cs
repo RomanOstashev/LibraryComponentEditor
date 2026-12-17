@@ -182,14 +182,19 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool CanRemoveConstruction(Guid id) =>
             LuaSource.IsEditing && _luaDocument?.CanRemove(LuaText, id) == true;
 
-        internal bool TryRemoveConstruction(Guid id, out string error)
+        internal string[] GetRemovalDependents(Guid id) =>
+            CanRemoveConstruction(id) ? _luaDocument.Model.GetRemovalOrder(id)
+                .Where(node => node.Id != id).Select(node => node.Name).ToArray() : Array.Empty<string>();
+
+        internal bool TryRemoveConstruction(Guid id, out string error, bool cascade = false)
         {
             error = "Выберите распознанное построение в актуальном дереве.";
             if (!LuaSource.IsEditing || _luaDocument == null)
                 return false;
 
             string source = LuaText;
-            var change = _luaDocument.PrepareRemoval(source, id, out error);
+            var change = cascade ? _luaDocument.PrepareCascadeRemoval(source, id, out error)
+                : _luaDocument.PrepareRemoval(source, id, out error);
             if (change == null)
                 return false;
 
