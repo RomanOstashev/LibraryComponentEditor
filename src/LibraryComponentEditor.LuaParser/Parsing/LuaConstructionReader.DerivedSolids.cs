@@ -20,7 +20,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
 
             return expression is MethodCallExpressionSyntax method
-                && (TryReadClone(method.Expression, out input) || TryReadBody(method.Expression, out input))
+                && TryReadBody(method.Expression, out input)
                 && TryReadTransform(method, out operation, out numbers);
         }
 
@@ -33,13 +33,30 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 expression = call.Expression;
             }
 
-            if (steps.Count == 0 || !TryReadSimpleCall(expression, out string operation, out var arguments)
-                || !TryReadPrimitiveArguments(operation, arguments, out var numbers, out int placementOffset))
+            if (steps.Count == 0)
                 return false;
+
+            string operation;
+            int[] inputs;
+            LuaNumber[] numbers;
+            int placementOffset = -1;
+            if (TryReadClone(expression, out int original))
+            {
+                operation = LuaPrimitiveSignatures.CloneOperation;
+                inputs = new[] { original };
+                numbers = Array.Empty<LuaNumber>();
+            }
+            else
+            {
+                if (!TryReadSimpleCall(expression, out operation, out var arguments)
+                    || !TryReadPrimitiveArguments(operation, arguments, out numbers, out placementOffset))
+                    return false;
+                inputs = Dependencies(numbers);
+            }
 
             int previous = _nodes.Count;
             _nodes.Add(new LuaConstruction(name, operation, ConstructionOutput.Solid, local.Span.Start,
-                expression.Span.End - local.Span.Start, Dependencies(numbers), numbers, placementOffset: placementOffset,
+                expression.Span.End - local.Span.Start, inputs, numbers, placementOffset: placementOffset,
                 comments: GetInternalComments(expression), parameterScopeOffset: _parameterScopeOffset));
             int ordinal = 0;
             foreach (var step in steps)

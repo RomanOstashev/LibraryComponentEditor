@@ -15,6 +15,8 @@ namespace LibraryComponentEditor
         private const double DraftPaneMinimumHeight = 150;
         private ConstructionModel _shownConstructionModel;
         private Guid? _selectionBeforeDraft;
+        private Guid? _pickedSolid;
+        private Guid? _pickedSolidBeforeDraft;
         private bool _templateSelectedBeforeDraft;
         private GridLength _draftRowHeight = new GridLength(1, GridUnitType.Star);
 
@@ -52,52 +54,66 @@ namespace LibraryComponentEditor
 
         private void SelectModelingTab(Guid id, bool placement)
         {
-            SelectSceneBody(id);
+            Constructions.RestoreSelection(id);
+            ActivateConstructionSelection();
             if (placement && ModelingDraft.Draft?.TargetId == id)
                 ModelingDraft.ShowPlacement();
         }
 
         private void SelectSceneBody(Guid? id)
         {
-            Constructions.RestoreSelection(id, templateSelected: !id.HasValue);
-            ActivateConstructionSelection();
+            var model = _shownConstructionModel;
+            var solid = id.HasValue ? model?.Nodes.FirstOrDefault(node => node.Id == id) : null;
+            var primitive = solid == null ? null : model.GetActionRoot(solid);
+            Constructions.RestoreSelection(primitive?.Id, templateSelected: primitive == null);
+            ActivateSelection(solid?.Id);
         }
 
-        private void ActivateConstructionSelection()
+        private void ActivateConstructionSelection() => ActivateSelection(null);
+
+        private void ActivateSelection(Guid? pickedSolid)
         {
             if (_closing || _closed)
                 return;
 
-            var id = Constructions.SelectedNodeId;
+            var id = Constructions.SelectedEditorNodeId;
             var draft = ModelingDraft.Draft;
-            if (draft != null)
+            if (draft != null && draft.TargetId != id)
             {
-                if (draft.TargetId == id)
-                    return;
                 if (draft.HasChanges && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
                     "Отбросить изменения в параметрах тела и сменить выбор?", "Отбросить"))
                 {
-                    RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft);
+                    RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft, _pickedSolidBeforeDraft);
                     return;
                 }
                 ShowModelingDraft(null);
             }
-            Scene.SelectBody(id);
+
+            _pickedSolid = pickedSolid;
+            Scene.SelectBody(pickedSolid ?? id);
             if (id.HasValue)
+            {
                 EditPrimitive(id.Value);
+                if (Constructions.SelectedPlacement)
+                    ModelingDraft.ShowPlacement();
+                else
+                    ModelingDraft.ShowBodyParameters();
+            }
             UpdateModelingActions();
         }
 
-        private void RestoreConstructionSelection(Guid? id, bool templateSelected = false)
+        private void RestoreConstructionSelection(Guid? id, bool templateSelected = false, Guid? pickedSolid = null)
         {
+            _pickedSolid = pickedSolid;
             Constructions.RestoreSelection(id, templateSelected);
-            Scene.SelectBody(Constructions.SelectedNodeId);
+            Scene.SelectBody(pickedSolid ?? Constructions.SelectedEditorNodeId);
             UpdateModelingActions();
         }
 
         private void OpenModelingDraft(ConstructionDraft draft)
         {
-            _selectionBeforeDraft = Constructions.SelectedNodeId;
+            _selectionBeforeDraft = Constructions.SelectedEditorNodeId;
+            _pickedSolidBeforeDraft = _pickedSolid;
             _templateSelectedBeforeDraft = Constructions.IsTemplateSelected;
             ShowModelingDraft(draft);
         }
@@ -105,6 +121,8 @@ namespace LibraryComponentEditor
         private string BindPrimitiveParameter(int index, StyleParameterOption parameter)
         {
             var draft = ModelingDraft.Draft;
+            if (!draft.Fields[index].AcceptsUnit(parameter))
+                return "Единица измерения параметра не подходит для этого поля. В формуле можно использовать отношение величин с одинаковыми единицами.";
             if (!(draft.TargetId is Guid id))
             {
                 if (!draft.Fields[index].AcceptsValue(parameter.Value))
@@ -180,7 +198,7 @@ namespace LibraryComponentEditor
                 return;
             var draft = ModelingDraft.Draft;
             ShowModelingDraft(null);
-            RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft);
+            RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft, _pickedSolidBeforeDraft);
             if (draft.IsTransform && _selectionBeforeDraft is Guid id)
                 EditPrimitive(id);
         }
@@ -245,9 +263,11 @@ namespace LibraryComponentEditor
             if (!ReferenceEquals(model, _shownConstructionModel))
             {
                 _shownConstructionModel = model;
+                if (_pickedSolid.HasValue && !model.ResultSolids.Any(node => node.Id == _pickedSolid))
+                    _pickedSolid = null;
                 Constructions.ShowModel(model);
                 RefreshAcceptedGeometry();
-                Scene.SelectBody(Constructions.SelectedNodeId);
+                Scene.SelectBody(_pickedSolid ?? Constructions.SelectedEditorNodeId);
                 var draft = ModelingDraft.Draft;
                 if (draft?.TargetId is Guid target && !draft.HasChanges && draft.SourceText != SourcesPane.LuaText)
                 {

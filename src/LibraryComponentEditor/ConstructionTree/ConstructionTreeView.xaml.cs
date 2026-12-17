@@ -11,7 +11,10 @@ namespace LibraryComponentEditor.ConstructionTree
     {
         private bool _restoringSelection;
 
-        internal Guid? SelectedNodeId => (SelectedItem as ConstructionRow)?.Node?.Id;
+        private ConstructionRow SelectedRow => SelectedItem as ConstructionRow;
+        internal Guid? SelectedNodeId => SelectedRow?.EditorTargetId.HasValue == true ? null : SelectedRow?.Node?.Id;
+        internal Guid? SelectedEditorNodeId => SelectedRow?.EditorTargetId ?? SelectedNodeId;
+        internal bool SelectedPlacement => SelectedRow?.OpensPlacement == true;
         internal bool IsTemplateSelected => ReferenceEquals(SelectedItem, TemplateRoot);
         internal event Action SelectionRequested;
 
@@ -25,16 +28,22 @@ namespace LibraryComponentEditor.ConstructionTree
             if (model == null)
                 throw new ArgumentNullException(nameof(model));
 
-            Guid? selection = SelectedNodeId;
+            var selected = SelectedRow;
+            Guid? selection = SelectedEditorNodeId;
             bool templateSelected = IsTemplateSelected;
             _restoringSelection = true;
             try
             {
                 // Show the source order; evaluation still uses the dependency order.
-                TemplateRoot.ItemsSource = ConstructionRow.CreateRoots(model).ToArray();
+                var rows = ConstructionRow.CreateRoots(model).ToArray();
+                var selectedPath = new List<ConstructionRow>();
+                RestoreRows(TemplateRoot.Items.Cast<ConstructionRow>(), rows, selected, selectedPath);
+                TemplateRoot.ItemsSource = rows;
                 TemplateRoot.Visibility = Visibility.Visible;
-                TemplateRoot.IsExpanded = true;
-                SelectRow(selection, templateSelected);
+                if (selectedPath.Count > 0)
+                    SelectPath(selectedPath);
+                else
+                    SelectRow(selection, templateSelected);
             }
             finally
             {
@@ -61,18 +70,7 @@ namespace LibraryComponentEditor.ConstructionTree
             {
                 if (SelectedNodeId == id)
                     return;
-                var path = FindRowPath(TemplateRoot.Items.Cast<ConstructionRow>(), id.Value);
-                var parent = TemplateRoot;
-                foreach (var row in path)
-                {
-                    parent.IsExpanded = true;
-                    UpdateLayout();
-                    if (!(parent.ItemContainerGenerator.ContainerFromItem(row) is TreeViewItem child))
-                        return;
-                    parent = child;
-                }
-                if (path.Length > 0)
-                    parent.IsSelected = true;
+                SelectPath(FindRowPath(TemplateRoot.Items.Cast<ConstructionRow>(), id.Value));
             }
             else if (templateSelected && TemplateRoot.Visibility == Visibility.Visible)
             {
@@ -80,9 +78,47 @@ namespace LibraryComponentEditor.ConstructionTree
             }
         }
 
+        private void SelectPath(IReadOnlyList<ConstructionRow> path)
+        {
+            var parent = TemplateRoot;
+            foreach (var row in path)
+            {
+                parent.SetCurrentValue(TreeViewItem.IsExpandedProperty, true);
+                UpdateLayout();
+                if (!(parent.ItemContainerGenerator.ContainerFromItem(row) is TreeViewItem child))
+                    return;
+                parent = child;
+            }
+            if (path.Count > 0)
+                parent.IsSelected = true;
+        }
+
+        private static void RestoreRows(IEnumerable<ConstructionRow> previous, IEnumerable<ConstructionRow> current,
+            ConstructionRow selected, List<ConstructionRow> selectedPath)
+        {
+            var byKey = previous.GroupBy(row => row.StateKey)
+                .ToDictionary(group => group.Key, group => new Queue<ConstructionRow>(group));
+            foreach (var row in current)
+            {
+                if (!byKey.TryGetValue(row.StateKey, out var matches) || matches.Count == 0)
+                    continue;
+                var old = matches.Dequeue();
+                row.IsExpanded = old.IsExpanded;
+                int count = selectedPath.Count;
+                if (ReferenceEquals(old, selected))
+                    selectedPath.Add(row);
+                else if (old.Inputs.Count > 0 && row.Inputs.Count > 0)
+                {
+                    RestoreRows(old.Inputs, row.Inputs, selected, selectedPath);
+                    if (selectedPath.Count > count)
+                        selectedPath.Insert(count, row);
+                }
+            }
+        }
+
         private static ConstructionRow[] FindRowPath(IEnumerable<ConstructionRow> rows, Guid id)
         {
-            var direct = rows.FirstOrDefault(row => row.Node?.Id == id);
+            var direct = rows.FirstOrDefault(row => row.EditorTargetId == null && row.Node?.Id == id);
             if (direct != null)
                 return new[] { direct };
 

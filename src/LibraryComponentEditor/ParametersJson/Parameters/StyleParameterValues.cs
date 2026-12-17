@@ -12,14 +12,13 @@ namespace LibraryComponentEditor.ParametersJson
         private readonly ILookup<string, XElement> _groups;
         private readonly string _diagnostic;
         private IReadOnlyList<StyleParameterOption> _lengthOptions;
-        private IReadOnlyList<StyleParameterOption> _angleOptions;
         private IReadOnlyList<StyleParameterOption> _numericOptions;
 
-        internal StyleParameterOption FindOption(string group, string name, bool angle = false) =>
-            Options(angle).FirstOrDefault(option => option.Group == group && option.Name == name);
+        internal StyleParameterOption FindOption(string group, string name, bool allowAllNumeric = false) =>
+            Options(allowAllNumeric).FirstOrDefault(option => option.Group == group && option.Name == name);
 
-        internal IReadOnlyList<StyleParameterOption> Options(bool angle) => angle
-            ? _angleOptions ?? (_angleOptions = NumericOptions.Where(option => option.Type != "Length").ToArray())
+        internal IReadOnlyList<StyleParameterOption> Options(bool allowAllNumeric) => allowAllNumeric
+            ? NumericOptions
             : _lengthOptions ?? (_lengthOptions = NumericOptions.Where(option => option.Type != "Angle").ToArray());
 
         internal IReadOnlyList<StyleParameterOption> NumericOptions =>

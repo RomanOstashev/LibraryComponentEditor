@@ -99,7 +99,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 ? _snapshot.Analysis.Additions.Where(add => add.GeometryOffset == publication.GeometryOffset
                     && add.Body == inputIndex && add.Start < publication.Offset).ToArray()
                 : Array.Empty<LuaSolidAddition>();
-            bool inline = replaces && (sourceBody.InlineOrdinal > 0 || LuaPrimitiveSignatures.HasEditablePlacement(sourceBody.Operation))
+            bool inline = replaces && (sourceBody.InlineOrdinal > 0 || sourceBody.Operation == LuaPrimitiveSignatures.CloneOperation
+                    || LuaPrimitiveSignatures.HasEditablePlacement(sourceBody.Operation))
                 && !_snapshot.Analysis.OtherReferences.Contains(inputIndex)
                 && _snapshot.Analysis.Additions.Count(add => add.Body == inputIndex) == additions.Length;
             int offset = inline ? sourceBody.DeclarationStart : additions.Length > 0

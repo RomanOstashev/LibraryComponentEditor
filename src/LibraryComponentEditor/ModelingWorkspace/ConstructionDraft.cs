@@ -64,11 +64,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
         }
         internal bool HasChanges => Parameter != null || Formula != null || (!_readOnly && Text != _initialText);
         internal bool AcceptsValue(double value) => !Positive || value > 0;
+
+        internal bool AcceptsUnit(StyleParameterOption option) =>
+            option.Type != "Length" && option.Type != "Angle" || ParameterValues.Unit(option.Type) == _unit;
         private bool Positive { get; }
 
         internal void SetParameterChoices(StyleParameterValues parameters)
         {
-            ParameterChoices = _bindable && parameters != null ? parameters.Options(_unit == "°") : Array.Empty<StyleParameterOption>();
+            ParameterChoices = _bindable && parameters != null ? parameters.Options(_unit != "мм") : Array.Empty<StyleParameterOption>();
             Notify(nameof(ParameterChoices));
             if (IsReadOnly)
                 ShowReadOnlyText();
@@ -118,7 +121,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal void RefreshReadOnlyValue(StyleParameterValues parameters, double? existing, StyleParameterOption savedParameter, string savedFormula)
         {
             if (Parameter != null)
-                Parameter = parameters?.FindOption(Parameter.Group, Parameter.Name, _unit == "°") ?? Parameter;
+                Parameter = parameters?.FindOption(Parameter.Group, Parameter.Name, _unit != "мм") ?? Parameter;
             else if (_readOnly && existing.HasValue)
             {
                 _resolvedValue = existing.Value;

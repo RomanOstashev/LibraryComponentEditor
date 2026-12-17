@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -18,7 +19,7 @@ namespace LibraryComponentEditor
 
         private void UpdateModelingActions()
         {
-            var id = Constructions.SelectedNodeId;
+            var id = _pickedSolid ?? Constructions.SelectedEditorNodeId;
             var draft = ModelingDraft.Draft;
             var choices = draft?.SourceText == SourcesPane.LuaText ? SourcesPane.ParameterValues : null;
             ModelingDraft.SetParameterChoices(choices);
@@ -26,14 +27,15 @@ namespace LibraryComponentEditor
             ModelingTools.SetSolidActions(canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.ShiftOperation),
                 canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.RotateOperation),
                 canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.CloneOperation));
-            RemoveConstructionButton.IsEnabled = CanRunModelingAction && id.HasValue && SourcesPane.CanRemoveConstruction(id.Value);
+            var removal = Constructions.SelectedNodeId;
+            RemoveConstructionButton.IsEnabled = CanRunModelingAction && removal.HasValue && SourcesPane.CanRemoveConstruction(removal.Value);
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);
         }
 
         private void RequestSolidAction(string operation)
         {
-            var selected = Constructions.SelectedNodeId;
+            var selected = _pickedSolid ?? Constructions.SelectedEditorNodeId;
             if (!CanRunModelingAction || ModelingDraft.Draft?.TargetId.HasValue == false || !selected.HasValue
                 || !SourcesPane.CanDerive(selected.Value, operation))
                 return;
@@ -84,6 +86,15 @@ namespace LibraryComponentEditor
             base.OnPreviewKeyDown(args);
             if (args.Key == Key.LeftShift || args.Key == Key.RightShift)
                 Scene.UpdateSnapModifier(true);
+
+            var modifiers = Keyboard.Modifiers;
+            if (!args.Handled && args.Key == Key.Tab
+                && (modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+                && TrySwitchWorkspaceTab(args.OriginalSource, modifiers.HasFlag(ModifierKeys.Shift)))
+            {
+                args.Handled = true;
+                return;
+            }
 
             bool redo = args.Key == Key.Y;
             if (!args.Handled && (args.Key == Key.Z || redo) && Keyboard.Modifiers == ModifierKeys.Control
@@ -140,6 +151,29 @@ namespace LibraryComponentEditor
                 args.Handled = true;
                 ApplyModelingDraft();
             }
+        }
+
+        private bool TrySwitchWorkspaceTab(object source, bool backward)
+        {
+            if (!(source is Visual visual))
+                return false;
+
+            var tabs = IsInPane(ModelingDraft, visual) ? (TabControl)ModelingDraft
+                : IsInPane(InspectorTabs, visual) ? InspectorTabs
+                : IsInPane(SourcesPane, visual) ? SourcesPane : null;
+            if (tabs == null)
+                return false;
+
+            var items = tabs.Items.OfType<TabItem>().Where(tab => tab.Visibility == Visibility.Visible && tab.IsEnabled).ToArray();
+            if (items.Length == 0)
+                return false;
+
+            int index = Array.IndexOf(items, tabs.SelectedItem);
+            int next = index < 0 ? (backward ? items.Length - 1 : 0)
+                : (index + (backward ? -1 : 1) + items.Length) % items.Length;
+            tabs.SelectedItem = items[next];
+            (tabs.SelectedItem as TabItem)?.Focus();
+            return true;
         }
 
         private bool IsModelingShortcutSource(object source, bool allowDraftField = false)

@@ -18,14 +18,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 if (formulas[i] == null)
                     continue;
-                references[i] = PrepareFormula(formulas[i], locals, offset, ref error, LuaPrimitiveSignatures.IsAngle(operation, i));
+                references[i] = PrepareFormula(formulas[i], locals, offset, ref error, LuaPrimitiveSignatures.IsRotationExpression(operation, i));
                 if (references[i] == null)
                     return null;
             }
             return references;
         }
 
-        private string PrepareFormula(string formula, LuaParameterLocals locals, int offset, ref string error, bool angle)
+        private string PrepareFormula(string formula, LuaParameterLocals locals, int offset, ref string error, bool rotationExpression)
         {
             const string prefix = "local formula = ";
             string expression = "(" + formula.Trim() + ")";
@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             foreach (var leaf in node.Numbers[0].Leaves.Where(leaf => leaf.ParameterReference >= 0 && !leaf.ToRadians))
             {
                 var reference = analysis.ParameterReferences[leaf.ParameterReference];
-                var option = _parameters?.FindOption(reference.Group.Name, reference.Parameter?.Name, angle);
+                var option = _parameters?.FindOption(reference.Group.Name, reference.Parameter?.Name, rotationExpression);
                 if (option != null)
                     edits.Add((leaf.Start - prefix.Length, leaf.Length, locals.GetOrDeclare(option)));
             }
@@ -55,7 +55,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 if (_snapshot.Analysis.Constructions.Any(entry => entry.Start < offset && entry.Name == name.Unresolved))
                     continue;
-                var matches = _parameters?.Options(angle).Where(option => option.Name == name.Unresolved).Take(2).ToArray();
+                var matches = _parameters?.Options(rotationExpression).Where(option => option.Name == name.Unresolved).Take(2).ToArray();
                 if (matches?.Length == 1)
                     edits.Add((name.Start - prefix.Length, name.Length, locals.GetOrDeclare(matches[0])));
                 else if (matches?.Length > 1)
@@ -67,7 +67,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return LuaTextEdits.Apply(expression, edits);
         }
 
-        private string DisplayFormula(string source, LuaNumber number, bool angle)
+        private string DisplayFormula(string source, LuaNumber number, bool rotationExpression)
         {
             if (number.Operation == "()" && number.Operands?.Length == 1)
                 number = number.Operands[0];
@@ -76,9 +76,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             foreach (var leaf in number.Leaves)
             {
                 var reference = LuaParameterLocals.FindReference(_snapshot.Analysis, leaf);
-                var option = reference == null ? null : _parameters?.FindOption(reference.Group.Name, reference.Parameter?.Name, angle);
+                var option = reference == null ? null : _parameters?.FindOption(reference.Group.Name, reference.Parameter?.Name, rotationExpression);
                 if (option != null)
-                    edits.Add((leaf.Start - number.Start, leaf.Length, ParameterFormula.DisplayPath(option, _parameters.Options(angle))));
+                    edits.Add((leaf.Start - number.Start, leaf.Length, ParameterFormula.DisplayPath(option, _parameters.Options(rotationExpression))));
             }
             return LuaTextEdits.Apply(source.Substring(number.Start, number.Length), edits);
         }

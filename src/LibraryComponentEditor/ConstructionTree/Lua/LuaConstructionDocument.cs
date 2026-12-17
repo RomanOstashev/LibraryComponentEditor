@@ -88,13 +88,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 var number = i < entry.Numbers.Length ? entry.Numbers[i] : null;
                 readOnly[i] = number != null && !number.CanEditLiteral;
-                bool angle = LuaPrimitiveSignatures.IsAngle(entry.Operation, i);
-                bindable[i] = (angle || entry.Operation != LuaPrimitiveSignatures.RotateOperation) && (number == null || number.Length > 0);
+                bool rotationExpression = LuaPrimitiveSignatures.IsRotationExpression(entry.Operation, i);
+                bindable[i] = (rotationExpression || entry.Operation != LuaPrimitiveSignatures.RotateOperation) && (number == null || number.Length > 0);
                 var reference = number == null ? null : LuaParameterLocals.FindReference(_snapshot.Analysis, number);
                 if (reference != null)
-                    boundParameters[i] = _parameters?.FindOption(reference.Group.Name, reference.Parameter.Name, angle);
+                    boundParameters[i] = _parameters?.FindOption(reference.Group.Name, reference.Parameter.Name, rotationExpression);
                 if (readOnly[i] && bindable[i] && boundParameters[i] == null)
-                    formulas[i] = DisplayFormula(text, number, angle);
+                    formulas[i] = DisplayFormula(text, number, rotationExpression);
             }
             return (values, readOnly, bindable, boundParameters, formulas, entry.Operation,
                 transform ? (Guid?)Model.Nodes[entry.Inputs[0]].Id : null);

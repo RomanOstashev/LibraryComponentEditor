@@ -35,6 +35,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 case "%":
                     if (right == 0)
                         return new Argument("Деление на ноль в формуле.");
+                    if (number.Operation != "%" && values[0].Unit == values[1].Unit)
+                        resultUnit = Unit.Number;
                     double quotient = left / right;
                     result = number.Operation == "/" ? quotient
                         : number.Operation == "//" ? Math.Floor(quotient) : left - Math.Floor(quotient) * right;

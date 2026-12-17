@@ -82,9 +82,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
             DraftChanged?.Invoke();
         }
 
+        internal void ShowBodyParameters()
+        {
+            if (Draft?.IsPrimitive != true || SelectedItem == BodyTab)
+                return;
+            _changingDraft = true;
+            SelectEditorTab(BodyTab);
+            _changingDraft = false;
+            PlacementTabLeft?.Invoke();
+            DraftChanged?.Invoke();
+        }
+
         internal void ShowPlacement()
         {
-            if (Draft?.IsPrimitive != true)
+            if (Draft?.IsPrimitive != true || IsPlacementSelected)
                 return;
             _changingDraft = true;
             if (!Items.Contains(_placementTab))
@@ -206,8 +217,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var axis = Draft.Fields.Take(6)
                 .Select(field => field.TryRead(null, out double value) ? value : double.NaN).ToArray();
             int direction = Array.IndexOf(axis, 1d, 3) - 3;
-            AxisPreset.SelectedIndex = direction >= 0 && axis.Count(value => value == 0) == 5 ? direction : 3;
-            AxisPreset.IsEnabled = Draft.Fields.Take(6).All(field => !field.IsReadOnly);
+            bool literal = Draft.Fields.Take(6).All(field => !field.IsReadOnly);
+            AxisPreset.SelectedIndex = literal && direction >= 0 && axis.Count(value => value == 0) == 5 ? direction : 3;
+            AxisPreset.IsEnabled = literal;
         }
 
         internal void SetCanApply(bool canApply) => ApplyButton.IsEnabled = canApply;

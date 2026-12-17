@@ -8,9 +8,11 @@ namespace LibraryComponentEditor.ConstructionTree
     internal sealed class ConstructionRow
     {
         private ConstructionRow(ConstructionNode node, string caption, string icon, string hint,
-            IReadOnlyList<ConstructionRow> inputs = null)
+            IReadOnlyList<ConstructionRow> inputs = null, Guid? editorTargetId = null, bool opensPlacement = false)
         {
             Node = node;
+            EditorTargetId = editorTargetId;
+            OpensPlacement = opensPlacement;
             Caption = caption;
             Icon = icon;
             Hint = hint;
@@ -22,6 +24,12 @@ namespace LibraryComponentEditor.ConstructionTree
         public string Icon { get; }
         public string Hint { get; }
         public IReadOnlyList<ConstructionRow> Inputs { get; }
+        public bool IsExpanded { get; set; }
+        internal Guid? EditorTargetId { get; }
+        internal bool OpensPlacement { get; }
+
+        internal (Guid? Node, string Caption, string Icon, string Hint) StateKey =>
+            (Node?.Id, Node == null ? Caption : null, Icon, Node == null ? Hint : null);
 
         internal static IEnumerable<ConstructionRow> CreateRoots(ConstructionModel model)
         {
@@ -78,19 +86,20 @@ namespace LibraryComponentEditor.ConstructionTree
 
             var rows = node.Inputs.Select(input => model.GetNode(input.NodeId)).Where(input => !action && input.Output == ConstructionOutput.Solid)
                 .Select(input => CreateConstruction(input, "Исходное тело")).ToList();
-            var arguments = CreateArguments(model, node, node.Arguments.Where(argument => !argument.InPlacement)).ToList();
-            var placement = CreateArguments(model, node, node.Arguments.Where(argument => argument.InPlacement)).ToArray();
+            Guid? editorTarget = LuaPrimitiveSignatures.HasEditablePlacement(node.Operation) ? (Guid?)node.Id : null;
+            var arguments = CreateArguments(model, node, node.Arguments.Where(argument => !argument.InPlacement), editorTarget, false).ToList();
+            var placement = CreateArguments(model, node, node.Arguments.Where(argument => argument.InPlacement), editorTarget, true).ToArray();
             if (node.HasPlacement)
-                arguments.Add(new ConstructionRow(null, "Система координат", "Placement", "oPlacement · Placement3D", placement));
+                arguments.Add(new ConstructionRow(null, "Система координат", "Placement", "oPlacement · Placement3D", placement, editorTarget, opensPlacement: true));
             if (LuaPrimitiveSignatures.HasEditablePlacement(node.Operation) && arguments.Count > 0)
-                rows.Add(new ConstructionRow(null, "Назначение параметров", null, null, arguments));
+                rows.Add(new ConstructionRow(null, "Назначение параметров", null, null, arguments, editorTarget));
             else
                 rows.AddRange(arguments);
             return rows;
         }
 
         private static IEnumerable<ConstructionRow> CreateArguments(ConstructionModel model, ConstructionNode node,
-            IEnumerable<ConstructionArgument> arguments)
+            IEnumerable<ConstructionArgument> arguments, Guid? editorTarget, bool opensPlacement)
         {
             foreach (var group in arguments.GroupBy(argument => argument.Name))
             {
@@ -99,9 +108,9 @@ namespace LibraryComponentEditor.ConstructionTree
                     var target = argument.InputId.HasValue ? model.GetNode(argument.InputId.Value) : node;
                     string name = argument.InputId.HasValue ? target.Name : argument.ParameterPath;
                     string icon = argument.ParameterPath == null ? null : "ParameterUse";
-                    return new ConstructionRow(target, name, icon, argument.ParameterPath);
+                    return new ConstructionRow(target, name, icon, argument.ParameterPath, editorTargetId: editorTarget, opensPlacement: opensPlacement);
                 }).ToArray();
-                yield return new ConstructionRow(null, group.Key, null, null, inputs);
+                yield return new ConstructionRow(null, group.Key, null, null, inputs, editorTarget, opensPlacement);
             }
         }
 

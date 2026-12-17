@@ -3,6 +3,11 @@
           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
           Background="Transparent" BorderThickness="0" Padding="4"
           AutomationProperties.Name="Дерево построений">
+    <TreeView.ItemContainerStyle>
+        <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+        </Style>
+    </TreeView.ItemContainerStyle>
     <TreeViewItem x:Name="TemplateRoot" Header="Шаблон стиля" IsExpanded="True" Visibility="Collapsed">
         <TreeViewItem.ItemTemplate>
             <HierarchicalDataTemplate ItemsSource="{Binding Inputs}">

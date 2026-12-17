@@ -85,8 +85,43 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $chained) 'Undo did not restore the inline rotation.'
 
+        $tree = $editor.FindName('Constructions')
+        $editor.UpdateLayout()
+        $blockRow = $root.Items | Where-Object { $_.Node.Name -ceq 'block' }
+        $blockItem = $root.ItemContainerGenerator.ContainerFromItem($blockRow)
+        $blockItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
+        $editor.UpdateLayout()
+        $blockShift = $blockRow.Inputs | Where-Object Caption -ceq 'Перемещение'
+        $shiftItem = $blockItem.ItemContainerGenerator.ContainerFromItem($blockShift)
+        $shiftItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
+        Select-ModelingNode $editor $root 'cylinder'
+        $cylinderRow = $root.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }
+        $cylinderItem = $root.ItemContainerGenerator.ContainerFromItem($cylinderRow)
+        $cylinderItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
+        $editor.UpdateLayout()
+        $assignment = $cylinderRow.Inputs | Where-Object Caption -ceq 'Назначение параметров'
+        $assignmentItem = $cylinderItem.ItemContainerGenerator.ContainerFromItem($assignment)
+        $assignmentItem.IsSelected = $true
+        Assert ($card.SelectedItem.Header -ceq 'Параметры тела') 'Parameter assignments did not open body parameters.'
+        $assignmentItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
+        $editor.UpdateLayout()
+        $coordinates = $assignment.Inputs | Where-Object Caption -ceq 'Система координат'
+        $coordinateItem = $assignmentItem.ItemContainerGenerator.ContainerFromItem($coordinates)
+        $coordinateItem.IsSelected = $true
+        Assert ($card.SelectedItem.Header -ceq 'Система координат') 'Selecting Placement3D did not open the coordinate tab.'
+        $radiusRow = $assignment.Inputs | Where-Object Caption -ceq 'radius'
+        $radiusItem = $assignmentItem.ItemContainerGenerator.ContainerFromItem($radiusRow)
+        $radiusItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
+        $editor.UpdateLayout()
+        $radiusItem.ItemContainerGenerator.ContainerFromItem($radiusRow.Inputs[0]).IsSelected = $true
+        Assert ($card.SelectedItem.Header -ceq 'Параметры тела') 'Selecting a parameter reference did not reopen body parameters.'
         Select-ModelingNode $editor $root 'cylinder'
         Click-ModelingButton $clone
+        $editor.UpdateLayout()
+        $blockRow = $root.Items | Where-Object { $_.Node.Name -ceq 'block' }
+        $blockItem = $root.ItemContainerGenerator.ContainerFromItem($blockRow)
+        $blockShift = $blockRow.Inputs | Where-Object Caption -ceq 'Перемещение'
+        Assert ($blockItem.IsExpanded -and $blockItem.ItemContainerGenerator.ContainerFromItem($blockShift).IsExpanded) 'Creating a copy collapsed an unrelated branch.'
         Assert ([IO.File]::ReadAllText($lua).Contains('local clone_1 = cylinder:Clone()')) 'Copy did not persist as a dependent clone.'
         Assert ($card.SelectedItem.Header -ceq 'Копия тела') 'Copy did not activate its own tab.'
         $card.SelectedIndex = 0
@@ -107,6 +142,20 @@ Style.SetDetailedGeometry(geometry)
         Assert ($segment.Item1.X -eq -3000 -and $segment.Item2.X -eq 3000 -and
             $null -eq $clip.Invoke($null, @([Windows.Media.Media3D.Point3D]::new(0, 3500, 0), $alongX))) 'The axis extends beyond the grid-sized cube.'
         Assert ($fields.Items.Count -eq 7 -and $guide.Visibility -eq 'Visible' -and $guide.StrokeDashArray.Count -eq 2) 'The custom axis fields or dashed guide are missing.'
+        foreach ($index in @(3, 4, 5, 6)) {
+            $inputBox = Get-ModelingField $editor $card $index
+            [void]$inputBox.Focus()
+            Set-ModelingInput $inputBox '='
+            Assert ($card.FindName('ParameterCompletion').IsOpen) "The rotation field $index did not open parameter completion."
+            Invoke-ModelingKey $inputBox Right
+            Assert ($card.FindName('CompletionParameters').Items.ChoiceHint -contains 'Dimensions.Radius') 'Rotation formula completion excluded existing length parameters.'
+            Invoke-ModelingKey $inputBox Escape
+            Set-ModelingInput $inputBox $inputBox.DataContext.Text
+        }
+        $direction = Get-ModelingField $editor $card 3
+        Set-ModelingInput $direction '=Габариты.Радиус/Габариты.Радиус'
+        Invoke-ModelingKey $direction Enter
+        Assert ((Get-ModelingField $editor $card 3 'ValueUnit').Text -ceq '1') 'A direction formula with a dimensionless ratio did not evaluate.'
         $axes.SelectedIndex = 1
         Assert ($fields.Items.Count -eq 1 -and $fields.Items[0].Label -ceq 'Угол' -and
             $guide.Visibility -eq 'Collapsed') 'A preset axis should show only the angle.'
@@ -118,15 +167,27 @@ Style.SetDetailedGeometry(geometry)
             [Math]::Abs($previewBody.Content.Bounds.Z + 95) -lt 1e-7) 'The +Z cylinder was not rotated towards +X around Y.'
         Click-ModelingButton $apply
         $transformed = [IO.File]::ReadAllText($lua)
-        Assert ($transformed.Contains('local shift_1 = clone_1:Shift(75, 0, 0)') -and $transformed.Contains('local rotate_1 = shift_1:Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 1, 0)), math.rad((Dimensions_Turn/2)))') -and
-            $transformed.Contains('geometry:AddSolid(cylinder)') -and $transformed.Contains('geometry:AddSolid(rotate_1)') -and
+        Assert ($transformed.Contains('local clone_1 = cylinder:Clone():Shift(75, 0, 0):Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 1, 0)), math.rad((Dimensions_Turn/2)))') -and
+            $transformed.Contains('geometry:AddSolid(cylinder)') -and $transformed.Contains('geometry:AddSolid(clone_1)') -and
+            -not $transformed.Contains('local rotate_1') -and
             $transformed.Split([string[]]@('Style.SetDetailedGeometry('), [StringSplitOptions]::None).Count -eq 2) 'Rotate did not preserve the transformation order, source body or single publication.'
 
         Assert (($card.Items.Header -join '|') -ceq 'Параметры тела|Система координат|Копия тела|Перемещение|Поворот') 'Action tabs no longer follow the body in creation order.'
         $card.SelectedIndex = 0
         Assert ($editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'cylinder') 'Switching to body parameters selected a different primitive.'
         $card.SelectedIndex = 4
-        Assert ($editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'rotate_1') 'Switching to the last action did not select the rotation.'
+        $rotation = $tree.SelectedItem.Node
+        Assert ($rotation.Operation -ceq 'Rotate') 'Switching to the last action did not select the rotation.'
+        [void]$editor.GetType().GetMethod('SelectSceneBody', $flags).Invoke($editor, @($rotation.Id))
+        Assert ($tree.SelectedItem.Node.Name -ceq 'cylinder' -and $card.SelectedItem.Header -ceq 'Параметры тела' -and
+            $rotate.IsEnabled) 'Picking a transformed copy did not select its primitive or keep the picked body available for actions.'
+        $switch = $editor.GetType().GetMethod('TrySwitchWorkspaceTab', $flags)
+        Assert ($switch.Invoke($editor, @($card, $false)) -and $card.SelectedItem.Header -ceq 'Система координат') 'Ctrl+Tab did not advance to placement.'
+        Assert ($switch.Invoke($editor, @($card, $true)) -and $card.SelectedItem.Header -ceq 'Параметры тела') 'Ctrl+Shift+Tab did not return to body parameters.'
+        $inspector = $editor.FindName('InspectorTabs')
+        $inspector.SelectedIndex = 0
+        Assert ($switch.Invoke($editor, @($inspector, $true)) -and $inspector.SelectedItem.Header -ceq 'Проверка типоразмера') 'Reverse tab navigation did not wrap to the size trial.'
+        Assert ($switch.Invoke($editor, @($inspector, $false)) -and $inspector.SelectedIndex -eq 0) 'Forward tab navigation did not wrap to metadata.'
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen the transformed scene.'
         $trials = $editor.FindName('SizeTrials')
         $editor.FindName('InspectorTabs').SelectedItem = $editor.FindName('SizeTrialTab')

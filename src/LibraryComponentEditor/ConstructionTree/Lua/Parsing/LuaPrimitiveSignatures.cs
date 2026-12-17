@@ -13,6 +13,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal static string InlineActionName(string owner, string operation, int ordinal) => $"{owner}:{operation}:{ordinal}";
 
+        internal static bool IsRotationExpression(string operation, int index) => operation == RotateOperation && index >= 3;
         internal static bool IsAngle(string operation, int index) => operation == RotateOperation && index == 6;
 
         internal static bool IsTransform(string operation) => operation == ShiftOperation || operation == RotateOperation;
