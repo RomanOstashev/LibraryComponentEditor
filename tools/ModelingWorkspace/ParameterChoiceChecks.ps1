@@ -16,6 +16,9 @@ function Select-DraftParameter($editor, $card, [int]$index, [string]$group, [str
     $groups = $card.FindName('CompletionGroups')
     $parameters = $card.FindName('CompletionParameters')
     Assert ($completion.IsOpen -and $groups.Items.Count -eq 2) 'Expected both parameter groups after =.'
+    Invoke-ModelingKey $inputBox Right
+    Assert ($parameters.Visibility -eq 'Visible') 'Right after the equals sign did not open the first group.'
+    Invoke-ModelingKey $inputBox Left
     Invoke-ModelingKey $inputBox Up
     while ($groups.SelectedIndex -lt $groups.Items.Count - 1 -and $groups.SelectedItem -notlike "*($group)") {
         Invoke-ModelingKey $inputBox Down

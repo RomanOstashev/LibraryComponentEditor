@@ -139,5 +139,5 @@ local function preserved() return 42 end
     $editor.UpdateLayout()
     [void](Assert-ConstructionTreeDrawing $zSize $assignments.Inputs[2].Inputs[0] 'ConstructionParameterUseIcon')
     [void](Assert-ConstructionTreeDrawing $zSize $assignments.Inputs[2].Inputs[1] 'ConstructionParameterUseIcon')
-    [void](Assert-ConstructionTreeDrawing $bodyContainer $coordinates 'ConstructionPlacementIcon')
+    [void](Assert-ConstructionTreeDrawing $assignmentContainer $coordinates 'ConstructionPlacementIcon')
 }
