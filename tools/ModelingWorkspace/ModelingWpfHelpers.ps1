@@ -22,7 +22,7 @@ function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueIn
         $originIndex = $draft.GetType().GetProperty('OriginIndex', $flags).GetValue($draft)
         if ($index -ge $originIndex) {
             if ($card.SelectedItem.Header -cne 'Система координат') {
-                $card.GetType().GetMethod('ShowPlacement', $flags).Invoke($card, $null)
+                [void]$card.GetType().GetMethod('ShowPlacement', $flags).Invoke($card, $null)
                 $editor.UpdateLayout()
             }
             $index -= $originIndex
@@ -36,7 +36,9 @@ function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueIn
     $table.ScrollIntoView($item, $column)
     $editor.UpdateLayout()
     $field = $column.GetCellContent($item)
-    return $field.ContentTemplate.FindName($name, $field)
+    $input = $field.ContentTemplate.FindName($name, $field)
+    Assert ($null -ne $input) "Missing editor $name at row $index on $($card.SelectedItem.Header)."
+    return $input
 }
 
 function Find-ModelingVisual($root, [scriptblock]$matches) {
