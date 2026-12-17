@@ -17,14 +17,16 @@
             <Style x:Key="SolidActionButton" TargetType="Button" BasedOn="{StaticResource ModelingButton}">
                 <Setter Property="IsEnabled" Value="False" />
             </Style>
-            <ItemsPanelTemplate x:Key="ModelingButtonRows">
-                <UniformGrid Columns="5" />
-            </ItemsPanelTemplate>
+            <Style x:Key="ModelingButtonGrid" TargetType="UniformGrid">
+                <Setter Property="Columns" Value="5" />
+                <Setter Property="Width" Value="135" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
     <StackPanel Width="150">
         <Border Padding="6,3" Style="{StaticResource ViewportToolFrame}">
-            <ItemsControl x:Name="Tools" ItemsPanel="{StaticResource ModelingButtonRows}"
+            <UniformGrid x:Name="Tools" Style="{StaticResource ModelingButtonGrid}"
                           AutomationProperties.Name="Инструменты">
                 <Button x:Name="CreateBlockButton" Style="{StaticResource ModelingButton}"
                         ToolTip="Параллелепипед" AutomationProperties.Name="Параллелепипед"
@@ -36,10 +38,10 @@
                         Click="RequestCylinder">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CylinderActionIcon}" />
                 </Button>
-            </ItemsControl>
+            </UniformGrid>
         </Border>
         <Border Padding="6,3" Margin="0,6,0,0" Style="{StaticResource ViewportToolFrame}">
-            <ItemsControl x:Name="Actions" ItemsPanel="{StaticResource ModelingButtonRows}" AutomationProperties.Name="Действия">
+            <UniformGrid x:Name="Actions" Style="{StaticResource ModelingButtonGrid}" AutomationProperties.Name="Действия">
                 <Button x:Name="ShiftButton" Style="{StaticResource SolidActionButton}" Tag="Shift"
                         ToolTip="Переместить" AutomationProperties.Name="Переместить" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ShiftActionIcon}" />
@@ -52,7 +54,7 @@
                         ToolTip="Копировать тело" AutomationProperties.Name="Копировать тело" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CopyActionIcon}" />
                 </Button>
-            </ItemsControl>
+            </UniformGrid>
         </Border>
     </StackPanel>
 </UserControl>
