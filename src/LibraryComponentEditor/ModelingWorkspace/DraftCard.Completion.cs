@@ -257,7 +257,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
             {
-                if (_completionInput == input && input.IsKeyboardFocused && !ParameterCompletion.IsOpen)
+                if (input?.IsKeyboardFocused == true && _completionInput == input && !ParameterCompletion.IsOpen)
                     ParameterCompletion.IsOpen = true;
             }));
         }
