@@ -22,6 +22,7 @@
                       $(EditorSource)/Files/AtomicFile.cs;
                       $(EditorSource)/Files/FileErrors.cs;
                       $(EditorSource)/Files/TemplateScriptEdit.cs;
+                      $(EditorSource)/Files/TemplateHistory.cs;
                       $(EditorSource)/Numerics/NumericValue.cs;
                       $(EditorSource)/UI/NumberInput.cs" LinkBase="EditorLogic" />
     <ProjectReference Include="$(ParserProject)/LibraryComponentEditor.LuaParser.csproj" ReferenceOutputAssembly="false" />
