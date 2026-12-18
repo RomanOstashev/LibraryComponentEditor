@@ -13,7 +13,9 @@ namespace LibraryComponentEditor
         private Action<RengaObjectType> _saveObjectType;
         private RengaObjectType _objectType;
         private bool _updatingObjectType;
-        private string _objectTypeWarning;
+        private string _compatibilityWarning = "";
+        private string _draftWarning = "";
+        private string _saveError = "";
 
         internal void LoadObjectContext(string script, Func<StyleFeatures> readFeatures,
             Func<StyleFeatures> readDraftPortFeatures, Action<RengaObjectType> saveType)
@@ -45,25 +47,43 @@ namespace LibraryComponentEditor
         private void SetObjectType(RengaObjectType type, string warning)
         {
             _objectType = type;
-            _updatingObjectType = true;
-            try { ObjectTypeInput.SelectedItem = type; }
-            finally { _updatingObjectType = false; }
+            RestoreObjectTypeSelection();
             ObjectTypeCapabilities.Text = type == null ? "" :
                 "Доступно: " + string.Join(", ", RengaObjectType.Describe(type.Features)) + ".";
-            _objectTypeWarning = warning;
+            _compatibilityWarning = warning;
+            _saveError = "";
             ClearDraftCompatibilityWarning();
         }
 
-        internal void ClearDraftCompatibilityWarning() => ObjectTypeWarning.Text = _objectTypeWarning ?? "";
+        private void RestoreObjectTypeSelection()
+        {
+            _updatingObjectType = true;
+            try { ObjectTypeInput.SelectedItem = _objectType; }
+            finally { _updatingObjectType = false; }
+        }
+
+        internal void ClearDraftCompatibilityWarning()
+        {
+            _draftWarning = "";
+            RenderObjectTypeWarnings();
+        }
+
+        private void RenderObjectTypeWarnings()
+        {
+            string message = _compatibilityWarning;
+            foreach (string extra in new[] { _draftWarning, _saveError })
+                if (extra.Length != 0)
+                    message = message.Length == 0 ? extra : message + Environment.NewLine + extra;
+            ObjectTypeWarning.Text = message;
+        }
 
         private void ShowDraftCompatibilityWarning(RengaObjectType type)
         {
             string draftWarning = GetCompatibilityWarning(type, _readDraftPortFeatures);
             if (draftWarning.Length == 0)
                 return;
-            string message = "Черновик parameters.json: " + draftWarning;
-            ObjectTypeWarning.Text = string.IsNullOrEmpty(_objectTypeWarning) ? message
-                : _objectTypeWarning + Environment.NewLine + message;
+            _draftWarning = "Черновик parameters.json: " + draftWarning;
+            RenderObjectTypeWarnings();
         }
 
         private void ObjectTypeChanged(object sender, SelectionChangedEventArgs args)
@@ -80,8 +100,9 @@ namespace LibraryComponentEditor
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
-                SetObjectType(_objectType,
-                    "Не удалось сохранить тип объекта. " + error.Message);
+                RestoreObjectTypeSelection();
+                _saveError = "Не удалось сохранить тип объекта. " + error.Message;
+                RenderObjectTypeWarnings();
             }
         }
 

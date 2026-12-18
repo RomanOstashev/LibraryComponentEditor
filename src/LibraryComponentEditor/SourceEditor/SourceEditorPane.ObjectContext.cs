@@ -16,6 +16,8 @@ namespace LibraryComponentEditor.SourceEditor
             string diagnostic = _luaDiagnostics.Check(before);
             if (diagnostic != null)
                 throw new IOException("Сначала устраните ошибку Lua. " + diagnostic);
+            if (!ParametersSource.Refresh())
+                throw new IOException("Сначала перечитайте parameters.json и разрешите конфликт исходников.");
             string after = LuaObjectTypeHeader.Write(before, type);
             if (!TrySaveScriptChange(before, after, null, null, out string error))
                 throw new IOException(error);

@@ -108,6 +108,15 @@ local Style = {}
 Style[""SetInsulationSkeleton""](ModelGeometry())");
                 Check(shadowed.Diagnostic == null && shadowed.UsedStyleFeatures == StyleFeatures.None,
                     "A local Style table, comment or string was mistaken for a presentation call.");
+                var assigned = fixture.Parser.Analyze(@"
+Style.SomeFlag = true
+Style.SetSymbolGeometry(ModelGeometry())
+Style.SetSymbolGeometry = function() end
+Style['SetSymbolGeometry'](ModelGeometry())
+Style.SetInsulationSkeleton = function() end
+Style.SetInsulationSkeleton(ModelGeometry())");
+                Check(assigned.Diagnostic == null && assigned.UsedStyleFeatures == StyleFeatures.Symbol,
+                    "An unrelated assignment or later override hid a genuine call, or an earlier override was counted.");
             }
         }
 
@@ -116,6 +125,7 @@ Style[""SetInsulationSkeleton""](ModelGeometry())");
             using (var fixture = new Fixture("formulas.lua"))
             {
                 var lighting = RengaObjectType.All.Single(type => type.Id == "LightingFixture");
+                fixture.Open();
                 string path = fixture.Template.ScriptPath;
                 const string before = "-- Заголовок\r\nlocal value = 40";
                 string after = LuaObjectTypeHeader.Write(before, lighting);

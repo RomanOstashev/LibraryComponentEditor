@@ -45,6 +45,39 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && !variable.ReadLocations.Any(read => read.Parent is ExpressionSyntax access && IsAssignmentTarget(access));
         }
 
+        internal bool IsGlobalStaticMemberAt(IdentifierNameSyntax name, string method)
+        {
+            var variable = FindVariable(name);
+            return variable?.Kind == VariableKind.Global
+                && !variable.WriteLocations.Any(write => write.Span.Start < name.Span.Start)
+                && !variable.ReadLocations.Any(read => read.Span.Start < name.Span.Start && OverwritesMember(read, method));
+        }
+
+        private static bool OverwritesMember(SyntaxNode name, string method)
+        {
+            var receiver = name;
+            while (receiver.Parent is ParenthesizedExpressionSyntax parentheses)
+                receiver = parentheses;
+            if (!(receiver.Parent is ExpressionSyntax access) || ReceiverOf(access) != receiver
+                || !(access.Parent is AssignmentStatementSyntax assignment) || !assignment.Variables.Contains(access))
+                return false;
+
+            string member = StaticMemberName(access);
+            // A computed key might replace this member; a known unrelated key cannot.
+            return member == null || member == method;
+        }
+
+        internal static string StaticMemberName(ExpressionSyntax access)
+        {
+            if (access is MemberAccessExpressionSyntax member)
+                return member.MemberName.ValueText;
+            if (access is ElementAccessExpressionSyntax element
+                && WithoutParentheses(element.KeyExpression) is LiteralExpressionSyntax key
+                && key.Kind() == SyntaxKind.StringLiteralExpression)
+                return key.Token.ValueText;
+            return null;
+        }
+
         internal static ExpressionSyntax ReceiverOf(ExpressionSyntax access) =>
             access is MemberAccessExpressionSyntax member ? member.Expression
             : (access as ElementAccessExpressionSyntax)?.Expression;

@@ -149,6 +149,11 @@ function Test-ObjectContextCompatibility($editor, [string]$fixture, [string]$equ
     Assert ($warning.Text -cmatch 'символьное отображение') 'Redo lost a compatibility warning.'
     Open-TestStyleTemplate $editor $fixture
     Assert ($warning.Text -cmatch 'символьное отображение') 'Reopening lost a compatibility warning.'
+    $lights = $type.Items | Where-Object Id -CEQ 'LightingFixture'
+    $luaEditor.Text = $equipmentLua
+    $type.SelectedItem = $lights
+    Assert ($type.SelectedItem -eq $equipment -and $warning.Text -cmatch 'символьное отображение' -and
+        $warning.Text -cmatch 'Сохраните или отмените правки Lua') 'A failed type change hid the saved Lua warning or failed to explain the error.'
     $luaEditor.Text = $equipmentLua
     $jsonEditor.Text = $savedJson + ' '
     Save-Source $jsonSource
@@ -169,4 +174,21 @@ function Test-ObjectContextCompatibility($editor, [string]$fixture, [string]$equ
     $jsonEditor.Text = $savedJson
     Save-Source $jsonSource
     Assert (-not $warning.Text) 'Removing the explicit port role from JSON left the old warning.'
+
+    $type.SelectedItem = $accessory
+    $jsonDraft = $savedJson + ' '
+    $jsonEditor.Text = $jsonDraft
+    $external = '{"metadata":{"defaultName":"Object context"},"ports":[{"name":"Power","portRole":"EndPort"}]}'
+    $jsonPath = Join-Path $fixture 'parameters.json'
+    [IO.File]::WriteAllText($jsonPath, $external)
+    $luaPath = Join-Path $fixture 'script.lua'
+    $luaBefore = [IO.File]::ReadAllText($luaPath)
+    $type.SelectedItem = $equipment
+    Assert ($type.SelectedItem -eq $accessory -and $warning.Text -cmatch 'перечитайте parameters.json' -and
+        $jsonEditor.Text -ceq $jsonDraft -and [IO.File]::ReadAllText($jsonPath) -ceq $external -and
+        [IO.File]::ReadAllText($luaPath) -ceq $luaBefore) 'A conflicting JSON draft did not block the type change or a file was changed.'
+    $jsonEditor.Text = $savedJson
+    $type.SelectedItem = $equipment
+    Assert ($type.SelectedItem -eq $equipment -and $warning.Text -cmatch 'роль порта' -and
+        $jsonEditor.Text -ceq $external) 'After resolving the draft, a new external EndPort did not warn.'
 }

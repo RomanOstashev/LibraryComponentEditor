@@ -1,7 +1,5 @@
 using System;
 using System.Linq;
-using Loretta.CodeAnalysis;
-using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
@@ -18,7 +16,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (!(receiver is IdentifierNameSyntax owner)
                     || owner.Identifier.ValueText != "Style")
                     continue;
-                string method = ReadStaticMemberName(access);
+                string method = LuaLexicalScope.StaticMemberName(access);
                 StyleFeatures feature;
                 switch (method)
                 {
@@ -27,21 +25,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     case "SetInsulationSkeleton": feature = StyleFeatures.Insulation; break;
                     default: continue;
                 }
-                if (scope.Value.IsUnmodifiedGlobal(owner))
+                if (scope.Value.IsGlobalStaticMemberAt(owner, method))
                     result |= feature;
             }
             return result;
-        }
-
-        private static string ReadStaticMemberName(ExpressionSyntax access)
-        {
-            if (access is MemberAccessExpressionSyntax member)
-                return member.MemberName.ValueText;
-            if (access is ElementAccessExpressionSyntax element
-                && LuaLexicalScope.WithoutParentheses(element.KeyExpression) is LiteralExpressionSyntax key
-                && key.Kind() == SyntaxKind.StringLiteralExpression)
-                return key.Token.ValueText;
-            return null;
         }
     }
 }
