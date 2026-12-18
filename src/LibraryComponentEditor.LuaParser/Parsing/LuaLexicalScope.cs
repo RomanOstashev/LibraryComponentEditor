@@ -49,9 +49,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             access is MemberAccessExpressionSyntax member ? member.Expression
             : (access as ElementAccessExpressionSyntax)?.Expression;
 
+        internal static ExpressionSyntax WithoutParentheses(ExpressionSyntax expression)
+        {
+            while (expression is ParenthesizedExpressionSyntax parentheses)
+                expression = parentheses.Expression;
+            return expression;
+        }
+
         internal static bool IsAssignmentTarget(ExpressionSyntax access)
         {
-            while (access.Parent is ExpressionSyntax parent && ReceiverOf(parent) == access)
+            while (access.Parent is ExpressionSyntax parent
+                && (ReceiverOf(parent) == access || parent is ParenthesizedExpressionSyntax))
                 access = parent;
             return access.Parent is AssignmentStatementSyntax assignment && assignment.Variables.Contains(access);
         }

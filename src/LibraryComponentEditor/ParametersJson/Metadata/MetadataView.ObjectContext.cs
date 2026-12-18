@@ -9,13 +9,17 @@ namespace LibraryComponentEditor
     public partial class MetadataView
     {
         private Func<StyleFeatures> _readObjectFeatures;
+        private Func<StyleFeatures> _readDraftPortFeatures;
         private Action<RengaObjectType> _saveObjectType;
         private RengaObjectType _objectType;
         private bool _updatingObjectType;
+        private string _objectTypeWarning;
 
-        internal void LoadObjectContext(string script, Func<StyleFeatures> readFeatures, Action<RengaObjectType> saveType)
+        internal void LoadObjectContext(string script, Func<StyleFeatures> readFeatures,
+            Func<StyleFeatures> readDraftPortFeatures, Action<RengaObjectType> saveType)
         {
             _readObjectFeatures = readFeatures;
+            _readDraftPortFeatures = readDraftPortFeatures;
             _saveObjectType = saveType;
             ObjectTypeInput.ItemsSource = RengaObjectType.All;
             RefreshObjectContext(script);
@@ -32,10 +36,10 @@ namespace LibraryComponentEditor
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
-                SetObjectType(RengaObjectType.Default, "Не удалось прочитать контекст LCE. " + error.Message);
+                SetObjectType(null, "Не удалось прочитать контекст LCE. " + error.Message);
                 return;
             }
-            SetObjectType(type, GetCompatibilityWarning(type));
+            SetObjectType(type, GetCompatibilityWarning(type, _readObjectFeatures));
         }
 
         private void SetObjectType(RengaObjectType type, string warning)
@@ -44,8 +48,22 @@ namespace LibraryComponentEditor
             _updatingObjectType = true;
             try { ObjectTypeInput.SelectedItem = type; }
             finally { _updatingObjectType = false; }
-            ObjectTypeCapabilities.Text = "Доступно: " + string.Join(", ", RengaObjectType.Describe(type.Features)) + ".";
-            ObjectTypeWarning.Text = warning;
+            ObjectTypeCapabilities.Text = type == null ? "" :
+                "Доступно: " + string.Join(", ", RengaObjectType.Describe(type.Features)) + ".";
+            _objectTypeWarning = warning;
+            ClearDraftCompatibilityWarning();
+        }
+
+        internal void ClearDraftCompatibilityWarning() => ObjectTypeWarning.Text = _objectTypeWarning ?? "";
+
+        private void ShowDraftCompatibilityWarning(RengaObjectType type)
+        {
+            string draftWarning = GetCompatibilityWarning(type, _readDraftPortFeatures);
+            if (draftWarning.Length == 0)
+                return;
+            string message = "Черновик parameters.json: " + draftWarning;
+            ObjectTypeWarning.Text = string.IsNullOrEmpty(_objectTypeWarning) ? message
+                : _objectTypeWarning + Environment.NewLine + message;
         }
 
         private void ObjectTypeChanged(object sender, SelectionChangedEventArgs args)
@@ -58,19 +76,20 @@ namespace LibraryComponentEditor
             {
                 // Saving Lua raises the same source notification as undo, redo and reload.
                 _saveObjectType(next);
+                ShowDraftCompatibilityWarning(next);
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
-                SetObjectType(_objectType ?? RengaObjectType.Default,
+                SetObjectType(_objectType,
                     "Не удалось сохранить тип объекта. " + error.Message);
             }
         }
 
-        private string GetCompatibilityWarning(RengaObjectType type)
+        private static string GetCompatibilityWarning(RengaObjectType type, Func<StyleFeatures> readFeatures)
         {
             try
             {
-                var unsupported = _readObjectFeatures() & ~type.Features;
+                var unsupported = readFeatures() & ~type.Features;
                 return unsupported == StyleFeatures.None ? "" :
                     "Для выбранного типа не поддерживается: " +
                     string.Join(", ", RengaObjectType.Describe(unsupported)) + ".";

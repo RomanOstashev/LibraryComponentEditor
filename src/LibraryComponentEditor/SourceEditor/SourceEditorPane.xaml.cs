@@ -20,6 +20,7 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal event Action ParametersSaved;
         internal event Action<string> ObjectContextSourceChanged;
+        internal event Action ParametersDraftChanged;
         internal event Action ModelingAvailabilityChanged;
         internal bool ContainsTextInput(object origin) => Editors.Any(editor => editor.ContainsTextInput(origin));
 
@@ -34,7 +35,11 @@ namespace LibraryComponentEditor.SourceEditor
                 ModelingAvailabilityChanged?.Invoke();
             };
             ParametersSource.SourceReloaded += NotifyObjectContextSourceChanged;
-            ParametersSource.TextChanged += () => ModelingAvailabilityChanged?.Invoke();
+            ParametersSource.TextChanged += () =>
+            {
+                ParametersDraftChanged?.Invoke();
+                ModelingAvailabilityChanged?.Invoke();
+            };
             ParametersSource.ManualSaveCompleted += DiscardRedo;
             LuaSource.ManualSaveCompleted += DiscardRedo;
             LuaSource.SourceSaved += NotifyObjectContextSourceChanged;
@@ -54,7 +59,7 @@ namespace LibraryComponentEditor.SourceEditor
             _history.Clear();
             ParametersSource.Open(template.ParametersPath, template.Parameters, SourceLanguages.JsonHighlighting, ParametersDocument.SaveSource);
             LuaSource.Open(template.ScriptPath, template.Script, SourceLanguages.LuaHighlighting,
-                AtomicFile.ReplaceText, _luaDiagnostics.Check);
+                AtomicFile.ReplaceScriptText, _luaDiagnostics.Check);
             RefreshParameterValues();
             ParametersDocument.Saved -= ParametersFileSaved;
             ParametersDocument.Saved += ParametersFileSaved;

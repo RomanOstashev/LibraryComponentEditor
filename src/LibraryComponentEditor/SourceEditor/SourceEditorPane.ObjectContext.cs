@@ -24,10 +24,19 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal StyleFeatures ReadObjectFeatures()
         {
-            var analysis = _luaDiagnostics.Analyze(LuaText);
+            var analysis = _luaDiagnostics.Analyze(LuaSource.SavedText);
             if (analysis.Diagnostic != null)
                 throw new IOException(analysis.Diagnostic);
-            return analysis.UsedStyleFeatures | ReadPortFeatures(ParametersSource.Text);
+            return analysis.UsedStyleFeatures | ReadPortFeatures(ParametersSource.SavedText);
+        }
+
+        internal StyleFeatures ReadDraftPortFeatures()
+        {
+            if (!ParametersSource.HasChanges)
+                return StyleFeatures.None;
+            var draft = ReadPortFeatures(ParametersSource.Text);
+            // Do not display the same problem twice if it is already in the saved file.
+            return draft & ~ReadPortFeatures(ParametersSource.SavedText);
         }
 
         private static StyleFeatures ReadPortFeatures(string parameters)

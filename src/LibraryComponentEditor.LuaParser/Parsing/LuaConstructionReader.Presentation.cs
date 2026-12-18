@@ -13,10 +13,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var result = StyleFeatures.None;
             foreach (var call in root.DescendantNodes().OfType<FunctionCallExpressionSyntax>())
             {
-                if (!(LuaLexicalScope.ReceiverOf(call.Expression) is IdentifierNameSyntax owner)
+                var access = LuaLexicalScope.WithoutParentheses(call.Expression);
+                var receiver = LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(access));
+                if (!(receiver is IdentifierNameSyntax owner)
                     || owner.Identifier.ValueText != "Style")
                     continue;
-                string method = ReadStaticMemberName(call.Expression);
+                string method = ReadStaticMemberName(access);
                 StyleFeatures feature;
                 switch (method)
                 {
@@ -36,7 +38,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (access is MemberAccessExpressionSyntax member)
                 return member.MemberName.ValueText;
             if (access is ElementAccessExpressionSyntax element
-                && element.KeyExpression is LiteralExpressionSyntax key
+                && LuaLexicalScope.WithoutParentheses(element.KeyExpression) is LiteralExpressionSyntax key
                 && key.Kind() == SyntaxKind.StringLiteralExpression)
                 return key.Token.ValueText;
             return null;

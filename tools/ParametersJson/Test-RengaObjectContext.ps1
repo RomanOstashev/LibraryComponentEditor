@@ -42,7 +42,7 @@
 
     $luaEditor.Text = $lightLua
     $type.SelectedItem = $equipment
-    Assert ($warning.Text -cmatch 'роль порта' -and
+    Assert ($warning.Text -cmatch 'Черновик parameters.json:.*роль порта' -and
         [IO.File]::ReadAllText($lua) -ceq $equipmentLua -and
         [IO.File]::ReadAllText($json) -ceq $savedJson -and $jsonEditor.Text -ceq $draftJson) 'The type change lost the compatibility warning or saved the JSON draft.'
 
@@ -80,10 +80,15 @@ function Test-ObjectContextSourceChanges($editor, [string]$lua, [string]$equipme
 
     $luaEditor.Text = $equipmentLua.Replace('=Equipment', '=UnknownObject')
     Save-Source $luaSource
-    Assert ($type.SelectedItem -eq $equipment -and $warning.Text -cmatch 'Неизвестный тип') 'An invalid header did not report the read error.'
+    Assert ($null -eq $type.SelectedItem -and $warning.Text -cmatch 'Неизвестный тип') 'An invalid header did not report the read error.'
+    $type.SelectedItem = $equipment
+    Assert ($type.SelectedItem -eq $equipment -and -not $warning.Text -and
+        [IO.File]::ReadAllText($lua) -ceq $equipmentLua) 'Choosing Equipment could not directly repair an invalid header.'
+    $luaEditor.Text = $equipmentLua.Replace('=Equipment', '=UnknownObject')
+    Save-Source $luaSource
     $luaEditor.Text = $equipmentLua
     Save-Source $luaSource
-    Assert ($type.SelectedItem -eq $equipment -and -not $warning.Text) 'A repaired header kept the old read error.'
+    Assert ($type.SelectedItem -eq $equipment -and -not $warning.Text) 'A manually repaired header kept the old read error.'
 
     $sources.SelectedIndex = 0
     [IO.File]::WriteAllText($lua, $lightLua)
@@ -144,6 +149,13 @@ function Test-ObjectContextCompatibility($editor, [string]$fixture, [string]$equ
     Assert ($warning.Text -cmatch 'символьное отображение') 'Redo lost a compatibility warning.'
     Open-TestStyleTemplate $editor $fixture
     Assert ($warning.Text -cmatch 'символьное отображение') 'Reopening lost a compatibility warning.'
+    $luaEditor.Text = $equipmentLua
+    $jsonEditor.Text = $savedJson + ' '
+    Save-Source $jsonSource
+    Assert ($warning.Text -cmatch 'символьное отображение' -and
+        $luaEditor.Text -ceq $equipmentLua) 'Saving JSON hid the saved Lua incompatibility or overwrote the Lua draft.'
+    $jsonEditor.Text = $savedJson
+    Save-Source $jsonSource
     $luaEditor.Text = $equipmentLua
     Save-Source $luaSource
     Assert (-not $warning.Text) 'Removing the incompatible call left the old warning.'

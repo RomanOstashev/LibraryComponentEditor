@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
@@ -94,9 +95,9 @@ namespace LibraryComponentEditor.LogicChecks
             using (var fixture = new Fixture("formulas.lua"))
             {
                 var direct = fixture.Parser.Analyze(@"
-Style[""SetSymbolGeometry""](ModelGeometry())
-Style.SetSymbolicGeometry(ModelGeometry())
-Style['SetInsulationSkeleton'](ModelGeometry())");
+(Style[""SetSymbolGeometry""])(ModelGeometry());
+(Style).SetSymbolicGeometry(ModelGeometry());
+(Style)[('SetInsulationSkeleton')](ModelGeometry());");
                 Check(direct.Diagnostic == null && direct.UsedStyleFeatures ==
                     (StyleFeatures.Symbol | StyleFeatures.Conditional | StyleFeatures.Insulation),
                     "A direct dot or string-index presentation call was missed.");
@@ -107,6 +108,27 @@ local Style = {}
 Style[""SetInsulationSkeleton""](ModelGeometry())");
                 Check(shadowed.Diagnostic == null && shadowed.UsedStyleFeatures == StyleFeatures.None,
                     "A local Style table, comment or string was mistaken for a presentation call.");
+            }
+        }
+
+        private static void ObjectTypeHeaderPreservesEncoding()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                var lighting = RengaObjectType.All.Single(type => type.Id == "LightingFixture");
+                string path = fixture.Template.ScriptPath;
+                const string before = "-- Заголовок\r\nlocal value = 40";
+                string after = LuaObjectTypeHeader.Write(before, lighting);
+                foreach (var encoding in new Encoding[] { new UTF8Encoding(false), new UTF8Encoding(true), Encoding.Unicode })
+                {
+                    File.WriteAllText(path, before, encoding);
+                    AtomicFile.ReplaceScriptText(path, before, after);
+                    Check(File.ReadAllBytes(path).SequenceEqual(encoding.GetPreamble().Concat(encoding.GetBytes(after))),
+                        "Changing the object type changed the script encoding or bytes below the header.");
+                    AtomicFile.ReplaceScriptText(path, after, before);
+                    Check(File.ReadAllBytes(path).SequenceEqual(encoding.GetPreamble().Concat(encoding.GetBytes(before))),
+                        "Undo did not restore the script bytes.");
+                }
             }
         }
 
