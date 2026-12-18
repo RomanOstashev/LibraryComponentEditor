@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace LibraryComponentEditor.Files
@@ -18,7 +19,7 @@ namespace LibraryComponentEditor.Files
         internal static void ReplaceScriptText(string path, string expected, string text)
         {
             lock (TextLock)
-                WriteText(path, text, CheckScriptText(path, expected));
+                WriteScriptText(path, expected, text);
         }
 
         internal static void ReplaceWithScript(string path, string before, string after, TemplateScriptEdit script)
@@ -26,14 +27,14 @@ namespace LibraryComponentEditor.Files
             lock (TextLock)
             {
                 CheckText(path, before);
-                var scriptEncoding = CheckScriptText(script.Path, script.Before);
                 if (!script.HasChanges)
                 {
+                    CheckScriptText(script.Path, script.Before);
                     WriteText(path, after);
                     return;
                 }
 
-                WriteText(script.Path, script.After, scriptEncoding);
+                WriteScriptText(script.Path, script.Before, script.After);
                 try
                 {
                     // Recheck before committing to preserve any edit made by another process.
@@ -43,8 +44,7 @@ namespace LibraryComponentEditor.Files
                 {
                     try
                     {
-                        CheckScriptText(script.Path, script.After);
-                        WriteText(script.Path, script.Before, scriptEncoding);
+                        WriteScriptText(script.Path, script.After, script.Before);
                     }
                     catch (Exception rollback) when (FileErrors.IsExpected(rollback))
                     {
@@ -69,22 +69,42 @@ namespace LibraryComponentEditor.Files
         private static Encoding CheckScriptText(string path, string expected)
         {
             using (var input = File.OpenRead(path))
+                return CheckScriptText(input, path, expected);
+        }
+
+        private static Encoding CheckScriptText(FileStream input, string path, string expected)
+        {
+            var encoding = ScriptFileEncoding.Detect(input);
+            using (var reader = new StreamReader(input, encoding, false, 1024, leaveOpen: true))
             {
-                var encoding = ScriptFileEncoding.Detect(input);
-                using (var reader = new StreamReader(input, encoding, detectEncodingFromByteOrderMarks: false))
+                try
                 {
-                    try
-                    {
-                        CheckExpectedText(path, reader.ReadToEnd(), expected);
-                        return encoding;
-                    }
-                    catch (DecoderFallbackException error)
-                    {
-                        throw new IOException($"Файл {Path.GetFileName(path)} не удалось прочитать без потерь. "
-                            + "Преобразуйте его в UTF-8 перед сохранением.", error);
-                    }
+                    CheckExpectedText(path, reader.ReadToEnd(), expected);
+                    return encoding;
+                }
+                catch (DecoderFallbackException error)
+                {
+                    throw new IOException($"Файл {Path.GetFileName(path)} не удалось прочитать без потерь. "
+                        + "Преобразуйте его в UTF-8 перед сохранением.", error);
                 }
             }
+        }
+
+        private static void WriteScriptText(string path, string expected, string text)
+        {
+            var encoding = CheckScriptText(path, expected);
+            WriteText(path, text, encoding, staged =>
+            {
+                // Check after staging the new version and deny in-place writes through replacement.
+                // Delete sharing is required by File.Replace; another atomic rename cannot be locked out.
+                using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                {
+                    var current = CheckScriptText(input, path, expected);
+                    if (current.CodePage != encoding.CodePage || !current.GetPreamble().SequenceEqual(encoding.GetPreamble()))
+                        throw new IOException($"Кодировка файла {Path.GetFileName(path)} изменилась. Перечитайте файл.");
+                    File.Replace(staged, path, null);
+                }
+            });
         }
 
         private static void CheckExpectedText(string path, string actual, string expected)
@@ -93,16 +113,16 @@ namespace LibraryComponentEditor.Files
                 throw new IOException($"Файл {Path.GetFileName(path)} изменился после загрузки. Перечитайте файл.");
         }
 
-        private static void WriteText(string path, string text, Encoding encoding = null)
+        private static void WriteText(string path, string text, Encoding encoding = null, Action<string> commit = null)
         {
             Replace(path, output =>
             {
                 using (var writer = new StreamWriter(output, encoding ?? Utf8, 1024, leaveOpen: true))
                     writer.Write(text);
-            });
+            }, commit);
         }
 
-        private static void Replace(string path, Action<Stream> write)
+        private static void Replace(string path, Action<Stream> write, Action<string> commit)
         {
             // Use the same volume so a failed write leaves the original intact.
             string temporary = Path.Combine(Path.GetDirectoryName(path), $".lce-{Guid.NewGuid():N}.tmp");
@@ -111,7 +131,10 @@ namespace LibraryComponentEditor.Files
             {
                 using (output)
                     write(output);
-                File.Replace(temporary, path, null);
+                if (commit == null)
+                    File.Replace(temporary, path, null);
+                else
+                    commit(temporary);
             }
             finally
             {

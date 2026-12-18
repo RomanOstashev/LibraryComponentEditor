@@ -150,6 +150,22 @@ Style.SetSymbolicGeometry(ModelGeometry())");
                         "Undo did not restore the script bytes.");
                 }
 
+                File.WriteAllText(path, before);
+                using (File.OpenRead(path))
+                {
+                    try
+                    {
+                        AtomicFile.ReplaceScriptText(path, before, after);
+                        throw new InvalidOperationException("Replacing a locked Lua source succeeded.");
+                    }
+                    catch (IOException)
+                    {
+                        Check(File.ReadAllText(path) == before, "A failed replacement changed the locked Lua source.");
+                        Check(!Directory.EnumerateFiles(Path.GetDirectoryName(path), ".lce-*.tmp").Any(),
+                            "A failed replacement left a staging file.");
+                    }
+                }
+
                 var unsupported = new byte[] { 45, 45, 32, 0xC0, 13, 10 };
                 File.WriteAllBytes(path, unsupported);
                 string lossy = File.ReadAllText(path);
