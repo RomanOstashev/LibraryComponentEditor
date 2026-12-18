@@ -1,5 +1,9 @@
 ﻿#requires -Version 5.1
-param([Parameter(Mandatory)][string]$PluginDirectory)
+param(
+    [Parameter(Mandatory)][string]$PluginDirectory,
+    [ValidateSet('All', 'Formulas', 'Modeling', 'Placement', 'Transforms')]
+    [string]$Scenario = 'All'
+)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, System.Windows.Forms
 Add-Type -Namespace LceTests -Name NativeWindow -MemberDefinition @'
@@ -30,9 +34,12 @@ public static void StopOnWorker(object plugin)
 }
 '@
 $directory = (Resolve-Path -LiteralPath $PluginDirectory).ProviderPath
-$powershell = Join-Path $PSHOME 'powershell.exe'
-& $powershell -NoProfile -File "$PSScriptRoot/ConstructionTree/Test-LuaDiagnostics.ps1" -PluginDirectory $directory
-if ($LASTEXITCODE -ne 0) { throw 'Lua diagnostics failed in the separate plug-in loading test.' }
+$runAll = $Scenario -eq 'All'
+if ($runAll) {
+    $powershell = Join-Path $PSHOME 'powershell.exe'
+    & $powershell -NoProfile -File "$PSScriptRoot/ConstructionTree/Test-LuaDiagnostics.ps1" -PluginDirectory $directory
+    if ($LASTEXITCODE -ne 0) { throw 'Lua diagnostics failed in the separate plug-in loading test.' }
+}
 [xml]$descriptor = Get-Content -LiteralPath (Join-Path $directory 'LibraryComponentEditor.rndesc') -Raw
 if ($descriptor.RengaPlugin.PluginType -ne 'Net' -or $descriptor.RengaPlugin.RequiredAPIVersion -ne '2.51') {
     throw 'The descriptor must identify a .NET Framework plugin for API 2.51.'
@@ -272,6 +279,7 @@ try {
     $handle = [Windows.Interop.WindowInteropHelper]::new($hostWindow).Handle
     $open.Invoke($first, @($handle))
     $editor = Get-Editors
+
     Assert ($editor.Title -eq 'Library Component Editor' -and $editor.WindowState -eq 'Maximized') 'Unexpected startup state.'
     Assert-LceLogo $editor
     Assert ($editor.WindowStyle -eq 'SingleBorderWindow' -and $editor.ResizeMode -eq 'CanResize') 'Missing native window controls.'
@@ -302,7 +310,11 @@ try {
     Assert-PaneResize $editor 'SourcesSplitter' 'SourcesPane' 'ActualHeight' 0 -12
     Assert-PaneTabs $editor
     Test-ParametersTab $editor
-    Test-NewStyleTemplate $editor
+    Test-NewStyleTemplate $editor $Scenario
+    if (-not $runAll) {
+        Write-Output "Editor window scenario passed: $Scenario."
+        return
+    }
     Test-ConstructionTree $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'

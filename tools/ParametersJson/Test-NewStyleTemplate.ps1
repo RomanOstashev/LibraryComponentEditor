@@ -105,7 +105,7 @@ function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
     return $selectedFolder
 }
 
-function Test-NewStyleTemplate($editor) {
+function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
     $metadataView = $editor.FindName('StyleMetadataEditor')
     $button = $editor.FindName('NewStyleButton')
     $root = $editor.FindName('Constructions').FindName('TemplateRoot')
@@ -217,16 +217,8 @@ function Test-NewStyleTemplate($editor) {
         $editor.UpdateLayout()
         Assert ($scrollHost.VerticalOffset -gt 0) 'The description cannot scroll to its last line.'
 
-        Test-ModelingWorkspace $editor $json $lua
-        Test-ConstructionCommit $editor $json $lua
-        Test-ModelingActions $editor $json $lua
-        Test-OpenEmptyStyleTemplate $editor $json $lua
-        Test-TemplateUndo $editor $json $lua
-        Test-LuaParameterBindings $editor $json $lua
-        Test-DraftParameterChoice $editor $json $lua
-        Test-FormulaAndSizeTrial $editor $json $lua
-        Test-CylinderAndWorkPlane $editor $json $lua
-        Test-SolidActionsAndSnap $editor $json $lua
+        Invoke-ModelingScenarios $editor $json $lua $scenario
+        if ($scenario -ne 'All') { return }
         Test-SourceEditor $editor $json $lua
         Test-StyleParameterEditing $editor $json
         Test-StylePortEditing $editor $json

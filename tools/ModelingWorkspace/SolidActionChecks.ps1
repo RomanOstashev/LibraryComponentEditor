@@ -1,4 +1,4 @@
-﻿function Test-SolidActionsAndSnap($editor, [string]$json, [string]$lua) {
+﻿function Test-SolidActionsAndSnap($editor, [string]$json, [string]$lua, [switch]$SkipSnap) {
     $originalJson = [IO.File]::ReadAllText($json)
     $originalLua = [IO.File]::ReadAllText($lua)
     $parameters = $originalJson | ConvertFrom-Json
@@ -145,9 +145,14 @@ Style.SetDetailedGeometry(geometry)
             $null -eq $clip.Invoke($null, @([Windows.Media.Media3D.Point3D]::new(0, 3500, 0), $alongX))) 'The axis extends beyond the grid-sized cube.'
         Assert ($fields.Items.Count -eq 7 -and $guide.Visibility -eq 'Visible' -and $guide.StrokeDashArray.Count -eq 2) 'The custom axis fields or dashed guide are missing.'
         foreach ($index in @(3, 4, 5, 6)) {
+            [void]$editor.Activate()
             $inputBox = Get-ModelingField $editor $card $index
-            [void]$inputBox.Focus()
+            $inputBox.BringIntoView()
+            [void][Windows.Input.Keyboard]::Focus($inputBox)
+            [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+            Assert $inputBox.IsKeyboardFocused "The rotation field $index could not get keyboard focus."
             Set-ModelingInput $inputBox '='
+            [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
             Assert ($card.FindName('ParameterCompletion').IsOpen) "The rotation field $index did not open parameter completion."
             Invoke-ModelingKey $inputBox Right
             Assert ($card.FindName('CompletionParameters').Items.ChoiceHint -contains 'Dimensions.Radius') 'Rotation formula completion excluded existing length parameters.'
@@ -209,6 +214,31 @@ Style.SetDetailedGeometry(geometry)
             [IO.File]::ReadAllText($lua) -ceq $transformed -and (Get-FileHash $json).Hash -eq $hash) 'Trials did not follow the formulas and shared geometry through the transformations.'
         Click-ModelingButton $trials.FindName('ResetTrialsButton')
 
+        if (-not $SkipSnap) { Test-WorkPlaneSnap $editor $lua }
+    } finally {
+        $camera.Position = $oldPosition
+        $camera.LookDirection = $oldDirection
+        $camera.UpDirection = $oldUp
+        [IO.File]::WriteAllText($json, $originalJson)
+        [IO.File]::WriteAllText($lua, $originalLua)
+        Assert ($open.Invoke($editor, $folder)) 'Could not restore the template after the solid action checks.'
+    }
+}
+
+function Test-WorkPlaneSnap($editor, [string]$lua) {
+    $palette = $editor.FindName('ModelingTools')
+    $card = $editor.FindName('ModelingDraft')
+    $scene = $editor.FindName('Scene')
+    $viewport = $scene.FindName('Viewport')
+    $snap = $scene.FindName('SnapMarker')
+    $camera = $viewport.Camera
+    $oldPosition = $camera.Position
+    $oldDirection = $camera.LookDirection
+    $oldUp = $camera.UpDirection
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $before = [IO.File]::ReadAllText($lua)
+
+    try {
         $camera.Position = [Windows.Media.Media3D.Point3D]::new(1398, -903, 900)
         $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-1200, 800, -900)
         $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
@@ -222,7 +252,7 @@ Style.SetDetailedGeometry(geometry)
         [void]$marker.Invoke($scene, @($center, $true))
         Assert ($snap.Visibility -eq 'Visible' -and $snap.Fill.Color.ToString() -ceq '#FF000000') 'Holding Shift did not show a black marker.'
         [void]$marker.Invoke($scene, @($center, $false))
-        Assert ($snap.Visibility -eq 'Collapsed' -and [IO.File]::ReadAllText($lua) -ceq $transformed) 'Releasing Shift left a marker or saved Lua.'
+        Assert ($snap.Visibility -eq 'Collapsed' -and [IO.File]::ReadAllText($lua) -ceq $before) 'Releasing Shift left a marker or saved Lua.'
         [void]$pick.Invoke($scene, @($center, $true))
         Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(200, -100, 0)') -and $snap.Visibility -eq 'Collapsed') 'Snap did not round to the nearest grid intersection.'
 
@@ -234,8 +264,5 @@ Style.SetDetailedGeometry(geometry)
         $camera.Position = $oldPosition
         $camera.LookDirection = $oldDirection
         $camera.UpDirection = $oldUp
-        [IO.File]::WriteAllText($json, $originalJson)
-        [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore the template after the solid action checks.'
     }
 }
