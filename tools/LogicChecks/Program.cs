@@ -14,7 +14,8 @@ namespace LibraryComponentEditor.LogicChecks
                 ("declaration and evaluation order", DeclarationAndEvaluationOrder),
                 ("Lua and JSON save/reopen", SaveAndReopen),
                 ("copy, shift and rotate", CopyShiftRotate),
-                ("branch with multiple consumers", MultipleConsumers)
+                ("branch with multiple consumers", MultipleConsumers),
+                ("template history storage", HistoryStorage)
             };
             int failures = 0;
             foreach (var check in checks)

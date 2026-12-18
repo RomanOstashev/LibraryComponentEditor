@@ -22,8 +22,8 @@ namespace LibraryComponentEditor.LuaParser
                 string request;
                 while ((request = input.ReadLine()) != null)
                 {
-                    string source = Encoding.UTF8.GetString(Convert.FromBase64String(request));
-                    output.WriteLine(Convert.ToBase64String(Analyze(source).Serialize()));
+                    string source = LuaParserProtocol.DecodeSource(request);
+                    output.WriteLine(LuaParserProtocol.EncodeAnalysis(Analyze(source)));
                 }
             }
         }

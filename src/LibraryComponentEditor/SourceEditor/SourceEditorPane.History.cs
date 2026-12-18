@@ -31,22 +31,20 @@ namespace LibraryComponentEditor.SourceEditor
             ModelingAvailabilityChanged?.Invoke();
         }
 
-        private TemplateFile? HistoryFile(bool redo) => redo ? _history.NextFile : _history.LastFile;
-
         private SourceTextEditor EditorFor(TemplateFile file) => file == TemplateFile.Script ? LuaSource : ParametersSource;
 
-        internal bool HistoryChangesGeometry(bool redo) => HistoryFile(redo) == TemplateFile.Script;
+        internal bool IsScriptHistoryStep(bool redo) => _history.FileFor(redo) == TemplateFile.Script;
 
         internal bool CanMoveHistory(bool redo)
         {
-            var file = HistoryFile(redo);
+            var file = _history.FileFor(redo);
             if (!file.HasValue)
                 return false;
             var editor = EditorFor(file.Value);
             return editor.IsEditing && !editor.HasChanges
                 && (_history.GetLinkedScript(redo) == null || (LuaSource.IsEditing && !LuaSource.HasChanges
                     && _history.CanMoveLinkedScript(LuaText)))
-                && (redo ? _history.CanRedo(file.Value, editor.Text) : _history.CanUndo(file.Value, editor.Text));
+                && _history.CanMove(redo, file.Value, editor.Text);
         }
 
         internal bool TryMoveHistory(bool redo, out TemplateSelection? selection, out string error)

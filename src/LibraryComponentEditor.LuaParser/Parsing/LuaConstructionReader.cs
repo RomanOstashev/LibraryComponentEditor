@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
@@ -53,7 +52,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (parameterLocals.Count == 0)
                 return null;
 
-            var script = new Script(ImmutableArray.Create(root.SyntaxTree));
             var declarations = root.Statements.Statements.OfType<LocalVariableDeclarationStatementSyntax>()
                 .Where(local => parameterLocals.Contains(local.Span.Start))
                 .ToDictionary(local => local.Span.Start, local => local.Names[0].IdentifierName);
@@ -62,7 +60,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (!declarations.TryGetValue(node.Start, out var declaration))
                     return Array.Empty<int>();
 
-                var variable = script.GetVariable(declaration);
+                var variable = _style.FindVariable(declaration);
                 return variable == null ? Array.Empty<int>() : variable.ReadLocations.Concat(variable.WriteLocations)
                     .OfType<IdentifierNameSyntax>().Select(reference => reference.Span.Start)
                     .Append(declaration.Span.Start).Distinct().ToArray();

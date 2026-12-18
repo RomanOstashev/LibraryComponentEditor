@@ -15,16 +15,7 @@ namespace LibraryComponentEditor.Scene3D
         private Guid? _selectedBody;
 
         internal event Action<Guid?> SelectionRequested;
-        internal event Action<Point3D?> WorkPlanePointRequested;
-        internal bool IsPickingWorkPlanePoint { get; private set; }
 
-        internal void SetWorkPlanePicking(bool enabled)
-        {
-            IsPickingWorkPlanePoint = enabled;
-            Viewport.Cursor = enabled ? Cursors.Cross : Cursors.Arrow;
-            _snapPoint = null;
-            RefreshGuides();
-        }
         private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null;
 
         internal void ShowDraft(PrimitivePreview preview)

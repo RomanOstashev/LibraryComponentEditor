@@ -87,7 +87,9 @@ namespace LibraryComponentEditor
             }
 
             var bindings = new StyleParameterOption[current.Values.Length];
-            if (!SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, id, current.Values, bindings, out _, out error, forcePlacement: true))
+            var request = new ConstructionEditRequest(draft.SourceText, draft.Operation, id, current.Values, bindings,
+                forcePlacement: true);
+            if (!SourcesPane.TryApplyConstructionEdit(request, out _, out error))
                 return false;
 
             ReloadBoundDraft(draft, id, draft.OriginIndex, editedCount: 3);

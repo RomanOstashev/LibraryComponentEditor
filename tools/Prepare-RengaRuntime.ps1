@@ -13,13 +13,25 @@ if ($PSVersionTable.PSEdition -ne 'Desktop' -or -not [Environment]::Is64BitProce
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $work = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
 try {
-    $sdkFiles = [ordered]@{
-        'Net/Renga.NET.PluginUtility.dll' = 'a9d6b126f468648b5c6fa8351775380086e05f432c44259f550a72ff773f4279'
-        'tlb/RengaCOMAPI.tlb' = '0d458a600bd1543917f9c6f3618d23c1283972bf634c293bfca5f8cd39884897'
+    $pinsPath = Join-Path $PSScriptRoot 'Build/RengaSdkPins.txt'
+    $pins = Get-Content -LiteralPath $pinsPath
+    $sdkUrl = $pins[0]
+    $sdkFiles = [ordered]@{}
+    foreach ($line in ($pins | Select-Object -Skip 1)) {
+        $relative, $hash = $line -split ' ', 2
+        if (-not $relative -or $hash -notmatch '^[a-f0-9]{64}$' -or $sdkFiles.Contains($relative)) {
+            throw 'Invalid Renga SDK pin manifest.'
+        }
+        $sdkFiles.Add($relative, $hash)
+    }
+    $utility = 'Net/Renga.NET.PluginUtility.dll'
+    $typeLibrary = 'tlb/RengaCOMAPI.tlb'
+    if ($sdkFiles.Count -ne 2 -or -not $sdkFiles.Contains($utility) -or -not $sdkFiles.Contains($typeLibrary)) {
+        throw 'Missing required Renga SDK pins.'
     }
     if (-not $SdkDirectory) {
         $zip = Join-Path $work.FullName 'RengaSDK.zip'
-        Invoke-WebRequest 'https://dl.rengabim.com/SDK/RengaSDK.zip' -OutFile $zip -UseBasicParsing
+        Invoke-WebRequest $sdkUrl -OutFile $zip -UseBasicParsing
         $archive = [IO.Compression.ZipFile]::OpenRead($zip)
         try {
             foreach ($relative in $sdkFiles.Keys) {
@@ -43,11 +55,11 @@ try {
     if (-not ('LibraryComponentEditor.Setup.InteropImporter' -as [type])) {
         Add-Type -Path (Join-Path $PSScriptRoot "Setup/InteropImporter.cs")
     }
-    $tlb = (Resolve-Path -LiteralPath (Join-Path $SdkDirectory 'tlb/RengaCOMAPI.tlb')).ProviderPath
+    $tlb = (Resolve-Path -LiteralPath (Join-Path $SdkDirectory $typeLibrary)).ProviderPath
     [LibraryComponentEditor.Setup.InteropImporter]::Import($tlb, $work.FullName)
     $destinationPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
     [IO.Directory]::CreateDirectory($destinationPath) | Out-Null
-    Copy-Item -LiteralPath (Join-Path $SdkDirectory 'Net/Renga.NET.PluginUtility.dll') -Destination $destinationPath -Force
+    Copy-Item -LiteralPath (Join-Path $SdkDirectory $utility) -Destination $destinationPath -Force
     Copy-Item -Path (Join-Path $work.FullName 'Interop.*.dll') -Destination $destinationPath -Force
     Write-Output "Renga runtime is ready in $destinationPath"
 } finally {

@@ -14,7 +14,7 @@ if ($PSVersionTable.PSEdition -ne 'Desktop' -or -not [Environment]::Is64BitProce
 $tools = Split-Path -Parent $PSScriptRoot
 $required = @('Renga.NET.PluginUtility.dll', 'Interop.Renga.dll', 'Renga.WPF.Styles.dll')
 $stamp = Join-Path $Destination 'plugin-dependencies.json'
-$inputs = @($PSCommandPath, "$tools/Prepare-RengaRuntime.ps1", "$tools/Setup/InteropImporter.cs")
+$inputs = @($PSCommandPath, "$tools/Prepare-RengaRuntime.ps1", "$tools/Setup/InteropImporter.cs", "$PSScriptRoot/RengaSdkPins.txt")
 function Get-DependencyHash([string]$Path) {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
 }

@@ -33,7 +33,7 @@ namespace LibraryComponentEditor
 
         private void LoadCatalog(string groupName, string parameterName)
         {
-            ShowCatalog(StyleEntryCatalog.Load(_path), groupName, parameterName);
+            ShowCatalog(StyleEntryCatalog.Load(_path, StyleEntryKind.ParameterGroups), groupName, parameterName);
         }
 
         internal void RestoreSelection(TemplateSelection selection) => ShowCatalog(_catalog, selection.Group, selection.Name);
@@ -108,7 +108,7 @@ namespace LibraryComponentEditor
         private void Change(StyleEntry parent, Func<StyleEntryCatalog, StyleEntry> action, TemplateScriptEdit script = null)
         {
             var selection = CurrentSelection;
-            StyleEntryList.CommitChange(_path, false, action, StatusText,
+            StyleEntryList.CommitChange(_path, StyleEntryKind.ParameterGroups, action, StatusText,
                 () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name),
                 (catalog, changed) => ShowCatalog(catalog, parent == null ? changed?.Name : parent.Name,
                     parent == null ? null : changed?.Name),

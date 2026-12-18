@@ -71,8 +71,9 @@ namespace LibraryComponentEditor.LogicChecks
         private static LuaConstructionDocument.Change Derive(LuaConstructionDocument document, string source,
             string input, string operation, params double[] values)
         {
-            var change = document.PreparePrimitive(source, operation, null, values, new StyleParameterOption[values.Length],
-                out var diagnostic, inputId: Id(document, input));
+            var request = new ConstructionEditRequest(source, operation, null, values, new StyleParameterOption[values.Length],
+                inputId: Id(document, input));
+            var change = document.PrepareEdit(request, out var diagnostic);
             Check(change != null, $"Could not {operation} '{input}': {diagnostic}");
             document.Accept(change);
             return change;

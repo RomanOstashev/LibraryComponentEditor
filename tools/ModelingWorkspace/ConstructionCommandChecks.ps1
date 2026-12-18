@@ -176,5 +176,4 @@
     $code.Text = $original
     Save-Source $view
     [void]$sync.Invoke($sources, $null)
-    Test-TemplateHistory ($editor.GetType().Assembly)
 }

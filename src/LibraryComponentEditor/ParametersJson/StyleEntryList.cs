@@ -26,7 +26,7 @@ namespace LibraryComponentEditor.ParametersJson
                 list.ScrollIntoView(list.SelectedItem);
         }
 
-        internal static void CommitChange(string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change,
+        internal static void CommitChange(string path, StyleEntryKind kind, Func<StyleEntryCatalog, StyleEntry> change,
             TextBlock status, Action reload, Action<StyleEntryCatalog, StyleEntry> showResult, Action<string, string> changeSaved,
             TemplateScriptEdit script = null)
         {
@@ -34,7 +34,7 @@ namespace LibraryComponentEditor.ParametersJson
             (StyleEntryCatalog Catalog, StyleEntry Changed) result;
             try
             {
-                result = StyleEntryCatalog.Update(path, ports, change, (before, after) => texts = (before, after), script);
+                result = StyleEntryCatalog.Update(path, kind, change, (before, after) => texts = (before, after), script);
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
@@ -48,6 +48,15 @@ namespace LibraryComponentEditor.ParametersJson
             status.Text = "";
             if (texts.Before != null)
                 changeSaved(texts.Before, texts.After);
+        }
+
+        internal static void SaveDialog(Window window, TextBlock status, Action commit)
+        {
+            TryAction(status, () =>
+            {
+                commit();
+                window.DialogResult = true;
+            }, "Не удалось сохранить. ");
         }
 
         internal static void TryAction(TextBlock status, Action action, string errorPrefix = "")

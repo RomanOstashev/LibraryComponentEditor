@@ -9,27 +9,26 @@ namespace LibraryComponentEditor.SourceEditor
 {
     public partial class SourceEditorPane
     {
-        internal bool TryApplyPrimitive(string expectedText, string operation, Guid? id, double[] values, StyleParameterOption[] bindings,
-            out Guid? resultId, out string error, string[] formulas = null, Guid? inputId = null, bool forcePlacement = false)
+        internal bool TryApplyConstructionEdit(ConstructionEditRequest request, out Guid? resultId, out string error)
         {
             resultId = null;
             string source = LuaText;
-            if (_luaDocument == null || !LuaSource.IsEditing || source != expectedText)
+            if (_luaDocument == null || !LuaSource.IsEditing || source != request.Source)
             {
                 error = "Текст Lua изменился после открытия карточки. Черновик сохранён. Отмените построение и откройте карточку заново.";
                 return false;
             }
 
             SynchronizeLuaIfChanged(source);
-            if (!CheckParameterBindings(bindings, values, out error))
+            if (!CheckParameterBindings(request.Bindings, request.Values, out error))
                 return false;
-            var change = _luaDocument.PreparePrimitive(source, operation, id, values, bindings, out error, formulas, inputId, forcePlacement);
+            var change = _luaDocument.PrepareEdit(request, out error);
             if (change == null)
                 return false;
 
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
-            TemplateSelection? previous = id.HasValue ? selection : inputId.HasValue
-                ? new TemplateSelection(TemplateSelectionKind.Construction, _luaDocument.Model.GetNode(inputId.Value).Name)
+            TemplateSelection? previous = request.TargetId.HasValue ? selection : request.InputId.HasValue
+                ? new TemplateSelection(TemplateSelectionKind.Construction, _luaDocument.Model.GetNode(request.InputId.Value).Name)
                 : (TemplateSelection?)null;
             if (!TryCommitModelingChange(source, change, previous, selection, out error))
                 return false;
@@ -119,16 +118,15 @@ namespace LibraryComponentEditor.SourceEditor
             return true;
         }
 
-        internal double[] PreviewFormulas(string source, string operation, Guid? id, double[] values, StyleParameterOption[] bindings,
-            string[] formulas, out string error, Guid? inputId = null)
+        internal double[] PreviewConstructionEdit(ConstructionEditRequest request, out string error)
         {
             error = "Текст Lua изменился. Откройте карточку построения заново.";
-            if (_luaDocument == null || LuaText != source)
+            if (_luaDocument == null || LuaText != request.Source)
                 return null;
-            return _luaDocument.PreparePrimitive(source, operation, id, values, bindings, out error, formulas, inputId)?.PrimitiveValues;
+            return _luaDocument.PrepareEdit(request, out error)?.PrimitiveValues;
         }
 
-        internal bool TrySetArgumentLiteral(string source, string operation, Guid id, int field, double value, out string error)
+        internal bool TrySetArgumentLiteral(string source, Guid id, int field, double value, out string error)
         {
             error = "Перед заменой связи числом сохраните правки Lua.";
             if (_luaDocument == null || source != LuaText || HasUnsavedLua)

@@ -11,6 +11,17 @@ namespace LibraryComponentEditor.Scene3D
         private Point3D? _snapPoint;
         private (Point3D Start, Point3D End)? _rotationAxis;
 
+        internal event Action<Point3D?> WorkPlanePointRequested;
+        internal bool IsPickingWorkPlanePoint { get; private set; }
+
+        internal void SetWorkPlanePicking(bool enabled)
+        {
+            IsPickingWorkPlanePoint = enabled;
+            Viewport.Cursor = enabled ? Cursors.Cross : Cursors.Arrow;
+            _snapPoint = null;
+            RefreshGuides();
+        }
+
         internal void PickWorkPlaneAt(Point point) => PickWorkPlanePoint(point, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
 
         internal void PickWorkPlanePoint(Point point, bool snap)

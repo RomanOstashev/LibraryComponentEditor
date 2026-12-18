@@ -1,49 +1,31 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor.ParametersJson
 {
-    internal sealed class StyleEntry
+    internal enum StyleEntryKind
     {
-        internal StyleEntry(XElement json) { Json = json; }
-
-        internal XElement Json { get; }
-        public string Name => (string)Json.Element("name");
-        public string Text => (string)Json.Element("text");
-
-        internal static XElement CreateDraft(StyleEntry original, string name, string text)
-        {
-            var draft = original == null ? new XElement("item", new XAttribute("type", "object")) : new XElement(original.Json);
-            ParametersDocument.SetField(draft, "name", name);
-            ParametersDocument.SetField(draft, "text", text.Trim());
-            return draft;
-        }
+        ParameterGroups,
+        Ports
     }
 
     internal sealed class StyleEntryCatalog
     {
         private readonly XElement _root;
-        private readonly bool _ports;
-        internal const string InvalidNameMessage =
-            "Начните имя с латинской буквы. Затем можно использовать латинские буквы, цифры и подчёркивание.";
-        private const string Identifier = @"[A-Za-z][A-Za-z0-9_]*";
-        private const string LegacyCopyNumber = @"\([1-9][0-9]*\)";
-
-        private StyleEntryCatalog(XElement document, bool ports)
+        private readonly StyleEntryKind _kind;
+        private StyleEntryCatalog(XElement document, StyleEntryKind kind)
         {
-            _ports = ports;
-            _root = GetArray(document, ports ? "ports" : "styleParameters");
+            _kind = kind;
+            _root = GetArray(document, kind == StyleEntryKind.Ports ? "ports" : "styleParameters");
         }
 
-        internal static StyleEntryCatalog Load(string path, bool ports = false)
+        internal static StyleEntryCatalog Load(string path, StyleEntryKind kind)
         {
-            return new StyleEntryCatalog(ParametersDocument.Read(path), ports);
+            return new StyleEntryCatalog(ParametersDocument.Read(path), kind);
         }
 
         internal static void ValidateArrays(XElement document)
@@ -58,12 +40,12 @@ namespace LibraryComponentEditor.ParametersJson
         }
 
         internal static (StyleEntryCatalog Catalog, StyleEntry Changed) Update(
-            string path, bool ports, Func<StyleEntryCatalog, StyleEntry> change, Action<string, string> committed,
+            string path, StyleEntryKind kind, Func<StyleEntryCatalog, StyleEntry> change, Action<string, string> committed,
             TemplateScriptEdit script = null)
         {
             return ParametersDocument.Update(path, document =>
             {
-                var catalog = new StyleEntryCatalog(document, ports);
+                var catalog = new StyleEntryCatalog(document, kind);
                 return (catalog, change(catalog));
             }, committed, script);
         }
@@ -81,16 +63,6 @@ namespace LibraryComponentEditor.ParametersJson
                 : array.Elements("item").Select(item => new StyleEntry(item));
         }
 
-        internal static bool IsValidName(string name)
-        {
-            return name != null && Regex.IsMatch(name, @"\A" + Identifier + "(?:" + LegacyCopyNumber + @")?\z");
-        }
-
-        internal static bool IsValidIdentifier(string name)
-        {
-            return name != null && Regex.IsMatch(name, @"\A" + Identifier + @"\z");
-        }
-
         internal HashSet<string> UsedNames(StyleEntry parent, StyleEntry except = null)
         {
             var entries = parent == null ? RootEntries : Parameters(RootEntries.FirstOrDefault(group => group.Name == parent.Name));
@@ -104,10 +76,10 @@ namespace LibraryComponentEditor.ParametersJson
             var array = ArrayFor(parent);
             var current = original == null ? null : FindUnchanged(array, original);
             var entry = new StyleEntry(draft);
-            bool validName = _ports ? IsValidName(entry.Name)
-                : IsValidIdentifier(entry.Name) || entry.Name != null && entry.Name == current?.Name;
+            bool validName = _kind == StyleEntryKind.Ports ? StyleEntryNames.IsValidPortName(entry.Name)
+                : StyleEntryNames.IsValidIdentifier(entry.Name) || entry.Name != null && entry.Name == current?.Name;
             if (!validName)
-                throw new IOException(InvalidNameMessage);
+                throw new IOException(StyleEntryNames.InvalidNameMessage);
             if (Entries(array).Any(other => other.Json != current?.Json && other.Name == entry.Name))
                 throw new IOException(parent == null ? "Такое имя уже используется в этом шаблоне."
                     : "Такое имя уже используется в этой группе.");
@@ -122,7 +94,7 @@ namespace LibraryComponentEditor.ParametersJson
         {
             var array = ArrayFor(parent);
             var copy = new StyleEntry(new XElement(FindUnchanged(array, original).Json));
-            AssignCopyName(copy, UsedNames(parent));
+            StyleEntryNames.AssignCopyName(copy, _kind, UsedNames(parent));
             array.Add(copy.Json);
             return copy;
         }
@@ -130,33 +102,6 @@ namespace LibraryComponentEditor.ParametersJson
         internal void Delete(StyleEntry parent, StyleEntry original)
         {
             FindUnchanged(ArrayFor(parent), original).Json.Remove();
-        }
-
-        private void AssignCopyName(StyleEntry entry, HashSet<string> used)
-        {
-            if (string.IsNullOrEmpty(entry.Name))
-                throw new IOException("В parameters.json найдена запись без имени.");
-            // Older templates may contain numbered copies with parentheses.
-            Match previous = Regex.Match(entry.Name, _ports ? @" ?" + LegacyCopyNumber + @"\z"
-                : @"(?: ?\([1-9][0-9]*\)|_[1-9][0-9]*)\z");
-            string stem = previous.Success ? entry.Name.Substring(0, previous.Index) : entry.Name;
-            string label = entry.Text ?? "";
-            string previousLabelSuffix = previous.Value.StartsWith("_", StringComparison.Ordinal)
-                ? previous.Value : " " + previous.Value.TrimStart();
-            if (previous.Success && label.EndsWith(previousLabelSuffix, StringComparison.Ordinal))
-                label = label.Substring(0, label.Length - previousLabelSuffix.Length);
-
-            for (int n = 1; ; n++)
-            {
-                string number = n.ToString(CultureInfo.InvariantCulture);
-                string suffix = _ports ? "(" + number + ")" : "_" + number;
-                if (used.Add(stem + suffix))
-                {
-                    ParametersDocument.SetField(entry.Json, "name", stem + suffix);
-                    ParametersDocument.SetField(entry.Json, "text", label + (_ports ? " " : "") + suffix);
-                    return;
-                }
-            }
         }
 
         private XElement ArrayFor(StyleEntry parent)

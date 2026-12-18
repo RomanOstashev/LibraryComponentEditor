@@ -2,8 +2,6 @@ using System;
 using System.Linq;
 using System.Windows;
 using LibraryComponentEditor.Files;
-using LibraryComponentEditor.ConstructionTree.Lua;
-using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor
 {
@@ -11,48 +9,18 @@ namespace LibraryComponentEditor
     {
         private bool CanRunModelingAction => !_closing && !_closed && ModelingDraft.Draft?.HasChanges != true;
         private bool CanMoveHistory(bool redo) => !_closing && !_closed && SourcesPane.CanMoveHistory(redo)
-            && (!SourcesPane.HistoryChangesGeometry(redo) || CanRunModelingAction);
+            && (!SourcesPane.IsScriptHistoryStep(redo) || CanRunModelingAction);
 
         private void UpdateModelingActions()
         {
-            var id = _pickedSolid ?? Constructions.SelectedEditorNodeId;
             var draft = ModelingDraft.Draft;
             var choices = draft?.SourceText == SourcesPane.LuaText ? SourcesPane.ParameterValues : null;
             ModelingDraft.SetParameterChoices(choices);
-            bool canDerive = CanRunModelingAction && id.HasValue && draft?.TargetId.HasValue != false;
-            ModelingTools.SetSolidActions(canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.ShiftOperation),
-                canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.RotateOperation),
-                canDerive && SourcesPane.CanDerive(id.Value, LuaPrimitiveSignatures.CloneOperation));
+            UpdateSolidActions();
             var removal = Constructions.SelectedNodeId;
             RemoveConstructionButton.IsEnabled = CanRunModelingAction && removal.HasValue && SourcesPane.CanRemoveConstruction(removal.Value);
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);
-        }
-
-        private void RequestSolidAction(string operation)
-        {
-            var selected = _pickedSolid ?? Constructions.SelectedEditorNodeId;
-            if (!CanRunModelingAction || ModelingDraft.Draft?.TargetId.HasValue == false || !selected.HasValue
-                || !SourcesPane.CanDerive(selected.Value, operation))
-                return;
-
-            if (operation != LuaPrimitiveSignatures.CloneOperation)
-            {
-                OpenModelingDraft(ModelingWorkspace.ConstructionDraftFactory.Create(
-                    SourcesPane.LuaText, operation, inputId: selected.Value));
-                return;
-            }
-
-            if (!SourcesPane.TryApplyPrimitive(SourcesPane.LuaText, operation, null, Array.Empty<double>(),
-                Array.Empty<StyleParameterOption>(), out var id, out string error, inputId: selected.Value))
-            {
-                ShowConstructionStatus(error);
-                return;
-            }
-            ShowModelingDraft(null);
-            RestoreConstructionSelection(id);
-            if (id.HasValue)
-                EditPrimitive(id.Value);
         }
 
         private void RequestConstructionRemoval(object sender, RoutedEventArgs args)
@@ -83,14 +51,14 @@ namespace LibraryComponentEditor
         {
             if (!CanMoveHistory(redo))
                 return;
-            bool geometryChanged = SourcesPane.HistoryChangesGeometry(redo);
+            bool isScriptStep = SourcesPane.IsScriptHistoryStep(redo);
             if (!SourcesPane.TryMoveHistory(redo, out var selection, out string error))
             {
                 ShowConstructionStatus(error);
                 return;
             }
 
-            if (geometryChanged)
+            if (isScriptStep)
             {
                 ShowModelingDraft(null);
                 var id = selection.HasValue ? SourcesPane.FindConstruction(selection.Value.Name) : null;

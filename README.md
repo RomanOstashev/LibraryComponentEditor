@@ -46,6 +46,7 @@
 - [SourceEditor](src/LibraryComponentEditor/SourceEditor) — вкладки JSON и Lua (`SourceEditorPane`), общий текстовый редактор (`SourceTextEditor`), подсветка и сохранение исходников.
 - [Files](src/LibraryComponentEditor/Files) — атомарная запись и общая история шаблона.
 - [UI](src/LibraryComponentEditor/UI) — общие элементы WPF, действия над списками, диалоги и [стили панелей рабочего пространства](src/LibraryComponentEditor/UI/Themes/WorkspacePanes.xaml).
+- [tools/EditorWindow](tools/EditorWindow) — общие проверки окна, раскладки и диалогов.
 - [tools/ConstructionTree](tools/ConstructionTree) и [tools/ModelingWorkspace](tools/ModelingWorkspace) — проверки дерева, Lua и команд моделирования.
 - [tools/ParametersJson](tools/ParametersJson) — проверки создания шаблона и редактирования `parameters.json` через интерфейс.
 - [tools/SourceEditor](tools/SourceEditor) — проверки вкладок исходного кода, сохранения и диагностики Lua.

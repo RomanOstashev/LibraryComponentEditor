@@ -47,6 +47,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal string[] Formulas => Fields.Select(field => field.Formula).ToArray();
 
+        internal ConstructionEditRequest CreateEdit(double[] values, bool forcePlacement = false) =>
+            new ConstructionEditRequest(SourceText, Operation, TargetId, values, ParameterBindings, Formulas,
+                InputId, forcePlacement);
+
         internal bool TryReadValues(StyleParameterValues parameters, out double[] values, out string error, int omit = -1, Point3D? origin = null)
         {
             values = new double[Fields.Count];

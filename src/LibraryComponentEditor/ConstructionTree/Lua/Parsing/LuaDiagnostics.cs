@@ -62,11 +62,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private static byte[] Exchange(Process worker, string text)
         {
-            worker.StandardInput.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(text)));
+            worker.StandardInput.WriteLine(LuaParserProtocol.EncodeSource(text));
             string response = worker.StandardOutput.ReadLine();
             if (response == null)
                 throw new EndOfStreamException("Процесс парсера Lua завершился до ответа.");
-            return Convert.FromBase64String(response);
+            return LuaParserProtocol.DecodeResponse(response);
         }
 
         private static bool IsWorkerFailure(Exception error) =>
