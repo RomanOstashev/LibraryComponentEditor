@@ -1,0 +1,147 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using LibraryComponentEditor.ParametersJson;
+
+namespace LibraryComponentEditor.ModelingWorkspace
+{
+    public partial class DraftCard
+    {
+        internal bool ShowsCustomAxis => Draft?.IsRotation == true && AxisPreset.SelectedIndex == 3;
+        private StyleParameterValues _parameterChoices;
+
+        private void RefreshFields()
+        {
+            var draft = Draft;
+            if (draft?.IsPrimitive == true)
+                Fields.ItemsSource = IsPlacementSelected ? draft.Fields.Skip(draft.OriginIndex) : draft.Fields.Take(draft.OriginIndex);
+            else if (draft?.IsRotation == true && !ShowsCustomAxis)
+                Fields.ItemsSource = draft.Fields.Skip(6);
+            else
+                Fields.ItemsSource = draft?.Fields;
+        }
+
+        internal void SetParameterChoices(StyleParameterValues choices)
+        {
+            if (Draft == null || ReferenceEquals(choices, _parameterChoices))
+                return;
+            _parameterChoices = choices;
+            foreach (var field in Draft.Fields)
+                field.SetParameterChoices(choices);
+        }
+
+        internal void RefreshReadOnlyValues(StyleParameterValues parameters, double[] values, StyleParameterOption[] savedParameters, string[] savedFormulas)
+        {
+            UpdateDraftAndNotify(() =>
+            {
+                for (int i = 0; i < Draft.Fields.Count; i++)
+                    Draft.Fields[i].RefreshReadOnlyValue(parameters, values?[i], savedParameters?[i], savedFormulas?[i]);
+            });
+        }
+
+        internal void ChooseDraftParameter(int index, StyleParameterOption option) =>
+            UpdateDraftAndNotify(() => Draft.Fields[index].ChooseParameter(option));
+
+        private void ChooseAxis(object sender, SelectionChangedEventArgs args)
+        {
+            if (_changingDraft || Draft?.IsRotation != true || AxisPreset.SelectedIndex < 0)
+                return;
+
+            UpdateDraftAndNotify(() =>
+            {
+                if (!ShowsCustomAxis)
+                {
+                    for (int i = 0; i < 3; i++)
+                    {
+                        Draft.Fields[i].SetLiteral(0);
+                        Draft.Fields[i + 3].SetLiteral(i == AxisPreset.SelectedIndex ? 1 : 0);
+                    }
+                }
+                RefreshFields();
+            });
+        }
+
+        private void ShowAxisPreset()
+        {
+            var axis = Draft.Fields.Take(6)
+                .Select(field => field.TryRead(null, out double value) ? value : double.NaN).ToArray();
+            int direction = Array.IndexOf(axis, 1d, 3) - 3;
+            bool literal = Draft.Fields.Take(6).All(field => !field.IsReadOnly);
+            AxisPreset.SelectedIndex = literal && direction >= 0 && axis.Count(value => value == 0) == 5 ? direction : 3;
+            AxisPreset.IsEnabled = literal;
+        }
+
+        private void SelectFieldRow(object sender, KeyboardFocusChangedEventArgs args) =>
+            Fields.SelectedItem = ((TextBox)sender).DataContext;
+
+        private bool TryGetActiveField(TextBox input, out DraftField field)
+        {
+            field = input.DataContext as DraftField;
+            return !_changingDraft && Draft != null && field != null && Draft.Fields.Contains(field);
+        }
+
+        private void NormalizeField(object sender, RoutedEventArgs args)
+        {
+            var input = (TextBox)sender;
+            if (!TryGetActiveField(input, out var field))
+                return;
+
+            if (input == _completionInput)
+                CloseCompletion();
+            if (input == _editingInput)
+            {
+                FinishInlineInput();
+                return;
+            }
+            if (!field.IsReadOnly && input.Text.IndexOf(',') >= 0 && field.TryRead(null, out _))
+            {
+                field.Text = NumberInput.NormalizeDecimalSeparator(input.Text);
+                input.SetCurrentValue(TextBox.TextProperty, field.Text);
+            }
+            if (Draft?.TargetId.HasValue == true && !Draft.IsTransform)
+                PrimitiveEditFinished?.Invoke();
+        }
+
+        private void FieldChanged(object sender, TextChangedEventArgs args)
+        {
+            var input = (TextBox)sender;
+            if (!TryGetActiveField(input, out var field) || field.IsInputReadOnly)
+                return;
+
+            if (input.Text == field.Text)
+            {
+                if (_editingInput == input)
+                {
+                    _editingInput = null;
+                    CloseCompletion();
+                    DraftChanged?.Invoke();
+                }
+                return;
+            }
+
+            if (_editingInput != null && _editingInput != input)
+            {
+                var previous = _editingInput;
+                _editingInput = null;
+                previous.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+                CloseCompletion();
+            }
+
+            string text = input.Text.TrimStart();
+            if (field.CanEditExpression && (text.StartsWith("=", StringComparison.Ordinal)
+                || text.Length == 0 || field.IsReadOnly))
+            {
+                _editingInput = input;
+                UpdateCompletion(input, field, args);
+                return;
+            }
+
+            _editingInput = null;
+            CloseCompletion();
+            field.Text = input.Text;
+            DraftChanged?.Invoke();
+        }
+    }
+}
