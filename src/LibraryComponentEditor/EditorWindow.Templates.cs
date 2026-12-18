@@ -74,6 +74,7 @@ namespace LibraryComponentEditor
             ShowInspector(template.Metadata);
             SizeTrials.Reset();
             SourcesPane.OpenTemplate(template);
+            StyleMetadataEditor.LoadObjectContext(template.ParametersPath, SourcesPane.ReadObjectFeatures);
             RestoreConstructionSelection(null, templateSelected: true);
             InspectorTabs.SelectedItem = MetadataTab;
             ModelingTools.Visibility = Visibility.Visible;

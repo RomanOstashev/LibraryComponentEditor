@@ -275,6 +275,10 @@ function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
         $nextJson = [IO.File]::ReadAllText((Join-Path $next 'parameters.json')) | ConvertFrom-Json
         Assert ($nextJson.metadata.defaultName -eq 'Другой шаблон' -and $nextJson.metadata.author -eq 'Автор второго шаблона' -and
             [IO.File]::ReadAllText($json) -ceq $before) 'Changing the active template did not isolate metadata edits.'
+
+        Test-RengaObjectContext $editor $temp
+        Open-TestStyleTemplate $editor $next
+        Assert ($metadataView.FindName('ObjectTypeInput').SelectedItem.Id -ceq 'Equipment') 'A different template inherited the previous object type.'
     } finally {
         [IO.Directory]::Delete($temp, $true)
     }

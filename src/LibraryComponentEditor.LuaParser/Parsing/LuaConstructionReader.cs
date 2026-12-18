@@ -44,7 +44,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var otherReferences = Enumerable.Range(0, _nodes.Count).Where(i => !_nodes[i].IsFragment
                 && otherUses[_nodes[i].SolidName].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
-                otherReferences.ToArray(), _style.References, identifiers, offset, ReadLocalReferences(root, parameterLocals));
+                otherReferences.ToArray(), _style.References, identifiers, offset, ReadLocalReferences(root, parameterLocals), ReadPresentationFeatures(root));
         }
 
         private int[][] ReadLocalReferences(CompilationUnitSyntax root, HashSet<int> parameterLocals)

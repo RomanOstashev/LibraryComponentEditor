@@ -25,6 +25,7 @@ $open = $pluginType.GetMethod('OpenEditor', [Reflection.BindingFlags]'Instance, 
 
 . "$PSScriptRoot/EditorWindow/WpfTestHelpers.ps1"
 . "$PSScriptRoot/ParametersJson/Test-NewStyleTemplate.ps1"
+. "$PSScriptRoot/ParametersJson/Test-RengaObjectContext.ps1"
 . "$PSScriptRoot/ParametersJson/Test-StyleParameterEditing.ps1"
 . "$PSScriptRoot/ParametersJson/Test-StylePortEditing.ps1"
 . "$PSScriptRoot/SourceEditor/Test-SourceEditor.ps1"

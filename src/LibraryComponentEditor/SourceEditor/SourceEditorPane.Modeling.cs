@@ -21,6 +21,14 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal event Action<ConstructionModel, string> ConstructionsChanged;
         internal string LuaText => LuaSource.Text;
+
+        internal StyleFeatures ReadObjectFeatures()
+        {
+            var analysis = _luaDiagnostics.Analyze(LuaText);
+            if (analysis.Diagnostic != null)
+                throw new IOException(analysis.Diagnostic);
+            return analysis.UsedStyleFeatures | RengaObjectContext.ReadPortFeatures(ParametersSource.Text);
+        }
         internal bool HasUnsavedLua => LuaSource.HasChanges;
         internal StyleParameterValues ParameterValues => _luaDocument?.ParameterValues;
         internal IEnumerable<(Guid Id, SolidRecipe Shape)> ResultBodies =>
