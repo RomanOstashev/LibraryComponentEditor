@@ -10,6 +10,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal static string DecodeSource(string line) => Encoding.UTF8.GetString(Convert.FromBase64String(line));
 
         internal static string EncodeAnalysis(LuaAnalysis analysis) => Convert.ToBase64String(analysis.Serialize());
-        internal static LuaAnalysis DecodeAnalysis(string line) => LuaAnalysis.Deserialize(Convert.FromBase64String(line));
+        internal static byte[] DecodeResponse(string line) => Convert.FromBase64String(line);
     }
 }
