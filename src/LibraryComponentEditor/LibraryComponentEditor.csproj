@@ -32,12 +32,5 @@
     <None Remove="Resources\Icons\**\*.png" />
     <Resource Include="Resources\Icons\**\*.png" />
   </ItemGroup>
-  <Target Name="CopyLuaParser" AfterTargets="Build">
-    <ItemGroup>
-      <LuaParserRuntime Include="..\LibraryComponentEditor.LuaParser\bin\$(Configuration)\$(TargetFramework)\*.dll;
-                                 ..\LibraryComponentEditor.LuaParser\bin\$(Configuration)\$(TargetFramework)\*.exe;
-                                 ..\LibraryComponentEditor.LuaParser\bin\$(Configuration)\$(TargetFramework)\*.exe.config" />
-    </ItemGroup>
-    <Copy SourceFiles="@(LuaParserRuntime)" DestinationFolder="$(TargetDir)LuaParser" SkipUnchangedFiles="true" />
-  </Target>
+  <Import Project="../LibraryComponentEditor.LuaParser/StageRuntime.targets" />
 </Project>

@@ -1,0 +1,57 @@
+using System;
+using System.Linq;
+using LibraryComponentEditor.ConstructionTree.Lua;
+
+namespace LibraryComponentEditor.LogicChecks
+{
+    internal static partial class Program
+    {
+        private static int Main()
+        {
+            var checks = new (string Name, Action Run)[]
+            {
+                ("formulas and rejected trials", FormulasAndRejectedTrials),
+                ("declaration and evaluation order", DeclarationAndEvaluationOrder),
+                ("Lua and JSON save/reopen", SaveAndReopen),
+                ("copy, shift and rotate", CopyShiftRotate),
+                ("branch with multiple consumers", MultipleConsumers)
+            };
+            int failures = 0;
+            foreach (var check in checks)
+            {
+                try
+                {
+                    check.Run();
+                    Console.WriteLine($"PASS: {check.Name}");
+                }
+                catch (Exception error)
+                {
+                    failures++;
+                    Console.Error.WriteLine($"FAIL: {check.Name}: {error}");
+                }
+            }
+
+            Console.WriteLine($"Logic checks: {checks.Length - failures}/{checks.Length} passed.");
+            return failures == 0 ? 0 : 1;
+        }
+
+        private static Guid Id(LuaConstructionDocument document, string name) =>
+            document.FindConstruction(name) ?? throw new InvalidOperationException($"Missing construction '{name}'.");
+
+        private static SolidRecipe Shape(LuaConstructionDocument document, string name)
+        {
+            var match = document.ResultBodies.SingleOrDefault(body => body.Id == Id(document, name)).Shape;
+            return match ?? throw new InvalidOperationException($"Missing published body '{name}'.");
+        }
+
+        private static void Check(bool success, string message)
+        {
+            if (!success)
+                throw new InvalidOperationException(message);
+        }
+
+        private static void Number(double expected, double actual, string field) =>
+            Check(!double.IsNaN(actual) && Math.Abs(expected - actual) < 0.000001,
+                $"{field}: expected {expected:R}, got {actual:R}.");
+    }
+}

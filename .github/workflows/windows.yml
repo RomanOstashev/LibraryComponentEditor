@@ -10,28 +10,58 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
-    timeout-minutes: 12
+    timeout-minutes: 15
     defaults:
       run:
         shell: powershell
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Build the .NET Framework 4.8 plugin
+        id: build-plugin
         run: .\build.ps1
       - name: Install to a test Renga folder
+        id: install-plugin
         run: |
           $root = Join-Path $env:RUNNER_TEMP 'Renga'
           New-Item -ItemType Directory -Path $root | Out-Null
           New-Item -ItemType File -Path (Join-Path $root 'Renga.exe') | Out-Null
           $setup = Start-Process -FilePath artifacts/LibraryComponentEditor/Setup.exe -ArgumentList ('--install "{0}"' -f $root) -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "Setup failed ($($setup.ExitCode))." }
-      - name: Verify installed WPF icon resources and license
-        run: .\tools\Test-IconResources.ps1 -PluginDirectory "$env:RUNNER_TEMP\Renga\Plugins\LibraryComponentEditor"
-      - name: Load the installed plugin in a fresh process and test its window
-        run: .\tools\Test-EditorWindow.ps1 -PluginDirectory "$env:RUNNER_TEMP\Renga\Plugins\LibraryComponentEditor"
+      - name: Report unsuccessful shared preparation
+        if: ${{ !cancelled() && (steps.build-plugin.outcome != 'success' || steps.install-plugin.outcome != 'success') }}
+        run: |
+          @(
+            '### Windows Preview',
+            '',
+            '| Group | Status | Diagnostic |',
+            '| --- | --- | --- |',
+            '| Preparation | Failed | Build or test installation did not complete; see the preparation steps. |',
+            '| Required checks | Not run | Shared preparation failed. |'
+          ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding UTF8
+      - name: Run and report independent Windows checks
+        id: checks
+        run: .\tools\Invoke-WindowsPreviewChecks.ps1 -PluginDirectory "$env:RUNNER_TEMP\Renga\Plugins\LibraryComponentEditor" -ReportDirectory "$env:RUNNER_TEMP\LcePreviewReports"
+      - name: Upload diagnostics for failed checks
+        if: ${{ !cancelled() && steps.checks.outcome == 'failure' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: WindowsPreviewDiagnostics
+          path: ${{ runner.temp }}/LcePreviewReports/
+          if-no-files-found: warn
       - name: Upload preview files
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: LibraryComponentEditor
           path: artifacts/LibraryComponentEditor/
           if-no-files-found: error
+
+  logic:
+    name: Headless logic checks
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: dotnet run --project tools/LogicChecks/LogicChecks.csproj -c Release
+      - name: Check isolated process reporting
+        shell: powershell
+        run: .\tools\WindowsPreview\Test-IsolatedCheck.ps1

@@ -225,6 +225,14 @@ Style.SetDetailedGeometry(geometry)
     }
 }
 
+function Start-WorkPlanePick($editor, $blockTool, $pickButton, $viewport) {
+    Click-ModelingButton $blockTool
+    Click-ModelingButton $pickButton
+    $editor.UpdateLayout()
+    $size = $viewport.Viewport.RenderSize
+    return [Windows.Point]::new($size.Width / 2, $size.Height / 2)
+}
+
 function Test-WorkPlaneSnap($editor, [string]$lua) {
     $palette = $editor.FindName('ModelingTools')
     $card = $editor.FindName('ModelingDraft')
@@ -246,9 +254,7 @@ function Test-WorkPlaneSnap($editor, [string]$lua) {
         $pickButton = $card.FindName('PickPointButton')
         $pick = $scene.GetType().GetMethod('PickWorkPlanePoint', $flags)
         $marker = $scene.GetType().GetMethod('UpdateSnapMarker', $flags)
-        $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
-        Click-ModelingButton $blockTool
-        Click-ModelingButton $pickButton
+        $center = (Start-WorkPlanePick $editor $blockTool $pickButton $viewport).PSObject.BaseObject
         [void]$marker.Invoke($scene, @($center, $true))
         Assert ($snap.Visibility -eq 'Visible' -and $snap.Fill.Color.ToString() -ceq '#FF000000') 'Holding Shift did not show a black marker.'
         [void]$marker.Invoke($scene, @($center, $false))
@@ -256,8 +262,7 @@ function Test-WorkPlaneSnap($editor, [string]$lua) {
         [void]$pick.Invoke($scene, @($center, $true))
         Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(200, -100, 0)') -and $snap.Visibility -eq 'Collapsed') 'Snap did not round to the nearest grid intersection.'
 
-        Click-ModelingButton $blockTool
-        Click-ModelingButton $pickButton
+        $center = (Start-WorkPlanePick $editor $blockTool $pickButton $viewport).PSObject.BaseObject
         [void]$pick.Invoke($scene, @($center, $false))
         Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(198, -103, 0)')) 'Disabling snap did not preserve the picked coordinates.'
     } finally {

@@ -217,8 +217,7 @@ function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
         $editor.UpdateLayout()
         Assert ($scrollHost.VerticalOffset -gt 0) 'The description cannot scroll to its last line.'
 
-        Invoke-ModelingScenarios $editor $json $lua $scenario
-        if ($scenario -ne 'All') { return }
+        if ($scenario -eq 'All') { Invoke-ModelingScenarios $editor $json $lua }
         Test-SourceEditor $editor $json $lua
         Test-StyleParameterEditing $editor $json
         Test-StylePortEditing $editor $json

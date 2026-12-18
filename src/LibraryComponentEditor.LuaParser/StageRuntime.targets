@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <LuaParserRuntimeDirectory>$(MSBuildThisFileDirectory)bin/$(Configuration)/$(TargetFramework)</LuaParserRuntimeDirectory>
+  </PropertyGroup>
+  <Target Name="StageLuaParser" AfterTargets="Build">
+    <ItemGroup>
+      <LuaParserRuntime Include="$(LuaParserRuntimeDirectory)/*.dll;
+                                 $(LuaParserRuntimeDirectory)/*.exe;
+                                 $(LuaParserRuntimeDirectory)/*.exe.config" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LuaParserRuntime)" DestinationFolder="$(TargetDir)LuaParser" SkipUnchangedFiles="true" />
+  </Target>
+</Project>
