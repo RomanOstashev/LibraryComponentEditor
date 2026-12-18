@@ -110,6 +110,7 @@ Style[""SetInsulationSkeleton""](ModelGeometry())");
                     "A local Style table, comment or string was mistaken for a presentation call.");
                 var assigned = fixture.Parser.Analyze(@"
 Style.SomeFlag = true
+Style[1] = true
 Style.SetSymbolGeometry(ModelGeometry())
 Style.SetSymbolGeometry = function() end
 Style['SetSymbolGeometry'](ModelGeometry())
@@ -138,6 +139,19 @@ Style.SetInsulationSkeleton(ModelGeometry())");
                     AtomicFile.ReplaceScriptText(path, after, before);
                     Check(File.ReadAllBytes(path).SequenceEqual(encoding.GetPreamble().Concat(encoding.GetBytes(before))),
                         "Undo did not restore the script bytes.");
+                }
+
+                var unsupported = new byte[] { 45, 45, 32, 0xC0, 13, 10 };
+                File.WriteAllBytes(path, unsupported);
+                string lossy = File.ReadAllText(path);
+                try
+                {
+                    AtomicFile.ReplaceScriptText(path, lossy, LuaObjectTypeHeader.Write(lossy, lighting));
+                    throw new InvalidOperationException("Saving a header accepted a source with unknown encoding.");
+                }
+                catch (IOException error) when (error.InnerException is DecoderFallbackException)
+                {
+                    Check(File.ReadAllBytes(path).SequenceEqual(unsupported), "A rejected header change rewrote the original bytes.");
                 }
             }
         }

@@ -18,7 +18,7 @@ namespace LibraryComponentEditor.Files
         internal static void ReplaceScriptText(string path, string expected, string text)
         {
             lock (TextLock)
-                WriteText(path, text, CheckText(path, expected));
+                WriteText(path, text, CheckScriptText(path, expected));
         }
 
         internal static void ReplaceWithScript(string path, string before, string after, TemplateScriptEdit script)
@@ -26,7 +26,7 @@ namespace LibraryComponentEditor.Files
             lock (TextLock)
             {
                 CheckText(path, before);
-                var scriptEncoding = CheckText(script.Path, script.Before);
+                var scriptEncoding = CheckScriptText(script.Path, script.Before);
                 if (!script.HasChanges)
                 {
                     WriteText(path, after);
@@ -43,7 +43,7 @@ namespace LibraryComponentEditor.Files
                 {
                     try
                     {
-                        CheckText(script.Path, script.After);
+                        CheckScriptText(script.Path, script.After);
                         WriteText(script.Path, script.Before, scriptEncoding);
                     }
                     catch (Exception rollback) when (FileErrors.IsExpected(rollback))
@@ -63,14 +63,34 @@ namespace LibraryComponentEditor.Files
             WriteText(path, text);
         }
 
-        private static Encoding CheckText(string path, string expected)
+        private static void CheckText(string path, string expected) =>
+            CheckExpectedText(path, File.ReadAllText(path), expected);
+
+        private static Encoding CheckScriptText(string path, string expected)
         {
-            using (var reader = new StreamReader(path, Utf8, detectEncodingFromByteOrderMarks: true))
+            using (var input = File.OpenRead(path))
             {
-                if (!string.Equals(reader.ReadToEnd(), expected, StringComparison.Ordinal))
-                    throw new IOException($"Файл {Path.GetFileName(path)} изменился после загрузки. Перечитайте файл.");
-                return reader.CurrentEncoding;
+                var encoding = ScriptFileEncoding.Detect(input);
+                using (var reader = new StreamReader(input, encoding, detectEncodingFromByteOrderMarks: false))
+                {
+                    try
+                    {
+                        CheckExpectedText(path, reader.ReadToEnd(), expected);
+                        return encoding;
+                    }
+                    catch (DecoderFallbackException error)
+                    {
+                        throw new IOException($"Файл {Path.GetFileName(path)} не удалось прочитать без потерь. "
+                            + "Преобразуйте его в UTF-8 перед сохранением.", error);
+                    }
+                }
             }
+        }
+
+        private static void CheckExpectedText(string path, string actual, string expected)
+        {
+            if (!string.Equals(actual, expected, StringComparison.Ordinal))
+                throw new IOException($"Файл {Path.GetFileName(path)} изменился после загрузки. Перечитайте файл.");
         }
 
         private static void WriteText(string path, string text, Encoding encoding = null)

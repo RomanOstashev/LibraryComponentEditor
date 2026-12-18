@@ -62,9 +62,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 || !(access.Parent is AssignmentStatementSyntax assignment) || !assignment.Variables.Contains(access))
                 return false;
 
-            string member = StaticMemberName(access);
-            // A computed key might replace this member; a known unrelated key cannot.
-            return member == null || member == method;
+            // Only a known assignment to this same member suppresses the warning.
+            return StaticMemberName(access) == method;
         }
 
         internal static string StaticMemberName(ExpressionSyntax access)

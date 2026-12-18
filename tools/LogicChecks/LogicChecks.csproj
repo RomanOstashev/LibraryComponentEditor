@@ -22,6 +22,7 @@
                       $(EditorSource)/ParametersJson/Parameters/ParameterValues.cs;
                       $(EditorSource)/ParametersJson/Parameters/StyleParameter*.cs;
                       $(EditorSource)/Files/AtomicFile.cs;
+                      $(EditorSource)/Files/ScriptFileEncoding.cs;
                       $(EditorSource)/Files/FileErrors.cs;
                       $(EditorSource)/Files/TemplateScriptEdit.cs;
                       $(EditorSource)/Files/TemplateHistory.cs;
