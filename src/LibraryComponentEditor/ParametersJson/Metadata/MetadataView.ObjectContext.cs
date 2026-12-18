@@ -12,6 +12,7 @@ namespace LibraryComponentEditor
         private Action<RengaObjectType> _saveObjectType;
         private RengaObjectType _objectType;
         private bool _updatingObjectType;
+        private bool _objectTypeReadFailed;
 
         internal void LoadObjectContext(string script, Func<StyleFeatures> readFeatures, Action<RengaObjectType> saveType)
         {
@@ -26,11 +27,13 @@ namespace LibraryComponentEditor
             try
             {
                 var type = LuaObjectTypeHeader.Read(script);
-                if (reset || type != _objectType)
+                if (reset || _objectTypeReadFailed || type != _objectType)
                     SetObjectType(type, "");
+                _objectTypeReadFailed = false;
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
+                _objectTypeReadFailed = true;
                 SetObjectType(RengaObjectType.Default, "Не удалось прочитать контекст LCE. " + error.Message);
             }
         }

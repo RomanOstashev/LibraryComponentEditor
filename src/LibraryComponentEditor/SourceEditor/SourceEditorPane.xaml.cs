@@ -19,7 +19,7 @@ namespace LibraryComponentEditor.SourceEditor
         private bool HasChanges => Editors.Any(editor => editor.HasChanges);
 
         internal event Action ParametersSaved;
-        internal event Action<string> ScriptSaved;
+        internal event Action<string> ScriptSourceChanged;
         internal event Action ModelingAvailabilityChanged;
         internal bool ContainsTextInput(object origin) => Editors.Any(editor => editor.ContainsTextInput(origin));
 
@@ -35,10 +35,13 @@ namespace LibraryComponentEditor.SourceEditor
             ParametersSource.TextChanged += () => ModelingAvailabilityChanged?.Invoke();
             ParametersSource.ManualSaveCompleted += DiscardRedo;
             LuaSource.ManualSaveCompleted += DiscardRedo;
-            LuaSource.SourceSaved += () => ScriptSaved?.Invoke(LuaSource.SavedText);
+            LuaSource.SourceSaved += NotifyScriptSourceChanged;
+            LuaSource.SourceReloaded += NotifyScriptSourceChanged;
             LuaSource.TextChanged += ScheduleLuaSync;
             _syncTimer.Tick += (sender, args) => SynchronizeLua();
         }
+
+        private void NotifyScriptSourceChanged() => ScriptSourceChanged?.Invoke(LuaSource.SavedText);
 
         internal void OpenTemplate(StyleTemplate template)
         {

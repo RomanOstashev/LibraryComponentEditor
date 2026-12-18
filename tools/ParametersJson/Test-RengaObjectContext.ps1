@@ -63,4 +63,58 @@
     Open-TestStyleTemplate $editor $fixture
     Assert ($type.SelectedItem -eq $lights -and $jsonEditor.Text -ceq $savedJson -and
         $luaEditor.Text -ceq [IO.File]::ReadAllText($lua)) 'Reopening did not restore the saved type and sources.'
+
+    Test-ObjectContextSourceChanges $editor $lua $equipmentLua $lightLua
+}
+
+function Test-ObjectContextSourceChanges($editor, [string]$lua, [string]$equipmentLua, [string]$lightLua) {
+    $metadata = $editor.FindName('StyleMetadataEditor')
+    $type = $metadata.FindName('ObjectTypeInput')
+    $warning = $metadata.FindName('ObjectTypeWarning')
+    $equipment = $type.Items | Where-Object Id -CEQ 'Equipment'
+    $lights = $type.Items | Where-Object Id -CEQ 'LightingFixture'
+    $sources = $editor.FindName('SourcesPane')
+    $luaSource = $sources.FindName('LuaSource')
+    $luaEditor = $luaSource.FindName('Code')
+
+    $luaEditor.Text = $equipmentLua.Replace('=Equipment', '=UnknownObject')
+    Save-Source $luaSource
+    Assert ($type.SelectedItem -eq $equipment -and $warning.Text -cmatch 'Неизвестный тип') 'An invalid header did not report the read error.'
+    $luaEditor.Text = $equipmentLua
+    Save-Source $luaSource
+    Assert ($type.SelectedItem -eq $equipment -and -not $warning.Text) 'A repaired header kept the old read error.'
+
+    $sources.SelectedIndex = 0
+    [IO.File]::WriteAllText($lua, $lightLua)
+    $sources.SelectedIndex = 1
+    Assert ($type.SelectedItem -eq $lights -and $luaEditor.Text -ceq $lightLua) 'Reloading externally edited Lua did not refresh Metadata.'
+
+    $sources.SelectedIndex = 0
+    $draft = $lightLua + "`r`n-- local draft"
+    $luaEditor.Text = $draft
+    [IO.File]::WriteAllText($lua, $equipmentLua)
+    $sources.SelectedIndex = 1
+    Assert ($luaEditor.Text -ceq $draft -and [IO.File]::ReadAllText($lua) -ceq $equipmentLua -and
+        $type.SelectedItem -eq $lights -and $luaSource.FindName('SourceStatus').Text -cmatch 'Файл изменился на диске') 'A reload replaced the draft or silently switched Metadata.'
+
+    $luaEditor.Text = $lightLua
+    $sources.SelectedIndex = 0
+    $sources.SelectedIndex = 1
+    Assert ($type.SelectedItem -eq $equipment -and $luaEditor.Text -ceq $equipmentLua) 'Metadata did not follow the reload after the conflict ended.'
+
+    $invalidLua = $equipmentLua + "`r`nlocal broken = )"
+    $luaEditor.Text = $invalidLua
+    Save-Source $luaSource
+    $type.SelectedItem = $lights
+    Assert ($type.SelectedItem -eq $equipment -and $warning.Text -cmatch 'Сначала устраните ошибку Lua' -and
+        [IO.File]::ReadAllText($lua) -ceq $invalidLua -and $luaEditor.Text -ceq $invalidLua -and
+        -not $editor.FindName('UndoModelingButton').IsEnabled) 'Changing the type saved invalid Lua or created an unusable undo step.'
+
+    $luaEditor.Text = $equipmentLua
+    Save-Source $luaSource
+    $type.SelectedItem = $lights
+    Assert ($type.SelectedItem -eq $lights -and -not $warning.Text -and
+        [IO.File]::ReadAllText($lua) -ceq $lightLua) 'Repairing Lua did not unblock the object type change.'
+    Click-ModelingButton $editor.FindName('UndoModelingButton')
+    Assert ($type.SelectedItem -eq $equipment -and [IO.File]::ReadAllText($lua) -ceq $equipmentLua) 'The type change was not undoable after repairing Lua.'
 }

@@ -13,6 +13,9 @@ namespace LibraryComponentEditor.SourceEditor
             if (!LuaSource.IsEditing || HasUnsavedLua)
                 throw new IOException("Сохраните или отмените правки Lua перед сменой типа.");
             string before = LuaText;
+            string diagnostic = _luaDiagnostics.Check(before);
+            if (diagnostic != null)
+                throw new IOException("Сначала устраните ошибку Lua. " + diagnostic);
             string after = LuaObjectTypeHeader.Write(before, type);
             if (!TrySaveScriptChange(before, after, null, null, out string error))
                 throw new IOException(error);

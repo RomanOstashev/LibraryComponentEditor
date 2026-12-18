@@ -27,6 +27,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool ContainsTextInput(object origin) =>
             origin is Visual visual && (ReferenceEquals(Code, visual) || Code.IsAncestorOf(visual));
         internal event Action SourceSaved;
+        internal event Action SourceReloaded;
         internal event Action ManualSaveCompleted;
         internal event Action TextChanged;
 
@@ -81,6 +82,7 @@ namespace LibraryComponentEditor.SourceEditor
                     }
                 }
                 ShowText(diskText);
+                SourceReloaded?.Invoke();
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
