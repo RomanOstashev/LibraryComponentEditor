@@ -20,9 +20,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     || LuaPrimitiveSignatures.IsTransform(operation) && _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) != null);
         }
 
-        private Change PrepareDerived(string source, string operation, Guid? id, Guid? inputId, double[] values,
-            StyleParameterOption[] bindings, string[] formulas, out string error)
+        private Change PrepareDerived(ConstructionEditRequest request, out string error)
         {
+            string source = request.Source;
+            string operation = request.Operation;
+            var id = request.TargetId;
+            var inputId = request.InputId;
+            var values = request.Values;
+            var bindings = request.Bindings;
+            var formulas = request.Formulas;
             error = "Для этого построения не удалось безопасно записать операцию в Lua.";
             if (!IsCurrent(source) || !HasValidEditArguments(values, bindings, LuaPrimitiveSignatures.TransformCount(operation)))
                 return null;

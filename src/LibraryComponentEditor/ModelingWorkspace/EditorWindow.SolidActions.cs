@@ -34,8 +34,9 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            if (!SourcesPane.TryApplyPrimitive(SourcesPane.LuaText, operation, null, Array.Empty<double>(),
-                Array.Empty<StyleParameterOption>(), out var id, out string error, inputId: selected.Value))
+            var request = new ConstructionEditRequest(SourcesPane.LuaText, operation, null, Array.Empty<double>(),
+                Array.Empty<StyleParameterOption>(), inputId: selected.Value);
+            if (!SourcesPane.TryApplyConstructionEdit(request, out var id, out string error))
             {
                 ShowConstructionStatus(error);
                 return;

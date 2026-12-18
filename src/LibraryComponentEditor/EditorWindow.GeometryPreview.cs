@@ -22,8 +22,7 @@ namespace LibraryComponentEditor
 
             if (draft.Formulas.Any(formula => formula != null))
             {
-                values = SourcesPane.PreviewFormulas(draft.SourceText, draft.Operation, draft.TargetId, values, draft.ParameterBindings,
-                    draft.Formulas, out error, draft.InputId);
+                values = SourcesPane.PreviewConstructionEdit(draft.CreateEdit(values), out error);
                 if (values == null)
                     return null;
                 for (int i = 0; i < values.Length; i++)

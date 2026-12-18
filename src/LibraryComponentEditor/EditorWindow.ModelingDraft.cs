@@ -78,8 +78,8 @@ namespace LibraryComponentEditor
         private bool TryCommitDraft(ConstructionDraft draft, out string error, Point3D? origin = null, bool keepEditor = false)
         {
             if (BuildDraftPreview(draft, out var values, out error, origin) == null
-                || !SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, draft.TargetId,
-                    values, draft.ParameterBindings, out var id, out error, draft.Formulas, draft.InputId, forcePlacement: origin.HasValue))
+                || !SourcesPane.TryApplyConstructionEdit(draft.CreateEdit(values, forcePlacement: origin.HasValue),
+                    out var id, out error))
                 return false;
 
             if (keepEditor && draft.TargetId.HasValue && !draft.IsTransform)

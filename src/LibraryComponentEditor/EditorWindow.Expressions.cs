@@ -19,7 +19,7 @@ namespace LibraryComponentEditor
                     return $"Проверьте значение поля «{field.Label}».";
                 if (field.IsReadOnly && draft.TargetId is Guid existing)
                 {
-                    if (!SourcesPane.TrySetArgumentLiteral(draft.SourceText, draft.Operation, existing, index, literal, out string problem))
+                    if (!SourcesPane.TrySetArgumentLiteral(draft.SourceText, existing, index, literal, out string problem))
                         return problem;
                     ReloadBoundDraft(draft, existing, index);
                 }
@@ -54,7 +54,9 @@ namespace LibraryComponentEditor
             var formulas = draft.Formulas;
             bindings[index] = null;
             formulas[index] = formula;
-            var proposed = SourcesPane.PreviewFormulas(draft.SourceText, draft.Operation, draft.TargetId, values, bindings, formulas, out string problemFormula, draft.InputId);
+            var request = new ConstructionEditRequest(draft.SourceText, draft.Operation, draft.TargetId, values,
+                bindings, formulas, inputId: draft.InputId);
+            var proposed = SourcesPane.PreviewConstructionEdit(request, out string problemFormula);
             if (proposed == null)
                 return problemFormula;
             if (PreviewGeometry(draft, proposed) == null)
@@ -62,7 +64,7 @@ namespace LibraryComponentEditor
 
             if (!draft.TargetId.HasValue)
                 ModelingDraft.UpdateDraftAndNotify(() => field.ChooseFormula(formula, display, proposed[index]));
-            else if (SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, draft.TargetId, values, bindings, out var result, out problemFormula, formulas))
+            else if (SourcesPane.TryApplyConstructionEdit(request, out var result, out problemFormula))
                 ReloadBoundDraft(draft, result.Value, index);
             else
                 return problemFormula;
@@ -107,7 +109,8 @@ namespace LibraryComponentEditor
 
             var bindings = new StyleParameterOption[block.Values.Length];
             bindings[index] = parameter;
-            if (!SourcesPane.TryApplyPrimitive(draft.SourceText, draft.Operation, id, block.Values, bindings, out var resultId, out var error))
+            var request = new ConstructionEditRequest(draft.SourceText, draft.Operation, id, block.Values, bindings);
+            if (!SourcesPane.TryApplyConstructionEdit(request, out var resultId, out var error))
                 return error;
 
             ReloadBoundDraft(draft, resultId.Value, index);
