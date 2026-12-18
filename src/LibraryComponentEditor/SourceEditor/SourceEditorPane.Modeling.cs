@@ -22,25 +22,6 @@ namespace LibraryComponentEditor.SourceEditor
         internal event Action<ConstructionModel, string> ConstructionsChanged;
         internal string LuaText => LuaSource.Text;
 
-        internal void SaveObjectType(RengaObjectType type)
-        {
-            if (!LuaSource.IsEditing || HasUnsavedLua)
-                throw new IOException("Сохраните или отмените правки Lua перед сменой типа.");
-            string before = LuaText;
-            string after = RengaObjectContext.Write(before, type);
-            if (!LuaSource.TrySaveText(after, out string error, resetTextUndo: true))
-                throw new IOException(error);
-            _history.Record(TemplateFile.Script, before, after, null, null);
-            ModelingAvailabilityChanged?.Invoke();
-        }
-
-        internal StyleFeatures ReadObjectFeatures()
-        {
-            var analysis = _luaDiagnostics.Analyze(LuaText);
-            if (analysis.Diagnostic != null)
-                throw new IOException(analysis.Diagnostic);
-            return analysis.UsedStyleFeatures | RengaObjectContext.ReadPortFeatures(ParametersSource.Text);
-        }
         internal bool HasUnsavedLua => LuaSource.HasChanges;
         internal StyleParameterValues ParameterValues => _luaDocument?.ParameterValues;
         internal IEnumerable<(Guid Id, SolidRecipe Shape)> ResultBodies =>

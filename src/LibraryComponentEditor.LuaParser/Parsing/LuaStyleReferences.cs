@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Loretta.CodeAnalysis;
@@ -14,13 +15,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly Dictionary<TextSpan, int> _valueAccesses = new Dictionary<TextSpan, int>();
         private readonly Dictionary<IVariable, bool> _tables = new Dictionary<IVariable, bool>();
 
-        internal LuaStyleReferences(CompilationUnitSyntax root, string text)
+        internal LuaStyleReferences(CompilationUnitSyntax root, string text, Lazy<LuaLexicalScope> scope)
         {
             bool hasParameters = text.IndexOf("GetParameter", System.StringComparison.Ordinal) >= 0;
             if (!hasParameters && text.IndexOf("math", System.StringComparison.Ordinal) < 0)
                 return;
 
-            _scope = new LuaLexicalScope(root);
+            _scope = scope.Value;
             if (!hasParameters)
                 return;
             foreach (var expression in root.DescendantNodes().OfType<ExpressionSyntax>())

@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Loretta.CodeAnalysis.Lua.Syntax;
 
@@ -5,9 +6,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed partial class LuaConstructionReader
     {
-        private static StyleFeatures ReadPresentationFeatures(CompilationUnitSyntax root)
+        private static StyleFeatures ReadPresentationFeatures(CompilationUnitSyntax root, Lazy<LuaLexicalScope> scope)
         {
-            LuaLexicalScope scope = null;
             var result = StyleFeatures.None;
             foreach (var call in root.DescendantNodes().OfType<FunctionCallExpressionSyntax>())
             {
@@ -23,7 +23,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     case "SetInsulationSkeleton": feature = StyleFeatures.Insulation; break;
                     default: continue;
                 }
-                if ((scope ?? (scope = new LuaLexicalScope(root))).IsGlobalMember(member, "Style", method))
+                if (scope.Value.IsGlobalMember(member, "Style", method))
                     result |= feature;
             }
             return result;

@@ -5,6 +5,7 @@ using System.Linq;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.StyleContext;
 
 namespace LibraryComponentEditor.LogicChecks
 {
@@ -75,15 +76,15 @@ namespace LibraryComponentEditor.LogicChecks
                 var document = fixture.Open();
                 var source = fixture.Template.Script;
                 var lighting = RengaObjectType.All.Single(type => type.Id == "LightingFixture");
-                Check(RengaObjectContext.Read(source) == RengaObjectType.Default, "A legacy script lost its default context.");
+                Check(LuaObjectTypeHeader.Read(source) == RengaObjectType.Default, "A legacy script lost its default context.");
                 var header = "-- LCE: RengaObjectType=LightingFixture" + LuaTextEdits.NewlineFor(source);
-                string script = RengaObjectContext.Write(source, lighting);
-                Check(script == header + source && RengaObjectContext.Read(script) == lighting, "The header did not preserve the Lua source.");
+                string script = LuaObjectTypeHeader.Write(source, lighting);
+                Check(script == header + source && LuaObjectTypeHeader.Read(script) == lighting, "The header did not preserve the Lua source.");
                 var analysis = fixture.Parser.Analyze(script);
                 Check(analysis.Diagnostic == null, "A header is not a valid Lua comment: " + analysis.Diagnostic);
                 document.Refresh(script, analysis);
                 Number(10, Shape(document, "body").Values[0], "Width with the type header present");
-                Check(RengaObjectContext.Write(script, RengaObjectType.Default) == header.Replace("LightingFixture", "Equipment") + source,
+                Check(LuaObjectTypeHeader.Write(script, RengaObjectType.Default) == header.Replace("LightingFixture", "Equipment") + source,
                     "Updating a header changed or duplicated the Lua source.");
             }
         }

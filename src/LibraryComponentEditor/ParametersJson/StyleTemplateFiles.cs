@@ -4,6 +4,7 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Xml.Linq;
 using LibraryComponentEditor.Files;
+using LibraryComponentEditor.StyleContext;
 
 namespace LibraryComponentEditor.ParametersJson
 {
@@ -91,7 +92,7 @@ namespace LibraryComponentEditor.ParametersJson
                     {
                         createdScript = true;
                         using (var writer = new StreamWriter(script))
-                            writer.Write(RengaObjectContext.Write("", objectType));
+                            writer.Write(LuaObjectTypeHeader.Write("", objectType));
                     }
                 }
             }

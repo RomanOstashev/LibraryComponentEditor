@@ -17,7 +17,8 @@
                       $(EditorSource)/ParametersJson/StyleEntryCatalog.cs;
                       $(EditorSource)/ParametersJson/StyleEntryNames.cs;
                       $(EditorSource)/ParametersJson/StyleTemplateFiles.cs;
-                      $(EditorSource)/ParametersJson/Context/RengaObjectContext.cs;
+                      $(EditorSource)/StyleContext/LuaObjectTypeHeader.cs;
+                      $(EditorSource)/StyleContext/RengaObjectType.cs;
                       $(EditorSource)/ParametersJson/Parameters/ParameterValues.cs;
                       $(EditorSource)/ParametersJson/Parameters/StyleParameter*.cs;
                       $(EditorSource)/Files/AtomicFile.cs;

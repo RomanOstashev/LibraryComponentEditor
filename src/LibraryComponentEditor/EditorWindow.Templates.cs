@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Interop;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.StyleContext;
 
 namespace LibraryComponentEditor
 {
