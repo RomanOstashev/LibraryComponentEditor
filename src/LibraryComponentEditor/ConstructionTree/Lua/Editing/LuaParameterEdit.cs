@@ -69,7 +69,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 yield return (key.Start, key.Length, LuaTextEdits.Quote(replacement));
             }
-            else if (StyleEntryCatalog.IsValidIdentifier(replacement) && !Keywords.Contains(replacement))
+            else if (StyleEntryNames.IsValidIdentifier(replacement) && !Keywords.Contains(replacement))
             {
                 yield return (key.Start, key.Length, replacement);
             }

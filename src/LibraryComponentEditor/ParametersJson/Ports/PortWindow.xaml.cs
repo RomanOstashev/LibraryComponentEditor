@@ -104,7 +104,7 @@ namespace LibraryComponentEditor
         private void ValidateInputs()
         {
             string name = NameInput.Text;
-            bool invalidName = name.Length != 0 && !StyleEntryCatalog.IsValidName(name);
+            bool invalidName = name.Length != 0 && !StyleEntryNames.IsValidPortName(name);
             bool duplicateName = _usedNames.Contains(name);
             NameOutline.BorderBrush = invalidName || duplicateName ? Brushes.Firebrick : Brushes.Transparent;
             var duplicates = new HashSet<PortCategory>(_categories.Select(row => row.Category)
@@ -114,7 +114,7 @@ namespace LibraryComponentEditor
                 row.Duplicate = duplicates.Contains(row.Category);
 
             if (invalidName)
-                ErrorText.Text = StyleEntryCatalog.InvalidNameMessage;
+                ErrorText.Text = StyleEntryNames.InvalidNameMessage;
             else if (duplicateName)
                 ErrorText.Text = "Порт с таким именем уже используется в этом шаблоне.";
             else if (duplicates.Count != 0)
@@ -139,11 +139,7 @@ namespace LibraryComponentEditor
             port.Element("systemCategories")?.Remove();
             port.Add(new XElement("systemCategories", new XAttribute("type", "array"), _categories.Select(row =>
                 new XElement("item", new XAttribute("type", "string"), row.Category.Id))));
-            StyleEntryList.TryAction(ErrorText, () =>
-            {
-                _save(port);
-                DialogResult = true;
-            }, "Не удалось сохранить. ");
+            StyleEntryList.SaveDialog(this, ErrorText, () => _save(port));
         }
     }
 }

@@ -29,7 +29,7 @@ namespace LibraryComponentEditor
 
         private void LoadPorts(string selectedName)
         {
-            ShowPorts(StyleEntryCatalog.Load(_path, ports: true), selectedName);
+            ShowPorts(StyleEntryCatalog.Load(_path, StyleEntryKind.Ports), selectedName);
         }
 
         internal void RestoreSelection(TemplateSelection selection) => ShowPorts(_catalog, selection.Name);
@@ -76,7 +76,7 @@ namespace LibraryComponentEditor
         private void Change(Func<StyleEntryCatalog, StyleEntry> action)
         {
             var selection = CurrentSelection;
-            StyleEntryList.CommitChange(_path, true, action, StatusText,
+            StyleEntryList.CommitChange(_path, StyleEntryKind.Ports, action, StatusText,
                 () => LoadPorts(SelectedPort?.Name),
                 (catalog, changed) => ShowPorts(catalog, changed?.Name),
                 (before, after) => ChangeSaved?.Invoke(before, after, selection, CurrentSelection));

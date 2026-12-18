@@ -144,12 +144,12 @@ namespace LibraryComponentEditor
         private void ValidateInputs()
         {
             string name = NameInput.Text;
-            bool invalidName = name.Length != 0 && name != _original?.Name && !StyleEntryCatalog.IsValidIdentifier(name);
+            bool invalidName = name.Length != 0 && name != _original?.Name && !StyleEntryNames.IsValidIdentifier(name);
             bool duplicate = _usedNames.Contains(name);
             MarkInvalid(NameOutline, invalidName || duplicate);
             string error = null;
             if (invalidName)
-                error = StyleEntryCatalog.InvalidNameMessage;
+                error = StyleEntryNames.InvalidNameMessage;
             else if (duplicate)
                 error = _group ? "Такое имя уже используется в этом шаблоне." : "Такое имя уже используется в этой группе.";
             else if (name.Length == 0 || string.IsNullOrWhiteSpace(DisplayNameInput.Text))
@@ -198,7 +198,7 @@ namespace LibraryComponentEditor
                 bool invalidKey = false;
                 foreach (var option in _options)
                 {
-                    bool invalidIdentifier = !string.IsNullOrEmpty(option.Key) && !StyleEntryCatalog.IsValidIdentifier(option.Key);
+                    bool invalidIdentifier = !string.IsNullOrEmpty(option.Key) && !StyleEntryNames.IsValidIdentifier(option.Key);
                     invalidKey |= invalidIdentifier;
                     option.IsKeyInvalid = invalidIdentifier || duplicates.Contains(option.Key?.Trim());
                 }
@@ -272,11 +272,7 @@ namespace LibraryComponentEditor
             ValidateInputs();
             if (!SaveButton.IsEnabled)
                 return;
-            StyleEntryList.TryAction(ErrorText, () =>
-            {
-                _save(CreateEntry());
-                DialogResult = true;
-            }, "Не удалось сохранить. ");
+            StyleEntryList.SaveDialog(this, ErrorText, () => _save(CreateEntry()));
         }
     }
 }

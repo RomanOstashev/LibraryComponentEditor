@@ -13,7 +13,9 @@
                       $(EditorSource)/ConstructionTree/ConstructionOutput.cs;
                       $(EditorSource)/ConstructionTree/Lua/**/*.cs;
                       $(EditorSource)/ParametersJson/ParametersDocument.cs;
+                      $(EditorSource)/ParametersJson/StyleEntry.cs;
                       $(EditorSource)/ParametersJson/StyleEntryCatalog.cs;
+                      $(EditorSource)/ParametersJson/StyleEntryNames.cs;
                       $(EditorSource)/ParametersJson/StyleTemplateFiles.cs;
                       $(EditorSource)/ParametersJson/Parameters/ParameterValues.cs;
                       $(EditorSource)/ParametersJson/Parameters/StyleParameter*.cs;
