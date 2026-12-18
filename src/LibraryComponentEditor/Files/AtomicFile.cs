@@ -12,10 +12,7 @@ namespace LibraryComponentEditor.Files
         internal static void ReplaceText(string path, string expected, string text)
         {
             lock (TextLock)
-            {
-                CheckText(path, expected);
-                WriteText(path, text);
-            }
+                ReplaceExpectedText(path, expected, text);
         }
 
         internal static void ReplaceWithScript(string path, string before, string after, TemplateScriptEdit script)
@@ -34,13 +31,13 @@ namespace LibraryComponentEditor.Files
                 try
                 {
                     // Recheck before committing to preserve any edit made by another process.
-                    ReplaceText(path, before, after);
+                    ReplaceExpectedText(path, before, after);
                 }
                 catch (Exception failure) when (FileErrors.IsExpected(failure))
                 {
                     try
                     {
-                        ReplaceText(script.Path, script.After, script.Before);
+                        ReplaceExpectedText(script.Path, script.After, script.Before);
                     }
                     catch (Exception rollback) when (FileErrors.IsExpected(rollback))
                     {
@@ -50,6 +47,13 @@ namespace LibraryComponentEditor.Files
                     throw;
                 }
             }
+        }
+
+        // The caller holds TextLock, including when a linked save needs to roll back.
+        private static void ReplaceExpectedText(string path, string expected, string text)
+        {
+            CheckText(path, expected);
+            WriteText(path, text);
         }
 
         private static void CheckText(string path, string expected)
@@ -67,7 +71,7 @@ namespace LibraryComponentEditor.Files
             });
         }
 
-        internal static void Replace(string path, Action<Stream> write)
+        private static void Replace(string path, Action<Stream> write)
         {
             // Use the same volume so a failed write leaves the original intact.
             string temporary = Path.Combine(Path.GetDirectoryName(path), $".lce-{Guid.NewGuid():N}.tmp");

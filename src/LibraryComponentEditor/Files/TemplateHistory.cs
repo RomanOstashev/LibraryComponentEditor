@@ -41,11 +41,12 @@ namespace LibraryComponentEditor.Files
         private readonly LinkedList<Step> _redo = new LinkedList<Step>();
         private readonly Dictionary<TemplateFile, string> _current = new Dictionary<TemplateFile, string>();
 
-        internal TemplateFile? LastFile => _steps.Last?.Value.File;
-        internal TemplateFile? NextFile => _redo.Last?.Value.File;
+        private LinkedList<Step> StepsFor(bool redo) => redo ? _redo : _steps;
 
-        internal bool CanUndo(TemplateFile file, string current) => LastFile == file && current == _current[file];
-        internal bool CanRedo(TemplateFile file, string current) => NextFile == file && current == _current[file];
+        internal TemplateFile? FileFor(bool redo) => StepsFor(redo).Last?.Value.File;
+
+        internal bool CanMove(bool redo, TemplateFile file, string current) =>
+            FileFor(redo) == file && current == _current[file];
 
         internal void Record(TemplateFile file, string before, string after,
             TemplateSelection? undoSelection, TemplateSelection? redoSelection)
@@ -82,29 +83,25 @@ namespace LibraryComponentEditor.Files
                 var oldest = _steps.First.Value;
                 bytes -= oldest.Size;
                 _steps.RemoveFirst();
-                foreach (var expired in _current.Keys.Where(fileKey => !HasChanges(fileKey)).ToArray())
-                {
-                    bytes -= SizeOfString(_current[expired]);
-                    _current.Remove(expired);
-                }
+                bytes -= DropUnusedSnapshots();
             }
         }
 
         internal (TemplateFile File, string Text, TemplateSelection? Selection) GetChange(bool redo)
         {
-            var step = (redo ? _redo : _steps).Last.Value;
+            var step = StepsFor(redo).Last.Value;
             return (step.File, step.Text, redo ? step.RedoSelection : step.UndoSelection);
         }
 
-        internal string GetLinkedScript(bool redo) => (redo ? _redo : _steps).Last?.Value.ScriptText;
+        internal string GetLinkedScript(bool redo) => StepsFor(redo).Last?.Value.ScriptText;
 
         internal bool CanMoveLinkedScript(string current) => _current.TryGetValue(TemplateFile.Script, out string expected)
             && expected == current;
 
         internal void MoveChange(bool redo)
         {
-            var from = redo ? _redo : _steps;
-            var to = redo ? _steps : _redo;
+            var from = StepsFor(redo);
+            var to = StepsFor(!redo);
             var entry = from.Last;
             var step = entry.Value;
             // Swap the current snapshot with the step and move its node, retaining the same byte budget.
@@ -122,8 +119,7 @@ namespace LibraryComponentEditor.Files
             if (_redo.Count == 0)
                 return;
             _redo.Clear();
-            foreach (var file in _current.Keys.Where(file => !HasChanges(file)).ToArray())
-                _current.Remove(file);
+            DropUnusedSnapshots();
         }
 
         internal void Clear()
@@ -131,6 +127,17 @@ namespace LibraryComponentEditor.Files
             _steps.Clear();
             _redo.Clear();
             _current.Clear();
+        }
+
+        private long DropUnusedSnapshots()
+        {
+            long freed = 0;
+            foreach (var file in _current.Keys.Where(key => !HasChanges(key)).ToArray())
+            {
+                freed += SizeOfString(_current[file]);
+                _current.Remove(file);
+            }
+            return freed;
         }
 
         private bool HasChanges(TemplateFile file) => _steps.Any(change =>

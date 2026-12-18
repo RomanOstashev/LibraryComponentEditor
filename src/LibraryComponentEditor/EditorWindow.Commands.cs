@@ -9,7 +9,7 @@ namespace LibraryComponentEditor
     {
         private bool CanRunModelingAction => !_closing && !_closed && ModelingDraft.Draft?.HasChanges != true;
         private bool CanMoveHistory(bool redo) => !_closing && !_closed && SourcesPane.CanMoveHistory(redo)
-            && (!SourcesPane.HistoryChangesGeometry(redo) || CanRunModelingAction);
+            && (!SourcesPane.IsScriptHistoryStep(redo) || CanRunModelingAction);
 
         private void UpdateModelingActions()
         {
@@ -51,14 +51,14 @@ namespace LibraryComponentEditor
         {
             if (!CanMoveHistory(redo))
                 return;
-            bool geometryChanged = SourcesPane.HistoryChangesGeometry(redo);
+            bool isScriptStep = SourcesPane.IsScriptHistoryStep(redo);
             if (!SourcesPane.TryMoveHistory(redo, out var selection, out string error))
             {
                 ShowConstructionStatus(error);
                 return;
             }
 
-            if (geometryChanged)
+            if (isScriptStep)
             {
                 ShowModelingDraft(null);
                 var id = selection.HasValue ? SourcesPane.FindConstruction(selection.Value.Name) : null;
