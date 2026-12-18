@@ -39,26 +39,15 @@ namespace LibraryComponentEditor.Scene3D
                 || Viewport.Viewport.ActualWidth <= 0 || Viewport.Viewport.ActualHeight <= 0)
                 return;
 
-            var bounds = VisibleBounds();
-            var diagonal = new Vector3D(bounds.SizeX, bounds.SizeY, bounds.SizeZ);
-            double radius = diagonal.Length * 0.5;
-            var center = bounds.Location + diagonal * 0.5;
-            var direction = camera.LookDirection;
-            direction.Normalize();
-
-            // WPF's FieldOfView is horizontal. Fit a bounding sphere to the tighter view dimension.
-            double horizontalTangent = Math.Tan(camera.FieldOfView * Math.PI / 360);
-            double verticalTangent = horizontalTangent * Viewport.Viewport.ActualHeight / Viewport.Viewport.ActualWidth;
-            double distance = Math.Max(1.08 * radius / Math.Sin(Math.Atan(Math.Min(horizontalTangent, verticalTangent))),
-                radius + 1.08 * camera.NearPlaneDistance);
-            double far = distance + 1.08 * radius;
-            if (!NumericValue.IsFinite(far))
+            var frame = ViewportFraming.Fit(VisibleBounds(), camera.LookDirection, camera.FieldOfView,
+                camera.NearPlaneDistance, Viewport.Viewport.ActualWidth, Viewport.Viewport.ActualHeight);
+            if (!frame.HasValue)
                 return;
 
             Viewport.CameraController.PushCameraSetting();
-            camera.FarPlaneDistance = Math.Max(camera.FarPlaneDistance, far);
-            camera.Position = center - direction * distance;
-            camera.LookDirection = direction * distance;
+            camera.FarPlaneDistance = Math.Max(camera.FarPlaneDistance, frame.Value.FarPlane);
+            camera.Position = frame.Value.Position;
+            camera.LookDirection = frame.Value.LookDirection;
         }
     }
 }
