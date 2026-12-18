@@ -47,35 +47,32 @@ namespace LibraryComponentEditor.ParametersJson
 
     internal static class RengaObjectContext
     {
-        private static string PathFor(string parametersPath) =>
-            Path.Combine(Path.GetDirectoryName(parametersPath), ".lce-context");
+        private const string Header = "-- LCE: RengaObjectType=";
+        private static readonly char[] LineBreak = { '\r', '\n' };
 
-        internal static RengaObjectType Load(string parametersPath)
+        internal static RengaObjectType Read(string script)
         {
-            string id;
-            try { id = File.ReadAllText(PathFor(parametersPath)).Trim(); }
-            catch (FileNotFoundException) { return RengaObjectType.Default; }
+            if (!script.StartsWith(Header, StringComparison.Ordinal))
+                return RengaObjectType.Default;
+
+            string id = script.Substring(Header.Length, HeaderEnd(script) - Header.Length).Trim();
             return RengaObjectType.All.FirstOrDefault(type => type.Id == id)
-                ?? throw new IOException("Неизвестный тип объекта в файле .lce-context.");
+                ?? throw new IOException("Неизвестный тип объекта в заголовке Lua.");
         }
 
-        internal static void Save(string parametersPath, RengaObjectType type)
+        internal static string Write(string script, RengaObjectType type)
         {
-            string path = PathFor(parametersPath);
-            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.WriteAllText(temp, type.Id);
-                if (File.Exists(path))
-                    File.Replace(temp, path, null);
-                else
-                    File.Move(temp, path);
-            }
-            finally
-            {
-                if (File.Exists(temp))
-                    File.Delete(temp);
-            }
+            string header = Header + type.Id;
+            if (script.StartsWith(Header, StringComparison.Ordinal))
+                return header + script.Substring(HeaderEnd(script));
+
+            return header + LuaTextEdits.NewlineFor(script) + script;
+        }
+
+        private static int HeaderEnd(string script)
+        {
+            int end = script.IndexOfAny(LineBreak);
+            return end < 0 ? script.Length : end;
         }
 
         internal static StyleFeatures ReadPortFeatures(string parameters)

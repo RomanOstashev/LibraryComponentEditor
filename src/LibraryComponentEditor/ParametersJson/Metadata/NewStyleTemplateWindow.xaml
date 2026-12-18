@@ -4,7 +4,7 @@
         Title="Создание нового шаблона стиля" Language="ru-RU"
         Icon="/LibraryComponentEditor;component/Resources/Icons/LceLogo.png"
         Style="{DynamicResource Renga.WPF.Style.DialogWindow}"
-        Width="480" Height="210" MinWidth="380" MinHeight="200"
+        Width="480" Height="240" MinWidth="410" MinHeight="230"
         WindowStyle="SingleBorderWindow" ResizeMode="CanResize" WindowStartupLocation="CenterOwner"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         FocusManager.FocusedElement="{Binding ElementName=StyleNameInput}">
@@ -23,6 +23,7 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -63,11 +64,16 @@
             </Button.Template>
         </Button>
 
-        <ScrollViewer Grid.Row="2" Grid.ColumnSpan="3" Margin="0,6" VerticalScrollBarVisibility="Auto"
+        <Label x:Name="ObjectTypeLabel" Grid.Row="2" Content="Тип объекта Renga" Padding="0" Margin="0,8,12,0"
+               VerticalAlignment="Center" Target="{Binding ElementName=ObjectTypeInput}" />
+        <ComboBox x:Name="ObjectTypeInput" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0"
+                  DisplayMemberPath="Title" AutomationProperties.LabeledBy="{Binding ElementName=ObjectTypeLabel}" />
+
+        <ScrollViewer Grid.Row="3" Grid.ColumnSpan="3" Margin="0,6" VerticalScrollBarVisibility="Auto"
                       Focusable="False">
             <TextBlock x:Name="ErrorText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </ScrollViewer>
-        <Button x:Name="CreateButton" Grid.Row="3" Grid.ColumnSpan="3" HorizontalAlignment="Right"
+        <Button x:Name="CreateButton" Grid.Row="4" Grid.ColumnSpan="3" HorizontalAlignment="Right"
                 Content="Создать" IsDefault="True" IsEnabled="False" Click="CreateTemplate">
             <Button.Style>
                 <Style TargetType="Button" BasedOn="{StaticResource Renga.WPF.Style.Button}">

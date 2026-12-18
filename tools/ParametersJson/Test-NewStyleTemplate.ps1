@@ -174,6 +174,9 @@ function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
             $dialog.FindName('StyleNameInput').Text = '   '
             Assert (-not $create.IsEnabled) 'Create enabled without a name.'
             $dialog.FindName('StyleNameInput').Text = "  $name  "
+            $objectType = $dialog.FindName('ObjectTypeInput')
+            Assert ($objectType.SelectedItem.Id -ceq 'Equipment') 'A new style should default to Equipment.'
+            $objectType.SelectedItem = $objectType.Items | Where-Object Id -CEQ 'LightingFixture'
             foreach ($existing in $lua, $json) {
                 [IO.File]::WriteAllText($existing, 'existing contents')
                 $create.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
@@ -190,6 +193,8 @@ function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
         $parameters = [IO.File]::ReadAllText($json) | ConvertFrom-Json
         Assert ($parameters.metadata.defaultName -ceq $name) 'The JSON did not preserve the style name.'
         Assert ([IO.File]::Exists($lua) -and [IO.Directory]::GetFileSystemEntries($temp).Length -eq 2) 'Expected both template files in the chosen folder.'
+        Assert ([IO.File]::ReadAllText($lua).TrimEnd() -ceq '-- LCE: RengaObjectType=LightingFixture' -and
+            $metadataView.FindName('ObjectTypeInput').SelectedItem.Id -ceq 'LightingFixture') 'The selected type did not reach script.lua and Metadata.'
         Assert ($tabs.SelectedIndex -eq 0 -and $metadataView.FindName('MetadataFields').IsEnabled) 'The new template did not activate metadata editing.'
         Assert ($metadataView.FindName('MetadataNameInput').Text -ceq $name) 'The metadata form did not show the created name.'
         Assert ($metadataView.FindName('MetadataDescriptionInput').Text -eq '') 'The initial description is not empty.'

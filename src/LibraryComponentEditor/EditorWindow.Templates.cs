@@ -74,10 +74,17 @@ namespace LibraryComponentEditor
             ShowInspector(template.Metadata);
             SizeTrials.Reset();
             SourcesPane.OpenTemplate(template);
-            StyleMetadataEditor.LoadObjectContext(template.ParametersPath, SourcesPane.ReadObjectFeatures);
+            StyleMetadataEditor.LoadObjectContext(template.Script, SourcesPane.ReadObjectFeatures, SaveObjectType);
             RestoreConstructionSelection(null, templateSelected: true);
             InspectorTabs.SelectedItem = MetadataTab;
             ModelingTools.Visibility = Visibility.Visible;
+        }
+
+        private void SaveObjectType(RengaObjectType type)
+        {
+            if (!CanRunModelingAction)
+                throw new IOException("Завершите или отмените текущее построение.");
+            SourcesPane.SaveObjectType(type);
         }
 
         private void ShowInspector(StyleMetadata metadata)

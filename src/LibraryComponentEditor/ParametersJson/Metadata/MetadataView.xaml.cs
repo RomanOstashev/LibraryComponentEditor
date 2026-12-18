@@ -10,6 +10,7 @@ namespace LibraryComponentEditor
     {
         private string _parametersPath;
         private Func<StyleFeatures> _readObjectFeatures;
+        private Action<RengaObjectType> _saveObjectType;
         private RengaObjectType _objectType;
         private bool _updatingObjectType;
         internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
@@ -31,13 +32,21 @@ namespace LibraryComponentEditor
             MetadataStatus.Text = "";
         }
 
-        internal void LoadObjectContext(string path, Func<StyleFeatures> readFeatures)
+        internal void LoadObjectContext(string script, Func<StyleFeatures> readFeatures, Action<RengaObjectType> saveType)
         {
             _readObjectFeatures = readFeatures;
+            _saveObjectType = saveType;
             ObjectTypeInput.ItemsSource = RengaObjectType.All;
+            RefreshObjectContext(script, reset: true);
+        }
+
+        internal void RefreshObjectContext(string script, bool reset = false)
+        {
             try
             {
-                SetObjectType(RengaObjectContext.Load(path), "");
+                var type = RengaObjectContext.Read(script);
+                if (reset || type != _objectType)
+                    SetObjectType(type, "");
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
@@ -67,7 +76,7 @@ namespace LibraryComponentEditor
                 var unsupported = _readObjectFeatures() & ~next.Features;
                 warning = unsupported == StyleFeatures.None ? "" :
                     "Для выбранного типа не поддерживается: " +
-                    string.Join(", ", RengaObjectType.Describe(unsupported)) + ". Исходники не изменены.";
+                    string.Join(", ", RengaObjectType.Describe(unsupported)) + ". Команды Lua и параметры не изменены.";
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
@@ -76,7 +85,7 @@ namespace LibraryComponentEditor
 
             try
             {
-                RengaObjectContext.Save(_parametersPath, next);
+                _saveObjectType(next);
                 SetObjectType(next, warning);
             }
             catch (Exception error) when (FileErrors.IsExpected(error))

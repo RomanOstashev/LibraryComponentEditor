@@ -132,7 +132,7 @@ function Test-LuaSource($tabs, [string]$lua) {
     $tabs.SelectedIndex = 1
     Update-SourceLayout $tabs
     Assert ($luaEditor.IsVisible -and -not $luaEditor.IsReadOnly -and $luaEditor.SyntaxHighlighting.Name -eq 'Lua' -and
-        $luaEditor.Text -ceq '') 'The Lua source did not open.'
+        $luaEditor.Text -ceq [IO.File]::ReadAllText($lua)) 'The Lua source did not open.'
     $luaEditor.Text = "-- Проверка`r`nlocal x = )"
     Save-Source $luaView
     $luaStatus = $luaView.FindName('SourceStatus').Text
