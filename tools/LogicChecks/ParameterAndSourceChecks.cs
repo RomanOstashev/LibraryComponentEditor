@@ -68,6 +68,26 @@ namespace LibraryComponentEditor.LogicChecks
             return earlier >= 0 && earlier < Array.IndexOf(names, second);
         }
 
+        private static void ObjectTypeInLuaHeader()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                var document = fixture.Open();
+                var source = fixture.Template.Script;
+                var lighting = RengaObjectType.All.Single(type => type.Id == "LightingFixture");
+                Check(RengaObjectContext.Read(source) == RengaObjectType.Default, "A legacy script lost its default context.");
+                var header = "-- LCE: RengaObjectType=LightingFixture" + LuaTextEdits.NewlineFor(source);
+                string script = RengaObjectContext.Write(source, lighting);
+                Check(script == header + source && RengaObjectContext.Read(script) == lighting, "The header did not preserve the Lua source.");
+                var analysis = fixture.Parser.Analyze(script);
+                Check(analysis.Diagnostic == null, "A header is not a valid Lua comment: " + analysis.Diagnostic);
+                document.Refresh(script, analysis);
+                Number(10, Shape(document, "body").Values[0], "Width with the type header present");
+                Check(RengaObjectContext.Write(script, RengaObjectType.Default) == header.Replace("LightingFixture", "Equipment") + source,
+                    "Updating a header changed or duplicated the Lua source.");
+            }
+        }
+
         private static void SaveAndReopen()
         {
             using (var fixture = new Fixture("formulas.lua"))

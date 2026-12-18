@@ -13,6 +13,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("formulas and rejected trials", FormulasAndRejectedTrials),
                 ("declaration and evaluation order", DeclarationAndEvaluationOrder),
                 ("Lua and JSON save/reopen", SaveAndReopen),
+                ("object type in Lua header", ObjectTypeInLuaHeader),
                 ("copy, shift and rotate", CopyShiftRotate),
                 ("branch with multiple consumers", MultipleConsumers),
                 ("template history storage", HistoryStorage)
