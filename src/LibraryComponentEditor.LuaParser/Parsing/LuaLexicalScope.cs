@@ -35,7 +35,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (!(member.Expression is IdentifierNameSyntax name) || name.Identifier.ValueText != owner
                 || member.MemberName.ValueText != method)
                 return false;
+            return IsUnmodifiedGlobal(name);
+        }
 
+        internal bool IsUnmodifiedGlobal(IdentifierNameSyntax name)
+        {
             var variable = FindVariable(name);
             return variable?.Kind == VariableKind.Global && !variable.WriteLocations.Any()
                 && !variable.ReadLocations.Any(read => read.Parent is ExpressionSyntax access && IsAssignmentTarget(access));

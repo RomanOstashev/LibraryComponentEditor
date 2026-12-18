@@ -42,7 +42,7 @@
 
     $luaEditor.Text = $lightLua
     $type.SelectedItem = $equipment
-    Assert ($warning.Text -cmatch 'транзитный порт' -and
+    Assert ($warning.Text -cmatch 'роль порта' -and
         [IO.File]::ReadAllText($lua) -ceq $equipmentLua -and
         [IO.File]::ReadAllText($json) -ceq $savedJson -and $jsonEditor.Text -ceq $draftJson) 'The type change lost the compatibility warning or saved the JSON draft.'
 
@@ -65,6 +65,7 @@
         $luaEditor.Text -ceq [IO.File]::ReadAllText($lua)) 'Reopening did not restore the saved type and sources.'
 
     Test-ObjectContextSourceChanges $editor $lua $equipmentLua $lightLua
+    Test-ObjectContextCompatibility $editor $fixture $equipmentLua $lightLua $savedJson
 }
 
 function Test-ObjectContextSourceChanges($editor, [string]$lua, [string]$equipmentLua, [string]$lightLua) {
@@ -117,4 +118,43 @@ function Test-ObjectContextSourceChanges($editor, [string]$lua, [string]$equipme
         [IO.File]::ReadAllText($lua) -ceq $lightLua) 'Repairing Lua did not unblock the object type change.'
     Click-ModelingButton $editor.FindName('UndoModelingButton')
     Assert ($type.SelectedItem -eq $equipment -and [IO.File]::ReadAllText($lua) -ceq $equipmentLua) 'The type change was not undoable after repairing Lua.'
+}
+
+function Test-ObjectContextCompatibility($editor, [string]$fixture, [string]$equipmentLua, [string]$lightLua, [string]$savedJson) {
+    $metadata = $editor.FindName('StyleMetadataEditor')
+    $type = $metadata.FindName('ObjectTypeInput')
+    $warning = $metadata.FindName('ObjectTypeWarning')
+    $equipment = $type.Items | Where-Object Id -CEQ 'Equipment'
+    $accessory = $type.Items | Where-Object Id -CEQ 'PipeAccessory'
+    $sources = $editor.FindName('SourcesPane')
+    $luaSource = $sources.FindName('LuaSource')
+    $luaEditor = $luaSource.FindName('Code')
+    $jsonSource = $sources.FindName('ParametersSource')
+    $jsonEditor = $jsonSource.FindName('Code')
+    $symbol = 'Style["SetSymbolGeometry"](ModelGeometry())'
+
+    $luaEditor.Text = $lightLua + "`r`n$symbol"
+    Save-Source $luaSource
+    Assert (-not $warning.Text) 'A light fixture should support symbolic geometry.'
+    $type.SelectedItem = $equipment
+    Assert ($warning.Text -cmatch 'символьное отображение') 'The string-index Style call did not trigger a compatibility warning.'
+    Click-ModelingButton $editor.FindName('UndoModelingButton')
+    Assert (-not $warning.Text) 'Undo kept a warning for the compatible type.'
+    Click-ModelingButton $editor.FindName('RedoModelingButton')
+    Assert ($warning.Text -cmatch 'символьное отображение') 'Redo lost a compatibility warning.'
+    Open-TestStyleTemplate $editor $fixture
+    Assert ($warning.Text -cmatch 'символьное отображение') 'Reopening lost a compatibility warning.'
+    $luaEditor.Text = $equipmentLua
+    Save-Source $luaSource
+    Assert (-not $warning.Text) 'Removing the incompatible call left the old warning.'
+
+    $type.SelectedItem = $accessory
+    $jsonEditor.Text = '{"metadata":{"defaultName":"Object context"},"ports":[{"name":"Power","portRole":"EndPort"}]}'
+    Save-Source $jsonSource
+    Assert (-not $warning.Text) 'An accessory should support explicit port roles.'
+    $type.SelectedItem = $equipment
+    Assert ($warning.Text -cmatch 'роль порта' -and [IO.File]::ReadAllText((Join-Path $fixture 'parameters.json')) -ceq $jsonEditor.Text) 'EndPort did not warn, or changing the type modified parameters.json.'
+    $jsonEditor.Text = $savedJson
+    Save-Source $jsonSource
+    Assert (-not $warning.Text) 'Removing the explicit port role from JSON left the old warning.'
 }

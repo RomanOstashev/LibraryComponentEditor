@@ -12,30 +12,30 @@ namespace LibraryComponentEditor
         private Action<RengaObjectType> _saveObjectType;
         private RengaObjectType _objectType;
         private bool _updatingObjectType;
-        private bool _objectTypeReadFailed;
 
         internal void LoadObjectContext(string script, Func<StyleFeatures> readFeatures, Action<RengaObjectType> saveType)
         {
             _readObjectFeatures = readFeatures;
             _saveObjectType = saveType;
             ObjectTypeInput.ItemsSource = RengaObjectType.All;
-            RefreshObjectContext(script, reset: true);
+            RefreshObjectContext(script);
         }
 
-        internal void RefreshObjectContext(string script, bool reset = false)
+        internal void RefreshObjectContext(string script)
         {
+            if (_readObjectFeatures == null || script == null)
+                return;
+            RengaObjectType type;
             try
             {
-                var type = LuaObjectTypeHeader.Read(script);
-                if (reset || _objectTypeReadFailed || type != _objectType)
-                    SetObjectType(type, "");
-                _objectTypeReadFailed = false;
+                type = LuaObjectTypeHeader.Read(script);
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
-                _objectTypeReadFailed = true;
                 SetObjectType(RengaObjectType.Default, "Не удалось прочитать контекст LCE. " + error.Message);
+                return;
             }
+            SetObjectType(type, GetCompatibilityWarning(type));
         }
 
         private void SetObjectType(RengaObjectType type, string warning)
@@ -54,11 +54,10 @@ namespace LibraryComponentEditor
                 || !(ObjectTypeInput.SelectedItem is RengaObjectType next) || next == _objectType)
                 return;
 
-            string warning = GetCompatibilityWarning(next);
             try
             {
+                // Saving Lua raises the same source notification as undo, redo and reload.
                 _saveObjectType(next);
-                SetObjectType(next, warning);
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
@@ -74,7 +73,7 @@ namespace LibraryComponentEditor
                 var unsupported = _readObjectFeatures() & ~type.Features;
                 return unsupported == StyleFeatures.None ? "" :
                     "Для выбранного типа не поддерживается: " +
-                    string.Join(", ", RengaObjectType.Describe(unsupported)) + ". Команды Lua и параметры не изменены.";
+                    string.Join(", ", RengaObjectType.Describe(unsupported)) + ".";
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {

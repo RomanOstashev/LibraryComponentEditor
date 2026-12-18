@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using Loretta.CodeAnalysis;
+using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
@@ -11,10 +13,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var result = StyleFeatures.None;
             foreach (var call in root.DescendantNodes().OfType<FunctionCallExpressionSyntax>())
             {
-                if (!(call.Expression is MemberAccessExpressionSyntax member)
-                    || !(member.Expression is IdentifierNameSyntax owner) || owner.Identifier.ValueText != "Style")
+                if (!(LuaLexicalScope.ReceiverOf(call.Expression) is IdentifierNameSyntax owner)
+                    || owner.Identifier.ValueText != "Style")
                     continue;
-                string method = member.MemberName.ValueText;
+                string method = ReadStaticMemberName(call.Expression);
                 StyleFeatures feature;
                 switch (method)
                 {
@@ -23,10 +25,21 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     case "SetInsulationSkeleton": feature = StyleFeatures.Insulation; break;
                     default: continue;
                 }
-                if (scope.Value.IsGlobalMember(member, "Style", method))
+                if (scope.Value.IsUnmodifiedGlobal(owner))
                     result |= feature;
             }
             return result;
+        }
+
+        private static string ReadStaticMemberName(ExpressionSyntax access)
+        {
+            if (access is MemberAccessExpressionSyntax member)
+                return member.MemberName.ValueText;
+            if (access is ElementAccessExpressionSyntax element
+                && element.KeyExpression is LiteralExpressionSyntax key
+                && key.Kind() == SyntaxKind.StringLiteralExpression)
+                return key.Token.ValueText;
+            return null;
         }
     }
 }

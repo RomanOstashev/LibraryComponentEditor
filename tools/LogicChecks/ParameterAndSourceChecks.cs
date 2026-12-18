@@ -89,6 +89,27 @@ namespace LibraryComponentEditor.LogicChecks
             }
         }
 
+        private static void StaticPresentationCalls()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                var direct = fixture.Parser.Analyze(@"
+Style[""SetSymbolGeometry""](ModelGeometry())
+Style.SetSymbolicGeometry(ModelGeometry())
+Style['SetInsulationSkeleton'](ModelGeometry())");
+                Check(direct.Diagnostic == null && direct.UsedStyleFeatures ==
+                    (StyleFeatures.Symbol | StyleFeatures.Conditional | StyleFeatures.Insulation),
+                    "A direct dot or string-index presentation call was missed.");
+                var shadowed = fixture.Parser.Analyze(@"
+local shadowText = 'Style.SetSymbolGeometry()'
+-- Style.SetSymbolicGeometry(ModelGeometry())
+local Style = {}
+Style[""SetInsulationSkeleton""](ModelGeometry())");
+                Check(shadowed.Diagnostic == null && shadowed.UsedStyleFeatures == StyleFeatures.None,
+                    "A local Style table, comment or string was mistaken for a presentation call.");
+            }
+        }
+
         private static void SaveAndReopen()
         {
             using (var fixture = new Fixture("formulas.lua"))

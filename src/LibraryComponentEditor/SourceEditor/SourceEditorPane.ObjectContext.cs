@@ -34,8 +34,8 @@ namespace LibraryComponentEditor.SourceEditor
         {
             var json = ParametersDocument.ReadSource(parameters);
             return json.Element("ports")?.Elements("item")
-                .Any(port => (string)port.Element("portRole") == "TransitPort") == true
-                ? StyleFeatures.TransitPort : StyleFeatures.None;
+                .Any(port => port.Element("portRole") != null) == true
+                ? StyleFeatures.ExplicitPortRole : StyleFeatures.None;
         }
     }
 }

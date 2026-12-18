@@ -14,6 +14,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("declaration and evaluation order", DeclarationAndEvaluationOrder),
                 ("Lua and JSON save/reopen", SaveAndReopen),
                 ("object type in Lua header", ObjectTypeInLuaHeader),
+                ("static STDL presentation calls", StaticPresentationCalls),
                 ("copy, shift and rotate", CopyShiftRotate),
                 ("branch with multiple consumers", MultipleConsumers),
                 ("template history storage", HistoryStorage)

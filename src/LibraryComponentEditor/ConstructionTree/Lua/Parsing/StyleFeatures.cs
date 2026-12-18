@@ -9,6 +9,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         Conditional = 1,
         Symbol = 2,
         Insulation = 4,
-        TransitPort = 8
+        ExplicitPortRole = 8
     }
 }

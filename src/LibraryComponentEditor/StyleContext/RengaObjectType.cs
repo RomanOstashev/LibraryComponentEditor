@@ -24,10 +24,10 @@ namespace LibraryComponentEditor.StyleContext
         {
             new RengaObjectType("Equipment", "Оборудование", StyleFeatures.Conditional),
             new RengaObjectType("PlumbingFixture", "Санитарно-техническое оборудование", StyleFeatures.Symbol),
-            new RengaObjectType("PipeAccessory", "Аксессуар трубопровода", Route | StyleFeatures.TransitPort),
+            new RengaObjectType("PipeAccessory", "Аксессуар трубопровода", Route | StyleFeatures.ExplicitPortRole),
             new RengaObjectType("PipeFitting", "Деталь трубопровода", Route),
             new RengaObjectType("MechanicalEquipment", "Вентиляционное оборудование", StyleFeatures.Conditional),
-            new RengaObjectType("DuctAccessory", "Аксессуар воздуховода", Route | StyleFeatures.TransitPort),
+            new RengaObjectType("DuctAccessory", "Аксессуар воздуховода", Route | StyleFeatures.ExplicitPortRole),
             new RengaObjectType("DuctFitting", "Деталь воздуховода", Route),
             new RengaObjectType("LightingFixture", "Осветительный прибор", StyleFeatures.Symbol),
             new RengaObjectType("WiringAccessory", "Электроустановочное изделие", StyleFeatures.Symbol),
@@ -39,7 +39,7 @@ namespace LibraryComponentEditor.StyleContext
             if (features.HasFlag(StyleFeatures.Conditional)) yield return "условное отображение";
             if (features.HasFlag(StyleFeatures.Symbol)) yield return "символьное отображение";
             if (features.HasFlag(StyleFeatures.Insulation)) yield return "остов изоляции";
-            if (features.HasFlag(StyleFeatures.TransitPort)) yield return "явно заданный транзитный порт";
+            if (features.HasFlag(StyleFeatures.ExplicitPortRole)) yield return "явно заданная роль порта (portRole)";
         }
     }
 }
