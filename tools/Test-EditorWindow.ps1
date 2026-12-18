@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 param(
     [Parameter(Mandatory)][string]$PluginDirectory,
-    [ValidateSet('All', 'Formulas', 'Modeling', 'Placement', 'Transforms')]
+    [ValidateSet('All', 'Regression', 'Formulas', 'Modeling', 'Placement', 'Transforms')]
     [string]$Scenario = 'All'
 )
 $ErrorActionPreference = 'Stop'
@@ -34,8 +34,8 @@ public static void StopOnWorker(object plugin)
 }
 '@
 $directory = (Resolve-Path -LiteralPath $PluginDirectory).ProviderPath
-$runAll = $Scenario -eq 'All'
-if ($runAll) {
+$runRegression = $Scenario -in @('All', 'Regression')
+if ($runRegression) {
     $powershell = Join-Path $PSHOME 'powershell.exe'
     & $powershell -NoProfile -File "$PSScriptRoot/ConstructionTree/Test-LuaDiagnostics.ps1" -PluginDirectory $directory
     if ($LASTEXITCODE -ne 0) { throw 'Lua diagnostics failed in the separate plug-in loading test.' }
@@ -280,6 +280,32 @@ try {
     $open.Invoke($first, @($handle))
     $editor = Get-Editors
 
+    if (-not $runRegression) {
+        # Match the normal window size used by the full check, but skip unrelated assertions.
+        $editor.WindowState = 'Normal'
+        $editor.Width = $editor.MinWidth
+        $editor.Height = $editor.MinHeight
+        $editor.UpdateLayout()
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        $scenarioFolder = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
+        try {
+            Invoke-NewStyleDialog $editor {
+                param($dialog)
+                $dialog.FindName('StyleNameInput').Text = 'Preview template'
+                $dialog.FindName('FolderInput').Text = $scenarioFolder
+                $dialog.FindName('CreateButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+                Assert ($dialog.DialogResult -eq $true) 'Could not create the isolated modeling template.'
+            }
+            $editor.UpdateLayout()
+            [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+            Invoke-ModelingScenarios $editor (Join-Path $scenarioFolder 'parameters.json') (Join-Path $scenarioFolder 'script.lua') $Scenario
+            Write-Output "Editor window scenario passed: $Scenario."
+        } finally {
+            [IO.Directory]::Delete($scenarioFolder, $true)
+        }
+        return
+    }
+
     Assert ($editor.Title -eq 'Library Component Editor' -and $editor.WindowState -eq 'Maximized') 'Unexpected startup state.'
     Assert-LceLogo $editor
     Assert ($editor.WindowStyle -eq 'SingleBorderWindow' -and $editor.ResizeMode -eq 'CanResize') 'Missing native window controls.'
@@ -311,10 +337,6 @@ try {
     Assert-PaneTabs $editor
     Test-ParametersTab $editor
     Test-NewStyleTemplate $editor $Scenario
-    if (-not $runAll) {
-        Write-Output "Editor window scenario passed: $Scenario."
-        return
-    }
     Test-ConstructionTree $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'

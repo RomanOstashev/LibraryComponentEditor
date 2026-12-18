@@ -246,9 +246,11 @@ function Test-WorkPlaneSnap($editor, [string]$lua) {
         $pickButton = $card.FindName('PickPointButton')
         $pick = $scene.GetType().GetMethod('PickWorkPlanePoint', $flags)
         $marker = $scene.GetType().GetMethod('UpdateSnapMarker', $flags)
-        $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
         Click-ModelingButton $blockTool
         Click-ModelingButton $pickButton
+        $editor.UpdateLayout()
+        $size = $viewport.Viewport.RenderSize
+        $center = [Windows.Point]::new($size.Width / 2, $size.Height / 2)
         [void]$marker.Invoke($scene, @($center, $true))
         Assert ($snap.Visibility -eq 'Visible' -and $snap.Fill.Color.ToString() -ceq '#FF000000') 'Holding Shift did not show a black marker.'
         [void]$marker.Invoke($scene, @($center, $false))
@@ -258,6 +260,9 @@ function Test-WorkPlaneSnap($editor, [string]$lua) {
 
         Click-ModelingButton $blockTool
         Click-ModelingButton $pickButton
+        $editor.UpdateLayout()
+        $size = $viewport.Viewport.RenderSize
+        $center = [Windows.Point]::new($size.Width / 2, $size.Height / 2)
         [void]$pick.Invoke($scene, @($center, $false))
         Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(198, -103, 0)')) 'Disabling snap did not preserve the picked coordinates.'
     } finally {
