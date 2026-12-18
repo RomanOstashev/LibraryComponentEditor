@@ -7,12 +7,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path -Parent $PSScriptRoot
+$tools = Split-Path -Parent $PSScriptRoot
+$repo = Split-Path -Parent $tools
 [IO.Directory]::CreateDirectory($package) | Out-Null
 $retiredNotice = Join-Path $package 'Renga.Icons.LICENSE.txt'
 if (Test-Path -LiteralPath $retiredNotice) { Remove-Item -LiteralPath $retiredNotice -Force }
 $sourceDirectories = @{ output = $output; repo = $repo }
-$packageFiles = Get-Content -LiteralPath "$PSScriptRoot/Setup/PackageFiles.txt"
+$packageFiles = Get-Content -LiteralPath "$tools/Setup/PackageFiles.txt"
 foreach ($entry in $packageFiles) {
     $source, $file = $entry -split '/', 2
     Copy-Item -LiteralPath (Join-Path $sourceDirectories[$source] $file) -Destination $package -Force

@@ -11,9 +11,10 @@ if ($PSVersionTable.PSEdition -ne 'Desktop' -or -not [Environment]::Is64BitProce
     throw 'Run this script with 64-bit Windows PowerShell 5.1 (powershell.exe).'
 }
 
+$tools = Split-Path -Parent $PSScriptRoot
 $required = @('Renga.NET.PluginUtility.dll', 'Interop.Renga.dll', 'Renga.WPF.Styles.dll')
 $stamp = Join-Path $Destination 'plugin-dependencies.json'
-$inputs = @($PSCommandPath, "$PSScriptRoot/Prepare-RengaRuntime.ps1", "$PSScriptRoot/Setup/InteropImporter.cs")
+$inputs = @($PSCommandPath, "$tools/Prepare-RengaRuntime.ps1", "$tools/Setup/InteropImporter.cs")
 function Get-DependencyHash([string]$Path) {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
 }
@@ -44,7 +45,7 @@ if (Test-Path -LiteralPath $stamp) { Remove-Item -LiteralPath $stamp -Force }
 $work = Join-Path $Destination ([guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($work) | Out-Null
 try {
-    & "$PSScriptRoot/Prepare-RengaRuntime.ps1" -Destination $work -SdkDirectory $SdkDirectory
+    & "$tools/Prepare-RengaRuntime.ps1" -Destination $work -SdkDirectory $SdkDirectory
 
     $stylesZip = Join-Path $work 'Renga.WPF.Styles.zip'
     $stylesUrl = 'https://github.com/RengaSoftware/RengaWpfStyles/releases/download/v1.0.0.0/Relnga.WPF.Styles.zip'

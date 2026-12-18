@@ -27,12 +27,5 @@
     <Reference Include="System.Xml.Linq" />
     <None Update="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <Target Name="StageLuaParser" AfterTargets="Build">
-    <ItemGroup>
-      <ParserRuntime Include="$(ParserProject)/bin/$(Configuration)/$(TargetFramework)/*.dll;
-                              $(ParserProject)/bin/$(Configuration)/$(TargetFramework)/*.exe;
-                              $(ParserProject)/bin/$(Configuration)/$(TargetFramework)/*.exe.config" />
-    </ItemGroup>
-    <Copy SourceFiles="@(ParserRuntime)" DestinationFolder="$(TargetDir)LuaParser" SkipUnchangedFiles="true" />
-  </Target>
+  <Import Project="$(ParserProject)/StageRuntime.targets" />
 </Project>

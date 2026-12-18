@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using LibraryComponentEditor.ConstructionTree.Lua;
-using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.LogicChecks
@@ -22,8 +21,7 @@ namespace LibraryComponentEditor.LogicChecks
                     .Where(line => !line.StartsWith($"local {copy.Name} =", StringComparison.Ordinal) &&
                         line.TrimEnd('\r') != $"geometry:AddSolid({copy.Name})"));
                 Check(stripped == original, "Copy/shift/rotate rewrote unrelated declarations, comments or whitespace.");
-                AtomicFile.ReplaceText(fixture.Template.ScriptPath, original, rotate.Text);
-                document = fixture.Open();
+                document = fixture.SaveScriptAndReopen(original, rotate.Text);
 
                 var sequence = new[] { (Child: copy.Name, Input: "seed"), (Child: shift.Name, Input: copy.Name),
                     (Child: rotate.Name, Input: shift.Name) };
@@ -63,8 +61,7 @@ namespace LibraryComponentEditor.LogicChecks
                     .Replace(publication, "geometry:AddSolid(seed) -- keep publication");
                 Check(stripped == original, "Transforming the shared body rewrote unrelated code.");
 
-                AtomicFile.ReplaceText(fixture.Template.ScriptPath, original, change.Text);
-                document = fixture.Open();
+                document = fixture.SaveScriptAndReopen(original, change.Text);
                 Check(document.ResultBodies.Count() == 3 && Shape(document, "left").Steps.Count == 0 &&
                     Shape(document, "right").Steps.Count == 0, "One of the other branches moved or vanished.");
                 Number(100, Shape(document, change.Name).Steps.Single().Values[1], "Only the published replacement moves");

@@ -27,18 +27,17 @@ try {
 
 $clock = [Diagnostics.Stopwatch]::StartNew()
 try {
-    & "$PSScriptRoot/Prepare-PluginDependencies.ps1" -Destination $deps -SdkDirectory $SdkDirectory -Reuse
+    & "$PSScriptRoot/Build/Prepare-PluginDependencies.ps1" -Destination $deps -SdkDirectory $SdkDirectory -Reuse
     Write-Output ("Dependency preparation: {0:N1}s." -f $clock.Elapsed.TotalSeconds)
 
     $clock.Restart()
-    & $dotnet build "$project/LibraryComponentEditor.csproj" -c Release
-    if ($LASTEXITCODE -ne 0) { throw "Plugin build failed ($LASTEXITCODE); tests were not run." }
+    & "$PSScriptRoot/Build/Build-Plugin.ps1" -Dotnet $dotnet
     Write-Output ("Incremental build (including restore): {0:N1}s." -f $clock.Elapsed.TotalSeconds)
 
     # Never stage or run an older artifact after a failed build.
     $package = Join-Path ([IO.Path]::GetTempPath()) ("LCE-check-" + [guid]::NewGuid().ToString('N'))
     $clock.Restart()
-    & "$PSScriptRoot/Copy-PluginFiles.ps1" -Output "$project/bin/Release/net48" -Package $package -Deps $deps
+    & "$PSScriptRoot/Build/Copy-PluginFiles.ps1" -Output "$project/bin/Release/net48" -Package $package -Deps $deps
     # Setup flattens SourceEditor into the installed plug-in directory.
     $sourceEditor = Join-Path $package 'SourceEditor'
     Get-ChildItem -LiteralPath $sourceEditor -File | Copy-Item -Destination $package

@@ -62,3 +62,6 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - run: dotnet run --project tools/LogicChecks/LogicChecks.csproj -c Release
+      - name: Check isolated process reporting
+        shell: powershell
+        run: .\tools\WindowsPreview\Test-IsolatedCheck.ps1

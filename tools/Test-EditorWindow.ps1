@@ -270,6 +270,12 @@ function Test-ParametersTab($editor) {
     $inspector.SelectedIndex = 0
 }
 
+function Set-NormalEditorSize($editor) {
+    $editor.WindowState = 'Normal'
+    $editor.Width = $editor.MinWidth
+    $editor.Height = $editor.MinHeight
+}
+
 # Exercise the WPF lifecycle from a host window without loading Renga or creating a project.
 $hostWindow = New-Object Windows.Window
 $first = [Activator]::CreateInstance($pluginType)
@@ -281,28 +287,8 @@ try {
     $editor = Get-Editors
 
     if (-not $runRegression) {
-        # Match the normal window size used by the full check, but skip unrelated assertions.
-        $editor.WindowState = 'Normal'
-        $editor.Width = $editor.MinWidth
-        $editor.Height = $editor.MinHeight
-        $editor.UpdateLayout()
-        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
-        $scenarioFolder = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
-        try {
-            Invoke-NewStyleDialog $editor {
-                param($dialog)
-                $dialog.FindName('StyleNameInput').Text = 'Preview template'
-                $dialog.FindName('FolderInput').Text = $scenarioFolder
-                $dialog.FindName('CreateButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-                Assert ($dialog.DialogResult -eq $true) 'Could not create the isolated modeling template.'
-            }
-            $editor.UpdateLayout()
-            [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
-            Invoke-ModelingScenarios $editor (Join-Path $scenarioFolder 'parameters.json') (Join-Path $scenarioFolder 'script.lua') $Scenario
-            Write-Output "Editor window scenario passed: $Scenario."
-        } finally {
-            [IO.Directory]::Delete($scenarioFolder, $true)
-        }
+        Set-NormalEditorSize $editor
+        Invoke-IsolatedModelingScenario $editor $Scenario
         return
     }
 
@@ -315,10 +301,10 @@ try {
     Assert ($editor.RestoreBounds.Width -gt 0 -and $editor.RestoreBounds.Height -gt 0) 'Missing restore bounds.'
 
     foreach ($state in 'Maximized', 'Normal') {
-        $editor.WindowState = $state
         if ($state -eq 'Normal') {
-            $editor.Width = $editor.MinWidth
-            $editor.Height = $editor.MinHeight
+            Set-NormalEditorSize $editor
+        } else {
+            $editor.WindowState = $state
         }
         $editor.UpdateLayout()
         foreach ($name in 'ConstructionPane', 'WorkSurface', 'SourcesPane', 'ParametersPane') {

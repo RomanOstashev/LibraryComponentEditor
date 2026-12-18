@@ -27,3 +27,24 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
         Test-SolidActionsAndSnap $editor $json $lua -SkipSnap:(-not $all)
     }
 }
+
+function Invoke-IsolatedModelingScenario($editor, [string]$scenario) {
+    $editor.UpdateLayout()
+    [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    $scenarioFolder = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
+    try {
+        Invoke-NewStyleDialog $editor {
+            param($dialog)
+            $dialog.FindName('StyleNameInput').Text = 'Preview template'
+            $dialog.FindName('FolderInput').Text = $scenarioFolder
+            $dialog.FindName('CreateButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+            Assert ($dialog.DialogResult -eq $true) 'Could not create the isolated modeling template.'
+        }
+        $editor.UpdateLayout()
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        Invoke-ModelingScenarios $editor (Join-Path $scenarioFolder 'parameters.json') (Join-Path $scenarioFolder 'script.lua') $Scenario
+        Write-Output "Editor window scenario passed: $Scenario."
+    } finally {
+        [IO.Directory]::Delete($scenarioFolder, $true)
+    }
+}
