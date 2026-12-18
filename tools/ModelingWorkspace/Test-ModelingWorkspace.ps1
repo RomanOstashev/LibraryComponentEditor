@@ -4,6 +4,10 @@
 . (Join-Path $PSScriptRoot 'ConstructionWorkflowChecks.ps1')
 . (Join-Path $PSScriptRoot 'ConstructionCommandChecks.ps1')
 . (Join-Path $PSScriptRoot 'TemplateHistoryChecks.ps1')
+. (Join-Path $PSScriptRoot 'ParameterChoiceChecks.ps1')
+. (Join-Path $PSScriptRoot 'FormulaTrialChecks.ps1')
+. (Join-Path $PSScriptRoot 'CylinderAndPointChecks.ps1')
+. (Join-Path $PSScriptRoot 'SolidActionChecks.ps1')
 
 function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]$scenario = 'All') {
     $all = $scenario -eq 'All'
