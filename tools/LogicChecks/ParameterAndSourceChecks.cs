@@ -118,6 +118,15 @@ Style.SetInsulationSkeleton = function() end
 Style.SetInsulationSkeleton(ModelGeometry())");
                 Check(assigned.Diagnostic == null && assigned.UsedStyleFeatures == StyleFeatures.Symbol,
                     "An unrelated assignment or later override hid a genuine call, or an earlier override was counted.");
+                var declared = fixture.Parser.Analyze(@"
+function Style.SetSymbolGeometry(g) end
+Style.SetSymbolGeometry(ModelGeometry())
+function Style:SetInsulationSkeleton(g) end
+Style.SetInsulationSkeleton(ModelGeometry())
+function Style.Nested.SetSymbolicGeometry(g) end
+Style.SetSymbolicGeometry(ModelGeometry())");
+                Check(declared.Diagnostic == null && declared.UsedStyleFeatures == StyleFeatures.Conditional,
+                    "Qualified function declarations were not treated as writes to their exact target.");
             }
         }
 

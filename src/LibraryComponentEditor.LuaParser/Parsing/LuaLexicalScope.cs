@@ -55,6 +55,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private static bool OverwritesMember(SyntaxNode name, string method)
         {
+            // A qualified function declaration is also an assignment to the named member.
+            // A longer path such as Style.Nested.Method does not write Style.Method.
+            if (name is SimpleFunctionNameSyntax && name.Parent is FunctionNameSyntax member
+                && member.Parent is FunctionDeclarationStatementSyntax)
+                return member.Name.ValueText == method;
+
             var receiver = name;
             while (receiver.Parent is ParenthesizedExpressionSyntax parentheses)
                 receiver = parentheses;
