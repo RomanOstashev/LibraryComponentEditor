@@ -162,6 +162,7 @@ function Test-CloseWithSourceChanges($editor, [bool]$saveChanges) {
         $json = Join-Path $directory 'parameters.json'
         $lua = Join-Path $directory 'script.lua'
         $originalJson = [IO.File]::ReadAllText($json)
+        $originalLua = [IO.File]::ReadAllText($lua)
         $jsonDraft = $originalJson + [Environment]::NewLine
         $luaDraft = 'return 1'
         $tabs = $editor.FindName('SourcesPane')
@@ -173,7 +174,7 @@ function Test-CloseWithSourceChanges($editor, [bool]$saveChanges) {
         Invoke-SourceCloseDialog $editor $buttonName
         Assert (-not $editor.IsVisible) "The editor stayed open after $buttonName."
         $expectedJson = if ($saveChanges) { $jsonDraft } else { $originalJson }
-        $expectedLua = if ($saveChanges) { $luaDraft } else { '' }
+        $expectedLua = if ($saveChanges) { $luaDraft } else { $originalLua }
         Assert ([IO.File]::ReadAllText($json) -ceq $expectedJson -and
             [IO.File]::ReadAllText($lua) -ceq $expectedLua) "Closing with $buttonName handled the source files incorrectly."
     } finally {
