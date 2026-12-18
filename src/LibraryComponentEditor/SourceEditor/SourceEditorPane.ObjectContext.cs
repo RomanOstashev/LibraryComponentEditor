@@ -13,15 +13,21 @@ namespace LibraryComponentEditor.SourceEditor
             if (!LuaSource.IsEditing || HasUnsavedLua)
                 throw new IOException("Сохраните или отмените правки Lua перед сменой типа.");
             string before = LuaText;
-            string diagnostic = _luaDiagnostics.Check(before);
-            if (diagnostic != null)
-                throw new IOException("Сначала устраните ошибку Lua. " + diagnostic);
+            RequireValidObjectScript(before, "Сначала устраните ошибку Lua.");
             if (!ParametersSource.Refresh())
                 throw new IOException("Сначала перечитайте parameters.json и разрешите конфликт исходников.");
             string after = LuaObjectTypeHeader.Write(before, type);
+            RequireValidObjectScript(after, "Запись заголовка нарушит синтаксис Lua.");
             if (!TrySaveScriptChange(before, after, null, null, out string error))
                 throw new IOException(error);
             ModelingAvailabilityChanged?.Invoke();
+        }
+
+        private void RequireValidObjectScript(string script, string message)
+        {
+            string diagnostic = _luaDiagnostics.Check(script);
+            if (diagnostic != null)
+                throw new IOException(message + " " + diagnostic);
         }
 
         internal StyleFeatures ReadObjectFeatures()

@@ -66,6 +66,7 @@
 
     Test-ObjectContextSourceChanges $editor $lua $equipmentLua $lightLua
     Test-ObjectContextCompatibility $editor $fixture $equipmentLua $lightLua $savedJson
+    Test-ObjectContextProtectedFirstLine $editor $fixture $lua
 }
 
 function Test-ObjectContextSourceChanges($editor, [string]$lua, [string]$equipmentLua, [string]$lightLua) {
@@ -191,4 +192,19 @@ function Test-ObjectContextCompatibility($editor, [string]$fixture, [string]$equ
     $type.SelectedItem = $equipment
     Assert ($type.SelectedItem -eq $equipment -and $warning.Text -cmatch 'роль порта' -and
         $jsonEditor.Text -ceq $external) 'After resolving the draft, a new external EndPort did not warn.'
+}
+
+function Test-ObjectContextProtectedFirstLine($editor, [string]$fixture, [string]$lua) {
+    $source = "#!/usr/bin/env lua`r`nlocal dimension = 40"
+    [IO.File]::WriteAllText($lua, $source)
+    Open-TestStyleTemplate $editor $fixture
+    $luaSource = $editor.FindName('SourcesPane').FindName('LuaSource')
+    Assert (-not $luaSource.FindName('SourceStatus').Text) 'The shebang fixture must be valid in its original form.'
+    $metadata = $editor.FindName('StyleMetadataEditor')
+    $type = $metadata.FindName('ObjectTypeInput')
+    $type.SelectedItem = $type.Items | Where-Object Id -CEQ 'LightingFixture'
+    Assert ($type.SelectedItem.Id -ceq 'Equipment' -and
+        $metadata.FindName('ObjectTypeWarning').Text -cmatch 'Запись заголовка нарушит синтаксис Lua' -and
+        [IO.File]::ReadAllText($lua) -ceq $source -and $luaSource.FindName('Code').Text -ceq $source -and
+        -not $editor.FindName('UndoModelingButton').IsEnabled) 'A header insertion broke a valid Lua script or altered its history.'
 }
