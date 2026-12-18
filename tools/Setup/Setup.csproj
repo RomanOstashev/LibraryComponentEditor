@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="PackageFiles.txt" LogicalName="PackageFiles.txt" />
+    <EmbeddedResource Include="..\Build\RengaSdkPins.txt" LogicalName="RengaSdkPins.txt" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
