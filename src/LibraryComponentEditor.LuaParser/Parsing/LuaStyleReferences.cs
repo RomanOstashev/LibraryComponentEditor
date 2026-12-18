@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
@@ -10,7 +9,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed class LuaStyleReferences
     {
-        private readonly Script _script;
+        private readonly LuaLexicalScope _scope;
         private readonly List<LuaParameterReference> _references = new List<LuaParameterReference>();
         private readonly Dictionary<TextSpan, int> _valueAccesses = new Dictionary<TextSpan, int>();
         private readonly Dictionary<IVariable, bool> _tables = new Dictionary<IVariable, bool>();
@@ -21,12 +20,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (!hasParameters && text.IndexOf("math", System.StringComparison.Ordinal) < 0)
                 return;
 
-            _script = new Script(ImmutableArray.Create(root.SyntaxTree));
+            _scope = new LuaLexicalScope(root);
             if (!hasParameters)
                 return;
             foreach (var expression in root.DescendantNodes().OfType<ExpressionSyntax>())
             {
-                if (TryCall(expression, "Style", "GetParameter", 2, out var arguments)
+                if (TryGlobalCall(expression, "Style", "GetParameter", 2, out var arguments)
                     && TryString(arguments.Expressions[0], out var group)
                     && TryString(arguments.Expressions[1], out var parameter))
                 {
@@ -36,7 +35,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                         && call.Argument is ExpressionListFunctionArgumentSyntax args && args.Expressions.Count == 0)
                         _valueAccesses.Add(call.Span, index);
                 }
-                else if (TryCall(expression, "Style", "GetParameterGroup", 1, out arguments)
+                else if (TryGlobalCall(expression, "Style", "GetParameterGroup", 1, out arguments)
                     && TryString(arguments.Expressions[0], out group))
                 {
                     Add(group);
@@ -57,7 +56,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _valueAccesses.TryGetValue(expression.Span, out reference);
 
         internal bool IsTableDeclaration(ExpressionSyntax expression) =>
-            TryCall(expression, "Style", "GetParameterValues", 0, out _);
+            TryGlobalCall(expression, "Style", "GetParameterValues", 0, out _);
 
         internal bool IsGroupDeclaration(ExpressionSyntax expression) => TryReadGroup(expression, out _);
 
@@ -66,7 +65,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (TryReadGroup(expression, out key))
                 return true;
             return expression is IdentifierNameSyntax identifier
-                && TryReadOnlyLocal(_script?.GetVariable(identifier), out var initial)
+                && TryReadOnlyLocal(FindVariable(identifier), out var initial)
                 && TryReadGroup(initial, out key);
         }
 
@@ -76,21 +75,21 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal bool TryRadians(ExpressionSyntax expression, out ExpressionSyntax operand)
         {
             operand = null;
-            if (!TryCall(expression, "math", "rad", 1, out var args))
+            if (!TryGlobalCall(expression, "math", "rad", 1, out var args))
                 return false;
             operand = args.Expressions[0];
             return true;
         }
 
         internal bool IsPi(ExpressionSyntax expression) =>
-            expression is MemberAccessExpressionSyntax member && IsGlobalMember(member, "math", "pi");
+            expression is MemberAccessExpressionSyntax member && _scope?.IsGlobalMember(member, "math", "pi") == true;
 
         internal bool TryMinMax(ExpressionSyntax expression, out string operation, out ExpressionSyntax[] operands)
         {
             operation = null;
             operands = null;
             foreach (string method in new[] { "min", "max" })
-                if (TryCall(expression, "math", method, -1, out var args) && args.Expressions.Count > 0)
+                if (TryGlobalCall(expression, "math", method, -1, out var args) && args.Expressions.Count > 0)
                 {
                     operation = method;
                     operands = args.Expressions.ToArray();
@@ -112,7 +111,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             if (!(expression is IdentifierNameSyntax identifier))
                 return false;
-            var variable = _script?.GetVariable(identifier);
+            var variable = FindVariable(identifier);
             if (variable == null)
                 return false;
             if (!_tables.TryGetValue(variable, out bool isTable))
@@ -137,7 +136,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         private static bool IsKeyRead(SyntaxNode read) =>
-            read.Parent is ExpressionSyntax access && ReceiverOf(access) == read && !IsAssignmentTarget(access);
+            read.Parent is ExpressionSyntax access && LuaLexicalScope.ReceiverOf(access) == read && !LuaLexicalScope.IsAssignmentTarget(access);
 
         private bool GroupReadIsSafe(SyntaxNode tableUse)
         {
@@ -147,44 +146,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             if (!(group.Parent?.Parent is LocalVariableDeclarationStatementSyntax alias) || alias.Names.Count != 1)
                 return false;
-            return TryReadOnlyLocal(_script.GetVariable(alias.Names[0].IdentifierName), out var initial)
+            return TryReadOnlyLocal(FindVariable(alias.Names[0].IdentifierName), out var initial)
                 && initial == group;
         }
 
-        private static ExpressionSyntax ReceiverOf(ExpressionSyntax access) =>
-            access is MemberAccessExpressionSyntax member ? member.Expression
-            : (access as ElementAccessExpressionSyntax)?.Expression;
+        internal IVariable FindVariable(IdentifierNameSyntax identifier) => _scope?.FindVariable(identifier);
 
-        private static bool IsAssignmentTarget(ExpressionSyntax access)
-        {
-            while (access.Parent is ExpressionSyntax parent && ReceiverOf(parent) == access)
-                access = parent;
-            return access.Parent is AssignmentStatementSyntax assignment && assignment.Variables.Contains(access);
-        }
-
-        private bool TryCall(ExpressionSyntax expression, string owner, string method, int count,
+        private bool TryGlobalCall(ExpressionSyntax expression, string owner, string method, int count,
             out ExpressionListFunctionArgumentSyntax args)
         {
             args = null;
-            if (!(expression is FunctionCallExpressionSyntax call)
-                || !(call.Expression is MemberAccessExpressionSyntax member)
-                || !IsGlobalMember(member, owner, method)
-                || !(call.Argument is ExpressionListFunctionArgumentSyntax arguments) || (count >= 0 && arguments.Expressions.Count != count))
-                return false;
-
-            args = arguments;
-            return true;
-        }
-
-        private bool IsGlobalMember(MemberAccessExpressionSyntax member, string owner, string method)
-        {
-            if (!(member.Expression is IdentifierNameSyntax name) || name.Identifier.ValueText != owner
-                || member.MemberName.ValueText != method)
-                return false;
-
-            var variable = _script?.GetVariable(name);
-            return variable?.Kind == VariableKind.Global && !variable.WriteLocations.Any()
-                && !variable.ReadLocations.Any(read => read.Parent is ExpressionSyntax access && IsAssignmentTarget(access));
+            return _scope != null && _scope.TryGlobalCall(expression, owner, method, count, out args);
         }
 
         private static bool TryKey(ExpressionSyntax expression, out ExpressionSyntax receiver, out LuaParameterKey key)

@@ -34,7 +34,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (!request.Wait(TimeSpan.FromSeconds(15)))
                     throw new TimeoutException("Парсер Lua не ответил за 15 секунд.");
 
-                _lastAnalysis = LuaAnalysis.Deserialize(request.GetAwaiter().GetResult());
+                _lastAnalysis = LuaParserProtocol.DecodeAnalysis(request.GetAwaiter().GetResult());
                 _lastText = text;
                 return _lastAnalysis;
             }
@@ -60,13 +60,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             });
         }
 
-        private static byte[] Exchange(Process worker, string text)
+        private static string Exchange(Process worker, string text)
         {
-            worker.StandardInput.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(text)));
+            worker.StandardInput.WriteLine(LuaParserProtocol.EncodeSource(text));
             string response = worker.StandardOutput.ReadLine();
             if (response == null)
                 throw new EndOfStreamException("Процесс парсера Lua завершился до ответа.");
-            return Convert.FromBase64String(response);
+            return response;
         }
 
         private static bool IsWorkerFailure(Exception error) =>
