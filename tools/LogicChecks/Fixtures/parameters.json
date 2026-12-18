@@ -1,0 +1,10 @@
+{
+  "metadata": { "defaultName": "Logic fixture" },
+  "styleParameters": [
+    { "name": "Dimensions", "params": [
+      { "name": "Width", "type": "Length", "default": 200, "min": 100, "max": 400 }
+    ] }
+  ],
+  "ports": [],
+  "fixtureMetadata": { "preserve": "unrelated" }
+}
