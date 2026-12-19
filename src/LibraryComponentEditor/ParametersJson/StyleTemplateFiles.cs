@@ -4,6 +4,7 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Xml.Linq;
 using LibraryComponentEditor.Files;
+using LibraryComponentEditor.StyleContext;
 
 namespace LibraryComponentEditor.ParametersJson
 {
@@ -70,7 +71,7 @@ namespace LibraryComponentEditor.ParametersJson
             return block;
         }
 
-        public static string Create(string folder, StyleMetadata metadata)
+        internal static string Create(string folder, StyleMetadata metadata, RengaObjectType objectType)
         {
             string parametersPath = Path.Combine(folder, ParametersDocument.FileName);
             string scriptPath = Path.Combine(folder, ScriptFileName);
@@ -87,9 +88,11 @@ namespace LibraryComponentEditor.ParametersJson
                     {
                         new DataContractJsonSerializer(typeof(TemplateParameters)).WriteObject(writer, template);
                     }
-                    using (OpenNew(scriptPath))
+                    using (var script = OpenNew(scriptPath))
                     {
                         createdScript = true;
+                        using (var writer = new StreamWriter(script))
+                            writer.Write(LuaObjectTypeHeader.Write("", objectType));
                     }
                 }
             }

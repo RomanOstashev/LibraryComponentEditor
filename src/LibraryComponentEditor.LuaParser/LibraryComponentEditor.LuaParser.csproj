@@ -11,6 +11,7 @@
     <Reference Include="System.Runtime.Serialization" />
     <Compile Include="..\LibraryComponentEditor\ConstructionTree\ConstructionOutput.cs" Link="ConstructionOutput.cs" />
     <Compile Include="..\LibraryComponentEditor\ConstructionTree\Lua\Parsing\LuaAnalysis.cs" Link="Parsing\LuaAnalysis.cs" />
+    <Compile Include="..\LibraryComponentEditor\ConstructionTree\Lua\Parsing\StyleFeatures.cs" Link="Parsing\StyleFeatures.cs" />
     <Compile Include="..\LibraryComponentEditor\ConstructionTree\Lua\Parsing\LuaParserProtocol.cs" Link="Parsing\LuaParserProtocol.cs" />
     <Compile Include="..\LibraryComponentEditor\ConstructionTree\Lua\Parsing\LuaPublication.cs" Link="Parsing\LuaPublication.cs" />
     <Compile Include="..\LibraryComponentEditor\ConstructionTree\Lua\Parsing\LuaConstruction.cs" Link="Parsing\LuaConstruction.cs" />

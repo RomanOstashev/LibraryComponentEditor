@@ -6,6 +6,7 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
     $status = $editor.FindName('ConstructionSourceStatus')
     $sync = $pane.GetType().GetMethod('SynchronizeLua', [Reflection.BindingFlags]'Instance, NonPublic')
     $edit = $pane.GetType().GetMethod('TryEditLuaNumber', [Reflection.BindingFlags]'Instance, NonPublic')
+    $initialLua = [IO.File]::ReadAllText($lua)
     $source = (@(
         'local width = 800',
         'local solid = CreateBlock(width, 300, 500) -- keep the comment',
@@ -35,7 +36,7 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
     Assert (-not $edit.Invoke($pane, @($source, $id, [int]0, [double]1000))) 'A shared local reference accepted a direct dimension edit.'
     Assert ($edit.Invoke($pane, @($source, $id, [int]1, [double]410))) 'The literal dimension was not editable.'
     $edited = $source.Replace('width, 300,', 'width, 410,')
-    Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -eq '') 'Applying a dimension changed other code or saved before confirmation.'
+    Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -ceq $initialLua) 'Applying a dimension changed other code or saved before confirmation.'
 
     $code.Text = $edited.Replace('410', '420')
     Assert (-not $edit.Invoke($pane, @($edited, $id, [int]1, [double]510))) 'A stale edit overwrote concurrent Lua input.'
@@ -72,7 +73,7 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
         Save-Source $parameters
         Test-ConstructionArgumentLabels $editor $pane $code $root $sync
     } finally {
-        $code.Text = ''
+        $code.Text = $initialLua
         [void]$sync.Invoke($pane, $null)
         $jsonCode.Text = $originalJson
         Save-Source $parameters

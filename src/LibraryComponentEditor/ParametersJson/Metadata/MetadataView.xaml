@@ -51,6 +51,10 @@
                 <TextBox x:Name="MetadataVersionInput" TextChanged="MetadataChanged" />
                 <Label Target="{Binding ElementName=MetadataAuthorInput}" Content="Автор" Padding="0,8,0,3" />
                 <TextBox x:Name="MetadataAuthorInput" TextChanged="MetadataChanged" />
+                <Label Target="{Binding ElementName=ObjectTypeInput}" Content="Тип объекта Renga" Padding="0,8,0,3" />
+                <ComboBox x:Name="ObjectTypeInput" DisplayMemberPath="Title" SelectionChanged="ObjectTypeChanged" />
+                <TextBlock x:Name="ObjectTypeCapabilities" Margin="0,4,0,0" TextWrapping="Wrap" />
+                <TextBlock x:Name="ObjectTypeWarning" Style="{StaticResource StatusFeedback}" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

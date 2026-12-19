@@ -22,6 +22,8 @@ namespace LibraryComponentEditor
             SourcesPane.ConstructionsChanged += ShowConstructionModel;
             SourcesPane.ModelingAvailabilityChanged += UpdateModelingActions;
             SourcesPane.ParametersSaved += ReloadInspector;
+            SourcesPane.ObjectContextSourceChanged += StyleMetadataEditor.RefreshObjectContext;
+            SourcesPane.ParametersDraftChanged += StyleMetadataEditor.ClearDraftCompatibilityWarning;
             StyleMetadataEditor.ChangeSaved += SourcesPane.RecordParametersChange;
             ParameterLists.ChangeSaved += SourcesPane.RecordParametersChange;
             ParameterLists.PrepareReferenceEdit = SourcesPane.PrepareParameterReferenceEdit;

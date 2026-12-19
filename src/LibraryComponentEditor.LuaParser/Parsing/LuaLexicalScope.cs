@@ -35,19 +35,69 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (!(member.Expression is IdentifierNameSyntax name) || name.Identifier.ValueText != owner
                 || member.MemberName.ValueText != method)
                 return false;
+            return IsUnmodifiedGlobal(name);
+        }
 
+        internal bool IsUnmodifiedGlobal(IdentifierNameSyntax name)
+        {
             var variable = FindVariable(name);
             return variable?.Kind == VariableKind.Global && !variable.WriteLocations.Any()
                 && !variable.ReadLocations.Any(read => read.Parent is ExpressionSyntax access && IsAssignmentTarget(access));
+        }
+
+        internal bool IsGlobalStaticMemberAt(IdentifierNameSyntax name, string method)
+        {
+            var variable = FindVariable(name);
+            return variable?.Kind == VariableKind.Global
+                && !variable.WriteLocations.Any(write => write.Span.Start < name.Span.Start)
+                && !variable.ReadLocations.Any(read => read.Span.Start < name.Span.Start && OverwritesMember(read, method));
+        }
+
+        private static bool OverwritesMember(SyntaxNode name, string method)
+        {
+            // A qualified function declaration is also an assignment to the named member.
+            // A longer path such as Style.Nested.Method does not write Style.Method.
+            if (name is SimpleFunctionNameSyntax && name.Parent is FunctionNameSyntax member
+                && member.Parent is FunctionDeclarationStatementSyntax)
+                return member.Name.ValueText == method;
+
+            var receiver = name;
+            while (receiver.Parent is ParenthesizedExpressionSyntax parentheses)
+                receiver = parentheses;
+            if (!(receiver.Parent is ExpressionSyntax access) || ReceiverOf(access) != receiver
+                || !(access.Parent is AssignmentStatementSyntax assignment) || !assignment.Variables.Contains(access))
+                return false;
+
+            // Only a known assignment to this same member suppresses the warning.
+            return StaticMemberName(access) == method;
+        }
+
+        internal static string StaticMemberName(ExpressionSyntax access)
+        {
+            if (access is MemberAccessExpressionSyntax member)
+                return member.MemberName.ValueText;
+            if (access is ElementAccessExpressionSyntax element
+                && WithoutParentheses(element.KeyExpression) is LiteralExpressionSyntax key
+                && key.Kind() == SyntaxKind.StringLiteralExpression)
+                return key.Token.ValueText;
+            return null;
         }
 
         internal static ExpressionSyntax ReceiverOf(ExpressionSyntax access) =>
             access is MemberAccessExpressionSyntax member ? member.Expression
             : (access as ElementAccessExpressionSyntax)?.Expression;
 
+        internal static ExpressionSyntax WithoutParentheses(ExpressionSyntax expression)
+        {
+            while (expression is ParenthesizedExpressionSyntax parentheses)
+                expression = parentheses.Expression;
+            return expression;
+        }
+
         internal static bool IsAssignmentTarget(ExpressionSyntax access)
         {
-            while (access.Parent is ExpressionSyntax parent && ReceiverOf(parent) == access)
+            while (access.Parent is ExpressionSyntax parent
+                && (ReceiverOf(parent) == access || parent is ParenthesizedExpressionSyntax))
                 access = parent;
             return access.Parent is AssignmentStatementSyntax assignment && assignment.Variables.Contains(access);
         }
