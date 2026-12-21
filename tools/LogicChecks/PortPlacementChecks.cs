@@ -13,6 +13,9 @@ namespace LibraryComponentEditor.LogicChecks
                 string path = fixture.Template.ParametersPath;
                 string json = File.ReadAllText(path).Replace("200", "800").Replace("400", "1200")
                     .Replace("\"ports\": []", "\"ports\": [{\"name\":\"Control\",\"text\":\"Управление\"}]");
+                const string enumParameters = "{\"name\":\"Connector\",\"type\":\"CoreEnum\",\"coreEnumType\":\"PipeConnectorType\",\"default\":\"Flange\"},"
+                    + "{\"name\":\"ThreadSize\",\"type\":\"CoreEnum\",\"coreEnumType\":\"PipeThreadSize\",\"default\":\"D0_50\"},";
+                json = json.Replace("{ \"name\": \"Width\"", enumParameters + "{ \"name\": \"Width\"");
                 File.WriteAllText(path, json);
                 var document = fixture.Open();
                 string script = fixture.Template.Script;
@@ -69,6 +72,27 @@ namespace LibraryComponentEditor.LogicChecks
                 var renamed = document.RenamePortPlacement(flange.Text, "Control", "Control2", out error);
                 Check(renamed != null && fixture.Parser.Analyze(renamed).PipeConnections.Single().Name == "Control2",
                     error ?? "Rename left the pipe connection pointing at the old name.");
+
+                string connectorBinding = document.PipeEnumOptions("PipeConnectorType").Single().Value;
+                string threadBinding = document.PipeEnumOptions("PipeThreadSize").Single().Value;
+                var fixedWithBoundThread = document.PreparePipeConnection(flange.Text, "Control", "Thread", null, threadBinding, out error);
+                Check(fixedWithBoundThread != null && fixedWithBoundThread.Text.Contains("PipeConnectorType.Thread, " + threadBinding.Substring(1)),
+                    error ?? "Fixed connector did not accept a bound thread parameter.");
+                Check(document.PreparePipeConnection(flange.Text, "Control", connectorBinding, "50", null, out _) == null &&
+                    document.PreparePipeConnection(flange.Text, "Control", connectorBinding, null, threadBinding, out _) == null &&
+                    document.PreparePipeConnection(flange.Text, "Control", threadBinding, "50", "D0_50", out _) == null,
+                    "Bound connector accepted a missing branch or an incompatible CoreEnum.");
+                var boundConnector = document.PreparePipeConnection(flange.Text, "Control", connectorBinding, "50", threadBinding, out error);
+                string expectedBranch = $"({connectorBinding.Substring(1)} == PipeConnectorType.Thread and {threadBinding.Substring(1)} or 50)";
+                Check(boundConnector != null && boundConnector.Text.Contains(expectedBranch) &&
+                    boundConnector.Text.Contains("SetPlacement"), error ?? "Bound connector/type lost one diameter branch or placement.");
+                document = fixture.SaveScriptAndReopen(flange.Text, boundConnector.Text);
+                var binding = document.ReadPipeConnection(boundConnector.Text, "Control", out error);
+                Check(error == null && binding.Type == connectorBinding && binding.Diameter == "50" && binding.Thread == threadBinding &&
+                    File.ReadAllText(path) == json, "CoreEnum round-trip altered style JSON or lost the selected values.");
+                var boundRename = document.RenamePortPlacement(boundConnector.Text, "Control", "Control2", out error);
+                Check(boundRename != null && fixture.Parser.Analyze(boundRename).PipeConnections.Single().Name == "Control2",
+                    error ?? "Binding-based connection no longer follows port renames.");
 
                 string alias = script + "\nlocal control = Style.GetPort(\"Control\")\n";
                 document.Refresh(alias, fixture.Parser.Analyze(alias));

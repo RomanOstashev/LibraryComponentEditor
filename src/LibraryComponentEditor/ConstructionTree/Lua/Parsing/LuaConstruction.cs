@@ -8,7 +8,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal LuaConstruction(string name, string operation, ConstructionOutput output, int start, int length,
             int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1,
             string[] comments = null, int parameterScopeOffset = 0, string solidName = null,
-            int inlineOrdinal = 0, int declarationStart = -1, int portNameOffset = 0, int portNameLength = 0, string pipeThreadSize = null)
+            int inlineOrdinal = 0, int declarationStart = -1, int portNameOffset = 0, int portNameLength = 0, string pipeThreadSize = null, int pipeConnectorReference = -1, int pipeThreadReference = -1)
         {
             Name = name;
             Operation = operation;
@@ -26,6 +26,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             PortNameOffset = portNameOffset;
             PortNameLength = portNameLength;
             PipeThreadSize = pipeThreadSize;
+            PipeConnectorReference = pipeConnectorReference;
+            PipeThreadReference = pipeThreadReference;
             DeclarationStart = declarationStart < 0 ? start : declarationStart;
         }
 
@@ -70,6 +72,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         [DataMember]
         public string PipeThreadSize { get; private set; }
+
+        [DataMember]
+        public int PipeConnectorReference { get; private set; }
+
+        [DataMember]
+        public int PipeThreadReference { get; private set; }
 
         internal bool IsFragment => Operation == null;
         internal bool IsParameterLocal => Operation == "number" && Numbers[0].ParameterReference >= 0 && !Numbers[0].ToRadians;

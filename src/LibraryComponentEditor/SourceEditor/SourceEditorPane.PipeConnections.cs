@@ -19,8 +19,10 @@ namespace LibraryComponentEditor.SourceEditor
             return false;
         }
 
-        internal (string Type, string Diameter) ReadPipeConnection(string port, out string error) =>
+        internal (string Type, string Diameter, string Thread) ReadPipeConnection(string port, out string error) =>
             TryReadPipeSources(port, out error) ? _luaDocument.ReadPipeConnection(LuaText, port, out error) : default;
+
+        internal (string Value, string Label)[] PipeEnumOptions(string type) => _luaDocument.PipeEnumOptions(type);
 
         internal string[] PipeDiameterOptions()
         {
@@ -31,13 +33,13 @@ namespace LibraryComponentEditor.SourceEditor
         internal string[] PipeGeometryRadii() => ResultBodies.Where(body => body.Shape.Operation == LuaPrimitiveSignatures.CylinderOperation)
             .Select(body => $"{_luaDocument.Model.GetNode(body.Id).Name}: {body.Shape.Values[0]:G} мм").ToArray();
 
-        internal string SavePipeConnection(string port, string expectedScript, string type, string diameter)
+        internal string SavePipeConnection(string port, string expectedScript, string type, string diameter, string thread)
         {
             if (!TryReadPipeSources(port, out string error))
                 return error;
             if (LuaText != expectedScript)
                 return "Исходник Lua изменился. Откройте подключение заново.";
-            var change = _luaDocument.PreparePipeConnection(LuaText, port, type, diameter, out error);
+            var change = _luaDocument.PreparePipeConnection(LuaText, port, type, diameter, thread, out error);
             if (change == null)
                 return error;
             if (change.Text == LuaText)

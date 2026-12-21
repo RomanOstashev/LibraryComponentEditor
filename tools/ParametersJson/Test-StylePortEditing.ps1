@@ -155,7 +155,7 @@ function Test-PipeConnection($editor) {
     try {
         $json = Join-Path $dir 'parameters.json'
         $lua = Join-Path $dir 'script.lua'
-        $parameters = '{"metadata":{"defaultName":"Pipe check"},"ports":[{"name":"Pipe","text":"Pipe","flowDirection":"InletAndOutlet","systemCategories":["Heating"]},{"name":"Wire","text":"Wire","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[]}'
+        $parameters = '{"metadata":{"defaultName":"Pipe check"},"ports":[{"name":"Pipe","text":"Pipe","flowDirection":"InletAndOutlet","systemCategories":["Heating"]},{"name":"Wire","text":"Wire","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[{"name":"Gas","params":[{"name":"Connector","type":"CoreEnum","coreEnumType":"PipeConnectorType","default":"Flange"},{"name":"ThreadSize","type":"CoreEnum","coreEnumType":"PipeThreadSize","default":"D0_50"}]}]}'
         [IO.File]::WriteAllText($json, $parameters)
         $initial = @'
 -- keep
@@ -198,6 +198,19 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
         Invoke-ParameterButton $tab.Content.FindName('SaveConnectionButton')
         Assert ([IO.File]::ReadAllText($lua).Contains('SetPipeParameters(PipeConnectorType.Thread, PipeThreadSize.D0_50)') -and
             [IO.File]::ReadAllText($json) -ceq $parameters) 'Thread connection failed to save separately from JSON.'
+        $view = $tab.Content
+        $connectorRef = '=Style.GetParameterValues()["Gas"]["Connector"]'
+        $threadRef = '=Style.GetParameterValues()["Gas"]["ThreadSize"]'
+        $view.FindName('ConnectorInput').SelectedValue = $connectorRef
+        $view.FindName('ThreadInput').SelectedValue = $threadRef
+        Assert ($view.FindName('NumericFields').IsVisible -and $view.FindName('ThreadFields').IsVisible) 'A bound connector must show both inputs.'
+        $view.FindName('DiameterInput').Text = '65'
+        Invoke-ParameterButton $view.FindName('SaveConnectionButton')
+        $editor.UpdateLayout()
+        $view = $tab.Content
+        Assert ($view.FindName('ConnectorInput').SelectedValue -ceq $connectorRef -and
+            $view.FindName('ThreadInput').SelectedValue -ceq $threadRef -and
+            $view.FindName('DiameterInput').Text -ceq '65' -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Pipe bindings were not round-tripped independently of JSON.'
     } finally {
         [IO.Directory]::Delete($dir, $true)
     }

@@ -8,6 +8,25 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private static bool ValidPipeEnum(string type, string name) =>
             global::LibraryComponentEditor.ParameterValues.CoreEnums[type].Contains(name, StringComparer.Ordinal);
 
+        internal (string Value, string Label)[] PipeEnumOptions(string type) =>
+            _parameters?.CoreEnumOptions(type).Select(option =>
+                ("=" + PipeParameterExpression(option.Group, option.Name), "Параметр: " + option.Label)).ToArray()
+            ?? Array.Empty<(string Value, string Label)>();
+
+        private static string PipeParameterExpression(string group, string parameter) =>
+            $"Style.GetParameterValues()[{LuaTextEdits.Quote(group)}][{LuaTextEdits.Quote(parameter)}]";
+
+        private string ReadPipeParameter(int index)
+        {
+            if (index < 0)
+                return null;
+            var reference = _snapshot.Analysis.ParameterReferences[index];
+            return "=" + PipeParameterExpression(reference.Group.Name, reference.Parameter.Name);
+        }
+
+        private bool IsValidPipeParameter(string type, string selection) =>
+            selection != null && PipeEnumOptions(type).Any(option => option.Value == selection);
+
         private bool TryFindPipeConnection(string source, string port, out LuaConstruction current, out string error)
         {
             current = null;
@@ -20,8 +39,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             var entries = _snapshot.Analysis.PipeConnections.Where(entry => entry.Name == port).Take(2).ToArray();
             if (entries.Length > 1 || entries.Any(entry => entry.Comments.Length != 0
-                || !ValidPipeEnum("PipeConnectorType", entry.Operation)
-                || entry.Operation == "Thread" && !ValidPipeEnum("PipeThreadSize", entry.PipeThreadSize)))
+                || !(entry.PipeConnectorReference >= 0
+                    ? IsValidPipeParameter("PipeConnectorType", ReadPipeParameter(entry.PipeConnectorReference))
+                    : ValidPipeEnum("PipeConnectorType", entry.Operation))
+                || (entry.Operation == "Thread" || entry.PipeConnectorReference >= 0)
+                    && !(entry.PipeThreadReference >= 0
+                        ? IsValidPipeParameter("PipeThreadSize", ReadPipeParameter(entry.PipeThreadReference))
+                        : ValidPipeEnum("PipeThreadSize", entry.PipeThreadSize))))
             {
                 error = "Редактирование этого подключения требует ручной правки Lua.";
                 return false;
@@ -30,46 +54,65 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return true;
         }
 
-        internal (string Type, string Diameter) ReadPipeConnection(string source, string port, out string error)
+        internal (string Type, string Diameter, string Thread) ReadPipeConnection(string source, string port, out string error)
         {
             if (!TryFindPipeConnection(source, port, out var current, out error) || current == null)
                 return default;
-            return (current.Operation, current.PipeThreadSize ?? DisplayFormula(source, current.Numbers[0], false));
+            return (ReadPipeParameter(current.PipeConnectorReference) ?? current.Operation,
+                current.Numbers.Length > 0 ? DisplayFormula(source, current.Numbers[0], false) : null,
+                ReadPipeParameter(current.PipeThreadReference) ?? current.PipeThreadSize);
         }
 
-        internal Change PreparePipeConnection(string source, string port, string connector, string diameter, out string error)
+        internal Change PreparePipeConnection(string source, string port, string connector, string diameter, out string error) =>
+            PreparePipeConnection(source, port, connector, connector == "Thread" ? null : diameter,
+                connector == "Thread" ? diameter : null, out error);
+
+        internal Change PreparePipeConnection(string source, string port, string connector, string diameter, string thread, out string error)
         {
             if (!TryFindPipeConnection(source, port, out var current, out error))
                 return null;
-            if (!ValidPipeEnum("PipeConnectorType", connector))
+            bool boundConnector = IsValidPipeParameter("PipeConnectorType", connector);
+            if (!boundConnector && !ValidPipeEnum("PipeConnectorType", connector))
             {
                 error = "Выберите тип трубопроводного соединения.";
                 return null;
             }
-            string argument;
-            int offset = current?.Start ?? source.Length;
-            var locals = new LuaParameterLocals(_snapshot.Analysis, offset, scopeOffset: 0);
-            if (connector == "Thread")
+            string connectorExpression = boundConnector ? connector.Substring(1) : "PipeConnectorType." + connector;
+            string threadExpression = null;
+            if (connector == "Thread" || boundConnector)
             {
-                if (!ValidPipeEnum("PipeThreadSize", diameter))
+                if (IsValidPipeParameter("PipeThreadSize", thread))
+                    threadExpression = thread.Substring(1);
+                else if (ValidPipeEnum("PipeThreadSize", thread))
+                    threadExpression = "PipeThreadSize." + thread;
+                else
                 {
-                    error = "Выберите типоразмер резьбы.";
+                    error = "Выберите типоразмер резьбы или параметр PipeThreadSize.";
                     return null;
                 }
-                argument = "PipeThreadSize." + diameter;
-            }
-            else if (NumberInput.TryReadReal(diameter, out double numeric) && numeric > 0)
-                argument = LuaTextEdits.FormatNumber(numeric);
-            else
-            {
-                var options = TrialOptions.Where(option => option.Type != "Angle").ToArray();
-                string expression = (diameter ?? "").Trim().TrimStart('=');
-                argument = PrepareFormula(ParameterFormula.ToLua(expression, options), locals, offset, ref error, rotationExpression: false);
-                if (argument == null)
-                    return null;
             }
 
-            string call = $"Style.GetPort({LuaTextEdits.Quote(port)}):SetPipeParameters(PipeConnectorType.{connector}, {argument})";
+            string number = null;
+            int offset = current?.Start ?? source.Length;
+            var locals = new LuaParameterLocals(_snapshot.Analysis, offset, scopeOffset: 0);
+            if (connector != "Thread")
+            {
+                if (NumberInput.TryReadReal(diameter, out double numeric) && numeric > 0)
+                    number = LuaTextEdits.FormatNumber(numeric);
+                else
+                {
+                    var options = TrialOptions.Where(option => option.Type != "Angle").ToArray();
+                    string expression = (diameter ?? "").Trim().TrimStart('=');
+                    number = PrepareFormula(ParameterFormula.ToLua(expression, options), locals, offset, ref error, rotationExpression: false);
+                    if (number == null)
+                        return null;
+                }
+            }
+
+            string argument = boundConnector
+                ? $"({connectorExpression} == PipeConnectorType.Thread and {threadExpression} or {number})"
+                : threadExpression ?? number;
+            string call = $"Style.GetPort({LuaTextEdits.Quote(port)}):SetPipeParameters({connectorExpression}, {argument})";
             string updated = current == null ? LuaTextEdits.InsertLines(source, offset, new[] { call })
                 : LuaTextEdits.Apply(source, new[] { (current.Start, current.Length, call) });
             updated = locals.InsertDeclarations(updated);

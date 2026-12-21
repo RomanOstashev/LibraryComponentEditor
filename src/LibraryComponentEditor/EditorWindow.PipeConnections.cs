@@ -21,13 +21,14 @@ namespace LibraryComponentEditor
                 return new TextBlock { Text = error, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10) };
 
             string source = SourcesPane.LuaText;
-            return new PipeConnectionView(existing.Type, existing.Diameter, SourcesPane.PipeDiameterOptions(),
-                SourcesPane.PipeGeometryRadii(), (type, diameter) =>
+            return new PipeConnectionView(existing.Type, existing.Diameter, existing.Thread, SourcesPane.PipeDiameterOptions(),
+                SourcesPane.PipeEnumOptions("PipeConnectorType"), SourcesPane.PipeEnumOptions("PipeThreadSize"),
+                SourcesPane.PipeGeometryRadii(), (type, diameter, thread) =>
                 {
                     if (!CanRunModelingAction)
                         return "Сначала завершите текущее построение.";
 
-                    string saveError = SourcesPane.SavePipeConnection(portName, source, type, diameter);
+                    string saveError = SourcesPane.SavePipeConnection(portName, source, type, diameter, thread);
                     if (saveError != null)
                         return saveError;
                     OpenPortDraft(portName);
