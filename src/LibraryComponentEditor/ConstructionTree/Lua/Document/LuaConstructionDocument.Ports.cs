@@ -72,8 +72,44 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return error == null ? new Change(updated, CreateSnapshot(analysis), replacement) : null;
         }
 
-        internal string RenamePortPlacement(string text, string name, string replacement, out string error)
+        internal string RenamePortPlacement(string text, string name, string replacement, out string error) =>
+            EditPortDeclaration(text, name, replacement, false, out error);
+
+        internal string EditPortDeclaration(string text, string name, string replacement, bool removePipe, out string error)
         {
+            if (removePipe)
+            {
+                if (!TryFindPortPlacement(text, name, out _, out error))
+                    return null;
+                var pipes = _snapshot.Analysis.PipeConnections.Where(entry => entry.Name == name).ToArray();
+                if (pipes.Length > 1 || pipes.Any(entry => entry.Comments.Length != 0))
+                {
+                    error = "Не удалось безопасно удалить трубопроводное подключение. Проверьте Lua.";
+                    return null;
+                }
+                if (pipes.Length != 0)
+                {
+                    text = LuaTextEdits.RemoveStandaloneStatement(text, pipes[0].Start, pipes[0].Length);
+                    var removed = _parser.Analyze(text);
+                    if (removed.Diagnostic != null || removed.PipeConnections.Any(entry => entry.Name == name)
+                        || HasOtherPortReference(removed, name))
+                    {
+                        error = removed.Diagnostic ?? "Не удалось проверить удаление трубопроводного подключения.";
+                        return null;
+                    }
+                    if (name != replacement)
+                    {
+                        var working = new LuaConstructionDocument(_parser) { _parameters = _parameters };
+                        working.Accept(text, CreateSnapshot(removed));
+                        return working.RenamePortPlacement(text, name, replacement, out error);
+                    }
+                }
+            }
+            if (name == replacement)
+            {
+                error = null;
+                return text;
+            }
             if (!TryFindPortPlacement(text, name, out var port, out error))
                 return null;
             if (HasPortReference(text, replacement))

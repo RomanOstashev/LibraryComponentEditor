@@ -18,7 +18,8 @@ namespace LibraryComponentEditor.SourceEditor
         }
 
         internal IEnumerable<ConstructionRow> GetPortRows() =>
-            PlacedPortNames.Select(name => ConstructionRow.CreatePort(name, _luaDocument.Model, _luaDocument.GetPortArguments(name)));
+            PlacedPortNames.Select(name => ConstructionRow.CreatePort(name, _luaDocument.Model, _luaDocument.GetPortArguments(name),
+                _luaDocument.GetPipeArguments(name)));
 
         internal string[] PlacedPortNames => _luaDocument?.PlacedPortNames ?? Array.Empty<string>();
 
@@ -68,12 +69,12 @@ namespace LibraryComponentEditor.SourceEditor
                 new TemplateSelection(TemplateSelectionKind.Port, replacement), out error) ? null : error;
         }
 
-        internal TemplateScriptEdit PreparePortRename(string name, string replacement)
+        internal TemplateScriptEdit PreparePortScriptEdit(string name, string replacement, bool removePipe)
         {
             if (!TryReadPortSources(name, out string error))
                 throw new IOException(error);
             string source = LuaText;
-            string updated = _luaDocument.RenamePortPlacement(source, name, replacement, out error);
+            string updated = _luaDocument.EditPortDeclaration(source, name, replacement, removePipe, out error);
             if (updated == null)
                 throw new IOException(error);
             return new TemplateScriptEdit(_template.ScriptPath, source, updated);

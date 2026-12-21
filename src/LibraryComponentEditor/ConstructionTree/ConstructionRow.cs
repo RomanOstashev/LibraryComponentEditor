@@ -30,13 +30,20 @@ namespace LibraryComponentEditor.ConstructionTree
         internal bool OpensPlacement { get; }
         internal string PortName { get; }
 
-        internal static ConstructionRow CreatePort(string name, ConstructionModel model, IEnumerable<ConstructionArgument> arguments)
+        internal static ConstructionRow CreatePort(string name, ConstructionModel model, IEnumerable<ConstructionArgument> arguments,
+            IEnumerable<ConstructionArgument> pipeArguments)
         {
-            var fields = CreateArguments(model, null, arguments, null, false, name).ToArray();
-            var children = fields.Length == 0 ? Array.Empty<ConstructionRow>() : new[] {
-                new ConstructionRow(null, "Назначение параметров", null, null, fields, portName: name)
-            };
+            var children = new List<ConstructionRow>();
+            AddSection("Назначение параметров", arguments);
+            AddSection("Трубопроводное подключение", pipeArguments);
             return new ConstructionRow(null, "Порт", "Port", name, children, portName: name);
+
+            void AddSection(string label, IEnumerable<ConstructionArgument> inputs)
+            {
+                var fields = CreateArguments(model, null, inputs, null, false, name).ToArray();
+                if (fields.Length != 0)
+                    children.Add(new ConstructionRow(null, label, null, null, fields, portName: name));
+            }
         }
 
         internal (Guid? Node, string Caption, string Icon, string Hint) StateKey =>

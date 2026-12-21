@@ -31,7 +31,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal string PortName { get; private set; }
         internal bool IsPlacedPort { get; private set; }
         internal bool IsPort => PortName != null;
-        internal string SourceText { get; }
+        internal string SourceText { get; private set; }
+
+        internal void RefreshPortSource(string source)
+        {
+            if (IsPort)
+                SourceText = source;
+        }
         internal string Operation { get; }
         internal Guid? TargetId { get; }
         internal Guid? InputId { get; }

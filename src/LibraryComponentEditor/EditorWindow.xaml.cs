@@ -29,7 +29,7 @@ namespace LibraryComponentEditor
             ParameterLists.PrepareReferenceEdit = SourcesPane.PrepareParameterReferenceEdit;
             ParameterLists.LinkedChangeSaved += SourcesPane.RecordLinkedParameterChange;
             Ports.ChangeSaved += SourcesPane.RecordParametersChange;
-            Ports.PrepareRename = SourcesPane.PreparePortRename;
+            Ports.PrepareScriptEdit = SourcesPane.PreparePortScriptEdit;
             Ports.LinkedChangeSaved += (before, after, undo, redo, script) =>
             {
                 if (ModelingDraft.Draft?.IsPort == true)

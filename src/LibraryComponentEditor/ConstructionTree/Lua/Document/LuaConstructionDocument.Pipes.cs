@@ -1,10 +1,40 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed partial class LuaConstructionDocument
     {
+        internal IEnumerable<ConstructionArgument> GetPipeArguments(string name)
+        {
+            var pipe = _snapshot.Analysis.PipeConnections.FirstOrDefault(entry => entry.Name == name);
+            if (pipe == null)
+                yield break;
+
+            foreach (var binding in new[] { (Label: "Тип соединения", Index: pipe.PipeConnectorReference),
+                         (Label: "Типоразмер резьбы", Index: pipe.PipeThreadReference) })
+            {
+                if (binding.Index >= 0)
+                {
+                    var reference = _snapshot.Analysis.ParameterReferences[binding.Index];
+                    yield return new ConstructionArgument(binding.Label, null,
+                        reference.Group.Name + "." + reference.Parameter.Name, false);
+                }
+            }
+
+            var paths = new HashSet<string>();
+            foreach (var leaf in pipe.Numbers.SelectMany(number => number.Leaves))
+            {
+                var reference = LuaParameterLocals.FindReference(_snapshot.Analysis, leaf, includeConverted: true);
+                if (reference == null)
+                    continue;
+                string path = reference.Group.Name + "." + reference.Parameter.Name;
+                if (paths.Add(path))
+                    yield return new ConstructionArgument("Номинальный диаметр DN", null, path, false);
+            }
+        }
+
         private static bool ValidPipeEnum(string type, string name) =>
             global::LibraryComponentEditor.ParameterValues.CoreEnums[type].Contains(name, StringComparer.Ordinal);
 

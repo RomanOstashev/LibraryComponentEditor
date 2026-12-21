@@ -155,7 +155,7 @@ function Test-PipeConnection($editor) {
     try {
         $json = Join-Path $dir 'parameters.json'
         $lua = Join-Path $dir 'script.lua'
-        $parameters = '{"metadata":{"defaultName":"Pipe check"},"ports":[{"name":"Pipe","text":"Pipe","flowDirection":"InletAndOutlet","systemCategories":["Heating"]},{"name":"Wire","text":"Wire","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[{"name":"Gas","params":[{"name":"Connector","type":"CoreEnum","coreEnumType":"PipeConnectorType","default":"Flange"},{"name":"ThreadSize","type":"CoreEnum","coreEnumType":"PipeThreadSize","default":"D0_50"}]}]}'
+        $parameters = '{"metadata":{"defaultName":"Pipe check"},"ports":[{"name":"Pipe","text":"Pipe","flowDirection":"InletAndOutlet","systemCategories":["Heating"]},{"name":"Wire","text":"Wire","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[{"name":"Gas","params":[{"name":"Connector","type":"CoreEnum","coreEnumType":"PipeConnectorType","default":"Flange"},{"name":"ThreadSize","type":"CoreEnum","coreEnumType":"PipeThreadSize","default":"D0_50"},{"name":"DN","type":"Length","default":65}]}]}'
         [IO.File]::WriteAllText($json, $parameters)
         $initial = @'
 -- keep
@@ -189,13 +189,13 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
         Assert ($view -is [Windows.Controls.UserControl] -and $view.IsVisible) 'The pipe form did not open in the tab.'
         $view.FindName('ConnectorInput').SelectedValue = 'Flange'
         $view.FindName('DiameterInput').Text = '50'
-        Invoke-ParameterButton $view.FindName('SaveConnectionButton')
+        Invoke-ModelingKey $view.FindName('DiameterInput') Enter
         Assert ([IO.File]::ReadAllText($lua).Contains('SetPipeParameters(PipeConnectorType.Flange, 50)')) 'Numeric DN did not save.'
         $editor.UpdateLayout()
         Assert ($card.SelectedItem -eq $tab -and $tab.Content.FindName('DiameterInput').Text -ceq '50') 'DN did not reopen in the active tab.'
         $tab.Content.FindName('ConnectorInput').SelectedValue = 'Thread'
         $tab.Content.FindName('ThreadInput').SelectedValue = 'D0_50'
-        Invoke-ParameterButton $tab.Content.FindName('SaveConnectionButton')
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
         Assert ([IO.File]::ReadAllText($lua).Contains('SetPipeParameters(PipeConnectorType.Thread, PipeThreadSize.D0_50)') -and
             [IO.File]::ReadAllText($json) -ceq $parameters) 'Thread connection failed to save separately from JSON.'
         $editor.UpdateLayout()
@@ -207,13 +207,47 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
         [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
         Assert ($view.FindName('ConnectorInput').SelectedValue -ceq $connectorRef -and $view.FindName('NumericFields').Visibility -eq 'Visible' -and
             $view.FindName('ThreadFields').Visibility -eq 'Visible') "A bound connector must show both inputs. Selection: $($view.FindName('ConnectorInput').SelectedValue)."
-        $view.FindName('DiameterInput').Text = '65'
-        Invoke-ParameterButton $view.FindName('SaveConnectionButton')
+        $view.FindName('DiameterInput').Text = '=Gas.DN'
+        Invoke-ModelingKey $view.FindName('DiameterInput') Enter
         $editor.UpdateLayout()
         $view = $tab.Content
         Assert ($view.FindName('ConnectorInput').SelectedValue -ceq $connectorRef -and
             $view.FindName('ThreadInput').SelectedValue -ceq $threadRef -and
-            $view.FindName('DiameterInput').Text -ceq '65' -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Pipe bindings were not round-tripped independently of JSON.'
+            $null -eq $view.FindName('SaveConnectionButton') -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Pipe bindings did not save automatically and independently of JSON.'
+        $treePipe = ($root.Items | Where-Object Hint -ceq 'Pipe').Inputs | Where-Object Caption -ceq 'Трубопроводное подключение'
+        Assert (($treePipe.Inputs.Inputs.Caption | Sort-Object) -join '|' -ceq 'Gas.Connector|Gas.DN|Gas.ThreadSize') 'The pipe bindings are missing from the construction tree.'
+
+        # Reopening must read the persisted bindings, not the live in-memory fields.
+        Open-TestStyleTemplate $editor $dir
+        $editor.UpdateLayout()
+        $root.ItemContainerGenerator.ContainerFromItem(($root.Items | Where-Object Hint -ceq 'Pipe')).IsSelected = $true
+        $card.SelectedIndex = 1
+        $editor.UpdateLayout()
+        $view = $card.SelectedItem.Content
+        Assert ($view.FindName('ConnectorInput').SelectedValue -ceq $connectorRef -and
+            $view.FindName('ThreadInput').SelectedValue -ceq $threadRef -and
+            $view.FindName('DiameterInput').Text -ceq '=Gas.DN') 'Pipe bindings did not reopen.'
+        $saved = [IO.File]::ReadAllText($lua)
+        $view.FindName('DiameterInput').Text = '0'
+        Invoke-ModelingKey $view.FindName('DiameterInput') Enter
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved -and $view.FindName('ErrorText').Text.Length -gt 0) 'Invalid DN overwrote the last saved connection.'
+
+        $editor.FindName('InspectorTabs').SelectedIndex = 2
+        $editor.UpdateLayout()
+        $portList = $ports.FindName('PortList')
+        $portList.SelectedItem = $portList.Items | Where-Object Name -ceq 'Pipe'
+        $toolbar = $ports.FindName('PortActions')
+        $edit = $toolbar.Template.FindName('ActionRow', $toolbar).Children[2]
+        Invoke-EditorDialog $editor $edit 'LibraryComponentEditor.PortWindow' {
+            param($dialog)
+            (Get-CategoryControl $dialog 0 'CategoryInput').SelectedValue = 'PowerCircuit'
+            Invoke-ParameterButton $dialog.FindName('SaveButton')
+        }
+        $after = [IO.File]::ReadAllText($lua)
+        Assert ($after -notmatch 'SetPipeParameters' -and $after.Contains('GetPort("Pipe"):SetPlacement') -and
+            $after.Contains('GetPort("Wire"):SetPlacement') -and $after.Contains('-- keep')) 'Changing category removed the wrong Lua or left a pipe connection.'
+        $editor.UpdateLayout()
+        Assert ($card.Items.Count -eq 1) 'The former pipe port still shows the connection tab.'
     } finally {
         [IO.Directory]::Delete($dir, $true)
     }

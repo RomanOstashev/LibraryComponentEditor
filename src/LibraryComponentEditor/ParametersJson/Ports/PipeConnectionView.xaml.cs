@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace LibraryComponentEditor
 {
@@ -15,6 +17,9 @@ namespace LibraryComponentEditor
         }
 
         private readonly Func<string, string, string, string> _save;
+        private (string Connector, string Diameter, string Thread) _lastSaved;
+        private bool _ready;
+        private bool _saveQueued;
 
         internal PipeConnectionView(string type, string diameter, string thread, string[] options,
             (string Value, string Label)[] connectorParameters, (string Value, string Label)[] threadParameters,
@@ -36,6 +41,8 @@ namespace LibraryComponentEditor
             ThreadInput.SelectedValue = thread;
             ConnectorInput.SelectedValue = type ?? "Flange";
 
+            _lastSaved = ReadInput();
+            _ready = true;
             GeometryRadii.Text = radii.Length == 0 ? "Геометрический радиус: в модели нет отображаемых цилиндров."
                 : "Геометрические радиусы цилиндров (не DN): " + string.Join("; ", radii);
         }
@@ -47,14 +54,62 @@ namespace LibraryComponentEditor
             string connector = args.AddedItems.OfType<PipeChoice>().FirstOrDefault()?.Id;
             bool threaded = connector == "Thread";
             bool bound = connector?.StartsWith("=", StringComparison.Ordinal) == true;
-            ThreadFields.Visibility = threaded || bound ? Visibility.Visible : Visibility.Collapsed;
-            NumericFields.Visibility = threaded ? Visibility.Collapsed : Visibility.Visible;
+            ThreadFields.Visibility = ThreadLabel.Visibility = threaded || bound ? Visibility.Visible : Visibility.Collapsed;
+            NumericFields.Visibility = DiameterLabel.Visibility = threaded ? Visibility.Collapsed : Visibility.Visible;
+            QueueSave();
         }
 
-        private void SaveConnection(object sender, RoutedEventArgs args)
+        private void ValueChanged(object sender, SelectionChangedEventArgs args) => QueueSave();
+
+        private void QueueSave()
         {
-            string connector = (string)ConnectorInput.SelectedValue;
-            string error = _save(connector, DiameterInput.Text, (string)ThreadInput.SelectedValue);
+            if (!_ready || _saveQueued)
+                return;
+            _saveQueued = true;
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                _saveQueued = false;
+                if (IsLoaded)
+                    ApplyInput();
+            }));
+        }
+
+        private void DiameterFocusLost(object sender, KeyboardFocusChangedEventArgs args)
+        {
+            if (!DiameterInput.IsDropDownOpen && !DiameterInput.IsKeyboardFocusWithin)
+                ApplyInput();
+        }
+
+        private void DiameterKeyDown(object sender, KeyEventArgs args)
+        {
+            if (args.Key == Key.Enter && !DiameterInput.IsDropDownOpen)
+            {
+                ApplyInput();
+                args.Handled = true;
+            }
+        }
+
+        private (string Connector, string Diameter, string Thread) ReadInput()
+        {
+            string connector = ConnectorInput.SelectedValue as string;
+            bool bound = connector?.StartsWith("=", StringComparison.Ordinal) == true;
+            return (connector, connector == "Thread" ? null : DiameterInput.Text,
+                connector == "Thread" || bound ? ThreadInput.SelectedValue as string : null);
+        }
+
+        private void ApplyInput()
+        {
+            if (!_ready)
+                return;
+            var input = ReadInput();
+            if (input.Equals(_lastSaved))
+            {
+                ErrorText.Text = "";
+                return;
+            }
+            string error = _save(input.Connector, input.Diameter, input.Thread);
+            if (error == null)
+                _lastSaved = input;
             ErrorText.Text = error ?? "";
         }
     }
