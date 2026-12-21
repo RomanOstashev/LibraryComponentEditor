@@ -195,7 +195,8 @@ Style.SetDetailedGeometry(geometry)
             $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
             $frameAt = $scene.GetType().GetMethod('PortFrameAt', $flags)
             $ghost = $frameAt.Invoke($scene, [object[]]@($center, $false))
-            Assert ($ghost.Item1 -eq [Windows.Media.Media3D.Point3D]::new(100, 20, 45) -and $ghost.Item2.X -eq 1) 'The phantom did not follow the side face or its normal.'
+            Assert ([Math]::Abs($ghost.Item1.X - 100) -lt 1e-6 -and [Math]::Abs($ghost.Item1.Y - 20) -lt 1e-6 -and
+                [Math]::Abs($ghost.Item1.Z - 45) -lt 1e-6 -and $ghost.Item2.X -eq 1) 'The phantom did not follow the side face or its normal.'
             [void]$pick.Invoke($scene, [object[]]@($center, $false))
             Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(100, 20, 45), Vector3D(1, 0, 0)')) 'Ordinary click did not store the hit and normal.'
             Click-ModelingButton $pointButton
