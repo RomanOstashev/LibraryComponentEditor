@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Interop;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.StyleContext;
 
 namespace LibraryComponentEditor
 {
@@ -74,9 +75,18 @@ namespace LibraryComponentEditor
             ShowInspector(template.Metadata);
             SizeTrials.Reset();
             SourcesPane.OpenTemplate(template);
+            StyleMetadataEditor.LoadObjectContext(template.Script, SourcesPane.ReadObjectFeatures,
+                SourcesPane.ReadDraftPortFeatures, SaveObjectType);
             RestoreConstructionSelection(null, templateSelected: true);
             InspectorTabs.SelectedItem = MetadataTab;
             ModelingTools.Visibility = Visibility.Visible;
+        }
+
+        private void SaveObjectType(RengaObjectType type)
+        {
+            if (!CanRunModelingAction)
+                throw new IOException("Завершите или отмените текущее построение.");
+            SourcesPane.SaveObjectType(type);
         }
 
         private void ShowInspector(StyleMetadata metadata)

@@ -27,6 +27,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool ContainsTextInput(object origin) =>
             origin is Visual visual && (ReferenceEquals(Code, visual) || Code.IsAncestorOf(visual));
         internal event Action SourceSaved;
+        internal event Action SourceReloaded;
         internal event Action ManualSaveCompleted;
         internal event Action TextChanged;
 
@@ -58,13 +59,11 @@ namespace LibraryComponentEditor.SourceEditor
             Code.Document.Replace(offset, length, replacement);
         }
 
-        internal void Refresh(string path = null)
-        {
-            if (_path != null && (path == null || string.Equals(path, _path, StringComparison.OrdinalIgnoreCase)))
-                Reload(preserveDraft: true);
-        }
+        internal bool Refresh(string path = null) =>
+            _path != null && (path == null || string.Equals(path, _path, StringComparison.OrdinalIgnoreCase))
+                && Reload(preserveDraft: true);
 
-        private void Reload(bool preserveDraft = false)
+        private bool Reload(bool preserveDraft = false)
         {
             try
             {
@@ -72,20 +71,23 @@ namespace LibraryComponentEditor.SourceEditor
                 if (preserveDraft)
                 {
                     if (diskText == _savedText)
-                        return;
+                        return true;
                     if (HasChanges)
                     {
                         _status = "Файл изменился на диске. Правки остались в редакторе.";
                         UpdateStatus();
-                        return;
+                        return false;
                     }
                 }
                 ShowText(diskText);
+                SourceReloaded?.Invoke();
+                return true;
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
                 _status = "Не удалось прочитать файл. " + error.Message;
                 UpdateStatus();
+                return false;
             }
         }
 

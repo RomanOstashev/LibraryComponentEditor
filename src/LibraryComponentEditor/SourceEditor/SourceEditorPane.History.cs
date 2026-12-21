@@ -25,6 +25,15 @@ namespace LibraryComponentEditor.SourceEditor
             ModelingAvailabilityChanged?.Invoke();
         }
 
+        private bool TrySaveScriptChange(string before, string after, TemplateSelection? undoSelection,
+            TemplateSelection? redoSelection, out string error)
+        {
+            if (!LuaSource.TrySaveText(after, out error, resetTextUndo: true))
+                return false;
+            _history.Record(TemplateFile.Script, before, after, undoSelection, redoSelection);
+            return true;
+        }
+
         private void DiscardRedo()
         {
             _history.DiscardRedo();

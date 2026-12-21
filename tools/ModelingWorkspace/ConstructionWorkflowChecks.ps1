@@ -47,6 +47,9 @@
         $viewport.Content.Children.Count -eq 1 -and $viewport.Content.Bounds.SizeX -eq 1000 -and
         $viewport.Content.Bounds.SizeY -eq 300 -and $viewport.Content.Bounds.SizeZ -eq 500 -and
         $viewport.Content.Bounds.Z -eq 35.25 -and [IO.File]::ReadAllText($lua) -ceq $created) 'Enter did not publish and save the block with a decimal point.'
+    if ($original.StartsWith('-- LCE: RengaObjectType=')) {
+        Assert ($created.StartsWith($original)) 'Creating a body moved or removed the object type header.'
+    }
     $editor.UpdateLayout()
     $item = $root.ItemContainerGenerator.ContainerFromIndex(0)
     $icon = Find-ModelingVisual $item {

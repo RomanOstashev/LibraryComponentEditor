@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.StyleContext;
 
 namespace LibraryComponentEditor
 {
@@ -16,6 +17,8 @@ namespace LibraryComponentEditor
         public NewStyleTemplateWindow()
         {
             InitializeComponent();
+            ObjectTypeInput.ItemsSource = RengaObjectType.All;
+            ObjectTypeInput.SelectedItem = RengaObjectType.Default;
             StyleNameInput.TextChanged += InputsChanged;
             FolderInput.TextChanged += InputsChanged;
         }
@@ -46,7 +49,7 @@ namespace LibraryComponentEditor
             var metadata = new StyleMetadata { DefaultName = StyleNameInput.Text.Trim() };
             try
             {
-                StyleTemplateFiles.Create(FolderInput.Text, metadata);
+                StyleTemplateFiles.Create(FolderInput.Text, metadata, (RengaObjectType)ObjectTypeInput.SelectedItem);
                 Template = StyleTemplateFiles.Load(FolderInput.Text);
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)

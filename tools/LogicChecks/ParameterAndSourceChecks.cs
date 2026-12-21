@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.StyleContext;
 
 namespace LibraryComponentEditor.LogicChecks
 {
@@ -66,6 +68,117 @@ namespace LibraryComponentEditor.LogicChecks
         {
             int earlier = Array.IndexOf(names, first);
             return earlier >= 0 && earlier < Array.IndexOf(names, second);
+        }
+
+        private static void ObjectTypeInLuaHeader()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                var document = fixture.Open();
+                var source = fixture.Template.Script;
+                var lighting = RengaObjectType.All.Single(type => type.Id == "LightingFixture");
+                Check(LuaObjectTypeHeader.Read(source) == RengaObjectType.Default, "A legacy script lost its default context.");
+                var header = "-- LCE: RengaObjectType=LightingFixture" + LuaTextEdits.NewlineFor(source);
+                string script = LuaObjectTypeHeader.Write(source, lighting);
+                Check(script == header + source && LuaObjectTypeHeader.Read(script) == lighting, "The header did not preserve the Lua source.");
+                var analysis = fixture.Parser.Analyze(script);
+                Check(analysis.Diagnostic == null, "A header is not a valid Lua comment: " + analysis.Diagnostic);
+                document.Refresh(script, analysis);
+                Number(10, Shape(document, "body").Values[0], "Width with the type header present");
+                Check(LuaObjectTypeHeader.Write(script, RengaObjectType.Default) == header.Replace("LightingFixture", "Equipment") + source,
+                    "Updating a header changed or duplicated the Lua source.");
+            }
+        }
+
+        private static void StaticPresentationCalls()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                var direct = fixture.Parser.Analyze(@"
+(Style[""SetSymbolGeometry""])(ModelGeometry());
+(Style).SetSymbolicGeometry(ModelGeometry());
+(Style)[('SetInsulationSkeleton')](ModelGeometry());");
+                Check(direct.Diagnostic == null && direct.UsedStyleFeatures ==
+                    (StyleFeatures.Symbol | StyleFeatures.Conditional | StyleFeatures.Insulation),
+                    "A direct dot or string-index presentation call was missed.");
+                var shadowed = fixture.Parser.Analyze(@"
+local shadowText = 'Style.SetSymbolGeometry()'
+-- Style.SetSymbolicGeometry(ModelGeometry())
+local Style = {}
+Style[""SetInsulationSkeleton""](ModelGeometry())");
+                Check(shadowed.Diagnostic == null && shadowed.UsedStyleFeatures == StyleFeatures.None,
+                    "A local Style table, comment or string was mistaken for a presentation call.");
+                var assigned = fixture.Parser.Analyze(@"
+Style.SomeFlag = true
+Style[1] = true
+Style.SetSymbolGeometry(ModelGeometry())
+Style.SetSymbolGeometry = function() end
+Style['SetSymbolGeometry'](ModelGeometry())
+Style.SetInsulationSkeleton = function() end
+Style.SetInsulationSkeleton(ModelGeometry())");
+                Check(assigned.Diagnostic == null && assigned.UsedStyleFeatures == StyleFeatures.Symbol,
+                    "An unrelated assignment or later override hid a genuine call, or an earlier override was counted.");
+                var declared = fixture.Parser.Analyze(@"
+function Style.SetSymbolGeometry(g) end
+Style.SetSymbolGeometry(ModelGeometry())
+function Style:SetInsulationSkeleton(g) end
+Style.SetInsulationSkeleton(ModelGeometry())
+function Style.Nested.SetSymbolicGeometry(g) end
+Style.SetSymbolicGeometry(ModelGeometry())");
+                Check(declared.Diagnostic == null && declared.UsedStyleFeatures == StyleFeatures.Conditional,
+                    "Qualified function declarations were not treated as writes to their exact target.");
+            }
+        }
+
+        private static void ObjectTypeHeaderPreservesEncoding()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                var lighting = RengaObjectType.All.Single(type => type.Id == "LightingFixture");
+                fixture.Open();
+                string path = fixture.Template.ScriptPath;
+                const string before = "-- Заголовок\r\nlocal value = 40";
+                string after = LuaObjectTypeHeader.Write(before, lighting);
+                foreach (var encoding in new Encoding[] { new UTF8Encoding(false), new UTF8Encoding(true), Encoding.Unicode })
+                {
+                    File.WriteAllText(path, before, encoding);
+                    AtomicFile.ReplaceScriptText(path, before, after);
+                    Check(File.ReadAllBytes(path).SequenceEqual(encoding.GetPreamble().Concat(encoding.GetBytes(after))),
+                        "Changing the object type changed the script encoding or bytes below the header.");
+                    AtomicFile.ReplaceScriptText(path, after, before);
+                    Check(File.ReadAllBytes(path).SequenceEqual(encoding.GetPreamble().Concat(encoding.GetBytes(before))),
+                        "Undo did not restore the script bytes.");
+                }
+
+                File.WriteAllText(path, before);
+                using (File.OpenRead(path))
+                {
+                    try
+                    {
+                        AtomicFile.ReplaceScriptText(path, before, after);
+                        throw new InvalidOperationException("Replacing a locked Lua source succeeded.");
+                    }
+                    catch (IOException)
+                    {
+                        Check(File.ReadAllText(path) == before, "A failed replacement changed the locked Lua source.");
+                        Check(!Directory.EnumerateFiles(Path.GetDirectoryName(path), ".lce-*.tmp").Any(),
+                            "A failed replacement left a staging file.");
+                    }
+                }
+
+                var unsupported = new byte[] { 45, 45, 32, 0xC0, 13, 10 };
+                File.WriteAllBytes(path, unsupported);
+                string lossy = File.ReadAllText(path);
+                try
+                {
+                    AtomicFile.ReplaceScriptText(path, lossy, LuaObjectTypeHeader.Write(lossy, lighting));
+                    throw new InvalidOperationException("Saving a header accepted a source with unknown encoding.");
+                }
+                catch (IOException error) when (error.InnerException is DecoderFallbackException)
+                {
+                    Check(File.ReadAllBytes(path).SequenceEqual(unsupported), "A rejected header change rewrote the original bytes.");
+                }
+            }
         }
 
         private static void SaveAndReopen()

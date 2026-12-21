@@ -98,9 +98,8 @@ namespace LibraryComponentEditor.SourceEditor
         private bool TryCommitModelingChange(string source, LuaConstructionDocument.Change change,
             TemplateSelection? undoSelection, TemplateSelection? redoSelection, out string error)
         {
-            if (!LuaSource.TrySaveText(change.Text, out error, resetTextUndo: true))
+            if (!TrySaveScriptChange(source, change.Text, undoSelection, redoSelection, out error))
                 return false;
-            _history.Record(TemplateFile.Script, source, change.Text, undoSelection, redoSelection);
             _luaDocument.Accept(change);
             PublishLuaModel();
             return true;
