@@ -157,31 +157,45 @@ function Test-PipeConnection($editor) {
         $lua = Join-Path $dir 'script.lua'
         $parameters = '{"metadata":{"defaultName":"Pipe check"},"ports":[{"name":"Pipe","text":"Pipe","flowDirection":"InletAndOutlet","systemCategories":["Heating"]},{"name":"Wire","text":"Wire","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[]}'
         [IO.File]::WriteAllText($json, $parameters)
-        [IO.File]::WriteAllText($lua, '-- keep')
+        $initial = @'
+-- keep
+Style.GetPort("Pipe"):SetPlacement(Placement3D(Point3D(0, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))
+Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))
+'@
+        [IO.File]::WriteAllText($lua, $initial)
         Open-TestStyleTemplate $editor $dir
-        $editor.FindName('InspectorTabs').SelectedIndex = 2
         $ports = $editor.FindName('Ports')
-        $list = $ports.FindName('PortList')
-        $button = $ports.FindName('PipeConnectionButton')
+        Assert ($null -eq $ports.FindName('PipeConnectionButton')) 'Pipe connection still appears in the right pane.'
+        $card = $editor.FindName('ModelingDraft')
+        $tree = $editor.FindName('Constructions')
+        $root = $tree.FindName('TemplateRoot')
         $editor.UpdateLayout()
-        $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Wire'
-        Assert (-not $button.IsEnabled) 'Pipe connection is available on an electric port.'
-        $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Pipe'
-        Assert $button.IsEnabled 'Pipe connection is unavailable on a pipe port.'
-        Invoke-EditorDialog $editor $button 'LibraryComponentEditor.PipeConnectionWindow' {
-            param($dialog)
-            $dialog.FindName('ConnectorInput').SelectedValue = 'Flange'
-            $dialog.FindName('DiameterInput').Text = '50'
-            Invoke-ParameterButton $dialog.FindName('SaveConnectionButton')
-        }
+        $wire = $root.Items | Where-Object Hint -ceq 'Wire'
+        $wireContainer = $root.ItemContainerGenerator.ContainerFromItem($wire)
+        Assert ($null -ne $wireContainer) 'Missing electrical port row.'
+        $wireContainer.IsSelected = $true
+        $editor.UpdateLayout()
+        Assert ($card.IsVisible -and $card.Items.Count -eq 1) 'Pipe connection tab is available for an electrical port.'
+        $pipe = $root.Items | Where-Object Hint -ceq 'Pipe'
+        $pipeContainer = $root.ItemContainerGenerator.ContainerFromItem($pipe)
+        Assert ($null -ne $pipeContainer) 'Missing pipe port row.'
+        $pipeContainer.IsSelected = $true
+        $editor.UpdateLayout()
+        $tab = $card.Items[1]
+        Assert ($tab.Header -ceq 'Трубопроводное подключение' -and [Windows.Controls.Grid]::GetRow($card) -eq 2) 'Pipe connection is not docked under the construction tree.'
+        $card.SelectedItem = $tab
+        $editor.UpdateLayout()
+        $view = $tab.Content
+        Assert ($view -is [Windows.Controls.UserControl] -and $view.IsVisible) 'The pipe form did not open in the tab.'
+        $view.FindName('ConnectorInput').SelectedValue = 'Flange'
+        $view.FindName('DiameterInput').Text = '50'
+        Invoke-ParameterButton $view.FindName('SaveConnectionButton')
         Assert ([IO.File]::ReadAllText($lua).Contains('SetPipeParameters(PipeConnectorType.Flange, 50)')) 'Numeric DN did not save.'
-        Invoke-EditorDialog $editor $button 'LibraryComponentEditor.PipeConnectionWindow' {
-            param($dialog)
-            Assert ($dialog.FindName('DiameterInput').Text -ceq '50') 'DN did not reopen.'
-            $dialog.FindName('ConnectorInput').SelectedValue = 'Thread'
-            $dialog.FindName('ThreadInput').SelectedValue = 'D0_50'
-            Invoke-ParameterButton $dialog.FindName('SaveConnectionButton')
-        }
+        $editor.UpdateLayout()
+        Assert ($card.SelectedItem -eq $tab -and $tab.Content.FindName('DiameterInput').Text -ceq '50') 'DN did not reopen in the active tab.'
+        $tab.Content.FindName('ConnectorInput').SelectedValue = 'Thread'
+        $tab.Content.FindName('ThreadInput').SelectedValue = 'D0_50'
+        Invoke-ParameterButton $tab.Content.FindName('SaveConnectionButton')
         Assert ([IO.File]::ReadAllText($lua).Contains('SetPipeParameters(PipeConnectorType.Thread, PipeThreadSize.D0_50)') -and
             [IO.File]::ReadAllText($json) -ceq $parameters) 'Thread connection failed to save separately from JSON.'
     } finally {

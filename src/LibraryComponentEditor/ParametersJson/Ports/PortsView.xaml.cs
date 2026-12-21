@@ -19,16 +19,10 @@ namespace LibraryComponentEditor
         internal Func<string, string, TemplateScriptEdit> PrepareRename { get; set; }
         internal event Action<string, string, TemplateSelection?, TemplateSelection?, TemplateScriptEdit> LinkedChangeSaved;
         internal event Action PortSelectionChanged;
-        internal Action<StyleEntry> PipeConnectionRequested { get; set; }
         internal static bool HasPipeCategory(System.Xml.Linq.XElement port) =>
             port?.Element("systemCategories")?.Elements("item").Any(value =>
                 PortCategory.All.Any(category => category.Family == PortCategory.Pipe && category.Id == (string)value)) == true;
 
-        private void RequestPipeConnection(object sender, RoutedEventArgs args)
-        {
-            if (HasPipeCategory(SelectedPort?.Json))
-                PipeConnectionRequested?.Invoke(SelectedPort);
-        }
         internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
         private TemplateSelection CurrentSelection => new TemplateSelection(TemplateSelectionKind.Port, SelectedPort?.Name);
 
@@ -63,7 +57,6 @@ namespace LibraryComponentEditor
 
         private void NotifyPortSelection(object sender, SelectionChangedEventArgs args)
         {
-            PipeConnectionButton.IsEnabled = HasPipeCategory(SelectedPort?.Json);
             PortSelectionChanged?.Invoke();
         }
 

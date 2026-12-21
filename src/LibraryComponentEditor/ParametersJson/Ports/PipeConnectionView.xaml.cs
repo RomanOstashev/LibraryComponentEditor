@@ -5,11 +5,11 @@ using System.Windows.Controls;
 
 namespace LibraryComponentEditor
 {
-    public partial class PipeConnectionWindow : Window
+    public partial class PipeConnectionView : UserControl
     {
         private readonly Func<string, string, string> _save;
 
-        internal PipeConnectionWindow(string type, string diameter, string[] options, string[] radii,
+        internal PipeConnectionView(string type, string diameter, string[] options, string[] radii,
             Func<string, string, string> save)
         {
             InitializeComponent();
@@ -43,10 +43,7 @@ namespace LibraryComponentEditor
         {
             string connector = (string)ConnectorInput.SelectedValue;
             string error = _save(connector, connector == "Thread" ? (string)ThreadInput.SelectedValue : DiameterInput.Text);
-            if (error == null)
-                DialogResult = true;
-            else
-                ErrorText.Text = error;
+            ErrorText.Text = error ?? "";
         }
     }
 }

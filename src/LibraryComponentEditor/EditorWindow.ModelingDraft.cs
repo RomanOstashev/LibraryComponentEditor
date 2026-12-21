@@ -140,6 +140,7 @@ namespace LibraryComponentEditor
             bool placementSelected = previous?.TargetId == draft?.TargetId && ModelingDraft.IsPlacementSelected;
             ModelingDraft.ShowDraft(draft, root?.Id, root?.HasPlacement == true,
                 root == null ? Array.Empty<ConstructionNode>() : model.GetActions(root.Id).ToArray(), placementSelected);
+            ConfigurePipeTab(draft);
             if (previousTarget != draft?.TargetId || previous?.InputId != draft?.InputId)
                 RefreshAcceptedGeometry();
         }

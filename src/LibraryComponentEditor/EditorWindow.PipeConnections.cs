@@ -1,33 +1,39 @@
-using LibraryComponentEditor.ParametersJson;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using LibraryComponentEditor.ModelingWorkspace;
 
 namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
-        private void EditPipeConnection(StyleEntry port)
+        private void ConfigurePipeTab(ConstructionDraft draft)
         {
-            if (!CanRunModelingAction)
-            {
-                ShowConstructionStatus("Сначала завершите текущее построение.");
-                return;
-            }
+            var port = draft?.IsPort == true ? Ports.Entries.FirstOrDefault(entry => entry.Name == draft.PortName) : null;
+            ModelingDraft.SetPipeConnectionTab(PortsView.HasPipeCategory(port?.Json) ? () => CreatePipeConnectionContent(draft.PortName)
+                : (System.Func<UIElement>)null);
+        }
 
-            var existing = SourcesPane.ReadPipeConnection(port.Name, out string error);
+        private UIElement CreatePipeConnectionContent(string portName)
+        {
+            var existing = SourcesPane.ReadPipeConnection(portName, out string error);
             if (error != null)
-            {
-                ShowConstructionStatus(error);
-                return;
-            }
+                return new TextBlock { Text = error, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10) };
 
             string source = SourcesPane.LuaText;
-            var dialog = new PipeConnectionWindow(existing.Type, existing.Diameter, SourcesPane.PipeDiameterOptions(),
-                SourcesPane.PipeGeometryRadii(), (type, diameter) => SourcesPane.SavePipeConnection(port.Name, source, type, diameter)) { Owner = this };
-            if (dialog.ShowDialog() == true && ModelingDraft.Draft?.IsPort == true)
-            {
-                string openPort = ModelingDraft.Draft.PortName;
-                ShowModelingDraft(null);
-                OpenPortDraft(openPort);
-            }
+            return new PipeConnectionView(existing.Type, existing.Diameter, SourcesPane.PipeDiameterOptions(),
+                SourcesPane.PipeGeometryRadii(), (type, diameter) =>
+                {
+                    if (!CanRunModelingAction)
+                        return "Сначала завершите текущее построение.";
+
+                    string saveError = SourcesPane.SavePipeConnection(portName, source, type, diameter);
+                    if (saveError != null)
+                        return saveError;
+                    OpenPortDraft(portName);
+                    ModelingDraft.SelectPipeConnectionTab();
+                    return null;
+                });
         }
     }
 }
