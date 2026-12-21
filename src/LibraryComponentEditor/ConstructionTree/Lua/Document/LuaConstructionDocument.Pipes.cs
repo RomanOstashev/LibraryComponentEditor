@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
@@ -37,6 +38,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private static bool ValidPipeEnum(string type, string name) =>
             global::LibraryComponentEditor.ParameterValues.CoreEnums[type].Contains(name, StringComparer.Ordinal);
+
+        internal IReadOnlyList<StyleParameterOption> PipeDiameterParameters =>
+            _parameters?.Options(allowAllNumeric: false) ?? Array.Empty<StyleParameterOption>();
 
         internal (string Value, string Label)[] PipeEnumOptions(string type) =>
             _parameters?.CoreEnumOptions(type).Select(option =>
@@ -133,9 +137,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     number = LuaTextEdits.FormatNumber(numeric);
                 else
                 {
-                    var options = TrialOptions.Where(option => option.Type != "Angle").ToArray();
                     string expression = (diameter ?? "").Trim().TrimStart('=');
-                    number = PrepareFormula(ParameterFormula.ToLua(expression, options), locals, offset, ref error, rotationExpression: false);
+                    number = PrepareFormula(ParameterFormula.ToLua(expression, PipeDiameterParameters), locals, offset, ref error, rotationExpression: false);
                     if (number == null)
                         return null;
                 }

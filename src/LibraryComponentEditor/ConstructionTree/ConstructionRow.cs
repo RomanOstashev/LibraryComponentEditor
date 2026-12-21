@@ -29,6 +29,7 @@ namespace LibraryComponentEditor.ConstructionTree
         internal Guid? EditorTargetId { get; }
         internal bool OpensPlacement { get; }
         internal string PortName { get; }
+        internal string PortRootName { get; private set; }
 
         internal static ConstructionRow CreatePort(string name, ConstructionModel model, IEnumerable<ConstructionArgument> arguments,
             IEnumerable<ConstructionArgument> pipeArguments)
@@ -36,7 +37,7 @@ namespace LibraryComponentEditor.ConstructionTree
             var children = new List<ConstructionRow>();
             AddSection("Назначение параметров", arguments);
             AddSection("Трубопроводное подключение", pipeArguments);
-            return new ConstructionRow(null, "Порт", "Port", name, children, portName: name);
+            return new ConstructionRow(null, "Порт", "Port", name, children, portName: name) { PortRootName = name };
 
             void AddSection(string label, IEnumerable<ConstructionArgument> inputs)
             {

@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -29,33 +28,7 @@ namespace LibraryComponentEditor
             ParameterLists.ChangeSaved += SourcesPane.RecordParametersChange;
             ParameterLists.PrepareReferenceEdit = SourcesPane.PrepareParameterReferenceEdit;
             ParameterLists.LinkedChangeSaved += SourcesPane.RecordLinkedParameterChange;
-            Ports.ChangeSaved += (before, after, undo, redo) =>
-            {
-                SourcesPane.RecordParametersChange(before, after, undo, redo);
-                ConfigurePipeTab(ModelingDraft.Draft);
-            };
-            Ports.PrepareScriptEdit = SourcesPane.PreparePortScriptEdit;
-            Ports.RequireCleanPortDraft = () =>
-            {
-                if (ModelingDraft.Draft?.IsPort == true && HasDraftChanges)
-                    throw new IOException("Сначала завершите или отмените правку в карточке порта.");
-            };
-            Ports.LinkedChangeSaved += (before, after, undo, redo, script) =>
-            {
-                if (ModelingDraft.Draft?.IsPort == true)
-                    ShowModelingDraft(null);
-                SourcesPane.RecordLinkedParameterChange(before, after, undo, redo, script);
-                Constructions.RestorePortSelection(redo?.Name);
-                RefreshPortMarker();
-                UpdateModelingActions();
-            };
-            Ports.RequireUnplacedPort = SourcesPane.RequirePortWithoutLuaReferences;
-            Ports.PortSelectionChanged += () =>
-            {
-                RefreshPortMarker();
-                UpdatePortTool();
-            };
-            ModelingTools.PortRequested += RequestPortPlacement;
+            InitializePortEditing();
             ModelingTools.PrimitiveRequested += ShowPrimitiveDraft;
             ModelingTools.SolidActionRequested += RequestSolidAction;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
@@ -66,20 +39,14 @@ namespace LibraryComponentEditor
                     StopWorkPlanePicking();
             };
             ModelingDraft.PrimitiveEditFinished += ApplyPrimitiveEdit;
-            ModelingDraft.PortEditFinished += QueuePortEdit;
-            ModelingDraft.InitialPortApplyRequested += ApplyModelingDraft;
             ModelingDraft.CommitFieldInput = CommitFieldInput;
-            ModelingDraft.ReassignPort = ReassignPortPlacement;
             SizeTrials.Changed += ApplyTrials;
             ModelingDraft.WorkPlanePointRequested += ToggleWorkPlanePoint;
             Scene.WorkPlanePointRequested += ApplyWorkPlanePoint;
-            Scene.PortPointRequested += ApplyPortPoint;
-            Scene.ResolvePortSurface = ResolvePortSurface;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.SelectionRequested += ActivateConstructionSelection;
             Scene.SelectionRequested += SelectSceneBody;
-            Scene.PortSelectionRequested += SelectScenePort;
         }
 
         private void InspectorTabsLoaded(object sender, RoutedEventArgs args)

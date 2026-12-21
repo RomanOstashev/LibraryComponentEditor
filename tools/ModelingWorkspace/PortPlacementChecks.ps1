@@ -244,53 +244,67 @@ Style.SetDetailedGeometry(geometry)
             $camera.UpDirection = $originalUp
         }
 
-        [IO.File]::WriteAllText($lua, $script)
-        Open-TestStyleTemplate $editor $folder
-        $editor.FindName('InspectorTabs').SelectedIndex = 2
-        $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Control'
-        Click-ModelingButton $button
-        Assert ($picking.GetValue($scene)) 'Port picker did not start before the size trial.'
-        $trialTab = $editor.FindName('SizeTrialTab')
-        $editor.FindName('InspectorTabs').SelectedItem = $trialTab
-        $trials = $editor.FindName('SizeTrials')
-        $enabled = $trials.FindName('TrialEnabled')
-        $enabled.IsChecked = $true
-        $editor.UpdateLayout()
-        $trialInput = Get-TrialInput $editor $trials 'Dimensions / Width'
-        Set-ModelingInput $trialInput '1000'
-        Assert (-not $picking.GetValue($scene) -and -not $button.IsEnabled -and -not $pointButton.IsEnabled -and
-            [IO.File]::ReadAllText($lua) -ceq $script) 'Size trials did not prevent storing a picked trial coordinate.'
-        $enabled.IsChecked = $false
-        $inputX = Get-ModelingField $editor $card 0
-        Set-ModelingInput $inputX '=Dimensions.Width / 2'
-        Invoke-ModelingKey $inputX Enter
-        Assert ([IO.File]::ReadAllText($lua).Contains('Point3D((Dimensions_Width / 2), 0, 0)') -and
-            [IO.File]::ReadAllText($json) -ceq $parameters) 'Enter did not save the first placement typed in the port card.'
-        $manual = [IO.File]::ReadAllText($lua)
-        $axisX = Get-ModelingField $editor $card 3
-        Set-ModelingInput $axisX '1'
-        Finish-ModelingInput $axisX
-        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
-        Assert (-not $editor.FindName('UndoModelingButton').IsEnabled) 'Undo remained enabled with an invalid port draft.'
-        $editor.FindName('InspectorTabs').SelectedIndex = 2
-        $editor.UpdateLayout()
-        $toolbar = $ports.FindName('PortActions')
-        $editPort = $toolbar.Template.FindName('ActionRow', $toolbar).Children[2]
-        Invoke-EditorDialog $editor $editPort 'LibraryComponentEditor.PortWindow' {
-            param($dialog)
-            $dialog.FindName('NameInput').Text = 'Renamed'
-            Invoke-ParameterButton $dialog.FindName('SaveButton')
-            Assert ($dialog.IsVisible -and $dialog.FindName('ErrorText').Text -like '*карточке порта*') 'Renaming did not protect the unsaved port draft.'
-        }
-        Assert ($card.IsVisible -and (Get-ModelingField $editor $card 3).Text -ceq '1' -and
-            [IO.File]::ReadAllText($lua) -ceq $manual -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Renaming lost the draft or modified the sources.'
-        $axisX = Get-ModelingField $editor $card 3
-        Set-ModelingInput $axisX '0'
-        Finish-ModelingInput $axisX
-        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
-        Click-ModelingButton ($editor.FindName('UndoModelingButton'))
-        Assert ([IO.File]::ReadAllText($lua) -ceq $script) 'Undo did not restore the unplaced port.'
+        Test-PortTrialAndManualEntry $editor $folder $script $parameters
     } finally {
         [IO.Directory]::Delete($folder, $true)
     }
+}
+
+function Test-PortTrialAndManualEntry($editor, [string]$folder, [string]$script, [string]$parameters) {
+    $json = Join-Path $folder 'parameters.json'
+    $lua = Join-Path $folder 'script.lua'
+    $ports = $editor.FindName('Ports')
+    $list = $ports.FindName('PortList')
+    $button = $editor.FindName('ModelingTools').FindName('PlacePortButton')
+    $card = $editor.FindName('ModelingDraft')
+    $scene = $editor.FindName('Scene')
+    $pointButton = $card.FindName('PickPointButton')
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $picking = $scene.GetType().GetProperty('IsPickingWorkPlanePoint', $flags)
+    [IO.File]::WriteAllText($lua, $script)
+    Open-TestStyleTemplate $editor $folder
+    $editor.FindName('InspectorTabs').SelectedIndex = 2
+    $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Control'
+    Click-ModelingButton $button
+    Assert ($picking.GetValue($scene)) 'Port picker did not start before the size trial.'
+    $trialTab = $editor.FindName('SizeTrialTab')
+    $editor.FindName('InspectorTabs').SelectedItem = $trialTab
+    $trials = $editor.FindName('SizeTrials')
+    $enabled = $trials.FindName('TrialEnabled')
+    $enabled.IsChecked = $true
+    $editor.UpdateLayout()
+    $trialInput = Get-TrialInput $editor $trials 'Dimensions / Width'
+    Set-ModelingInput $trialInput '1000'
+    Assert (-not $picking.GetValue($scene) -and -not $button.IsEnabled -and -not $pointButton.IsEnabled -and
+        [IO.File]::ReadAllText($lua) -ceq $script) 'Size trials did not prevent storing a picked trial coordinate.'
+    $enabled.IsChecked = $false
+    $inputX = Get-ModelingField $editor $card 0
+    Set-ModelingInput $inputX '=Dimensions.Width / 2'
+    Invoke-ModelingKey $inputX Enter
+    Assert ([IO.File]::ReadAllText($lua).Contains('Point3D((Dimensions_Width / 2), 0, 0)') -and
+        [IO.File]::ReadAllText($json) -ceq $parameters) 'Enter did not save the first placement typed in the port card.'
+    $manual = [IO.File]::ReadAllText($lua)
+    $axisX = Get-ModelingField $editor $card 3
+    Set-ModelingInput $axisX '1'
+    Finish-ModelingInput $axisX
+    [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    Assert (-not $editor.FindName('UndoModelingButton').IsEnabled) 'Undo remained enabled with an invalid port draft.'
+    $editor.FindName('InspectorTabs').SelectedIndex = 2
+    $editor.UpdateLayout()
+    $toolbar = $ports.FindName('PortActions')
+    $editPort = $toolbar.Template.FindName('ActionRow', $toolbar).Children[2]
+    Invoke-EditorDialog $editor $editPort 'LibraryComponentEditor.PortWindow' {
+        param($dialog)
+        $dialog.FindName('NameInput').Text = 'Renamed'
+        Invoke-ParameterButton $dialog.FindName('SaveButton')
+        Assert ($dialog.IsVisible -and $dialog.FindName('ErrorText').Text -like '*карточке порта*') 'Renaming did not protect the unsaved port draft.'
+    }
+    Assert ($card.IsVisible -and (Get-ModelingField $editor $card 3).Text -ceq '1' -and
+        [IO.File]::ReadAllText($lua) -ceq $manual -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Renaming lost the draft or modified the sources.'
+    $axisX = Get-ModelingField $editor $card 3
+    Set-ModelingInput $axisX '0'
+    Finish-ModelingInput $axisX
+    [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    Click-ModelingButton ($editor.FindName('UndoModelingButton'))
+    Assert ([IO.File]::ReadAllText($lua) -ceq $script) 'Undo did not restore the unplaced port.'
 }

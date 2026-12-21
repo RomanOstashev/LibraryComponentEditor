@@ -94,34 +94,37 @@ namespace LibraryComponentEditor.Scene3D
                 return;
             }
 
-            var hits = Viewport.Viewport.FindHits(point);
-            if (hits != null)
+            foreach (var hit in SceneBodyHits(point))
             {
-                foreach (var hit in hits)
-                {
-                    // A preview remains owned by the active draft and never selects a body behind it.
-                    if (ReferenceEquals(hit.RayHit.ModelHit, DraftGeometry.Content))
-                        return;
-                    if (_bodyIds.TryGetValue(hit.RayHit.ModelHit, out var body))
-                    {
-                        SelectionRequested?.Invoke(body.Id);
-                        return;
-                    }
-                }
+                // A preview remains owned by the active draft and never selects a body behind it.
+                if (hit.Id.HasValue)
+                    SelectionRequested?.Invoke(hit.Id.Value);
+                return;
             }
             SelectionRequested?.Invoke(null);
         }
 
-        private Point3D? HitBodyPoint(Point point) => HitBody(point)?.Point;
-
         private (Guid Id, Point3D Point)? HitBody(Point point)
         {
-            var hits = Viewport.Viewport.FindHits(point);
-            if (hits != null)
-                foreach (var hit in hits)
-                    if (_bodyIds.TryGetValue(hit.RayHit.ModelHit, out var body))
-                        return (body.Id, hit.RayHit.PointHit);
+            foreach (var hit in SceneBodyHits(point))
+                if (hit.Id.HasValue)
+                    return (hit.Id.Value, hit.Point);
             return null;
+        }
+
+        private IEnumerable<(Guid? Id, Point3D Point)> SceneBodyHits(Point point)
+        {
+            var hits = Viewport.Viewport.FindHits(point);
+            if (hits == null)
+                yield break;
+            foreach (var hit in hits)
+            {
+                var model = hit.RayHit.ModelHit;
+                if (ReferenceEquals(model, DraftGeometry.Content))
+                    yield return (null, hit.RayHit.PointHit);
+                else if (_bodyIds.TryGetValue(model, out var body))
+                    yield return (body.Id, hit.RayHit.PointHit);
+            }
         }
 
         private Rect3D VisibleBounds()

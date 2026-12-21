@@ -57,102 +57,119 @@ namespace LibraryComponentEditor.LogicChecks
                 Check(document.PreparePortPlacement(placed, "Control", fields, out _) == null, "Parallel axes were accepted.");
                 Check(document.HasPortReference(placed, "Control"), "Renaming a placed port would leave its Lua call behind.");
 
-                var flange = document.PreparePipeConnection(placed, "Control", "Flange", "50", out error);
-                Check(flange != null && flange.Text.Contains("SetPipeParameters(PipeConnectorType.Flange, 50)")
-                    && flange.Text.Contains("SetPlacement"), error ?? "Numeric DN or existing placement was lost.");
-                document = fixture.SaveScriptAndReopen(placed, flange.Text);
-                var readFlange = document.ReadPipeConnection(flange.Text, "Control", out error);
-                Check(error == null && readFlange.Type == "Flange" && readFlange.Diameter == "50", "Flanged pipe did not round-trip.");
-                var bound = document.PreparePipeConnection(flange.Text, "Control", "Flange", "=Dimensions.Width", out error);
-                Check(bound != null && bound.Text.Contains("SetPipeParameters(PipeConnectorType.Flange, (bodyWidth))"), error ?? "DN did not reuse the existing style parameter.");
-                var thread = document.PreparePipeConnection(flange.Text, "Control", "Thread", "D0_50", out error);
-                Check(thread != null && thread.Text.Contains("SetPipeParameters(PipeConnectorType.Thread, PipeThreadSize.D0_50)")
-                    && fixture.Parser.Analyze(thread.Text).PipeConnections.Length == 1, error ?? "Thread type was not saved as Enum.");
-                Check(document.PreparePipeConnection(flange.Text, "Control", "Flange", "0", out _) == null
-                    && document.PreparePipeConnection(flange.Text, "Control", "Thread", "50", out _) == null, "Invalid DN or thread value accepted.");
-                var renamed = document.RenamePortPlacement(flange.Text, "Control", "Control2", out error);
-                Check(renamed != null && fixture.Parser.Analyze(renamed).PipeConnections.Single().Name == "Control2",
-                    error ?? "Rename left the pipe connection pointing at the old name.");
+                var connection = CheckPipeRoundTrip(fixture, document, placed, json);
+                CheckPortReferenceEdits(fixture, connection.Document, script, connection.Source, connection.Branch);
+                CheckOpaquePortReferences(fixture, connection.Document, script, fields);
+            }
+        }
 
-                string connectorBinding = document.PipeEnumOptions("PipeConnectorType").Single().Value;
-                string threadBinding = document.PipeEnumOptions("PipeThreadSize").Single().Value;
-                var fixedWithBoundThread = document.PreparePipeConnection(flange.Text, "Control", "Thread", null, threadBinding, out error);
-                Check(fixedWithBoundThread != null && fixedWithBoundThread.Text.Contains("PipeConnectorType.Thread, " + threadBinding.Substring(1)),
-                    error ?? "Fixed connector did not accept a bound thread parameter.");
-                Check(document.PreparePipeConnection(flange.Text, "Control", connectorBinding, "50", null, out _) == null &&
-                    document.PreparePipeConnection(flange.Text, "Control", connectorBinding, null, threadBinding, out _) == null &&
-                    document.PreparePipeConnection(flange.Text, "Control", threadBinding, "50", "D0_50", out _) == null,
-                    "Bound connector accepted a missing branch or an incompatible CoreEnum.");
-                var boundConnector = document.PreparePipeConnection(flange.Text, "Control", connectorBinding, "50", threadBinding, out error);
-                string expectedBranch = $"({connectorBinding.Substring(1)} == PipeConnectorType.Thread and {threadBinding.Substring(1)} or 50)";
-                Check(boundConnector != null && boundConnector.Text.Contains(expectedBranch) &&
-                    boundConnector.Text.Contains("SetPlacement"), error ?? "Bound connector/type lost one diameter branch or placement.");
-                document = fixture.SaveScriptAndReopen(flange.Text, boundConnector.Text);
-                var binding = document.ReadPipeConnection(boundConnector.Text, "Control", out error);
-                Check(error == null && binding.Type == connectorBinding && binding.Diameter == "50" && binding.Thread == threadBinding &&
-                    File.ReadAllText(path) == json, "CoreEnum round-trip altered style JSON or lost the selected values.");
-                var boundRename = document.RenamePortPlacement(boundConnector.Text, "Control", "Control2", out error);
-                Check(boundRename != null && fixture.Parser.Analyze(boundRename).PipeConnections.Single().Name == "Control2",
-                    error ?? "Binding-based connection no longer follows port renames.");
+        private static (LuaConstructionDocument Document, string Source, string Branch) CheckPipeRoundTrip(
+            Fixture fixture, LuaConstructionDocument document, string placed, string json)
+        {
+            string path = fixture.Template.ParametersPath;
+            var flange = document.PreparePipeConnection(placed, "Control", "Flange", "50", out var error);
+            Check(flange != null && flange.Text.Contains("SetPipeParameters(PipeConnectorType.Flange, 50)")
+                && flange.Text.Contains("SetPlacement"), error ?? "Numeric DN or existing placement was lost.");
+            document = fixture.SaveScriptAndReopen(placed, flange.Text);
+            var readFlange = document.ReadPipeConnection(flange.Text, "Control", out error);
+            Check(error == null && readFlange.Type == "Flange" && readFlange.Diameter == "50", "Flanged pipe did not round-trip.");
+            var bound = document.PreparePipeConnection(flange.Text, "Control", "Flange", "=Dimensions.Width", out error);
+            Check(bound != null && bound.Text.Contains("SetPipeParameters(PipeConnectorType.Flange, (bodyWidth))"), error ?? "DN did not reuse the existing style parameter.");
+            var thread = document.PreparePipeConnection(flange.Text, "Control", "Thread", "D0_50", out error);
+            Check(thread != null && thread.Text.Contains("SetPipeParameters(PipeConnectorType.Thread, PipeThreadSize.D0_50)")
+                && fixture.Parser.Analyze(thread.Text).PipeConnections.Length == 1, error ?? "Thread type was not saved as Enum.");
+            Check(document.PreparePipeConnection(flange.Text, "Control", "Flange", "0", out _) == null
+                && document.PreparePipeConnection(flange.Text, "Control", "Thread", "50", out _) == null, "Invalid DN or thread value accepted.");
+            var renamed = document.RenamePortPlacement(flange.Text, "Control", "Control2", out error);
+            Check(renamed != null && fixture.Parser.Analyze(renamed).PipeConnections.Single().Name == "Control2",
+                error ?? "Rename left the pipe connection pointing at the old name.");
 
-                string changedCategory = document.EditPortDeclaration(boundConnector.Text, "Control", "Control", true, out error);
-                Check(changedCategory != null && changedCategory.Contains("GetPort(\"Control\"):SetPlacement")
-                    && !changedCategory.Contains("SetPipeParameters") && changedCategory.StartsWith(script),
-                    error ?? "Changing category removed placement or left a pipe connection.");
-                string renamedAndChanged = document.EditPortDeclaration(boundConnector.Text, "Control", "Wire", true, out error);
-                Check(renamedAndChanged != null && fixture.Parser.Analyze(renamedAndChanged).PortPlacements.Single().Name == "Wire"
-                    && !renamedAndChanged.Contains("SetPipeParameters"),
-                    error ?? "Changing category and name together failed to preserve placement.");
+            string connectorBinding = document.PipeEnumOptions("PipeConnectorType").Single().Value;
+            string threadBinding = document.PipeEnumOptions("PipeThreadSize").Single().Value;
+            var fixedWithBoundThread = document.PreparePipeConnection(flange.Text, "Control", "Thread", null, threadBinding, out error);
+            Check(fixedWithBoundThread != null && fixedWithBoundThread.Text.Contains("PipeConnectorType.Thread, " + threadBinding.Substring(1)),
+                error ?? "Fixed connector did not accept a bound thread parameter.");
+            Check(document.PreparePipeConnection(flange.Text, "Control", connectorBinding, "50", null, out _) == null &&
+                document.PreparePipeConnection(flange.Text, "Control", connectorBinding, null, threadBinding, out _) == null &&
+                document.PreparePipeConnection(flange.Text, "Control", threadBinding, "50", "D0_50", out _) == null,
+                "Bound connector accepted a missing branch or an incompatible CoreEnum.");
+            var boundConnector = document.PreparePipeConnection(flange.Text, "Control", connectorBinding, "50", threadBinding, out error);
+            string expectedBranch = $"({connectorBinding.Substring(1)} == PipeConnectorType.Thread and {threadBinding.Substring(1)} or 50)";
+            Check(boundConnector != null && boundConnector.Text.Contains(expectedBranch) &&
+                boundConnector.Text.Contains("SetPlacement"), error ?? "Bound connector/type lost one diameter branch or placement.");
+            document = fixture.SaveScriptAndReopen(flange.Text, boundConnector.Text);
+            var binding = document.ReadPipeConnection(boundConnector.Text, "Control", out error);
+            Check(error == null && binding.Type == connectorBinding && binding.Diameter == "50" && binding.Thread == threadBinding &&
+                File.ReadAllText(path) == json, "CoreEnum round-trip altered style JSON or lost the selected values.");
+            var boundRename = document.RenamePortPlacement(boundConnector.Text, "Control", "Control2", out error);
+            Check(boundRename != null && fixture.Parser.Analyze(boundRename).PipeConnections.Single().Name == "Control2",
+                error ?? "Binding-based connection no longer follows port renames.");
+            return (document, boundConnector.Text, expectedBranch);
+        }
 
-                var reassigned = document.ReassignPortPlacement(boundConnector.Text, "Control", "Wire", out error, PipeReassignment.Remove);
-                Check(reassigned != null && fixture.Parser.Analyze(reassigned.Text).PortPlacements.Single().Name == "Wire"
-                    && !reassigned.Text.Contains("SetPipeParameters") && reassigned.Text.StartsWith(script),
-                    error ?? "Reassigning to an electrical port left a pipe connection or changed unrelated Lua.");
+        private static void CheckPortReferenceEdits(Fixture fixture, LuaConstructionDocument document,
+            string script, string connected, string expectedBranch)
+        {
+            string changedCategory = document.EditPortDeclaration(connected, "Control", "Control", true, out var error);
+            Check(changedCategory != null && changedCategory.Contains("GetPort(\"Control\"):SetPlacement")
+                && !changedCategory.Contains("SetPipeParameters") && changedCategory.StartsWith(script),
+                error ?? "Changing category removed placement or left a pipe connection.");
+            string renamedAndChanged = document.EditPortDeclaration(connected, "Control", "Wire", true, out error);
+            Check(renamedAndChanged != null && fixture.Parser.Analyze(renamedAndChanged).PortPlacements.Single().Name == "Wire"
+                && !renamedAndChanged.Contains("SetPipeParameters"),
+                error ?? "Changing category and name together failed to preserve placement.");
 
-                var transferred = document.ReassignPortPlacement(boundConnector.Text, "Control", "Spare", out error, PipeReassignment.Transfer);
-                var transferAnalysis = transferred != null ? fixture.Parser.Analyze(transferred.Text) : null;
-                Check(transferAnalysis?.PortPlacements.Single().Name == "Spare" &&
-                    transferAnalysis.PipeConnections.Single().Name == "Spare" && transferred.Text.Contains(expectedBranch),
-                    error ?? "Reassignment did not transfer both placement and the intact CoreEnum bindings.");
+            var reassigned = document.ReassignPortPlacement(connected, "Control", "Wire", out error, PipeReassignment.Remove);
+            Check(reassigned != null && fixture.Parser.Analyze(reassigned.Text).PortPlacements.Single().Name == "Wire"
+                && !reassigned.Text.Contains("SetPipeParameters") && reassigned.Text.StartsWith(script),
+                error ?? "Reassigning to an electrical port left a pipe connection or changed unrelated Lua.");
 
-                string withAnotherPipe = boundConnector.Text + "\nStyle.GetPort(\"Other\"):SetPipeParameters(PipeConnectorType.Flange, 40)\n";
-                document.Refresh(withAnotherPipe, fixture.Parser.Analyze(withAnotherPipe));
-                Check(document.ReassignPortPlacement(withAnotherPipe, "Control", "Other", out _, PipeReassignment.Transfer) == null,
-                    "Reassignment allowed overwriting a target's existing connection.");
-                var removed = document.PreparePortRemoval(withAnotherPipe, "Control", out error);
-                Check(removed != null && !removed.Text.Contains("GetPort(\"Control\")") &&
-                    removed.Text.Contains("GetPort(\"Other\"):SetPipeParameters") && removed.Text.StartsWith(script),
-                    error ?? "Removing a port did not clear its Lua calls or touched a different port.");
+            var transferred = document.ReassignPortPlacement(connected, "Control", "Spare", out error, PipeReassignment.Transfer);
+            var transferAnalysis = transferred != null ? fixture.Parser.Analyze(transferred.Text) : null;
+            Check(transferAnalysis?.PortPlacements.Single().Name == "Spare" &&
+                transferAnalysis.PipeConnections.Single().Name == "Spare" && transferred.Text.Contains(expectedBranch),
+                error ?? "Reassignment did not transfer both placement and the intact CoreEnum bindings.");
 
-                string alias = script + "\nlocal control = Style.GetPort(\"Control\")\n";
-                document.Refresh(alias, fixture.Parser.Analyze(alias));
-                Check(document.PreparePortPlacement(alias, "Control", fields, out _) == null,
-                    "Existing alias use was not protected from a competing placement.");
-                foreach (string reference in new[] {
-                    "local api = Style; local ports = api; local p = ports.GetPort(\"Control\"); p:SetAnchor(axis)",
-                    "local api, dummy = Style, nil; local p = api.GetPort(\"Control\")",
-                    "local api; api = Style; local p = api.GetPort(\"Control\")",
-                    "local p = _ENV.Style.GetPort(\"Control\")",
-                    "local api = _G[\"Style\"]; local p = api.GetPort(\"Control\")",
-                    "local member = \"GetPort\"; local p = Style[member](\"Control\")"
-                })
-                {
-                    string opaque = script + "\n" + reference + "\n";
-                    document.Refresh(opaque, fixture.Parser.Analyze(opaque));
-                    Check(document.HasPortReference(opaque, "Control") && !document.HasPortReference(opaque, "Other")
-                        && document.RenamePortPlacement(opaque, "Control", "Wire", out _) == null,
-                        "A namespace alias or computed port member allowed an unsafe declaration edit.");
-                }
-                foreach (string reference in new[] {
-                    "configurePorts(Style)", "portApi = Style; local p = _ENV.portApi.GetPort(\"Control\")",
-                    "local env = _ENV; local p = env.Style.GetPort(\"Control\")"
-                })
-                {
-                    string escape = script + "\n" + reference + "\n";
-                    document.Refresh(escape, fixture.Parser.Analyze(escape));
-                    Check(document.HasPortReference(escape, "Control") && document.HasPortReference(escape, "Other"),
-                        "Escaping Style or the global environment did not protect unknown port names.");
-                }
+            string withAnotherPipe = connected + "\nStyle.GetPort(\"Other\"):SetPipeParameters(PipeConnectorType.Flange, 40)\n";
+            document.Refresh(withAnotherPipe, fixture.Parser.Analyze(withAnotherPipe));
+            Check(document.ReassignPortPlacement(withAnotherPipe, "Control", "Other", out _, PipeReassignment.Transfer) == null,
+                "Reassignment allowed overwriting a target's existing connection.");
+            var removed = document.PreparePortRemoval(withAnotherPipe, "Control", out error);
+            Check(removed != null && !removed.Text.Contains("GetPort(\"Control\")") &&
+                removed.Text.Contains("GetPort(\"Other\"):SetPipeParameters") && removed.Text.StartsWith(script),
+                error ?? "Removing a port did not clear its Lua calls or touched a different port.");
+        }
+
+        private static void CheckOpaquePortReferences(Fixture fixture, LuaConstructionDocument document, string script, string[] fields)
+        {
+            string alias = script + "\nlocal control = Style.GetPort(\"Control\")\n";
+            document.Refresh(alias, fixture.Parser.Analyze(alias));
+            Check(document.PreparePortPlacement(alias, "Control", fields, out _) == null,
+                "Existing alias use was not protected from a competing placement.");
+            foreach (string reference in new[] {
+                "local api = Style; local ports = api; local p = ports.GetPort(\"Control\"); p:SetAnchor(axis)",
+                "local api, dummy = Style, nil; local p = api.GetPort(\"Control\")",
+                "local api; api = Style; local p = api.GetPort(\"Control\")",
+                "local p = _ENV.Style.GetPort(\"Control\")",
+                "local api = _G[\"Style\"]; local p = api.GetPort(\"Control\")",
+                "local member = \"GetPort\"; local p = Style[member](\"Control\")"
+            })
+            {
+                string opaque = script + "\n" + reference + "\n";
+                document.Refresh(opaque, fixture.Parser.Analyze(opaque));
+                Check(document.HasPortReference(opaque, "Control") && !document.HasPortReference(opaque, "Other")
+                    && document.RenamePortPlacement(opaque, "Control", "Wire", out _) == null,
+                    "A namespace alias or computed port member allowed an unsafe declaration edit.");
+            }
+            foreach (string reference in new[] {
+                "configurePorts(Style)", "portApi = Style; local p = _ENV.portApi.GetPort(\"Control\")",
+                "local env = _ENV; local p = env.Style.GetPort(\"Control\")"
+            })
+            {
+                string escape = script + "\n" + reference + "\n";
+                document.Refresh(escape, fixture.Parser.Analyze(escape));
+                Check(document.HasPortReference(escape, "Control") && document.HasPortReference(escape, "Other"),
+                    "Escaping Style or the global environment did not protect unknown port names.");
             }
         }
     }

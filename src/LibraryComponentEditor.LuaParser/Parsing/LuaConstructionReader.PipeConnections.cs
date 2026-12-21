@@ -9,26 +9,19 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private bool TryReadPipeConnection(StatementSyntax statement)
         {
-            if (!(statement is ExpressionStatementSyntax command)
-                || !(command.Expression is MethodCallExpressionSyntax call)
-                || call.Identifier.ValueText != "SetPipeParameters"
-                || !(call.Expression is FunctionCallExpressionSyntax get)
-                || !IsPortAccess(get.Expression)
-                || !(LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(get.Expression)) is IdentifierNameSyntax style)
-                || !_scope.Value.IsGlobalStaticMemberAt(style, "GetPort")
-                || !(call.Argument is ExpressionListFunctionArgumentSyntax args) || args.Expressions.Count != 2)
+            if (!TryReadPortCall(statement, "SetPipeParameters", 2, out var port))
                 return false;
 
-            string name = PortName(get);
-            string connector = PipeEnumMember(args.Expressions[0], "PipeConnectorType");
-            int connectorReference = PipeParameter(args.Expressions[0]);
-            if (string.IsNullOrEmpty(name) || connector == null && connectorReference < 0)
+            var args = port.Arguments.Expressions;
+            string connector = PipeEnumMember(args[0], "PipeConnectorType");
+            int connectorReference = PipeParameter(args[0]);
+            if (connector == null && connectorReference < 0)
                 return false;
 
             LuaNumber[] numbers = System.Array.Empty<LuaNumber>();
             string thread = null;
             int threadReference = -1;
-            var diameter = args.Expressions[1];
+            var diameter = args[1];
             if (connectorReference >= 0)
             {
                 if (!(LuaLexicalScope.WithoutParentheses(diameter) is BinaryExpressionSyntax otherwise)
@@ -55,12 +48,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 numbers = new[] { dn };
             }
 
-            var span = LuaLexicalScope.WithoutParentheses(((ExpressionListFunctionArgumentSyntax)get.Argument).Expressions[0]).Span;
-            _pipeConnections.Add(new LuaConstruction(name, connector ?? "PipeConnectorParameter", ConstructionOutput.Auxiliary, statement.Span.Start,
+            _pipeConnections.Add(new LuaConstruction(port.Name, connector ?? "PipeConnectorParameter", ConstructionOutput.Auxiliary, statement.Span.Start,
                 statement.Span.Length, Dependencies(numbers), numbers, comments: GetInternalComments(statement),
-                portNameOffset: span.Start, portNameLength: span.Length, pipeThreadSize: thread,
+                portNameOffset: port.NameSpan.Start, portNameLength: port.NameSpan.Length, pipeThreadSize: thread,
                 pipeConnectorReference: connectorReference, pipeThreadReference: threadReference));
-            _placementAccesses.Add(get.Expression.Span.Start);
+            _knownPortAccesses.Add(port.AccessOffset);
             return true;
         }
 

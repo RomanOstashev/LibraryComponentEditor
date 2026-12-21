@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using System.Linq;
+using System.Xml.Linq;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
 
@@ -36,6 +37,11 @@ namespace LibraryComponentEditor.SourceEditor
             var change = _luaDocument.PreparePortPlacement(LuaText, name, fields, out error);
             if (change != null)
                 change = _luaDocument.DetachPortFace(change, out error);
+            return CommitPortValues(name, change, error);
+        }
+
+        private string CommitPortValues(string name, LuaConstructionDocument.Change change, string error)
+        {
             if (change == null)
                 return error;
             if (change.Text == LuaText)
@@ -59,12 +65,15 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal string ReassignPortPlacement(string name, string replacement, string expectedScript)
         {
-            if (!TryReadPortSources(name, out string error) || !TryReadPortSources(replacement, out error))
+            if (!TryReadPortSources(name, out var ports, out var original, out string error))
                 return error;
+            var target = FindUniquePort(ports, replacement);
+            if (target == null)
+                return MissingPortDefinition;
             if (LuaText != expectedScript)
                 return "Исходник Lua изменился. Откройте размещение порта заново.";
-            var pipeReassignment = !HasSavedPipeCategory(name) ? PipeReassignment.Keep
-                : HasSavedPipeCategory(replacement) ? PipeReassignment.Transfer : PipeReassignment.Remove;
+            var pipeReassignment = !PortsView.HasPipeCategory(original) ? PipeReassignment.Keep
+                : PortsView.HasPipeCategory(target) ? PipeReassignment.Transfer : PipeReassignment.Remove;
             var change = _luaDocument.ReassignPortPlacement(LuaText, name, replacement, out error, pipeReassignment);
             if (change == null)
                 return error;
@@ -91,18 +100,32 @@ namespace LibraryComponentEditor.SourceEditor
                 throw new IOException("Сначала удалите или измените обращение к порту в script.lua. Название для отображения можно менять без правки Lua.");
         }
 
-        private bool TryReadPortSources(string name, out string error)
+        private const string MissingPortDefinition = "В parameters.json нужен один существующий порт с этим техническим именем.";
+
+        private static XElement FindUniquePort(XElement ports, string name)
         {
+            var entries = ports?.Elements("item").Where(port => (string)port.Element("name") == name).Take(2).ToArray();
+            return entries?.Length == 1 ? entries[0] : null;
+        }
+
+        private bool TryReadPortSources(string name, out string error) =>
+            TryReadPortSources(name, out _, out _, out error);
+
+        private bool TryReadPortSources(string name, out XElement ports, out XElement port, out string error)
+        {
+            ports = null;
+            port = null;
             error = "Сначала сохраните или отмените правки Lua и JSON.";
             if (_luaDocument == null || !LuaSource.Refresh() || !LuaSource.IsEditing || HasUnsavedLua
                 || !ParametersSource.Refresh() || !ParametersSource.IsEditing || ParametersSource.HasChanges)
                 return false;
             try
             {
-                var json = ParametersDocument.ReadSource(ParametersSource.SavedText);
-                if (json.Element("ports")?.Elements("item").Count(port => (string)port.Element("name") == name) != 1)
+                ports = ParametersDocument.ReadSource(ParametersSource.SavedText).Element("ports");
+                port = FindUniquePort(ports, name);
+                if (port == null)
                 {
-                    error = "В parameters.json нужен один существующий порт с этим техническим именем.";
+                    error = MissingPortDefinition;
                     return false;
                 }
                 RefreshParameterValues();

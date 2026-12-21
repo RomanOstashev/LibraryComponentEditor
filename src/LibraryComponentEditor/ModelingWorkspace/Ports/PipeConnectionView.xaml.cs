@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 
-namespace LibraryComponentEditor
+namespace LibraryComponentEditor.ModelingWorkspace
 {
     public partial class PipeConnectionView : UserControl
     {

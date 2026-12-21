@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using LibraryComponentEditor.Files;
 using System.Windows.Media.Media3D;
@@ -9,6 +10,43 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
+        private void InitializePortEditing()
+        {
+            Ports.ChangeSaved += (before, after, undo, redo) =>
+            {
+                SourcesPane.RecordParametersChange(before, after, undo, redo);
+                ConfigurePipeTab(ModelingDraft.Draft);
+            };
+            Ports.PrepareScriptEdit = SourcesPane.PreparePortScriptEdit;
+            Ports.RequireCleanPortDraft = () =>
+            {
+                if (ModelingDraft.Draft?.IsPort == true && HasDraftChanges)
+                    throw new IOException("Сначала завершите или отмените правку в карточке порта.");
+            };
+            Ports.LinkedChangeSaved += (before, after, undo, redo, script) =>
+            {
+                if (ModelingDraft.Draft?.IsPort == true)
+                    ShowModelingDraft(null);
+                SourcesPane.RecordLinkedParameterChange(before, after, undo, redo, script);
+                Constructions.RestorePortSelection(redo?.Name);
+                RefreshPortMarker();
+                UpdateModelingActions();
+            };
+            Ports.RequireUnplacedPort = SourcesPane.RequirePortWithoutLuaReferences;
+            Ports.PortSelectionChanged += () =>
+            {
+                RefreshPortMarker();
+                UpdatePortTool();
+            };
+            ModelingTools.PortRequested += RequestPortPlacement;
+            ModelingDraft.PortEditFinished += QueuePortEdit;
+            ModelingDraft.InitialPortApplyRequested += ApplyModelingDraft;
+            ModelingDraft.ReassignPort = ReassignPortPlacement;
+            Scene.PortPointRequested += ApplyPortPoint;
+            Scene.ResolvePortSurface = ResolvePortSurface;
+            Scene.PortSelectionRequested += SelectScenePort;
+        }
+
         private const string PortPointHint = "Щёлкните по телу или сетке. Shift — центр плоской грани или узел сетки; Esc — выход.";
         private const string ManualPortHint = "Введите координаты и нажмите Enter, чтобы разместить порт.";
         private const string TrialPortHint = "Завершите проверку типоразмера, чтобы выбрать точку порта в 3D.";

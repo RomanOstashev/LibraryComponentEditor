@@ -6,7 +6,7 @@ using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
-    internal sealed class PrimitivePreview
+    internal sealed partial class PrimitivePreview
     {
         private PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges)
         {
@@ -26,11 +26,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (preview == null || shape.Steps.Count == 0 && extraOperation == null)
                 return preview;
 
-            var matrix = Matrix3D.Identity;
-            foreach (var step in shape.Steps)
-                if (!AppendTransform(ref matrix, step.Operation, step.Values))
-                    return null;
-            if (extraOperation != null && !AppendTransform(ref matrix, extraOperation, extraValues))
+            if (!TryRecipeMatrix(shape, out var matrix, extraOperation, extraValues))
                 return null;
 
             var mesh = preview.Mesh.Clone();
@@ -42,55 +38,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return new PrimitivePreview(mesh, new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point))));
         }
 
-        internal static (Point3D Origin, Vector3D Normal)? PortSurfaceAt(SolidRecipe shape, Point3D point, bool snap)
+        private static bool TryRecipeMatrix(SolidRecipe shape, out Matrix3D matrix, string extraOperation = null,
+            double[] extraValues = null)
         {
-            if (shape == null)
-                return null;
-            var world = Matrix3D.Identity;
+            matrix = Matrix3D.Identity;
             foreach (var step in shape.Steps)
-                if (!AppendTransform(ref world, step.Operation, step.Values))
-                    return null;
-            if (!world.HasInverse)
-                return null;
-            var inverse = world;
-            inverse.Invert();
-            var hit = inverse.Transform(point);
-            var v = shape.Values;
-            bool cylinder = shape.Operation == LuaPrimitiveSignatures.CylinderOperation;
-            int n = cylinder ? 2 : 3;
-            var origin = new Point3D(v[n], v[n + 1], v[n + 2]);
-            double height = v[n - 1];
-            double epsilon = Math.Max(1e-6, v.Take(n).Min() * 1e-6);
-            bool Near(double a, double b) => Math.Abs(a - b) <= epsilon;
-
-            Vector3D normal;
-            var center = hit;
-            if (Near(hit.Z, origin.Z) || Near(hit.Z, origin.Z + height))
-            {
-                normal = new Vector3D(0, 0, Near(hit.Z, origin.Z) ? -1 : 1);
-                center = new Point3D(origin.X, origin.Y, normal.Z > 0 ? origin.Z + height : origin.Z);
-            }
-            else if (cylinder)
-            {
-                normal = new Vector3D(hit.X - origin.X, hit.Y - origin.Y, 0);
-                if (normal.LengthSquared <= epsilon * epsilon)
-                    return null;
-                // The curved wall has no planar face center; keep the cursor position.
-            }
-            else if (Near(hit.X, origin.X - v[0] / 2) || Near(hit.X, origin.X + v[0] / 2))
-            {
-                normal = new Vector3D(Math.Sign(hit.X - origin.X), 0, 0);
-                center = new Point3D(origin.X + normal.X * v[0] / 2, origin.Y, origin.Z + height / 2);
-            }
-            else if (Near(hit.Y, origin.Y - v[1] / 2) || Near(hit.Y, origin.Y + v[1] / 2))
-            {
-                normal = new Vector3D(0, Math.Sign(hit.Y - origin.Y), 0);
-                center = new Point3D(origin.X, origin.Y + normal.Y * v[1] / 2, origin.Z + height / 2);
-            }
-            else return null;
-            normal = world.Transform(normal);
-            normal.Normalize();
-            return (snap ? world.Transform(center) : point, normal);
+                if (!AppendTransform(ref matrix, step.Operation, step.Values))
+                    return false;
+            return extraOperation == null || AppendTransform(ref matrix, extraOperation, extraValues);
         }
 
         private static bool AppendTransform(ref Matrix3D matrix, string operation, double[] values)

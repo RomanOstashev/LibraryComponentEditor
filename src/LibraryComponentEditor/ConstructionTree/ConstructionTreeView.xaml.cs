@@ -14,7 +14,7 @@ namespace LibraryComponentEditor.ConstructionTree
         private ConstructionRow SelectedRow => SelectedItem as ConstructionRow;
         internal Guid? SelectedNodeId => SelectedRow?.EditorTargetId.HasValue == true ? null : SelectedRow?.Node?.Id;
         internal Guid? SelectedEditorNodeId => SelectedRow?.EditorTargetId ?? SelectedNodeId;
-        internal string SelectedPortRootName => SelectedRow?.Icon == "Port" ? SelectedRow.PortName : null;
+        internal string SelectedPortRootName => SelectedRow?.PortRootName;
         internal string SelectedPortName => SelectedRow?.PortName;
         internal bool SelectedPlacement => SelectedRow?.OpensPlacement == true;
         internal bool IsTemplateSelected => ReferenceEquals(SelectedItem, TemplateRoot);
@@ -68,7 +68,7 @@ namespace LibraryComponentEditor.ConstructionTree
 
         internal void RestorePortSelection(string name)
         {
-            var row = name == null ? null : TemplateRoot.Items.Cast<ConstructionRow>().FirstOrDefault(candidate => candidate.PortName == name);
+            var row = name == null ? null : TemplateRoot.Items.Cast<ConstructionRow>().FirstOrDefault(candidate => candidate.PortRootName == name);
             _restoringSelection = true;
             try
             {

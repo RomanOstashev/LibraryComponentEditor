@@ -1,7 +1,5 @@
 using System.Linq;
 using LibraryComponentEditor.ConstructionTree.Lua;
-using LibraryComponentEditor.Files;
-using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.SourceEditor
 {
@@ -9,17 +7,13 @@ namespace LibraryComponentEditor.SourceEditor
     {
         private bool TryReadPipeSources(string port, out string error)
         {
-            if (!TryReadPortSources(port, out error))
+            if (!TryReadPortSources(port, out _, out var entry, out error))
                 return false;
-            if (HasSavedPipeCategory(port))
+            if (PortsView.HasPipeCategory(entry))
                 return true;
             error = "Подключение доступно только порту трубопроводной системы.";
             return false;
         }
-
-        private bool HasSavedPipeCategory(string port) => PortsView.HasPipeCategory(
-            ParametersDocument.ReadSource(ParametersSource.SavedText).Element("ports")?.Elements("item")
-                .Single(item => (string)item.Element("name") == port));
 
         internal (string Type, string Diameter, string Thread) ReadPipeConnection(string port, out string error) =>
             TryReadPipeSources(port, out error) ? _luaDocument.ReadPipeConnection(LuaText, port, out error) : default;
@@ -28,7 +22,7 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal string[] PipeDiameterOptions()
         {
-            var options = TrialOptions.Where(option => option.Type != "Angle").ToArray();
+            var options = _luaDocument.PipeDiameterParameters;
             return options.Select(option => "=" + ParameterFormula.DisplayPath(option, options)).ToArray();
         }
 
@@ -42,12 +36,7 @@ namespace LibraryComponentEditor.SourceEditor
             if (LuaText != expectedScript)
                 return "Исходник Lua изменился. Откройте подключение заново.";
             var change = _luaDocument.PreparePipeConnection(LuaText, port, type, diameter, thread, out error);
-            if (change == null)
-                return error;
-            if (change.Text == LuaText)
-                return null;
-            var selection = new TemplateSelection(TemplateSelectionKind.Port, port);
-            return TryCommitModelingChange(LuaText, change, selection, selection, out error) ? null : error;
+            return CommitPortValues(port, change, error);
         }
     }
 }
