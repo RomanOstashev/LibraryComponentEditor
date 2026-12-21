@@ -94,6 +94,15 @@ namespace LibraryComponentEditor.LogicChecks
                 Check(boundRename != null && fixture.Parser.Analyze(boundRename).PipeConnections.Single().Name == "Control2",
                     error ?? "Binding-based connection no longer follows port renames.");
 
+                string changedCategory = document.EditPortDeclaration(boundConnector.Text, "Control", "Control", true, out error);
+                Check(changedCategory != null && changedCategory.Contains("GetPort(\"Control\"):SetPlacement")
+                    && !changedCategory.Contains("SetPipeParameters") && changedCategory.StartsWith(script),
+                    error ?? "Changing category removed placement or left a pipe connection.");
+                string renamedAndChanged = document.EditPortDeclaration(boundConnector.Text, "Control", "Wire", true, out error);
+                Check(renamedAndChanged != null && fixture.Parser.Analyze(renamedAndChanged).PortPlacements.Single().Name == "Wire"
+                    && !renamedAndChanged.Contains("SetPipeParameters"),
+                    error ?? "Changing category and name together failed to preserve placement.");
+
                 string alias = script + "\nlocal control = Style.GetPort(\"Control\")\n";
                 document.Refresh(alias, fixture.Parser.Analyze(alias));
                 Check(document.PreparePortPlacement(alias, "Control", fields, out _) == null,

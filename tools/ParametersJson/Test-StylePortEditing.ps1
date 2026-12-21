@@ -215,7 +215,8 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
             $view.FindName('ThreadInput').SelectedValue -ceq $threadRef -and
             $null -eq $view.FindName('SaveConnectionButton') -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Pipe bindings did not save automatically and independently of JSON.'
         $treePipe = ($root.Items | Where-Object Hint -ceq 'Pipe').Inputs | Where-Object Caption -ceq 'Трубопроводное подключение'
-        Assert (($treePipe.Inputs.Inputs.Caption | Sort-Object) -join '|' -ceq 'Gas.Connector|Gas.DN|Gas.ThreadSize') 'The pipe bindings are missing from the construction tree.'
+        $bindings = foreach ($field in $treePipe.Inputs) { foreach ($value in $field.Inputs) { $value.Caption } }
+        Assert ((($bindings | Sort-Object) -join '|') -ceq 'Gas.Connector|Gas.DN|Gas.ThreadSize') 'The pipe bindings are missing from the construction tree.'
 
         # Reopening must read the persisted bindings, not the live in-memory fields.
         Open-TestStyleTemplate $editor $dir

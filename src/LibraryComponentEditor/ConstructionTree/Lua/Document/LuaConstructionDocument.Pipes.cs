@@ -88,8 +88,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (!TryFindPipeConnection(source, port, out var current, out error) || current == null)
                 return default;
-            return (ReadPipeParameter(current.PipeConnectorReference) ?? current.Operation,
-                current.Numbers.Length > 0 ? DisplayFormula(source, current.Numbers[0], false) : null,
+            string diameter = current.Numbers.Length == 0 ? null : DisplayFormula(source, current.Numbers[0], false);
+            if (diameter != null && !NumberInput.TryReadReal(diameter, out _))
+                diameter = "=" + diameter;
+            return (ReadPipeParameter(current.PipeConnectorReference) ?? current.Operation, diameter,
                 ReadPipeParameter(current.PipeThreadReference) ?? current.PipeThreadSize);
         }
 
