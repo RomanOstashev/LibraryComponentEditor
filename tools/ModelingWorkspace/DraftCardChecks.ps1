@@ -27,9 +27,10 @@
     $tools = $palette.FindName('Tools')
     $actions = $palette.FindName('Actions')
     Assert ($palette.Content.Children[0].Child -eq $tools -and $palette.Content.Children[1].Child -eq $actions -and
-        $actions.Children.Count -eq 3 -and $tools.Children.Count -eq 2 -and $tools.Children[0] -eq $button -and
+        $actions.Children.Count -eq 4 -and $actions.Children[0] -eq $palette.FindName('PlacePortButton') -and
+        $tools.Children.Count -eq 2 -and $tools.Children[0] -eq $button -and
         $tools.Children[1] -eq $palette.FindName('CreateCylinderButton') -and
-        $tools.Columns -eq 5 -and $actions.Columns -eq 5) 'The 3D palette should contain only creation tools in its five-column grid.'
+        $tools.Columns -eq 5 -and $actions.Columns -eq 5) 'The creation and action rows must keep five columns, with the port first in the second row.'
 
     $editor.UpdateLayout()
     $zero = [Windows.Point]::new(0, 0)
