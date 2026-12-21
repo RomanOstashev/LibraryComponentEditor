@@ -146,14 +146,8 @@ namespace LibraryComponentEditor
             OpenPortDraft(draft.PortName);
         }
 
-        private string VisiblePortName =>
-            ModelingDraft.Draft?.PortName ?? Constructions.SelectedPortName ?? Ports.SelectedPortName;
-
-        private void SelectVisiblePort()
+        private void SelectScenePort(string name)
         {
-            string name = VisiblePortName;
-            if (name == null)
-                return;
             Constructions.RestorePortSelection(name);
             ActivateConstructionSelection();
         }
@@ -167,8 +161,8 @@ namespace LibraryComponentEditor
                 && NumberInput.TryReadReal(draft.Fields[1].Text, out var y)
                 && NumberInput.TryReadReal(draft.Fields[2].Text, out var z))
                 origin = new Point3D(x, y, z);
-            Scene.ShowPortMarker(SourcesPane.GetPortPreview(VisiblePortName), origin,
-                draft?.IsPort == true || Constructions.SelectedPortName != null);
+            var placements = SourcesPane.PlacedPortNames.Select(name => (name, SourcesPane.GetPortPreview(name)));
+            Scene.ShowPortMarkers(placements, draft?.PortName ?? Constructions.SelectedPortName, origin);
         }
     }
 }

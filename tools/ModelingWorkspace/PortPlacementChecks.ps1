@@ -102,9 +102,12 @@ Style.SetDetailedGeometry(geometry)
         Assert ($row -and $row.Caption -ceq 'Порт' -and $row.Hint -ceq 'Control') 'Saving did not add the port to the construction tree.'
         $assignment = $row.Inputs | Where-Object Caption -ceq 'Назначение параметров'
         Assert ($assignment.Inputs[0].Caption -ceq 'x' -and $assignment.Inputs[0].Inputs[0].Caption -ceq 'Dimensions_Width') 'The port tree did not show the reusable parameter.'
-        $field = $scene.GetType().GetField('_portPlacement', $flags)
-        $values = $field.GetValue($scene)
-        Assert ($values[0] -eq 400 -and $values[2] -eq 250 -and $values[3] -eq 1) 'The marker does not use the saved origin and local Z.'
+        $guidesField = $scene.GetType().GetField('_portGuides', $flags)
+        $guide = $guidesField.GetValue($scene)['Control']
+        $guideType = $guide.GetType()
+        $position = $guideType.GetField('_position', $flags).GetValue($guide)
+        $axis = $guideType.GetField('_axis', $flags).GetValue($guide)
+        Assert ($position.X -eq 400 -and $position.Z -eq 250 -and $axis.X -eq 1) 'The marker does not use the saved origin and local Z.'
         $saved = [IO.File]::ReadAllText($lua)
         Assert ([IO.File]::ReadAllText($json) -ceq $parameters -and
             $saved.Contains('-- Keep this comment') -and $saved.Contains('geometry:AddSolid(block)') -and
@@ -129,15 +132,18 @@ Style.SetDetailedGeometry(geometry)
             $reopened.Text -ceq $reopened.DataContext.Text) "The reopened formula differs: field '$($reopened.DataContext.Text)', input '$($reopened.Text)'."
 
         $select = $scene.GetType().GetMethod('SelectAt', $flags)
-        $hitOrigin = $scene.GetType().GetField('_portHitOrigin', $flags)
-        $hitArrow = $scene.GetType().GetField('_portHitArrow', $flags)
+        $hitOrigin = $guideType.GetField('_origin', $flags)
+        $hitArrow = $guideType.GetField('_arrowPoints', $flags)
+        $marker = $guideType.GetField('_marker', $flags)
+        $arrowPath = $guideType.GetField('_arrow', $flags)
         try {
             $camera.Position = [Windows.Media.Media3D.Point3D]::new(700, -850, 700)
             $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-300, 650, -450)
             $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
             $editor.UpdateLayout()
-            $point = $hitOrigin.GetValue($scene)
-            $arrow = $hitArrow.GetValue($scene)
+            $guide = $guidesField.GetValue($scene)['Control']
+            $point = $hitOrigin.GetValue($guide)
+            $arrow = $hitArrow.GetValue($guide)
             Assert ($null -ne $point -and $null -ne $arrow) 'The camera did not project the port marker.'
             Close-ModelingCard $editor $card
             $halo = [Windows.Point]::new($point.X, $point.Y + 7)
@@ -146,8 +152,8 @@ Style.SetDetailedGeometry(geometry)
             Close-ModelingCard $editor $card
             [void]$select.Invoke($scene, @($arrow.Item2))
             Assert ($card.IsVisible -and $card.SelectedItem.Header -ceq 'Параметры порта') 'Clicking the arrow did not open the port card.'
-            Assert ($scene.FindName('PortMarker').Fill.Color -eq $scene.FindName('SelectedEdges').Color -and
-                $scene.FindName('PortArrow').Stroke.Color -eq $scene.FindName('SelectedEdges').Color) 'Port selection does not use the solid edge color.'
+            Assert ($marker.GetValue($guide).Fill.Color -eq $scene.FindName('SelectedEdges').Color -and
+                $arrowPath.GetValue($guide).Stroke.Color -eq $scene.FindName('SelectedEdges').Color) 'Port selection does not use the solid edge color.'
         } finally {
             $camera.Position = $originalPosition
             $camera.LookDirection = $originalDirection
@@ -204,6 +210,33 @@ Style.SetDetailedGeometry(geometry)
                 [IO.File]::ReadAllText($json) -ceq $parameters) "Reassignment changed the placement or declared ports. Card: $($card.FindName('DraftError').Text). Selection: $($portChoice.SelectedValue)."
             Click-ModelingButton ($editor.FindName('UndoModelingButton'))
             Assert ([IO.File]::ReadAllText($lua) -ceq $linked) 'Undo did not restore the original binding.'
+        } finally {
+            $camera.Position = $originalPosition
+            $camera.LookDirection = $originalDirection
+            $camera.UpDirection = $originalUp
+        }
+        # A second saved port is visible even when the first is selected; clicking it changes only selection.
+        $twoPorts = [IO.File]::ReadAllText($lua) + "`r`n" +
+            'Style.GetPort("Aux"):SetPlacement(Placement3D(Point3D(100, -200, 250), Vector3D(1, 0, 0), Vector3D(0, 0, -1)))'
+        [IO.File]::WriteAllText($lua, $twoPorts)
+        Open-TestStyleTemplate $editor $folder
+        try {
+            $camera.Position = [Windows.Media.Media3D.Point3D]::new(700, -850, 700)
+            $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-450, 650, -450)
+            $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
+            $editor.UpdateLayout()
+            $guides = $guidesField.GetValue($scene)
+            Assert ($guides.Count -eq 2) 'Not all saved ports have a marker in the viewport.'
+            $controlPoint = $hitOrigin.GetValue($guides['Control'])
+            $auxPoint = $hitOrigin.GetValue($guides['Aux'])
+            Assert ($null -ne $controlPoint -and $null -ne $auxPoint) 'The viewport did not project both saved ports.'
+            [void]$select.Invoke($scene, @($controlPoint))
+            Assert ($card.FindName('PortChoice').SelectedValue -ceq 'Control') 'Clicking Control selected the wrong port.'
+            [void]$select.Invoke($scene, @($auxPoint))
+            Assert ($card.FindName('PortChoice').SelectedValue -ceq 'Aux' -and
+                $marker.GetValue($guides['Aux']).Fill.Color -eq $scene.FindName('SelectedEdges').Color -and
+                $marker.GetValue($guides['Control']).Fill.Color -eq [Windows.Media.Colors]::DeepSkyBlue -and
+                [IO.File]::ReadAllText($lua) -ceq $twoPorts) 'Clicking Aux did not move selection without editing saved Lua.'
         } finally {
             $camera.Position = $originalPosition
             $camera.LookDirection = $originalDirection

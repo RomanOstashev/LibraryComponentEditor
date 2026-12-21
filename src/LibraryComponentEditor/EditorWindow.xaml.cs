@@ -69,7 +69,7 @@ namespace LibraryComponentEditor
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.SelectionRequested += ActivateConstructionSelection;
             Scene.SelectionRequested += SelectSceneBody;
-            Scene.PortSelectionRequested += SelectVisiblePort;
+            Scene.PortSelectionRequested += SelectScenePort;
         }
 
         private void InspectorTabsLoaded(object sender, RoutedEventArgs args)

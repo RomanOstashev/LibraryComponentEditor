@@ -88,9 +88,9 @@ namespace LibraryComponentEditor.Scene3D
 
         internal void SelectAt(Point point)
         {
-            if (HitsPortMarker(point) && PortSelectionRequested != null)
+            if (HitPortMarker(point) is string port && PortSelectionRequested != null)
             {
-                PortSelectionRequested();
+                PortSelectionRequested(port);
                 return;
             }
 
