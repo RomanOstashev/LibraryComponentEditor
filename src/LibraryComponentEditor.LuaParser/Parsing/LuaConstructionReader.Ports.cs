@@ -44,42 +44,92 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private string[] ReadOtherPortReferences(CompilationUnitSyntax root)
         {
             // Alias, nested calls and dynamic names are not safe to replace from a card.
-            return root.DescendantNodes().OfType<ExpressionSyntax>()
-                .Where(access => !_placementAccesses.Contains(access.Span.Start) && IsPossiblePortAccess(access))
-                .Select(access =>
-                {
-                    ExpressionSyntax target = access;
-                    while (target.Parent is ParenthesizedExpressionSyntax parentheses)
-                        target = parentheses;
-                    return target.Parent is FunctionCallExpressionSyntax call && call.Expression == target
-                        ? PortName(call) : null;
-                }).Distinct(StringComparer.Ordinal).ToArray();
-        }
-
-        private bool IsPossiblePortAccess(ExpressionSyntax access)
-        {
-            bool dynamicMember = access is ElementAccessExpressionSyntax index
-                && !(LuaLexicalScope.WithoutParentheses(index.KeyExpression) is LiteralExpressionSyntax);
-            return (dynamicMember || LuaLexicalScope.StaticMemberName(access) == "GetPort")
-                && IsPossibleStyleReceiver(LuaLexicalScope.ReceiverOf(access));
-        }
-
-        private bool IsPossibleStyleReceiver(ExpressionSyntax receiver)
-        {
-            var visited = new HashSet<IVariable>();
-            while (LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax name)
+            var nodes = root.DescendantNodes().ToArray();
+            var aliases = new HashSet<IVariable>();
+            var forwards = new Dictionary<IVariable, List<IVariable>>();
+            var trackedValues = new HashSet<int>();
+            var pending = new Queue<IVariable>();
+            foreach (var node in nodes)
             {
-                if (name.Identifier.ValueText == "Style")
-                    return true;
-
-                var variable = _scope.Value.FindVariable(name);
-                if (variable == null || !visited.Add(variable)
-                    || !(variable.Declaration is LocalVariableDeclarationStatementSyntax local)
-                    || local.Names.Count != 1 || local.EqualsValues?.Values.Count != 1)
-                    return false;
-                receiver = local.EqualsValues.Values[0];
+                if (node is LocalVariableDeclarationStatementSyntax local && local.EqualsValues != null)
+                {
+                    for (int i = 0; i < Math.Min(local.Names.Count, local.EqualsValues.Values.Count); i++)
+                        Link(local.Names[i].IdentifierName, local.EqualsValues.Values[i]);
+                }
+                else if (node is AssignmentStatementSyntax assignment)
+                {
+                    for (int i = 0; i < Math.Min(assignment.Variables.Count, assignment.EqualsValues.Values.Count); i++)
+                        Link(assignment.Variables[i] as IdentifierNameSyntax, assignment.EqualsValues.Values[i]);
+                }
             }
-            return false;
+            while (pending.Count != 0)
+                if (forwards.TryGetValue(pending.Dequeue(), out var targets))
+                    foreach (var target in targets)
+                        MarkAlias(target);
+
+            var references = new List<string>();
+            foreach (var access in nodes.OfType<ExpressionSyntax>())
+            {
+                if (LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(access)) is IdentifierNameSyntax owner
+                    && IsStyleTable(owner) && !_placementAccesses.Contains(access.Span.Start))
+                {
+                    bool dynamicMember = access is ElementAccessExpressionSyntax index
+                        && !(LuaLexicalScope.WithoutParentheses(index.KeyExpression) is LiteralExpressionSyntax);
+                    if (dynamicMember || LuaLexicalScope.StaticMemberName(access) == "GetPort")
+                    {
+                        var target = Outermost(access);
+                        references.Add(target.Parent is FunctionCallExpressionSyntax call && call.Expression == target
+                            ? PortName(call) : null);
+                    }
+                }
+                if (access is IdentifierNameSyntax name && IsStyleTable(name) && !trackedValues.Contains(name.Span.Start))
+                {
+                    var value = Outermost(name);
+                    if ((!(value.Parent is ExpressionSyntax parent) || LuaLexicalScope.ReceiverOf(parent) != value)
+                        && !LuaLexicalScope.IsAssignmentTarget(value)
+                        && _scope.Value.FindVariable(name).ReadLocations.Any(read => read.Span == name.Span))
+                        references.Add(null); // The Style table escapes into code we cannot inspect safely.
+                }
+            }
+            return references.Distinct(StringComparer.Ordinal).ToArray();
+
+            bool IsStyleTable(IdentifierNameSyntax name)
+            {
+                if (name.Identifier.ValueText != "Style" && aliases.Count == 0)
+                    return false;
+                var variable = _scope.Value.FindVariable(name);
+                return variable != null && (name.Identifier.ValueText == "Style" && variable.Kind == VariableKind.Global
+                    || aliases.Contains(variable));
+            }
+
+            void Link(IdentifierNameSyntax target, ExpressionSyntax value)
+            {
+                if (target == null || !(LuaLexicalScope.WithoutParentheses(value) is IdentifierNameSyntax source))
+                    return;
+                var from = _scope.Value.FindVariable(source);
+                var to = _scope.Value.FindVariable(target);
+                if (from == null || to == null)
+                    return;
+                trackedValues.Add(source.Span.Start);
+                if (source.Identifier.ValueText == "Style" && from.Kind == VariableKind.Global)
+                    MarkAlias(to);
+                if (!forwards.TryGetValue(from, out var targets))
+                    forwards.Add(from, targets = new List<IVariable>());
+                targets.Add(to);
+            }
+
+            void MarkAlias(IVariable variable)
+            {
+                if (aliases.Add(variable))
+                    pending.Enqueue(variable);
+            }
+        }
+
+        private static ExpressionSyntax Outermost(ExpressionSyntax expression)
+        {
+            while (expression.Parent is ParenthesizedExpressionSyntax parentheses)
+                expression = parentheses;
+            return expression;
         }
 
         private static bool IsPortAccess(ExpressionSyntax access) =>

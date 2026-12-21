@@ -127,8 +127,11 @@ namespace LibraryComponentEditor.LogicChecks
                 string alias = script + "\nlocal control = Style.GetPort(\"Control\")\n";
                 document.Refresh(alias, fixture.Parser.Analyze(alias));
                 Check(document.PreparePortPlacement(alias, "Control", fields, out _) == null,
+                    "Existing alias use was not protected from a competing placement.");
                 foreach (string reference in new[] {
                     "local api = Style; local ports = api; local p = ports.GetPort(\"Control\"); p:SetAnchor(axis)",
+                    "local api, dummy = Style, nil; local p = api.GetPort(\"Control\")",
+                    "local api; api = Style; local p = api.GetPort(\"Control\")",
                     "local member = \"GetPort\"; local p = Style[member](\"Control\")"
                 })
                 {
@@ -138,8 +141,11 @@ namespace LibraryComponentEditor.LogicChecks
                         && document.RenamePortPlacement(opaque, "Control", "Wire", out _) == null,
                         "A namespace alias or computed port member allowed an unsafe declaration edit.");
                 }
+                string escape = script + "\nconfigurePorts(Style)\n";
+                document.Refresh(escape, fixture.Parser.Analyze(escape));
+                Check(document.HasPortReference(escape, "Control") && document.HasPortReference(escape, "Other"),
+                    "Escaping Style into an opaque call did not protect unknown port names.");
 
-                    "Existing alias use was not protected from a competing placement.");
             }
         }
     }
