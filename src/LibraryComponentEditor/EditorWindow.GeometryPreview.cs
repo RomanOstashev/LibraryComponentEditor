@@ -10,6 +10,7 @@ namespace LibraryComponentEditor
     public partial class EditorWindow
     {
         private ConstructionModel _shownConstructionModel;
+        private string[] _shownPortNames = Array.Empty<string>();
 
         private PrimitivePreview PreviewGeometry(ConstructionDraft draft, double[] values) =>
             draft.InputId is Guid input ? PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(input), draft.Operation, values)
@@ -39,6 +40,17 @@ namespace LibraryComponentEditor
         {
             string error = "";
             var draft = ModelingDraft.Draft;
+            if (draft?.IsPort == true)
+            {
+                Scene.ShowDraft(null);
+                Scene.ShowRotationAxis(null);
+                ModelingDraft.SetCanPickPoint(false);
+                ModelingDraft.SetCanApply(!draft.IsPlacedPort || HasDraftChanges);
+                ModelingDraft.ShowError(null);
+                RefreshPortMarker();
+                UpdateModelingActions();
+                return;
+            }
             double[] values = null;
             var preview = draft == null || draft.IsClone ? null : BuildDraftPreview(draft, out values, out error);
             if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
@@ -59,12 +71,14 @@ namespace LibraryComponentEditor
 
         private void ShowConstructionModel(ConstructionModel model, string status)
         {
-            if (!ReferenceEquals(model, _shownConstructionModel))
+            var ports = SourcesPane.PlacedPortNames;
+            if (!ReferenceEquals(model, _shownConstructionModel) || !_shownPortNames.SequenceEqual(ports))
             {
                 _shownConstructionModel = model;
+                _shownPortNames = ports;
                 if (_pickedSolid.HasValue && !model.ResultSolids.Any(node => node.Id == _pickedSolid))
                     _pickedSolid = null;
-                Constructions.ShowModel(model);
+                Constructions.ShowModel(model, ports);
                 RefreshAcceptedGeometry();
                 Scene.SelectBody(_pickedSolid ?? Constructions.SelectedEditorNodeId);
                 var draft = ModelingDraft.Draft;

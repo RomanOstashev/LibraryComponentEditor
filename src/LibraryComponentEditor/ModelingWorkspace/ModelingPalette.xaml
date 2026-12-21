@@ -42,6 +42,11 @@
         </Border>
         <Border Padding="6,3" Margin="0,6,0,0" Style="{StaticResource ViewportToolFrame}">
             <UniformGrid x:Name="Actions" Style="{StaticResource ModelingButtonGrid}" AutomationProperties.Name="Действия">
+                <Button x:Name="PlacePortButton" Style="{StaticResource SolidActionButton}"
+                        ToolTip="Указать порт в 3D" AutomationProperties.Name="Указать порт в 3D"
+                        Click="RequestPort">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource PortPlacementIcon}" />
+                </Button>
                 <Button x:Name="ShiftButton" Style="{StaticResource SolidActionButton}" Tag="Shift"
                         ToolTip="Переместить" AutomationProperties.Name="Переместить" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ShiftActionIcon}" />

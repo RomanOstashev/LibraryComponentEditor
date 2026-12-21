@@ -7,7 +7,7 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
-        private bool CanRunModelingAction => !_closing && !_closed && ModelingDraft.Draft?.HasChanges != true;
+        private bool CanRunModelingAction => !_closing && !_closed && !HasDraftChanges;
         private bool CanMoveHistory(bool redo) => !_closing && !_closed && SourcesPane.CanMoveHistory(redo)
             && (!SourcesPane.IsScriptHistoryStep(redo) || CanRunModelingAction);
 
@@ -17,6 +17,7 @@ namespace LibraryComponentEditor
             var choices = draft?.SourceText == SourcesPane.LuaText ? SourcesPane.ParameterValues : null;
             ModelingDraft.SetParameterChoices(choices);
             UpdateSolidActions();
+            UpdatePortTool();
             var removal = Constructions.SelectedNodeId;
             RemoveConstructionButton.IsEnabled = CanRunModelingAction && removal.HasValue && SourcesPane.CanRemoveConstruction(removal.Value);
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
@@ -64,7 +65,11 @@ namespace LibraryComponentEditor
                 var id = selection?.Kind == TemplateSelectionKind.Construction ? SourcesPane.FindConstruction(selection.Value.Name) : null;
                 RestoreConstructionSelection(id, templateSelected: !id.HasValue);
                 if (selection?.Kind == TemplateSelectionKind.Port)
+                {
                     Ports.RestoreSelection(selection.Value);
+                    Constructions.RestorePortSelection(selection.Value.Name);
+                    RefreshPortMarker();
+                }
             }
             else if (selection?.Kind == TemplateSelectionKind.Parameters)
                 ParameterLists.RestoreSelection(selection.Value);

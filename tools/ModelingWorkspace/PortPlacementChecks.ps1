@@ -3,39 +3,66 @@ function Test-PortPlacement($editor) {
     try {
         $json = Join-Path $folder 'parameters.json'
         $lua = Join-Path $folder 'script.lua'
-        $parameters = '{"metadata":{"defaultName":"Port placement"},"ports":[{"name":"Control","text":"Control","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[]}'
+        $parameters = '{"metadata":{"defaultName":"Port placement"},"ports":[{"name":"Control","text":"Control","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[{"name":"Dimensions","text":"Dimensions","params":[{"name":"Width","text":"Width","type":"Length","default":800,"min":100,"max":1200}]}]}'
         $script = '-- Keep this comment'
         [IO.File]::WriteAllText($json, $parameters)
         [IO.File]::WriteAllText($lua, $script)
         Open-TestStyleTemplate $editor $folder
-        $tabs = $editor.FindName('InspectorTabs')
-        $view = $editor.FindName('Ports')
-        $tabs.SelectedIndex = 2
+        $palette = $editor.FindName('ModelingTools')
+        $button = $palette.FindName('PlacePortButton')
+        $card = $editor.FindName('ModelingDraft')
+        $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+        $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+        $commit = $card.GetType().GetMethod('FinishInlineInput', $flags)
+        Assert $button.IsEnabled 'An existing port cannot be placed from the 3D palette.'
+        Assert-ActionIcon $button 'PortPlacementIcon' 22
+        $block = $palette.FindName('CreateBlockButton')
+        $origin = $block.TranslatePoint([Windows.Point]::new(0, 0), $palette)
+        $portOrigin = $button.TranslatePoint([Windows.Point]::new(0, 0), $palette)
+        Assert ($origin.X -eq $portOrigin.X -and $portOrigin.Y -gt $origin.Y) 'The port icon is not below the block.'
+
+        Click-ModelingButton $button
         $editor.UpdateLayout()
-        $button = $view.FindName('PlacePortButton')
-        Assert $button.IsEnabled 'An existing port cannot be placed.'
-        Invoke-EditorDialog $editor $button 'LibraryComponentEditor.PortPlacementWindow' {
-            param($dialog)
-            $inputs = @($dialog.FindName('PlacementFields').Children | ForEach-Object { $_.Children[1] })
-            $inputs[0].Text = '800 / 2'
-            $inputs[2].Text = '500 / 2'
-            $inputs[3].Text = '1'
-            $inputs[5].Text = '0'
-            $apply = $dialog.FindName('ApplyPortPlacementButton')
-            Invoke-ParameterButton $apply
-            Assert ($dialog.IsVisible -and $dialog.FindName('PlacementError').Text -and
-                [IO.File]::ReadAllText($lua) -ceq $script) 'Invalid axes changed the script.'
-            $inputs[6].Text = '0'
-            $inputs[8].Text = '-1'
-            Invoke-ParameterButton $apply
-            Assert ($dialog.DialogResult -eq $true) 'Valid port placement did not save.'
-        }
+        Assert ($card.IsVisible -and $card.Parent -eq $editor.FindName('PortDraftHost')) 'The port card is not in the lower-right pane.'
+        $x = Get-ModelingField $editor $card 0
+        Set-ModelingInput $x '=Dimensions.Width / 2'
+        Assert ($x.GetValue([Windows.Documents.TextElement]::TextEffectsProperty).Count -eq 1) 'The port does not highlight its formula reference.'
+        Assert ($commit.Invoke($card, $null)) 'Port X formula was not accepted by the field.'
+        $z = Get-ModelingField $editor $card 2
+        Set-ModelingInput $z '=500 / 2'
+        Assert ($commit.Invoke($card, $null)) 'Port Z formula was not accepted by the field.'
+        Set-ModelingInput (Get-ModelingField $editor $card 3) '1'
+        Set-ModelingInput (Get-ModelingField $editor $card 5) '0'
+        $apply = $card.FindName('ApplyButton')
+        Click-ModelingButton $apply
+        Assert ($card.IsVisible -and $card.FindName('DraftError').Text -and
+            [IO.File]::ReadAllText($lua) -ceq $script) 'Invalid axes changed the script.'
+        Set-ModelingInput (Get-ModelingField $editor $card 6) '0'
+        Set-ModelingInput (Get-ModelingField $editor $card 8) '-1'
+        Click-ModelingButton $apply
+
+        $row = $root.Items | Where-Object Icon -eq 'Port'
+        Assert ($row -and $row.Hint -ceq 'Control') 'Applying a port did not add it to the construction tree.'
         $scene = $editor.FindName('Scene')
-        $field = $scene.GetType().GetField('_portPlacement', [Reflection.BindingFlags]'Instance, NonPublic')
+        $field = $scene.GetType().GetField('_portPlacement', $flags)
         $values = $field.GetValue($scene)
         Assert ($values[0] -eq 400 -and $values[2] -eq 250 -and $values[3] -eq 1) 'The marker does not use the saved origin and local Z.'
+        $saved = [IO.File]::ReadAllText($lua)
         Assert ([IO.File]::ReadAllText($json) -ceq $parameters -and
-            [IO.File]::ReadAllText($lua).StartsWith($script)) 'Port placement modified JSON or removed the Lua comment.'
+            $saved.StartsWith($script)) 'Port placement modified JSON or removed the Lua comment.'
+
+        Click-ModelingButton ($editor.FindName('UndoModelingButton'))
+        Assert (-not ($root.Items | Where-Object Icon -eq 'Port')) 'Undo left a port in the tree.'
+        Click-ModelingButton ($editor.FindName('RedoModelingButton'))
+        Assert ($root.Items | Where-Object Icon -eq 'Port') 'Redo did not restore the port row.'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Redo did not restore the saved formula text.'
+        Open-TestStyleTemplate $editor $folder
+        $editor.UpdateLayout()
+        $row = $root.Items | Where-Object Icon -eq 'Port'
+        $item = $root.ItemContainerGenerator.ContainerFromItem($row)
+        Assert ($null -ne $item) 'No port tree row after reopening the template.'
+        $item.IsSelected = $true
+        Assert ((Get-ModelingField $editor $card 0).Text -ceq '=Dimensions.Width / 2') 'Opening the port node did not restore the formula.'
     } finally {
         [IO.Directory]::Delete($folder, $true)
     }

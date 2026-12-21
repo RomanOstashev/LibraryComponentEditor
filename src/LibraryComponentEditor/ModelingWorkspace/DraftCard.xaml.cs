@@ -12,6 +12,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal event Action PrimitiveEditFinished;
         internal ConstructionDraft Draft { get; private set; }
         internal event Action DraftChanged;
+        internal bool HasPendingPortInput => Draft?.IsPort == true && _editingInput != null;
         internal Func<int, string, string> CommitFieldInput { get; set; }
         internal event Action WorkPlanePointRequested;
         internal event Action ApplyRequested;
@@ -37,8 +38,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 BodyTab.ToolTip = draft != null && !transform && !clone && !draft.TargetId.HasValue
                     ? "Enter — создать тело, Esc — закрыть параметры" : null;
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
-                CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
-                PickPointButton.Visibility = draft != null && !transform && !clone ? Visibility.Visible : Visibility.Collapsed;
+                bool port = draft?.IsPort == true;
+                BodyTab.Header = port ? draft.Header : "Параметры тела";
+                PortCaption.Text = port ? draft.PortTitle : "";
+                PortCaption.Visibility = port ? Visibility.Visible : Visibility.Collapsed;
+                System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
+                CancelButton.Visibility = ApplyButton.Visibility = transform || port ? Visibility.Visible : Visibility.Collapsed;
+                PickPointButton.Visibility = draft != null && !transform && !clone && !port ? Visibility.Visible : Visibility.Collapsed;
                 Fields.Visibility = clone ? Visibility.Collapsed : Visibility.Visible;
                 Fields.IsEnabled = draft != null;
                 if (draft?.IsRotation == true)

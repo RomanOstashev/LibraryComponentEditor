@@ -15,7 +15,7 @@ namespace LibraryComponentEditor
 
         private void OpenNewStyleDialog(object sender, RoutedEventArgs args)
         {
-            if (!SourcesPane.ConfirmTemplateChange())
+            if (!ConfirmPortDraftDiscard() || !SourcesPane.ConfirmTemplateChange())
                 return;
 
             var dialog = new NewStyleTemplateWindow { Owner = this };
@@ -27,7 +27,7 @@ namespace LibraryComponentEditor
 
         private void OpenExistingStyleDialog(object sender, RoutedEventArgs args)
         {
-            if (!SourcesPane.ConfirmTemplateChange())
+            if (!ConfirmPortDraftDiscard() || !SourcesPane.ConfirmTemplateChange())
                 return;
 
             string folder;

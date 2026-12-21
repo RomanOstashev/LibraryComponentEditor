@@ -8,9 +8,10 @@ namespace LibraryComponentEditor.ConstructionTree
     internal sealed class ConstructionRow
     {
         private ConstructionRow(ConstructionNode node, string caption, string icon, string hint,
-            IReadOnlyList<ConstructionRow> inputs = null, Guid? editorTargetId = null, bool opensPlacement = false)
+            IReadOnlyList<ConstructionRow> inputs = null, Guid? editorTargetId = null, bool opensPlacement = false, string portName = null)
         {
             Node = node;
+            PortName = portName;
             EditorTargetId = editorTargetId;
             OpensPlacement = opensPlacement;
             Caption = caption;
@@ -27,6 +28,10 @@ namespace LibraryComponentEditor.ConstructionTree
         public bool IsExpanded { get; set; }
         internal Guid? EditorTargetId { get; }
         internal bool OpensPlacement { get; }
+        internal string PortName { get; }
+
+        internal static ConstructionRow CreatePort(string name) =>
+            new ConstructionRow(null, "Порт · " + name, "Port", name, portName: name);
 
         internal (Guid? Node, string Caption, string Icon, string Hint) StateKey =>
             (Node?.Id, Node == null ? Caption : null, Icon, Node == null ? Hint : null);

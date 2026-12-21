@@ -8,6 +8,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private const string UnsupportedPort = "В Lua есть другое обращение к порту. LCE не может безопасно заменить размещение; проверьте исходник.";
         private LuaConstruction[] PortPlacements => _snapshot.Analysis.PortPlacements;
 
+        internal string[] PlacedPortNames => PortPlacements.Select(port => port.Name).Distinct(StringComparer.Ordinal).ToArray();
+
         internal bool HasPortReference(string text, string name) =>
             !IsCurrent(text) || PortPlacements.Any(p => p.Name == name)
             || HasOtherPortReference(_snapshot.Analysis, name);
@@ -21,7 +23,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (!TryFindPortPlacement(text, name, out var port, out error))
                 return null;
             return port == null ? new[] { "0", "0", "0", "0", "0", "1", "1", "0", "0" }
-                : port.Numbers.Select(n => DisplayFormula(text, n, false)).ToArray();
+                : port.Numbers.Select(n => DisplayFormula(text, n, true)).ToArray();
         }
 
         private bool TryFindPortPlacement(string text, string name, out LuaConstruction port, out string error)

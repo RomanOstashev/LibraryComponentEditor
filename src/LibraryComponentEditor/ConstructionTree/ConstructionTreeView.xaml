@@ -27,6 +27,9 @@
                     <TextBlock Text="{Binding Caption}" VerticalAlignment="Center" />
                 </StackPanel>
                 <HierarchicalDataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Icon}" Value="Port">
+                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource PortPlacementIcon}" />
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding Icon}" Value="Block">
                         <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource BlockActionIcon}" />
                     </DataTrigger>

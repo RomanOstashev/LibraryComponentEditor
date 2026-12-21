@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using LibraryComponentEditor.Files;
@@ -12,7 +13,7 @@ namespace LibraryComponentEditor
         private StyleEntryCatalog _catalog;
         private StyleEntry SelectedPort => (StyleEntry)PortList.SelectedItem;
         internal string SelectedPortName => SelectedPort?.Name;
-        internal Func<StyleEntry, string> EditPlacement { get; set; }
+        internal IEnumerable<StyleEntry> Entries => _catalog?.RootEntries ?? Array.Empty<StyleEntry>();
         internal Action<string> RequireUnplacedPort { get; set; }
         internal event Action PortSelectionChanged;
         internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
@@ -26,6 +27,7 @@ namespace LibraryComponentEditor
         internal void SetTemplate(string path)
         {
             _path = path;
+            _catalog = null;
             PortActions.IsEnabled = false;
             PortList.ItemsSource = null;
             StyleEntryList.TryAction(StatusText, () => LoadPorts(null));
@@ -43,18 +45,12 @@ namespace LibraryComponentEditor
             _catalog = catalog;
             StyleEntryList.SelectEntries(PortList, catalog.RootEntries, selectedName);
             PortActions.IsEnabled = true;
+            PortSelectionChanged?.Invoke();
         }
 
         private void NotifyPortSelection(object sender, SelectionChangedEventArgs args)
         {
-            PlacePortButton.IsEnabled = SelectedPort != null;
             PortSelectionChanged?.Invoke();
-        }
-
-        private void PlacePort(object sender, RoutedEventArgs args)
-        {
-            if (SelectedPort != null)
-                StatusText.Text = EditPlacement?.Invoke(SelectedPort) ?? "";
         }
 
         private void AddPort(object sender, RoutedEventArgs args) => OpenPort(null);

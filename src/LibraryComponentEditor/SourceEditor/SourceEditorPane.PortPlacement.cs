@@ -15,6 +15,8 @@ namespace LibraryComponentEditor.SourceEditor
             return _luaDocument.GetPortFields(LuaText, name, out error);
         }
 
+        internal string[] PlacedPortNames => _luaDocument?.PlacedPortNames ?? Array.Empty<string>();
+
         internal double[] GetPortPreview(string name) =>
             _luaDocument == null || string.IsNullOrEmpty(name) ? null : _luaDocument.GetPortPreview(name);
 

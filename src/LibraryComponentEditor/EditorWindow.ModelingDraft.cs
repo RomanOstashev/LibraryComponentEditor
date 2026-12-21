@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
@@ -12,6 +13,7 @@ namespace LibraryComponentEditor
     {
         private const double DraftPaneMinimumHeight = 150;
         private GridLength _draftRowHeight = new GridLength(1, GridUnitType.Star);
+        private GridLength _portRowHeight = new GridLength(1, GridUnitType.Star);
 
         private void ShowPrimitiveDraft(string operation)
         {
@@ -22,8 +24,8 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            if (current?.HasChanges == true && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
-                "Отбросить изменения в параметрах тела и выбрать другой инструмент?", "Отбросить"))
+            if (HasDraftChanges && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
+                "Отбросить изменения и выбрать другой инструмент?", "Отбросить"))
                 return;
 
             OpenModelingDraft(ConstructionDraftFactory.Create(SourcesPane.LuaText, operation));
@@ -50,6 +52,7 @@ namespace LibraryComponentEditor
             _selectionBeforeDraft = Constructions.SelectedEditorNodeId;
             _pickedSolidBeforeDraft = _pickedSolid;
             _templateSelectedBeforeDraft = Constructions.IsTemplateSelected;
+            _portBeforeDraft = Constructions.SelectedPortName;
             ShowModelingDraft(draft);
         }
 
@@ -70,6 +73,11 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             if (draft == null || (draft.TargetId.HasValue && !draft.HasChanges))
                 return;
+            if (draft.IsPort)
+            {
+                ApplyPortDraft(draft);
+                return;
+            }
 
             if (!TryCommitDraft(draft, out string error, keepEditor: keepEditor))
                 ModelingDraft.ShowError(error);
@@ -100,7 +108,7 @@ namespace LibraryComponentEditor
                 return;
             var draft = ModelingDraft.Draft;
             ShowModelingDraft(null);
-            RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft, _pickedSolidBeforeDraft);
+            RestoreSelectionBeforeDraft();
             if (draft.IsTransform && _selectionBeforeDraft is Guid id)
                 EditPrimitive(id);
         }
@@ -109,22 +117,14 @@ namespace LibraryComponentEditor
         {
             var previous = ModelingDraft.Draft;
             var previousTarget = previous?.TargetId;
-            bool wasOpen = ModelingDraft.Draft != null;
-            bool open = draft != null;
-            if (open != wasOpen)
+            bool port = draft?.IsPort == true;
+            SetDraftPane(ModelingDraftRow, ModelingDraftSplitter, draft != null && !port, ref _draftRowHeight);
+            SetDraftPane(PortDraftRow, PortDraftSplitter, port, ref _portRowHeight);
+            var host = port ? PortDraftHost : ModelingDraftHost;
+            if (draft != null && !host.Children.Contains(ModelingDraft))
             {
-                if (open)
-                {
-                    ModelingDraftRow.Height = _draftRowHeight;
-                    ModelingDraftRow.MinHeight = DraftPaneMinimumHeight;
-                }
-                else
-                {
-                    _draftRowHeight = ModelingDraftRow.Height;
-                    ModelingDraftRow.MinHeight = 0;
-                    ModelingDraftRow.Height = new GridLength(0);
-                }
-                ModelingDraftSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                ((Grid)ModelingDraft.Parent).Children.Remove(ModelingDraft);
+                host.Children.Add(ModelingDraft);
             }
             Scene.SetWorkPlanePicking(false);
             var selected = draft?.TargetId ?? draft?.InputId;
@@ -138,5 +138,23 @@ namespace LibraryComponentEditor
                 RefreshAcceptedGeometry();
         }
 
+        private static void SetDraftPane(RowDefinition row, UIElement splitter,
+            bool open, ref GridLength previousHeight)
+        {
+            if (open == (splitter.Visibility == Visibility.Visible))
+                return;
+            if (open)
+            {
+                row.Height = previousHeight;
+                row.MinHeight = DraftPaneMinimumHeight;
+            }
+            else
+            {
+                previousHeight = row.Height;
+                row.MinHeight = 0;
+                row.Height = new GridLength(0);
+            }
+            splitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 }

@@ -29,7 +29,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return;
             _parameterChoices = choices;
             foreach (var field in Draft.Fields)
-                field.SetParameterChoices(choices);
+                field.SetParameterChoices(choices, Draft.IsPort);
         }
 
         internal void RefreshReadOnlyValues(StyleParameterValues parameters, double[] values, StyleParameterOption[] savedParameters, string[] savedFormulas)
@@ -135,6 +135,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             {
                 _editingInput = input;
                 UpdateCompletion(input, field, args);
+                if (Draft.IsPort)
+                    DraftChanged?.Invoke();
                 return;
             }
 

@@ -59,7 +59,7 @@
                     ToolTip="Отменить (Esc)" Click="RequestCancel">
                 <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource CancelActionIcon}" />
             </Button>
-            <Button x:Name="ApplyButton" Style="{StaticResource EntryActionButton}"
+            <Button x:Name="ApplyButton" AutomationProperties.Name="Применить" Style="{StaticResource EntryActionButton}"
                     ToolTip="Применить (Enter)" IsEnabled="False" Click="RequestApply">
                 <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ApplyActionIcon}" />
             </Button>
@@ -76,6 +76,7 @@
                 <TextBlock x:Name="DraftError" DockPanel.Dock="Bottom" Margin="6" MaxHeight="32"
                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                            AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="PortCaption" DockPanel.Dock="Top" Margin="6,3" Visibility="Collapsed" />
                 <DockPanel x:Name="RotationAxis" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
                     <TextBlock DockPanel.Dock="Left" Text="Ось" Margin="0,0,6,0" VerticalAlignment="Center" />
                     <ComboBox x:Name="AxisPreset" SelectionChanged="ChooseAxis" AutomationProperties.Name="Направление оси поворота">

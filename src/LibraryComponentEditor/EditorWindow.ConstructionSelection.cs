@@ -9,6 +9,8 @@ namespace LibraryComponentEditor
         private Guid? _pickedSolid;
         private Guid? _pickedSolidBeforeDraft;
         private bool _templateSelectedBeforeDraft;
+        private string _portBeforeDraft;
+        private bool HasDraftChanges => ModelingDraft.Draft?.HasChanges == true || ModelingDraft.HasPendingPortInput;
 
         private void SelectModelingTab(Guid id, bool placement)
         {
@@ -36,12 +38,13 @@ namespace LibraryComponentEditor
 
             var id = Constructions.SelectedEditorNodeId;
             var draft = ModelingDraft.Draft;
-            if (draft != null && draft.TargetId != id)
+            string port = Constructions.SelectedPortName;
+            if (draft != null && (draft.TargetId != id || draft.PortName != port))
             {
-                if (draft.HasChanges && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
-                    "Отбросить изменения в параметрах тела и сменить выбор?", "Отбросить"))
+                if (HasDraftChanges && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
+                    "Отбросить изменения и сменить выбор?", "Отбросить"))
                 {
-                    RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft, _pickedSolidBeforeDraft);
+                    RestoreSelectionBeforeDraft();
                     return;
                 }
                 ShowModelingDraft(null);
@@ -49,7 +52,12 @@ namespace LibraryComponentEditor
 
             _pickedSolid = pickedSolid;
             Scene.SelectBody(pickedSolid ?? id);
-            if (id.HasValue)
+            if (port != null)
+            {
+                if (ModelingDraft.Draft == null)
+                    OpenPortDraft(port);
+            }
+            else if (id.HasValue)
             {
                 EditPrimitive(id.Value);
                 if (Constructions.SelectedPlacement)
@@ -57,7 +65,20 @@ namespace LibraryComponentEditor
                 else
                     ModelingDraft.ShowBodyParameters();
             }
+            RefreshPortMarker();
             UpdateModelingActions();
+        }
+
+        private void RestoreSelectionBeforeDraft()
+        {
+            if (_portBeforeDraft == null)
+                RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft, _pickedSolidBeforeDraft);
+            else
+            {
+                Constructions.RestorePortSelection(_portBeforeDraft);
+                RefreshPortMarker();
+                UpdateModelingActions();
+            }
         }
 
         private void RestoreConstructionSelection(Guid? id, bool templateSelected = false, Guid? pickedSolid = null)
@@ -65,6 +86,7 @@ namespace LibraryComponentEditor
             _pickedSolid = pickedSolid;
             Constructions.RestoreSelection(id, templateSelected);
             Scene.SelectBody(pickedSolid ?? Constructions.SelectedEditorNodeId);
+            RefreshPortMarker();
             UpdateModelingActions();
         }
     }

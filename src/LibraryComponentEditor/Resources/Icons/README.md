@@ -12,6 +12,7 @@
 | Отменить последнее изменение | `UndoModelingIcon` | Значок LCE с пропорциями и обводкой Obra |
 | Повторить изменение | `RedoModelingIcon` | Зеркальное отражение значка отмены LCE |
 | Параллелепипед | `BlockActionIcon` | Obra `box-3d` |
+| Указать порт в 3D / узел порта | `PortPlacementIcon` | Значок LCE с пропорциями и обводкой Obra |
 | Открыть шаблон | `OpenActionIcon` | Obra `folder` |
 | Вписать модель | `FitActionIcon` | Obra `box-3d` в угловой рамке LCE |
 | Применить построение | `ApplyActionIcon` | Obra `check` |
