@@ -268,16 +268,18 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
             [IO.File]::ReadAllText($json) -ceq $parameters) 'Deleting construction left its pipe settings or modified the other port/JSON.'
         Click-ModelingButton ($editor.FindName('UndoModelingButton'))
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Undo did not restore placement and pipe settings together.'
+        Open-TestStyleTemplate $editor $dir
         $editor.UpdateLayout()
         $root.ItemContainerGenerator.ContainerFromItem(($root.Items | Where-Object Hint -ceq 'Pipe')).IsSelected = $true
         $card.SelectedIndex = 0
         $editor.UpdateLayout()
         $choice = $card.FindName('PortChoice')
+        Assert ($card.IsVisible -and $choice.IsEnabled -and $choice.SelectedValue -ceq 'Pipe') 'The original port card is not ready for reassignment.'
         $choice.SelectedItem = $choice.Items | Where-Object Name -ceq 'Spare'
         [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
         $after = [IO.File]::ReadAllText($lua)
         Assert ($after -notmatch 'GetPort\("Pipe"\)' -and $after.Contains('GetPort("Spare"):SetPlacement') -and
-            $after.Contains('GetPort("Spare"):SetPipeParameters') -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Reassignment did not transfer both Lua calls without changing JSON.'
+            $after.Contains('GetPort("Spare"):SetPipeParameters') -and [IO.File]::ReadAllText($json) -ceq $parameters) "Reassignment did not transfer both Lua calls without changing JSON. Card: $($card.FindName('DraftError').Text). Selection: $($choice.SelectedValue)."
         $card.SelectedIndex = 1
         $editor.UpdateLayout()
         $view = $card.SelectedItem.Content
@@ -286,8 +288,6 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
             $view.FindName('DiameterInput').Text -ceq '=Gas.DN') 'The destination pipe tab did not load the transferred bindings.'
         Click-ModelingButton ($editor.FindName('UndoModelingButton'))
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Undo did not revert both parts of the reassignment.'
-
-
     } finally {
         [IO.Directory]::Delete($dir, $true)
     }
