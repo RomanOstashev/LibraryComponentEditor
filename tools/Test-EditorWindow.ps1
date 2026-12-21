@@ -126,6 +126,45 @@ try {
     }
     $second.Stop()
     Assert (@(Get-Editors).Count -eq 0) 'An editor remained open after shutdown.'
+    # Exercise the production host-to-editor route, including the case where the user
+    # closed the LCE window before the native host unloads the plugin.
+    $hosted = [Activator]::CreateInstance($pluginType)
+    $openHosted = $pluginType.GetMethod('OpenHostedEditor', [Reflection.BindingFlags]'Instance, NonPublic')
+    $windowField = $pluginType.GetField('_window', [Reflection.BindingFlags]'Instance, NonPublic')
+    try {
+        $openHosted.Invoke($hosted, @($handle))
+        $hostedEditor = $windowField.GetValue($hosted)
+        Assert ($null -ne $hostedEditor) 'The production path did not open an editor.'
+        $dispatcher = $hostedEditor.Dispatcher
+        $thread = $dispatcher.Thread
+        Assert ($dispatcher -ne $hostWindow.Dispatcher -and $thread.GetApartmentState() -eq 'STA' -and
+            $thread.IsAlive) 'LCE did not own a dedicated STA dispatcher.'
+        $close = [Delegate]::CreateDelegate([Action], $hostedEditor, $hostedEditor.GetType().GetMethod('Close'))
+        $dispatcher.Invoke($close)
+        Assert ($null -eq $windowField.GetValue($hosted) -and -not $dispatcher.HasShutdownStarted) 'The hosted window did not close normally.'
+        $openHosted.Invoke($hosted, @($handle))
+        $reopened = $windowField.GetValue($hosted)
+        Assert ($null -ne $reopened -and $reopened -ne $hostedEditor -and $reopened.Dispatcher -eq $dispatcher) 'The hosted editor did not reopen.'
+        [LceTests.NativeWindow]::StopOnWorker($hosted)
+        [LceTests.NativeWindow]::StopOnWorker($hosted)
+        Assert ($null -eq $windowField.GetValue($hosted) -and $dispatcher.HasShutdownFinished -and
+            -not $thread.IsAlive -and -not $hostWindow.Dispatcher.HasShutdownStarted) 'Stop returned before LCE shut down, or touched the host dispatcher.'
+
+        $alreadyClosed = [Activator]::CreateInstance($pluginType)
+        try {
+            $openHosted.Invoke($alreadyClosed, @($handle))
+            $editorBeforeStop = $windowField.GetValue($alreadyClosed)
+            $closedDispatcher = $editorBeforeStop.Dispatcher
+            $close = [Delegate]::CreateDelegate([Action], $editorBeforeStop, $editorBeforeStop.GetType().GetMethod('Close'))
+            $closedDispatcher.Invoke($close)
+            $alreadyClosed.Stop()
+            Assert ($closedDispatcher.HasShutdownFinished -and -not $closedDispatcher.Thread.IsAlive) 'Closing LCE before Stop leaked its dispatcher.'
+        } finally {
+            $alreadyClosed.Stop()
+        }
+    } finally {
+        $hosted.Stop()
+    }
     Write-Output 'Editor window checks passed.'
 } catch {
     Write-Host ($_.Exception.ToString())

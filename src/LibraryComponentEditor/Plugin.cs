@@ -1,18 +1,24 @@
 using System;
 using System.IO;
 using System.Reflection;
+using LibraryComponentEditor.Hosting;
 using Renga;
 
 namespace LibraryComponentEditor
 {
     public sealed class Plugin : IPlugin
     {
+        private readonly object _editorGate = new object();
+        private EditorStaDispatcher _editorDispatcher;
+        private bool _stopping;
         private IApplication _application;
         private ActionEventSource _actionEvents;
         private EditorWindow _window;
 
         public bool Initialize(string pluginFolder)
         {
+            lock (_editorGate)
+                _stopping = false;
             // Load WPF dependencies from the plugin directory in Renga's AppDomain.
             foreach (var assembly in new[] { "Renga.WPF.Styles.dll", "HelixToolkit.Wpf.dll" })
                 Assembly.LoadFrom(Path.Combine(pluginFolder, assembly));
@@ -55,13 +61,27 @@ namespace LibraryComponentEditor
         {
             try
             {
-                OpenEditor(new IntPtr(_application.GetMainWindowHandle()));
+                var application = _application;
+                if (application != null)
+                    OpenHostedEditor(new IntPtr(application.GetMainWindowHandle()));
             }
             catch (Exception error)
             {
-                _application.UI.ShowMessageBox(MessageIcon.MessageIcon_Error,
+                _application?.UI.ShowMessageBox(MessageIcon.MessageIcon_Error,
                     "Library Component Editor", error.GetBaseException().Message);
             }
+        }
+
+        private void OpenHostedEditor(IntPtr hostWindow)
+        {
+            EditorStaDispatcher dispatcher;
+            lock (_editorGate)
+            {
+                if (_stopping)
+                    return;
+                dispatcher = _editorDispatcher ?? (_editorDispatcher = new EditorStaDispatcher());
+            }
+            dispatcher.Invoke(() => OpenEditor(hostWindow));
         }
 
         private void OpenEditor(IntPtr hostWindow)
@@ -88,14 +108,40 @@ namespace LibraryComponentEditor
 
         public void Stop()
         {
-            if (_actionEvents != null)
+            EditorStaDispatcher dispatcher;
+            lock (_editorGate)
             {
-                _actionEvents.Triggered -= OnOpenEditor;
-                _actionEvents.Dispose();
-                _actionEvents = null;
+                if (_stopping && _editorDispatcher != null)
+                    return;
+                _stopping = true;
+                dispatcher = _editorDispatcher;
             }
-            _window?.CloseFromHost();
-            _application = null;
+
+            try
+            {
+                if (_actionEvents != null)
+                {
+                    _actionEvents.Triggered -= OnOpenEditor;
+                    _actionEvents.Dispose();
+                    _actionEvents = null;
+                }
+            }
+            finally
+            {
+                try
+                {
+                    if (dispatcher != null)
+                        dispatcher.Stop(() => _window?.CloseFromHost());
+                    else
+                        _window?.CloseFromHost();
+                }
+                finally
+                {
+                    lock (_editorGate)
+                        _editorDispatcher = null;
+                    _application = null;
+                }
+            }
         }
     }
 }
