@@ -30,8 +30,14 @@ namespace LibraryComponentEditor.ConstructionTree
         internal bool OpensPlacement { get; }
         internal string PortName { get; }
 
-        internal static ConstructionRow CreatePort(string name) =>
-            new ConstructionRow(null, "Порт", "Port", name, portName: name);
+        internal static ConstructionRow CreatePort(string name, ConstructionModel model, IEnumerable<ConstructionArgument> arguments)
+        {
+            var fields = CreateArguments(model, null, arguments, null, false, name).ToArray();
+            var children = fields.Length == 0 ? Array.Empty<ConstructionRow>() : new[] {
+                new ConstructionRow(null, "Назначение параметров", null, null, fields, portName: name)
+            };
+            return new ConstructionRow(null, "Порт", "Port", name, children, portName: name);
+        }
 
         internal (Guid? Node, string Caption, string Icon, string Hint) StateKey =>
             (Node?.Id, Node == null ? Caption : null, Icon, Node == null ? Hint : null);
@@ -104,7 +110,7 @@ namespace LibraryComponentEditor.ConstructionTree
         }
 
         private static IEnumerable<ConstructionRow> CreateArguments(ConstructionModel model, ConstructionNode node,
-            IEnumerable<ConstructionArgument> arguments, Guid? editorTarget, bool opensPlacement)
+            IEnumerable<ConstructionArgument> arguments, Guid? editorTarget, bool opensPlacement, string portName = null)
         {
             foreach (var group in arguments.GroupBy(argument => argument.Name))
             {
@@ -113,9 +119,10 @@ namespace LibraryComponentEditor.ConstructionTree
                     var target = argument.InputId.HasValue ? model.GetNode(argument.InputId.Value) : node;
                     string name = argument.InputId.HasValue ? target.Name : argument.ParameterPath;
                     string icon = argument.ParameterPath == null ? null : "ParameterUse";
-                    return new ConstructionRow(target, name, icon, argument.ParameterPath, editorTargetId: editorTarget, opensPlacement: opensPlacement);
+                    return new ConstructionRow(portName == null ? target : null, name, icon, argument.ParameterPath,
+                        editorTargetId: editorTarget, opensPlacement: opensPlacement, portName: portName);
                 }).ToArray();
-                yield return new ConstructionRow(null, group.Key, null, null, inputs, editorTarget, opensPlacement);
+                yield return new ConstructionRow(null, group.Key, null, null, inputs, editorTarget, opensPlacement, portName);
             }
         }
 

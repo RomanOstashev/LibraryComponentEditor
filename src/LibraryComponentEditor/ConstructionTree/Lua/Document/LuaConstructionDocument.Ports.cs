@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
@@ -9,6 +10,27 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private LuaConstruction[] PortPlacements => _snapshot.Analysis.PortPlacements;
 
         internal string[] PlacedPortNames => PortPlacements.Select(port => port.Name).Distinct(StringComparer.Ordinal).ToArray();
+
+        internal IEnumerable<ConstructionArgument> GetPortArguments(string name)
+        {
+            var port = PortPlacements.FirstOrDefault(entry => entry.Name == name);
+            if (port == null)
+                yield break;
+            for (int i = 0; i < port.Numbers.Length; i++)
+            {
+                var seen = new HashSet<(Guid?, string)>();
+                foreach (var leaf in port.Numbers[i].Leaves)
+                {
+                    var reference = LuaParameterLocals.FindReference(_snapshot.Analysis, leaf, includeConverted: true);
+                    if (reference == null)
+                        continue;
+                    Guid? input = leaf.Dependency < 0 ? (Guid?)null : _snapshot.Model.Nodes[leaf.Dependency].Id;
+                    string path = reference.Group.Name + "." + reference.Parameter.Name;
+                    if (seen.Add((input, path)))
+                        yield return new ConstructionArgument(PortPlacementFields.Label(i), input, path, false);
+                }
+            }
+        }
 
         internal bool HasPortReference(string text, string name) =>
             !IsCurrent(text) || PortPlacements.Any(p => p.Name == name)
@@ -64,26 +86,24 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
 
             var options = TrialOptions.ToArray();
-            var expressions = fields.Select(field =>
+            int offset = port?.Start ?? text.Length;
+            var locals = new LuaParameterLocals(_snapshot.Analysis, offset, scopeOffset: 0);
+            var expressions = new string[fields.Length];
+            for (int i = 0; i < fields.Length; i++)
             {
-                string value = field.Trim();
+                string value = fields[i].Trim();
                 if (NumberInput.TryReadReal(value, out double numeric))
-                    return LuaTextEdits.FormatNumber(numeric);
-                return "(" + ParameterFormula.ToLua(value.StartsWith("=") ? value.Substring(1) : value, options) + ")";
-            }).ToArray();
-
-            // Validate each field as exactly one supported expression before inserting source.
-            foreach (string expression in expressions.Where(e => e.StartsWith("(")).Distinct(StringComparer.Ordinal))
-            {
-                string probe = "local lce_value = " + expression;
-                var parsed = _parser.Analyze(probe);
-                var number = parsed.Constructions.Length == 1 ? parsed.Constructions[0] : null;
-                if (number?.Operation != "number" || number.Start != 0 || number.Length != probe.Length
-                    || number.Comments.Length != 0)
                 {
-                    error = "Введите число или поддерживаемую формулу Lua без комментариев.";
-                    return null;
+                    expressions[i] = LuaTextEdits.FormatNumber(numeric);
+                    continue;
                 }
+
+                string display = value.StartsWith("=", StringComparison.Ordinal) ? value.Substring(1).Trim() : value;
+                var binding = options.FirstOrDefault(option => display == ParameterFormula.DisplayPath(option, options));
+                expressions[i] = binding != null ? locals.GetOrDeclare(binding)
+                    : PrepareFormula(ParameterFormula.ToLua(display, options), locals, offset, ref error, rotationExpression: true);
+                if (expressions[i] == null)
+                    return null;
             }
 
             string updated;
@@ -98,6 +118,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 updated = LuaTextEdits.InsertLines(text, text.Length, new[] { statement });
             }
 
+            updated = locals.InsertDeclarations(updated);
             var analysis = _parser.Analyze(updated);
             var actual = analysis.PortPlacements.Where(p => p.Name == name).Take(2).ToArray();
             if (analysis.Diagnostic != null || actual.Length != 1 || HasOtherPortReference(analysis, name))

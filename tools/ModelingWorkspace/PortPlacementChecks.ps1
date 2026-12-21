@@ -32,7 +32,8 @@ Style.SetDetailedGeometry(geometry)
         Assert ($card.IsVisible -and [Windows.Controls.Grid]::GetRow($card) -eq 2 -and
             $card.SelectedItem.Header -ceq 'Параметры порта' -and $null -eq $card.FindName('PortCaption')) 'The port card must be under the tree without the port name.'
         $labels = $card.FindName('Fields').Items.Label
-        Assert ($labels[3] -ceq 'Подключение (Z): X' -and $labels[6] -ceq 'Ориентация (X): X') 'Port axis labels are unclear.'
+        Assert ($labels[3] -ceq 'Вектор Z: Соотношение X' -and $labels[6] -ceq 'Вектор X: Соотношение X' -and
+            -not $card.FindName('ApplyButton').IsVisible -and -not $card.FindName('CancelButton').IsVisible) 'Wrong vector labels or visible confirmation buttons.'
         $scene = $editor.FindName('Scene')
         $viewport = $scene.FindName('Viewport')
         $camera = $viewport.Camera
@@ -55,7 +56,7 @@ Style.SetDetailedGeometry(geometry)
             [void]$pick.Invoke($scene, [object[]]@($center, $false))
             Assert (-not $picking.GetValue($scene) -and
                 [double](Get-ModelingField $editor $card 2).Text -eq ($bounds.Z + $bounds.SizeZ)) 'The click picked XY instead of the visible face of the solid.'
-            Assert ([IO.File]::ReadAllText($lua) -ceq $script) 'Clicking a point saved the unfinished draft.'
+            Assert ([IO.File]::ReadAllText($lua).Contains('GetPort("Control"):SetPlacement')) 'The first click did not save the selected point.'
 
             Click-ModelingButton $pointButton
             $camera.Position = [Windows.Media.Media3D.Point3D]::new(630, -160, 1200)
@@ -73,6 +74,8 @@ Style.SetDetailedGeometry(geometry)
             $camera.UpDirection = $originalUp
         }
 
+        $snapSaved = [IO.File]::ReadAllText($lua)
+        Assert ($snapSaved.Contains('Point3D(600, -200, 0)')) 'The second click did not save the snapped point.'
         $x = Get-ModelingField $editor $card 0
         Set-ModelingInput $x '=Dimensions.Width / 2'
         Assert ($x.GetValue([Windows.Documents.TextElement]::TextEffectsProperty).Count -eq 1) 'The port does not highlight its formula reference.'
@@ -82,25 +85,30 @@ Style.SetDetailedGeometry(geometry)
         Assert ($commit.Invoke($card, $null)) 'Port Z formula was not accepted by the field.'
         Set-ModelingInput (Get-ModelingField $editor $card 3) '1'
         Set-ModelingInput (Get-ModelingField $editor $card 5) '0'
-        $apply = $card.FindName('ApplyButton')
-        Click-ModelingButton $apply
+        Finish-ModelingInput (Get-ModelingField $editor $card 5)
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
         Assert ($card.IsVisible -and $card.FindName('DraftError').Text -and
-            [IO.File]::ReadAllText($lua) -ceq $script) 'Invalid axes changed the script.'
+            [IO.File]::ReadAllText($lua) -ceq $snapSaved) 'Invalid axes changed the script.'
         Set-ModelingInput (Get-ModelingField $editor $card 6) '0'
         Set-ModelingInput (Get-ModelingField $editor $card 8) '-1'
-        Click-ModelingButton $apply
+        Finish-ModelingInput (Get-ModelingField $editor $card 8)
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
 
         $row = $root.Items | Where-Object Icon -eq 'Port'
-        Assert ($row -and $row.Caption -ceq 'Порт' -and $row.Hint -ceq 'Control') 'Applying a port did not add it to the construction tree.'
+        Assert ($row -and $row.Caption -ceq 'Порт' -and $row.Hint -ceq 'Control') 'Saving did not add the port to the construction tree.'
+        $assignment = $row.Inputs | Where-Object Caption -ceq 'Назначение параметров'
+        Assert ($assignment.Inputs[0].Caption -ceq 'Начало: X' -and $assignment.Inputs[0].Inputs[0].Caption -ceq 'Dimensions_Width') 'The port tree did not show the reusable parameter.'
         $field = $scene.GetType().GetField('_portPlacement', $flags)
         $values = $field.GetValue($scene)
         Assert ($values[0] -eq 400 -and $values[2] -eq 250 -and $values[3] -eq 1) 'The marker does not use the saved origin and local Z.'
         $saved = [IO.File]::ReadAllText($lua)
         Assert ([IO.File]::ReadAllText($json) -ceq $parameters -and
-            $saved.StartsWith($script)) 'Port placement modified JSON or removed the Lua comment.'
+            $saved.Contains('-- Keep this comment') -and $saved.Contains('geometry:AddSolid(block)') -and
+            $saved.Contains('local Dimensions_Width = Style.GetParameterValues()["Dimensions"]["Width"]') -and
+            $saved.Contains('Point3D((Dimensions_Width / 2), -200, (500 / 2))')) 'Placement changed unrelated source or failed to declare a parameter.'
 
         Click-ModelingButton ($editor.FindName('UndoModelingButton'))
-        Assert (-not ($root.Items | Where-Object Icon -eq 'Port')) 'Undo left a port in the tree.'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $snapSaved) 'Undo did not restore the port coordinates from the previous click.'
         Click-ModelingButton ($editor.FindName('RedoModelingButton'))
         Assert ($root.Items | Where-Object Icon -eq 'Port') 'Redo did not restore the port row.'
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Redo did not restore the saved formula text.'
@@ -115,6 +123,30 @@ Style.SetDetailedGeometry(geometry)
         $reopened = Get-ModelingField $editor $card 0
         Assert ($reopened.DataContext.Text -ceq '=Dimensions.Width / 2' -and
             $reopened.Text -ceq $reopened.DataContext.Text) "The reopened formula differs: field '$($reopened.DataContext.Text)', input '$($reopened.Text)'."
+
+        $select = $scene.GetType().GetMethod('SelectAt', $flags)
+        $hitOrigin = $scene.GetType().GetField('_portHitOrigin', $flags)
+        $hitArrow = $scene.GetType().GetField('_portHitArrow', $flags)
+        try {
+            $camera.Position = [Windows.Media.Media3D.Point3D]::new(700, -850, 700)
+            $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-300, 650, -450)
+            $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
+            $editor.UpdateLayout()
+            $point = $hitOrigin.GetValue($scene)
+            $arrow = $hitArrow.GetValue($scene)
+            Assert ($null -ne $point -and $null -ne $arrow) 'The camera did not project the port marker.'
+            Close-ModelingCard $editor $card
+            $halo = [Windows.Point]::new($point.X, $point.Y + 7)
+            [void]$select.Invoke($scene, @($halo))
+            Assert ($card.IsVisible -and $card.SelectedItem.Header -ceq 'Параметры порта') 'Clicking the halo did not open the port card.'
+            Close-ModelingCard $editor $card
+            [void]$select.Invoke($scene, @($arrow.Item2))
+            Assert ($card.IsVisible -and $card.SelectedItem.Header -ceq 'Параметры порта') 'Clicking the arrow did not open the port card.'
+        } finally {
+            $camera.Position = $originalPosition
+            $camera.LookDirection = $originalDirection
+            $camera.UpDirection = $originalUp
+        }
     } finally {
         [IO.Directory]::Delete($folder, $true)
     }

@@ -41,7 +41,7 @@ namespace LibraryComponentEditor
             string port = Constructions.SelectedPortName;
             if (draft != null && (draft.TargetId != id || draft.PortName != port))
             {
-                if (HasDraftChanges && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
+                if (HasDraftChanges && !TrySavePortBeforeChangingSelection(draft) && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
                     "Отбросить изменения и сменить выбор?", "Отбросить"))
                 {
                     RestoreSelectionBeforeDraft();

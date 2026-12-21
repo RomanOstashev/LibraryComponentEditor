@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -9,6 +10,23 @@ namespace LibraryComponentEditor.Scene3D
     {
         private double[] _portPlacement;
         private Point3D? _draftPortOrigin;
+        private Point? _portHitOrigin;
+        private (Point From, Point To)? _portHitArrow;
+        private const double PortHitRadius = 9;
+
+        internal event Action PortSelectionRequested;
+
+        private bool HitsPortMarker(Point point)
+        {
+            if (_portHitOrigin is Point origin && (point - origin).LengthSquared <= PortHitRadius * PortHitRadius)
+                return true;
+            if (!_portHitArrow.HasValue)
+                return false;
+            var (from, to) = _portHitArrow.Value;
+            Vector segment = to - from;
+            double fraction = Math.Max(0, Math.Min(1, Vector.Multiply(point - from, segment) / segment.LengthSquared));
+            return (point - (from + fraction * segment)).LengthSquared <= PortHitRadius * PortHitRadius;
+        }
 
         internal void ShowPortMarker(double[] values, Point3D? draftOrigin)
         {
@@ -20,6 +38,8 @@ namespace LibraryComponentEditor.Scene3D
         private void RefreshPortGuide(ViewportProjection projection)
         {
             PortArrow.Visibility = PortMarker.Visibility = Visibility.Collapsed;
+            _portHitOrigin = null;
+            _portHitArrow = null;
             var p = _portPlacement;
             if (projection == null || (!_draftPortOrigin.HasValue && p == null))
                 return;
@@ -30,6 +50,8 @@ namespace LibraryComponentEditor.Scene3D
                 Canvas.SetLeft(PortMarker, point.X - PortMarker.Width / 2);
                 Canvas.SetTop(PortMarker, point.Y - PortMarker.Height / 2);
                 PortMarker.Visibility = Visibility.Visible;
+                if (!_draftPortOrigin.HasValue)
+                    _portHitOrigin = point;
             }
 
             if (_draftPortOrigin.HasValue)
@@ -55,6 +77,7 @@ namespace LibraryComponentEditor.Scene3D
             arrow.Freeze();
             PortArrow.Data = arrow;
             PortArrow.Visibility = Visibility.Visible;
+            _portHitArrow = (start, tip);
         }
     }
 }

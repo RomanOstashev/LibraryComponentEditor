@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using LibraryComponentEditor.ConstructionTree;
 using System.Linq;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
@@ -14,6 +16,9 @@ namespace LibraryComponentEditor.SourceEditor
                 return null;
             return _luaDocument.GetPortFields(LuaText, name, out error);
         }
+
+        internal IEnumerable<ConstructionRow> GetPortRows() =>
+            PlacedPortNames.Select(name => ConstructionRow.CreatePort(name, _luaDocument.Model, _luaDocument.GetPortArguments(name)));
 
         internal string[] PlacedPortNames => _luaDocument?.PlacedPortNames ?? Array.Empty<string>();
 

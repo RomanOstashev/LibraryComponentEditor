@@ -22,6 +22,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         public DraftField(string label, double initial, double defaultValue, bool positive, bool readOnly, bool bindable, StyleParameterOption savedParameter, string savedFormula, string unit = "мм", string initialExpression = null)
         {
             Label = label;
+            WrapLabel = initialExpression != null;
             _resolvedValue = initial;
             _savedParameter = savedParameter;
             _savedFormula = savedFormula;
@@ -38,6 +39,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         }
 
         public string Label { get; }
+        public bool WrapLabel { get; }
         public bool IsReadOnly => _readOnly || Parameter != null || Formula != null;
         public bool CanEditExpression => _bindable;
         public bool HasFormula => Formula != null || _savedFormula != null;

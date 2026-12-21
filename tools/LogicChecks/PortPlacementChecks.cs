@@ -18,7 +18,7 @@ namespace LibraryComponentEditor.LogicChecks
                 string script = fixture.Template.Script;
                 var fields = document.GetPortFields(script, "Control", out var error);
                 Check(fields != null, error ?? "Missing port fields.");
-                fields[0] = "bodyWidth / 2";
+                fields[0] = "=Dimensions.Width / 2";
                 fields[2] = "500 / 2";
                 fields[3] = "1";
                 fields[5] = "0";
@@ -28,6 +28,7 @@ namespace LibraryComponentEditor.LogicChecks
                 var change = document.PreparePortPlacement(script, "Control", fields, out error);
                 Check(change != null, error ?? "Placement was not saved.");
                 Check(change.Text.StartsWith(script) && change.Text.Contains("GetPort(\"Control\"):SetPlacement")
+                    && change.Text.Contains("Point3D((bodyWidth / 2)")
                     && change.Text.Contains("Vector3D(1, 0, 0), Vector3D(0, 0, -1)"), "Lua changed the source or swapped X and Z.");
                 document = fixture.SaveScriptAndReopen(script, change.Text);
                 var defaultPlacement = document.GetPortPreview("Control");

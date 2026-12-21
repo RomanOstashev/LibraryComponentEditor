@@ -52,7 +52,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal void FinishInputOnOutsideClick(DependencyObject target)
         {
-            var input = _completionInput ?? _editingInput;
+            bool port = Draft?.IsPort == true;
+            var input = _completionInput ?? _editingInput ?? (port ? Keyboard.FocusedElement as FormulaInput : null);
             if (input == null || target == input || target is Visual
                 && (input.IsAncestorOf(target) || ParameterCompletion.Child.IsAncestorOf(target)))
                 return;
@@ -69,8 +70,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             {
                 if (_completionInput == input)
                     CloseCompletion();
-                if (_editingInput == input)
-                    FinishInlineInput();
+                bool finished = _editingInput != input || FinishInlineInput();
+                if (port && finished)
+                    PortEditFinished?.Invoke();
             }));
         }
 

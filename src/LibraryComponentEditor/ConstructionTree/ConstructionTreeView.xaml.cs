@@ -24,7 +24,7 @@ namespace LibraryComponentEditor.ConstructionTree
             InitializeComponent();
         }
 
-        internal void ShowModel(ConstructionModel model, IEnumerable<string> ports)
+        internal void ShowModel(ConstructionModel model, IEnumerable<ConstructionRow> ports)
         {
             if (model == null)
                 throw new ArgumentNullException(nameof(model));
@@ -36,7 +36,7 @@ namespace LibraryComponentEditor.ConstructionTree
             try
             {
                 // Show the source order; evaluation still uses the dependency order.
-                var rows = ConstructionRow.CreateRoots(model).Concat(ports.Select(ConstructionRow.CreatePort)).ToArray();
+                var rows = ConstructionRow.CreateRoots(model).Concat(ports).ToArray();
                 var selectedPath = new List<ConstructionRow>();
                 RestoreRows(TemplateRoot.Items.Cast<ConstructionRow>(), rows, selected, selectedPath);
                 TemplateRoot.ItemsSource = rows;

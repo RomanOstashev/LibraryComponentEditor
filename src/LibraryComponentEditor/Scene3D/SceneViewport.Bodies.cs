@@ -88,6 +88,12 @@ namespace LibraryComponentEditor.Scene3D
 
         internal void SelectAt(Point point)
         {
+            if (HitsPortMarker(point) && PortSelectionRequested != null)
+            {
+                PortSelectionRequested();
+                return;
+            }
+
             var hits = Viewport.Viewport.FindHits(point);
             if (hits != null)
             {

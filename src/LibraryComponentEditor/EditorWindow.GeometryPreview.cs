@@ -45,7 +45,6 @@ namespace LibraryComponentEditor
                 Scene.ShowDraft(null);
                 Scene.ShowRotationAxis(null);
                 ModelingDraft.SetCanPickPoint(!SourcesPane.HasUnsavedLua);
-                ModelingDraft.SetCanApply(!draft.IsPlacedPort || HasDraftChanges);
                 ModelingDraft.ShowError(Scene.IsPickingWorkPlanePoint ? PortPointHint : null);
                 RefreshPortMarker();
                 UpdateModelingActions();
@@ -78,7 +77,7 @@ namespace LibraryComponentEditor
                 _shownPortNames = ports;
                 if (_pickedSolid.HasValue && !model.ResultSolids.Any(node => node.Id == _pickedSolid))
                     _pickedSolid = null;
-                Constructions.ShowModel(model, ports);
+                Constructions.ShowModel(model, SourcesPane.GetPortRows());
                 RefreshAcceptedGeometry();
                 Scene.SelectBody(_pickedSolid ?? Constructions.SelectedEditorNodeId);
                 var draft = ModelingDraft.Draft;

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows.Controls;
 using System.Windows.Media.Media3D;
+using System.Windows.Threading;
 using LibraryComponentEditor.ModelingWorkspace;
 
 namespace LibraryComponentEditor
@@ -100,7 +101,28 @@ namespace LibraryComponentEditor
                 draft.Fields[1].SetLiteral(Math.Round(hit.Y, 3));
                 draft.Fields[2].SetLiteral(Math.Round(hit.Z, 3));
             });
+            ApplyPortDraft(draft);
         }
+
+        private void QueuePortEdit()
+        {
+            var draft = ModelingDraft.Draft;
+            if (draft?.IsPlacedPort != true || !draft.HasChanges || Scene.IsPickingWorkPlanePoint)
+                return;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                if (!_closing && !_closed && ModelingDraft.Draft == draft && !Scene.IsPickingWorkPlanePoint
+                    && ModelingDraft.FinishInlineInput())
+                    ApplyPortDraft(draft);
+            }));
+        }
+
+        private bool TrySavePortBeforeChangingSelection(ConstructionDraft draft) =>
+            draft.IsPlacedPort && !Scene.IsPickingWorkPlanePoint && ModelingDraft.FinishInlineInput()
+            && SavePortDraft(draft) == null;
+
+        private string SavePortDraft(ConstructionDraft draft) => SourcesPane.SavePortPlacement(draft.PortName,
+            draft.SourceText, draft.Fields.Select(field => field.Text).ToArray());
 
         private void ApplyPortDraft(ConstructionDraft draft)
         {
@@ -108,15 +130,26 @@ namespace LibraryComponentEditor
             if (draft.IsPlacedPort && !draft.HasChanges)
                 return;
 
-            var error = SourcesPane.SavePortPlacement(draft.PortName, draft.SourceText, draft.Fields.Select(field => field.Text).ToArray());
+            var error = SavePortDraft(draft);
             if (error != null)
             {
                 ModelingDraft.ShowError(error);
                 return;
             }
-            ShowModelingDraft(null);
             Constructions.RestorePortSelection(draft.PortName);
             OpenPortDraft(draft.PortName);
+        }
+
+        private string VisiblePortName =>
+            ModelingDraft.Draft?.PortName ?? Constructions.SelectedPortName ?? Ports.SelectedPortName;
+
+        private void SelectVisiblePort()
+        {
+            string name = VisiblePortName;
+            if (name == null)
+                return;
+            Constructions.RestorePortSelection(name);
+            ActivateConstructionSelection();
         }
 
         private void RefreshPortMarker()
@@ -128,8 +161,7 @@ namespace LibraryComponentEditor
                 && NumberInput.TryReadReal(draft.Fields[1].Text, out var y)
                 && NumberInput.TryReadReal(draft.Fields[2].Text, out var z))
                 origin = new Point3D(x, y, z);
-            Scene.ShowPortMarker(SourcesPane.GetPortPreview(
-                draft?.PortName ?? Constructions.SelectedPortName ?? Ports.SelectedPortName), origin);
+            Scene.ShowPortMarker(SourcesPane.GetPortPreview(VisiblePortName), origin);
         }
     }
 }

@@ -46,6 +46,7 @@ namespace LibraryComponentEditor
                     StopWorkPlanePicking();
             };
             ModelingDraft.PrimitiveEditFinished += ApplyPrimitiveEdit;
+            ModelingDraft.PortEditFinished += QueuePortEdit;
             ModelingDraft.CommitFieldInput = CommitFieldInput;
             SizeTrials.Changed += ApplyTrials;
             ModelingDraft.WorkPlanePointRequested += ToggleWorkPlanePoint;
@@ -54,6 +55,7 @@ namespace LibraryComponentEditor
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.SelectionRequested += ActivateConstructionSelection;
             Scene.SelectionRequested += SelectSceneBody;
+            Scene.PortSelectionRequested += SelectVisiblePort;
         }
 
         private void InspectorTabsLoaded(object sender, RoutedEventArgs args)

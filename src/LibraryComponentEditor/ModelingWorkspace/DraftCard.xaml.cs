@@ -10,6 +10,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         private bool _changingDraft;
         internal event Action PrimitiveEditFinished;
+        internal event Action PortEditFinished;
         internal ConstructionDraft Draft { get; private set; }
         internal event Action DraftChanged;
         internal bool HasPendingPortInput => Draft?.IsPort == true && _editingInput != null;
@@ -41,7 +42,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
                 BodyTab.Header = port ? draft.Header : "Параметры тела";
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
-                CancelButton.Visibility = ApplyButton.Visibility = transform || port ? Visibility.Visible : Visibility.Collapsed;
+                CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
                 PickPointButton.Visibility = draft != null && !transform && !clone ? Visibility.Visible : Visibility.Collapsed;
                 string pointAction = port ? "Указать точку порта в 3D" : "Указать систему координат";
                 PickPointButton.ToolTip = pointAction;

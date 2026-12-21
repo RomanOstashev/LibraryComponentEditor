@@ -89,8 +89,18 @@
                           IsReadOnly="True" MinHeight="0" RowHeight="{x:Static system:Double.NaN}" MinRowHeight="24" MaxHeight="{x:Static system:Double.PositiveInfinity}" BorderThickness="0"
                           GridLinesVisibility="Horizontal" AutomationProperties.Name="Параметры тела">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Параметр" Width="*" MinWidth="72" Binding="{Binding Label}"
-                                            ElementStyle="{StaticResource EntryTableText}">
+                        <DataGridTextColumn Header="Параметр" Width="*" MinWidth="72" Binding="{Binding Label}">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource EntryTableText}">
+                                    <Setter Property="ToolTip" Value="{Binding Label}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding WrapLabel}" Value="True">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                            <Setter Property="TextTrimming" Value="None" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
                             <DataGridTextColumn.CellStyle>
                                 <Style TargetType="DataGridCell" BasedOn="{StaticResource EntryTableCell}">
                                     <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />

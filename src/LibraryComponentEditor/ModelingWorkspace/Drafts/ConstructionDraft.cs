@@ -20,14 +20,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal static ConstructionDraft ForPort(string name, string source, bool placed, string[] fields)
         {
-            string[] groups = { "Начало", "Подключение (Z)", "Ориентация (X)" };
-            string[] axes = { "X", "Y", "Z" };
             var draft = new ConstructionDraft(source, null, null, null, fields.Select((text, index) =>
-            {
-                string label = $"{groups[index / 3]}: {axes[index % 3]}";
-                return new DraftField(label, 0, 0, false, false, true, null, null,
-                    index < 3 ? "мм" : "", initialExpression: text);
-            }).ToArray());
+                new DraftField(PortPlacementFields.Label(index), 0, 0, false, false, true, null, null,
+                    index < 3 ? "мм" : "", initialExpression: text)).ToArray());
             draft.PortName = name;
             draft.IsPlacedPort = placed;
             return draft;

@@ -93,7 +93,7 @@ function Test-ConstructionTree($editor) {
     $showModel = $view.GetType().GetMethod('ShowModel', [Reflection.BindingFlags]'Instance, NonPublic')
     $viewArguments = [object[]]::new(2)
     $viewArguments[0] = $model
-    $viewArguments[1] = [string[]]@()
+    $viewArguments[1] = [Array]::CreateInstance($view.GetType().Assembly.GetType('LibraryComponentEditor.ConstructionTree.ConstructionRow'), 0)
     [void]$showModel.Invoke($view, $viewArguments)
     $editor.UpdateLayout()
     Assert (($root.Items.Node.Name -join '|') -ceq 'Плоскость|Вычитание|Корпус|Резец') 'The tree did not show source order independently of evaluation order.'
