@@ -192,9 +192,10 @@ Style.SetDetailedGeometry(geometry)
             Assert ($linked.Contains('PortFace=') -and $linked.Contains('Point3D(100, 0, 40), Vector3D(1, 0, 0)')) 'Binding did not use the side-face center and its outward normal.'
             $portChoice = $card.FindName('PortChoice')
             Assert ($portChoice.IsEnabled -and $portChoice.SelectedValue -ceq 'Control') 'The tool ignored the port selected in the right pane.'
-            $portChoice.SelectedValue = 'Aux'
+            $portChoice.SelectedItem = $portChoice.Items | Where-Object Name -ceq 'Aux'
+            [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
             Assert ([IO.File]::ReadAllText($lua) -ceq $linked.Replace('GetPort("Control"):SetPlacement', 'GetPort("Aux"):SetPlacement') -and
-                [IO.File]::ReadAllText($json) -ceq $parameters) 'Reassignment changed the placement or the declared ports.'
+                [IO.File]::ReadAllText($json) -ceq $parameters) "Reassignment changed the placement or declared ports. Card: $($card.FindName('DraftError').Text). Selection: $($portChoice.SelectedValue)."
             Click-ModelingButton ($editor.FindName('UndoModelingButton'))
             Assert ([IO.File]::ReadAllText($lua) -ceq $linked) 'Undo did not restore the original binding.'
         } finally {

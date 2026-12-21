@@ -98,13 +98,21 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private void ChoosePort(object sender, SelectionChangedEventArgs args)
         {
-            if (_changingDraft || Draft?.IsPlacedPort != true || !(PortChoice.SelectedValue is string name) || name == Draft.PortName)
+            if (_changingDraft || Draft?.IsPlacedPort != true
+                || !(args.AddedItems.OfType<StyleEntry>().FirstOrDefault() is StyleEntry selected)
+                || selected.Name == Draft.PortName)
                 return;
-            string error = ReassignPort?.Invoke(name);
-            if (error == null)
-                return;
-            ChangeDraftState(() => PortChoice.SelectedValue = Draft.PortName);
-            ShowError(error);
+            var draft = Draft;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+            {
+                if (Draft != draft || !ReferenceEquals(PortChoice.SelectedItem, selected))
+                    return;
+                string error = ReassignPort?.Invoke(selected.Name);
+                if (error == null)
+                    return;
+                ChangeDraftState(() => PortChoice.SelectedValue = draft.PortName);
+                ShowError(error);
+            }));
         }
 
         internal void SetCanBindPortFace(bool enabled) => BindPortFaceButton.IsEnabled = enabled;
