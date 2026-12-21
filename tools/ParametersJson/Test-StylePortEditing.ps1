@@ -198,12 +198,15 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
         Invoke-ParameterButton $tab.Content.FindName('SaveConnectionButton')
         Assert ([IO.File]::ReadAllText($lua).Contains('SetPipeParameters(PipeConnectorType.Thread, PipeThreadSize.D0_50)') -and
             [IO.File]::ReadAllText($json) -ceq $parameters) 'Thread connection failed to save separately from JSON.'
+        $editor.UpdateLayout()
         $view = $tab.Content
         $connectorRef = '=Style.GetParameterValues()["Gas"]["Connector"]'
         $threadRef = '=Style.GetParameterValues()["Gas"]["ThreadSize"]'
         $view.FindName('ConnectorInput').SelectedValue = $connectorRef
         $view.FindName('ThreadInput').SelectedValue = $threadRef
-        Assert ($view.FindName('NumericFields').IsVisible -and $view.FindName('ThreadFields').IsVisible) 'A bound connector must show both inputs.'
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        Assert ($view.FindName('ConnectorInput').SelectedValue -ceq $connectorRef -and $view.FindName('NumericFields').Visibility -eq 'Visible' -and
+            $view.FindName('ThreadFields').Visibility -eq 'Visible') "A bound connector must show both inputs. Selection: $($view.FindName('ConnectorInput').SelectedValue)."
         $view.FindName('DiameterInput').Text = '65'
         Invoke-ParameterButton $view.FindName('SaveConnectionButton')
         $editor.UpdateLayout()
