@@ -27,9 +27,53 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     Guid? input = leaf.Dependency < 0 ? (Guid?)null : _snapshot.Model.Nodes[leaf.Dependency].Id;
                     string path = reference.Group.Name + "." + reference.Parameter.Name;
                     if (seen.Add((input, path)))
-                        yield return new ConstructionArgument(PortPlacementFields.Label(i), input, path, false);
+                        yield return new ConstructionArgument(PortPlacementFields.ArgumentName(i), input, path, i >= 3);
                 }
             }
+        }
+
+        internal bool CanRemovePortPlacement(string text, string name) =>
+            TryFindPortPlacement(text, name, out var port, out _) && port != null && port.Comments.Length == 0;
+
+        internal Change PreparePortRemoval(string text, string name, out string error)
+        {
+            if (!CanRemovePortPlacement(text, name))
+            {
+                error = "Не удалось безопасно удалить размещение порта. Проверьте Lua.";
+                return null;
+            }
+            var port = PortPlacements.Single(entry => entry.Name == name);
+            string updated = text.Remove(port.Start, port.Length);
+            var analysis = _parser.Analyze(updated);
+            error = analysis.Diagnostic;
+            return error == null ? new Change(updated, CreateSnapshot(analysis), name) : null;
+        }
+
+        internal string RenamePortPlacement(string text, string name, string replacement, out string error)
+        {
+            if (!TryFindPortPlacement(text, name, out var port, out error))
+                return null;
+            if (HasPortReference(text, replacement))
+            {
+                error = "Новое техническое имя уже используется в Lua.";
+                return null;
+            }
+            if (port == null)
+                return text;
+            if (port.PortNameLength <= 0)
+            {
+                error = "Не удалось найти техническое имя порта в Lua.";
+                return null;
+            }
+            string updated = LuaTextEdits.Apply(text, new[] {
+                (port.PortNameOffset, port.PortNameLength, LuaTextEdits.Quote(replacement))
+            });
+            var analysis = _parser.Analyze(updated);
+            error = analysis.Diagnostic;
+            if (error == null && (analysis.PortPlacements.Count(entry => entry.Name == replacement) != 1
+                || analysis.PortPlacements.Any(entry => entry.Name == name)))
+                error = "Не удалось проверить переименование в Lua.";
+            return error == null ? updated : null;
         }
 
         internal bool HasPortReference(string text, string name) =>

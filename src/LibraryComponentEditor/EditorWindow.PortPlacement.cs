@@ -161,7 +161,8 @@ namespace LibraryComponentEditor
                 && NumberInput.TryReadReal(draft.Fields[1].Text, out var y)
                 && NumberInput.TryReadReal(draft.Fields[2].Text, out var z))
                 origin = new Point3D(x, y, z);
-            Scene.ShowPortMarker(SourcesPane.GetPortPreview(VisiblePortName), origin);
+            Scene.ShowPortMarker(SourcesPane.GetPortPreview(VisiblePortName), origin,
+                draft?.IsPort == true || Constructions.SelectedPortName != null);
         }
     }
 }

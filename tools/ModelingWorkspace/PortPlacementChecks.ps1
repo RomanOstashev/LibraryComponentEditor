@@ -97,7 +97,7 @@ Style.SetDetailedGeometry(geometry)
         $row = $root.Items | Where-Object Icon -eq 'Port'
         Assert ($row -and $row.Caption -ceq 'Порт' -and $row.Hint -ceq 'Control') 'Saving did not add the port to the construction tree.'
         $assignment = $row.Inputs | Where-Object Caption -ceq 'Назначение параметров'
-        Assert ($assignment.Inputs[0].Caption -ceq 'Начало: X' -and $assignment.Inputs[0].Inputs[0].Caption -ceq 'Dimensions_Width') 'The port tree did not show the reusable parameter.'
+        Assert ($assignment.Inputs[0].Caption -ceq 'x' -and $assignment.Inputs[0].Inputs[0].Caption -ceq 'Dimensions_Width') 'The port tree did not show the reusable parameter.'
         $field = $scene.GetType().GetField('_portPlacement', $flags)
         $values = $field.GetValue($scene)
         Assert ($values[0] -eq 400 -and $values[2] -eq 250 -and $values[3] -eq 1) 'The marker does not use the saved origin and local Z.'
@@ -142,11 +142,38 @@ Style.SetDetailedGeometry(geometry)
             Close-ModelingCard $editor $card
             [void]$select.Invoke($scene, @($arrow.Item2))
             Assert ($card.IsVisible -and $card.SelectedItem.Header -ceq 'Параметры порта') 'Clicking the arrow did not open the port card.'
+            Assert ($scene.FindName('PortMarker').Fill.Color -eq $scene.FindName('SelectedEdges').Color -and
+                $scene.FindName('PortArrow').Stroke.Color -eq $scene.FindName('SelectedEdges').Color) 'Port selection does not use the solid edge color.'
         } finally {
             $camera.Position = $originalPosition
             $camera.LookDirection = $originalDirection
             $camera.UpDirection = $originalUp
         }
+        $remove = $editor.FindName('RemoveConstructionButton')
+        Assert $remove.IsEnabled 'Remove construction is disabled for a selected port.'
+        Invoke-ModelingKey ($editor.FindName('Constructions')) Delete
+        Assert (-not ($root.Items | Where-Object Icon -eq 'Port') -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Delete did not remove only the port placement.'
+        Click-ModelingButton ($editor.FindName('UndoModelingButton'))
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Undo did not restore the placement exactly.'
+        Click-ModelingButton $remove
+        Assert (-not ($root.Items | Where-Object Icon -eq 'Port')) 'The toolbar did not remove the placement.'
+        Click-ModelingButton ($editor.FindName('UndoModelingButton'))
+
+        $editor.FindName('InspectorTabs').SelectedIndex = 2
+        $ports = $editor.FindName('Ports')
+        $actions = $ports.FindName('PortActions')
+        $editor.UpdateLayout()
+        $edit = $actions.Template.FindName('ActionRow', $actions).Children[2]
+        Invoke-EditorDialog $editor $edit 'LibraryComponentEditor.PortWindow' {
+            param($dialog)
+            $dialog.FindName('NameInput').Text = 'ControlNew'
+            Invoke-ParameterButton $dialog.FindName('SaveButton')
+            Assert ($dialog.DialogResult -eq $true) 'The placed port could not be renamed.'
+        }
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved.Replace('GetPort("Control")', 'GetPort("ControlNew")') -and
+            ([IO.File]::ReadAllText($json) | ConvertFrom-Json).ports[0].name -ceq 'ControlNew') 'Renaming did not update Lua and JSON together.'
+        Click-ModelingButton ($editor.FindName('UndoModelingButton'))
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Undo did not restore both files after rename.'
     } finally {
         [IO.Directory]::Delete($folder, $true)
     }

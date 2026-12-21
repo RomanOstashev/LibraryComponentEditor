@@ -29,6 +29,16 @@ namespace LibraryComponentEditor
             ParameterLists.PrepareReferenceEdit = SourcesPane.PrepareParameterReferenceEdit;
             ParameterLists.LinkedChangeSaved += SourcesPane.RecordLinkedParameterChange;
             Ports.ChangeSaved += SourcesPane.RecordParametersChange;
+            Ports.PrepareRename = SourcesPane.PreparePortRename;
+            Ports.LinkedChangeSaved += (before, after, undo, redo, script) =>
+            {
+                if (ModelingDraft.Draft?.IsPort == true)
+                    ShowModelingDraft(null);
+                SourcesPane.RecordLinkedParameterChange(before, after, undo, redo, script);
+                Constructions.RestorePortSelection(redo?.Name);
+                RefreshPortMarker();
+                UpdateModelingActions();
+            };
             Ports.RequireUnplacedPort = SourcesPane.RequirePortWithoutLuaReferences;
             Ports.PortSelectionChanged += () =>
             {

@@ -32,9 +32,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             string name = PortName(get);
             if (string.IsNullOrEmpty(name))
                 return false;
+            var nameSpan = LuaLexicalScope.WithoutParentheses(((ExpressionListFunctionArgumentSyntax)get.Argument).Expressions[0]).Span;
             var numbers = origin.Concat(z).Concat(x).ToArray();
             _portPlacements.Add(new LuaConstruction(name, "port", ConstructionOutput.Auxiliary, statement.Span.Start,
-                statement.Span.Length, Dependencies(numbers), numbers, comments: GetInternalComments(statement)));
+                statement.Span.Length, Dependencies(numbers), numbers, comments: GetInternalComments(statement),
+                portNameOffset: nameSpan.Start, portNameLength: nameSpan.Length));
             _placementAccesses.Add(get.Expression.Span.Start);
             return true;
         }

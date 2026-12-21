@@ -15,6 +15,8 @@ namespace LibraryComponentEditor
         internal string SelectedPortName => SelectedPort?.Name;
         internal IEnumerable<StyleEntry> Entries => _catalog?.RootEntries ?? Array.Empty<StyleEntry>();
         internal Action<string> RequireUnplacedPort { get; set; }
+        internal Func<string, string, TemplateScriptEdit> PrepareRename { get; set; }
+        internal event Action<string, string, TemplateSelection?, TemplateSelection?, TemplateScriptEdit> LinkedChangeSaved;
         internal event Action PortSelectionChanged;
         internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
         private TemplateSelection CurrentSelection => new TemplateSelection(TemplateSelectionKind.Port, SelectedPort?.Name);
@@ -62,9 +64,9 @@ namespace LibraryComponentEditor
             var dialog = new PortWindow(original, _catalog.UsedNames(null, original),
                 draft =>
                 {
-                    if (original != null && original.Name != (string)draft.Element("name"))
-                        RequireUnplacedPort?.Invoke(original.Name);
-                    Change(catalog => catalog.Save(null, original, draft));
+                    string name = (string)draft.Element("name");
+                    var script = original != null && original.Name != name ? PrepareRename?.Invoke(original.Name, name) : null;
+                    Change(catalog => catalog.Save(null, original, draft), script);
                 })
             {
                 Owner = Window.GetWindow(this)
@@ -91,13 +93,19 @@ namespace LibraryComponentEditor
             }));
         }
 
-        private void Change(Func<StyleEntryCatalog, StyleEntry> action)
+        private void Change(Func<StyleEntryCatalog, StyleEntry> action, TemplateScriptEdit script = null)
         {
             var selection = CurrentSelection;
             StyleEntryList.CommitChange(_path, StyleEntryKind.Ports, action, StatusText,
                 () => LoadPorts(SelectedPort?.Name),
                 (catalog, changed) => ShowPorts(catalog, changed?.Name),
-                (before, after) => ChangeSaved?.Invoke(before, after, selection, CurrentSelection));
+                (before, after) =>
+                {
+                    if (script?.HasChanges == true)
+                        LinkedChangeSaved?.Invoke(before, after, selection, CurrentSelection, script);
+                    else
+                        ChangeSaved?.Invoke(before, after, selection, CurrentSelection);
+                }, script);
         }
     }
 }

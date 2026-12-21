@@ -19,15 +19,29 @@ namespace LibraryComponentEditor
             UpdateSolidActions();
             UpdatePortTool();
             var removal = Constructions.SelectedNodeId;
-            RemoveConstructionButton.IsEnabled = CanRunModelingAction && removal.HasValue && SourcesPane.CanRemoveConstruction(removal.Value);
+            RemoveConstructionButton.IsEnabled = CanRunModelingAction && (removal.HasValue && SourcesPane.CanRemoveConstruction(removal.Value)
+                || SourcesPane.CanRemovePortPlacement(Constructions.SelectedPortRootName));
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);
         }
 
         private void RequestConstructionRemoval(object sender, RoutedEventArgs args)
         {
+            if (!CanRunModelingAction)
+                return;
+            if (Constructions.SelectedPortRootName is string port)
+            {
+                if (!SourcesPane.TryRemovePortPlacement(port, out string portError))
+                {
+                    ShowConstructionStatus(portError);
+                    return;
+                }
+                ShowModelingDraft(null);
+                RestoreConstructionSelection(null, templateSelected: true);
+                return;
+            }
             var id = Constructions.SelectedNodeId;
-            if (!CanRunModelingAction || !id.HasValue)
+            if (!id.HasValue)
                 return;
             var dependents = SourcesPane.GetRemovalDependents(id.Value);
             bool cascade = dependents.Length > 0;
@@ -74,7 +88,14 @@ namespace LibraryComponentEditor
             else if (selection?.Kind == TemplateSelectionKind.Parameters)
                 ParameterLists.RestoreSelection(selection.Value);
             else if (selection?.Kind == TemplateSelectionKind.Port)
+            {
+                if (ModelingDraft.Draft?.IsPort == true)
+                    ShowModelingDraft(null);
                 Ports.RestoreSelection(selection.Value);
+                Constructions.RestorePortSelection(selection.Value.Name);
+                RefreshPortMarker();
+                UpdateModelingActions();
+            }
         }
 
         private void ShowConstructionStatus(string status)

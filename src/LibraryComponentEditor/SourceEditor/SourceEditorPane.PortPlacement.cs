@@ -40,6 +40,30 @@ namespace LibraryComponentEditor.SourceEditor
             return TryCommitModelingChange(LuaText, change, selection, selection, out error) ? null : error;
         }
 
+        internal bool CanRemovePortPlacement(string name) =>
+            name != null && !HasUnsavedLua && !ParametersSource.HasChanges
+            && _luaDocument?.CanRemovePortPlacement(LuaText, name) == true;
+
+        internal bool TryRemovePortPlacement(string name, out string error)
+        {
+            if (!TryReadPortSources(name, out error))
+                return false;
+            var change = _luaDocument.PreparePortRemoval(LuaText, name, out error);
+            return change != null && TryCommitModelingChange(LuaText, change,
+                new TemplateSelection(TemplateSelectionKind.Port, name), null, out error);
+        }
+
+        internal TemplateScriptEdit PreparePortRename(string name, string replacement)
+        {
+            if (!TryReadPortSources(name, out string error))
+                throw new IOException(error);
+            string source = LuaText;
+            string updated = _luaDocument.RenamePortPlacement(source, name, replacement, out error);
+            if (updated == null)
+                throw new IOException(error);
+            return new TemplateScriptEdit(_template.ScriptPath, source, updated);
+        }
+
         internal void RequirePortWithoutLuaReferences(string name)
         {
             if (!TryReadPortSources(name, out string error))

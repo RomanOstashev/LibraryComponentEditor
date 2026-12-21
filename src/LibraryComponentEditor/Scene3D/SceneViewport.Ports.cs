@@ -28,8 +28,17 @@ namespace LibraryComponentEditor.Scene3D
             return (point - (from + fraction * segment)).LengthSquared <= PortHitRadius * PortHitRadius;
         }
 
-        internal void ShowPortMarker(double[] values, Point3D? draftOrigin)
+        private Brush _selectedPortBrush;
+
+        internal void ShowPortMarker(double[] values, Point3D? draftOrigin, bool selected)
         {
+            if (_selectedPortBrush == null)
+            {
+                var brush = new SolidColorBrush(SelectedEdges.Color);
+                brush.Freeze();
+                _selectedPortBrush = brush;
+            }
+            PortMarker.Fill = PortArrow.Stroke = selected ? _selectedPortBrush : Brushes.DeepSkyBlue;
             _portPlacement = values;
             _draftPortOrigin = draftOrigin;
             RefreshGuides();
