@@ -91,7 +91,7 @@
                     </ComboBox>
                 </DockPanel>
                 <DataGrid x:Name="Fields" Style="{StaticResource EntryTableWithoutFiller}"
-                          IsReadOnly="True" MinHeight="0" RowHeight="{x:Static system:Double.NaN}" MinRowHeight="24" MaxHeight="{x:Static system:Double.PositiveInfinity}" BorderThickness="0"
+                          IsReadOnly="True" MinHeight="0" RowHeight="{x:Static system:Double.NaN}" MinRowHeight="{StaticResource EntryTableRowHeight}" MaxHeight="{x:Static system:Double.PositiveInfinity}" BorderThickness="0"
                           GridLinesVisibility="Horizontal" AutomationProperties.Name="Параметры тела">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Параметр" Width="*" MinWidth="72" Binding="{Binding Label}">

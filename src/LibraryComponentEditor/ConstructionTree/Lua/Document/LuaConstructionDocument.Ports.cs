@@ -4,6 +4,8 @@ using System.Linq;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
+    internal enum PipeReassignment { Keep, Remove, Transfer }
+
     internal sealed partial class LuaConstructionDocument
     {
         private const string UnsupportedPort = "В Lua есть другое обращение к порту. LCE не может безопасно заменить размещение; проверьте исходник.";
@@ -34,7 +36,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal bool CanRemovePortPlacement(string text, string name) =>
             TryFindPortPlacement(text, name, out var port, out _) && port != null && port.Comments.Length == 0
-            && IsRemovablePipe(PipeConnectionsForRemoval(name));
+            && IsRemovablePipe(PipeConnectionsForPort(name));
 
         internal Change PreparePortRemoval(string text, string name, out string error)
         {
@@ -64,9 +66,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return error == null ? new Change(updated, CreateSnapshot(analysis), name) : null;
         }
 
-        internal Change ReassignPortPlacement(string text, string name, string replacement, out string error, bool removePipe = false)
+        internal Change ReassignPortPlacement(string text, string name, string replacement, out string error,
+            PipeReassignment pipeReassignment = PipeReassignment.Keep)
         {
-            if (removePipe)
+            if (pipeReassignment == PipeReassignment.Remove)
             {
                 var working = WithoutPipeConnection(text, name, out error);
                 return working?.ReassignPortPlacement(working._parsedText, name, replacement, out error);
@@ -80,13 +83,37 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     : "Сначала разместите исходный порт в 3D.";
                 return null;
             }
-            string updated = LuaTextEdits.Apply(text, new[] {
-                (port.PortNameOffset, port.PortNameLength, LuaTextEdits.Quote(replacement))
-            });
+            string newName = LuaTextEdits.Quote(replacement);
+            var edits = new List<(int Start, int Length, string Text)> { (port.PortNameOffset, port.PortNameLength, newName) };
+            bool movesPipe = false;
+            if (pipeReassignment == PipeReassignment.Transfer)
+            {
+                var pipes = PipeConnectionsForPort(name);
+                if (pipes.Length > 1 || pipes.Any(entry => entry.PortNameLength <= 0))
+                {
+                    error = "Не удалось безопасно перенести трубопроводное подключение. Проверьте Lua.";
+                    return null;
+                }
+                if (pipes.Length == 1)
+                {
+                    if (PipeConnectionsForPort(replacement).Length != 0)
+                    {
+                        error = "У выбранного порта уже есть трубопроводное подключение. Оно не было перезаписано.";
+                        return null;
+                    }
+                    movesPipe = true;
+                    edits.Add((pipes[0].PortNameOffset, pipes[0].PortNameLength, newName));
+                }
+            }
+
+            string updated = LuaTextEdits.Apply(text, edits);
             var analysis = _parser.Analyze(updated);
             error = analysis.Diagnostic;
             if (error == null && (analysis.PortPlacements.Count(entry => entry.Name == replacement) != 1
-                || analysis.PortPlacements.Any(entry => entry.Name == name)))
+                || analysis.PortPlacements.Any(entry => entry.Name == name)
+                || movesPipe && (analysis.PipeConnections.Count(entry => entry.Name == replacement) != 1
+                    || analysis.PipeConnections.Any(entry => entry.Name == name)
+                    || HasOtherPortReference(analysis, replacement))))
                 error = "Не удалось проверить переназначение в Lua.";
             return error == null ? new Change(updated, CreateSnapshot(analysis), replacement) : null;
         }
@@ -133,7 +160,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return error == null ? updated : null;
         }
 
-        private LuaConstruction[] PipeConnectionsForRemoval(string name) =>
+        private LuaConstruction[] PipeConnectionsForPort(string name) =>
             _snapshot.Analysis.PipeConnections.Where(entry => entry.Name == name).Take(2).ToArray();
 
         private static bool IsRemovablePipe(LuaConstruction[] pipes) =>
@@ -143,7 +170,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (!TryFindPortPlacement(text, name, out _, out error))
                 return null;
-            var pipes = PipeConnectionsForRemoval(name);
+            var pipes = PipeConnectionsForPort(name);
             if (pipes.Length == 0)
                 return this;
             if (!IsRemovablePipe(pipes))

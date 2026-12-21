@@ -155,7 +155,7 @@ function Test-PipeConnection($editor) {
     try {
         $json = Join-Path $dir 'parameters.json'
         $lua = Join-Path $dir 'script.lua'
-        $parameters = '{"metadata":{"defaultName":"Pipe check"},"ports":[{"name":"Pipe","text":"Pipe","flowDirection":"InletAndOutlet","systemCategories":["Heating"]},{"name":"Wire","text":"Wire","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[{"name":"Gas","params":[{"name":"Connector","type":"CoreEnum","coreEnumType":"PipeConnectorType","default":"Flange"},{"name":"ThreadSize","type":"CoreEnum","coreEnumType":"PipeThreadSize","default":"D0_50"},{"name":"DN","type":"Length","default":65}]}]}'
+        $parameters = '{"metadata":{"defaultName":"Pipe check"},"ports":[{"name":"Pipe","text":"Pipe","flowDirection":"InletAndOutlet","systemCategories":["Heating"]},{"name":"Wire","text":"Wire","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]},{"name":"Spare","text":"Spare","flowDirection":"InletAndOutlet","systemCategories":["Heating"]}],"styleParameters":[{"name":"Gas","params":[{"name":"Connector","type":"CoreEnum","coreEnumType":"PipeConnectorType","default":"Flange"},{"name":"ThreadSize","type":"CoreEnum","coreEnumType":"PipeThreadSize","default":"D0_50"},{"name":"DN","type":"Length","default":65}]}]}'
         [IO.File]::WriteAllText($json, $parameters)
         $initial = @'
 -- keep
@@ -192,6 +192,9 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
             Assert ($inputCell.Parent -is [Windows.Controls.Grid] -and [Windows.Controls.Grid]::GetColumn($inputCell) -eq 1 -and
                 $inputCell.BorderThickness.Left -eq 0 -and $inputCell.Margin.Left -eq 0) "$name is boxed inside a cell instead of occupying it."
         }
+        $minHeight = $card.FindName('Fields').MinRowHeight
+        Assert ($view.FindName('ConnectorInput').ActualHeight -ge $minHeight -and
+            $view.FindResource('EntryTableRowHeight') -eq $minHeight) 'Pipe rows did not reuse the parameter table row height.'
         $view.FindName('ConnectorInput').SelectedValue = 'Flange'
         $view.FindName('DiameterInput').Text = '50'
         Invoke-ModelingKey $view.FindName('DiameterInput') Enter
@@ -265,6 +268,25 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
             [IO.File]::ReadAllText($json) -ceq $parameters) 'Deleting construction left its pipe settings or modified the other port/JSON.'
         Click-ModelingButton ($editor.FindName('UndoModelingButton'))
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Undo did not restore placement and pipe settings together.'
+        $editor.UpdateLayout()
+        $root.ItemContainerGenerator.ContainerFromItem(($root.Items | Where-Object Hint -ceq 'Pipe')).IsSelected = $true
+        $card.SelectedIndex = 0
+        $editor.UpdateLayout()
+        $choice = $card.FindName('PortChoice')
+        $choice.SelectedItem = $choice.Items | Where-Object Name -ceq 'Spare'
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        $after = [IO.File]::ReadAllText($lua)
+        Assert ($after -notmatch 'GetPort\("Pipe"\)' -and $after.Contains('GetPort("Spare"):SetPlacement') -and
+            $after.Contains('GetPort("Spare"):SetPipeParameters') -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Reassignment did not transfer both Lua calls without changing JSON.'
+        $card.SelectedIndex = 1
+        $editor.UpdateLayout()
+        $view = $card.SelectedItem.Content
+        Assert ($view.FindName('ConnectorInput').SelectedValue -ceq $connectorRef -and
+            $view.FindName('ThreadInput').SelectedValue -ceq $threadRef -and
+            $view.FindName('DiameterInput').Text -ceq '=Gas.DN') 'The destination pipe tab did not load the transferred bindings.'
+        Click-ModelingButton ($editor.FindName('UndoModelingButton'))
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Undo did not revert both parts of the reassignment.'
+
 
     } finally {
         [IO.Directory]::Delete($dir, $true)

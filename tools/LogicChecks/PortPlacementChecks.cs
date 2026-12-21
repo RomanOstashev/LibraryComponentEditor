@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.LogicChecks
 {
@@ -103,13 +104,21 @@ namespace LibraryComponentEditor.LogicChecks
                     && !renamedAndChanged.Contains("SetPipeParameters"),
                     error ?? "Changing category and name together failed to preserve placement.");
 
-                var reassigned = document.ReassignPortPlacement(boundConnector.Text, "Control", "Wire", out error, removePipe: true);
+                var reassigned = document.ReassignPortPlacement(boundConnector.Text, "Control", "Wire", out error, PipeReassignment.Remove);
                 Check(reassigned != null && fixture.Parser.Analyze(reassigned.Text).PortPlacements.Single().Name == "Wire"
                     && !reassigned.Text.Contains("SetPipeParameters") && reassigned.Text.StartsWith(script),
                     error ?? "Reassigning to an electrical port left a pipe connection or changed unrelated Lua.");
 
+                var transferred = document.ReassignPortPlacement(boundConnector.Text, "Control", "Spare", out error, PipeReassignment.Transfer);
+                var transferAnalysis = transferred != null ? fixture.Parser.Analyze(transferred.Text) : null;
+                Check(transferAnalysis?.PortPlacements.Single().Name == "Spare" &&
+                    transferAnalysis.PipeConnections.Single().Name == "Spare" && transferred.Text.Contains(expectedBranch),
+                    error ?? "Reassignment did not transfer both placement and the intact CoreEnum bindings.");
+
                 string withAnotherPipe = boundConnector.Text + "\nStyle.GetPort(\"Other\"):SetPipeParameters(PipeConnectorType.Flange, 40)\n";
                 document.Refresh(withAnotherPipe, fixture.Parser.Analyze(withAnotherPipe));
+                Check(document.ReassignPortPlacement(withAnotherPipe, "Control", "Other", out _, PipeReassignment.Transfer) == null,
+                    "Reassignment allowed overwriting a target's existing connection.");
                 var removed = document.PreparePortRemoval(withAnotherPipe, "Control", out error);
                 Check(removed != null && !removed.Text.Contains("GetPort(\"Control\")") &&
                     removed.Text.Contains("GetPort(\"Other\"):SetPipeParameters") && removed.Text.StartsWith(script),

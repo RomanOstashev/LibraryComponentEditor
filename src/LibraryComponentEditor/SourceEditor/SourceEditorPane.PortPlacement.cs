@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ConstructionTree.Lua;
 using System.Linq;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
@@ -62,8 +63,9 @@ namespace LibraryComponentEditor.SourceEditor
                 return error;
             if (LuaText != expectedScript)
                 return "Исходник Lua изменился. Откройте размещение порта заново.";
-            bool removePipe = HasSavedPipeCategory(name) && !HasSavedPipeCategory(replacement);
-            var change = _luaDocument.ReassignPortPlacement(LuaText, name, replacement, out error, removePipe);
+            var pipeReassignment = !HasSavedPipeCategory(name) ? PipeReassignment.Keep
+                : HasSavedPipeCategory(replacement) ? PipeReassignment.Transfer : PipeReassignment.Remove;
+            var change = _luaDocument.ReassignPortPlacement(LuaText, name, replacement, out error, pipeReassignment);
             if (change == null)
                 return error;
             return TryCommitModelingChange(LuaText, change, new TemplateSelection(TemplateSelectionKind.Port, name),
