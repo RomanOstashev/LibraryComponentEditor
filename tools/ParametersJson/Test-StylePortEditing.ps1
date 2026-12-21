@@ -187,6 +187,11 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
         $editor.UpdateLayout()
         $view = $tab.Content
         Assert ($view -is [Windows.Controls.UserControl] -and $view.IsVisible) 'The pipe form did not open in the tab.'
+        foreach ($name in 'ConnectorInput', 'DiameterInput', 'ThreadInput') {
+            $inputCell = $view.FindName($name)
+            Assert ($inputCell.Parent -is [Windows.Controls.Grid] -and [Windows.Controls.Grid]::GetColumn($inputCell) -eq 1 -and
+                $inputCell.BorderThickness.Left -eq 0 -and $inputCell.Margin.Left -eq 0) "$name is boxed inside a cell instead of occupying it."
+        }
         $view.FindName('ConnectorInput').SelectedValue = 'Flange'
         $view.FindName('DiameterInput').Text = '50'
         Invoke-ModelingKey $view.FindName('DiameterInput') Enter
@@ -205,8 +210,8 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
         $view.FindName('ConnectorInput').SelectedValue = $connectorRef
         $view.FindName('ThreadInput').SelectedValue = $threadRef
         [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
-        Assert ($view.FindName('ConnectorInput').SelectedValue -ceq $connectorRef -and $view.FindName('NumericFields').Visibility -eq 'Visible' -and
-            $view.FindName('ThreadFields').Visibility -eq 'Visible') "A bound connector must show both inputs. Selection: $($view.FindName('ConnectorInput').SelectedValue)."
+        Assert ($view.FindName('ConnectorInput').SelectedValue -ceq $connectorRef -and $view.FindName('DiameterInput').Visibility -eq 'Visible' -and
+            $view.FindName('ThreadInput').Visibility -eq 'Visible') "A bound connector must show both inputs. Selection: $($view.FindName('ConnectorInput').SelectedValue)."
         $view.FindName('DiameterInput').Text = '=Gas.DN'
         Invoke-ModelingKey $view.FindName('DiameterInput') Enter
         $editor.UpdateLayout()
@@ -249,6 +254,18 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
             $after.Contains('GetPort("Wire"):SetPlacement') -and $after.Contains('-- keep')) 'Changing category removed the wrong Lua or left a pipe connection.'
         $editor.UpdateLayout()
         Assert ($card.Items.Count -eq 1) 'The former pipe port still shows the connection tab.'
+        [IO.File]::WriteAllText($json, $parameters)
+        [IO.File]::WriteAllText($lua, $saved)
+        Open-TestStyleTemplate $editor $dir
+        $editor.UpdateLayout()
+        $root.ItemContainerGenerator.ContainerFromItem(($root.Items | Where-Object Hint -ceq 'Pipe')).IsSelected = $true
+        Invoke-ModelingKey $tree Delete
+        $after = [IO.File]::ReadAllText($lua)
+        Assert ($after -notmatch 'GetPort\("Pipe"\)' -and $after.Contains('GetPort("Wire"):SetPlacement') -and
+            [IO.File]::ReadAllText($json) -ceq $parameters) 'Deleting construction left its pipe settings or modified the other port/JSON.'
+        Click-ModelingButton ($editor.FindName('UndoModelingButton'))
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Undo did not restore placement and pipe settings together.'
+
     } finally {
         [IO.Directory]::Delete($dir, $true)
     }

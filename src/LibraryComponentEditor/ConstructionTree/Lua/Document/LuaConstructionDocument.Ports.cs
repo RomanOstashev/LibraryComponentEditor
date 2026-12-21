@@ -33,20 +33,34 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         internal bool CanRemovePortPlacement(string text, string name) =>
-            TryFindPortPlacement(text, name, out var port, out _) && port != null && port.Comments.Length == 0;
+            TryFindPortPlacement(text, name, out var port, out _) && port != null && port.Comments.Length == 0
+            && IsRemovablePipe(PipeConnectionsForRemoval(name));
 
         internal Change PreparePortRemoval(string text, string name, out string error)
         {
-            if (!CanRemovePortPlacement(text, name))
+            var working = WithoutPipeConnection(text, name, out error);
+            if (working == null)
+                return null;
+            return working.RemovePortPlacement(working._parsedText, name, out error);
+        }
+
+        private Change RemovePortPlacement(string text, string name, out string error)
+        {
+            if (!TryFindPortPlacement(text, name, out var port, out error))
+                return null;
+            if (port == null || port.Comments.Length != 0)
             {
                 error = "Не удалось безопасно удалить размещение порта. Проверьте Lua.";
                 return null;
             }
-            var port = PortPlacements.Single(entry => entry.Name == name);
+
             int start = ReadFaceLink(text, port.Start)?.Start ?? port.Start;
             string updated = LuaTextEdits.RemoveStandaloneStatement(text, start, port.Start + port.Length - start);
             var analysis = _parser.Analyze(updated);
             error = analysis.Diagnostic;
+            if (error == null && (analysis.PortPlacements.Any(entry => entry.Name == name)
+                || analysis.PipeConnections.Any(entry => entry.Name == name) || HasOtherPortReference(analysis, name)))
+                error = "Не удалось проверить удаление построения порта.";
             return error == null ? new Change(updated, CreateSnapshot(analysis), name) : null;
         }
 
@@ -119,14 +133,20 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return error == null ? updated : null;
         }
 
+        private LuaConstruction[] PipeConnectionsForRemoval(string name) =>
+            _snapshot.Analysis.PipeConnections.Where(entry => entry.Name == name).Take(2).ToArray();
+
+        private static bool IsRemovablePipe(LuaConstruction[] pipes) =>
+            pipes.Length == 0 || pipes.Length == 1 && pipes[0].Comments.Length == 0;
+
         private LuaConstructionDocument WithoutPipeConnection(string text, string name, out string error)
         {
             if (!TryFindPortPlacement(text, name, out _, out error))
                 return null;
-            var pipes = _snapshot.Analysis.PipeConnections.Where(entry => entry.Name == name).ToArray();
+            var pipes = PipeConnectionsForRemoval(name);
             if (pipes.Length == 0)
                 return this;
-            if (pipes.Length > 1 || pipes[0].Comments.Length != 0)
+            if (!IsRemovablePipe(pipes))
             {
                 error = "Не удалось безопасно удалить трубопроводное подключение. Проверьте Lua.";
                 return null;

@@ -32,25 +32,30 @@
                 <Border Style="{StaticResource PipeHeader}"><TextBlock Text="Параметр"/></Border>
                 <Border Grid.Column="1" Style="{StaticResource PipeHeader}"><TextBlock Text="Значение"/></Border>
                 <Border Grid.Row="1" Style="{StaticResource PipeCell}"><TextBlock Text="Тип соединения"/></Border>
-                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource PipeCell}">
-                    <ComboBox x:Name="ConnectorInput" SelectionChanged="ConnectorChanged" DisplayMemberPath="Label"
-                              SelectedValuePath="Id" AutomationProperties.Name="Тип соединения"/>
-                </Border>
+                <ComboBox x:Name="ConnectorInput" Grid.Row="1" Grid.Column="1"
+                          BorderThickness="0" Background="Transparent" Height="Auto" MinHeight="0" Margin="0"
+                          SelectionChanged="ConnectorChanged" DisplayMemberPath="Label"
+                          SelectedValuePath="Id" AutomationProperties.Name="Тип соединения"/>
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource PipeCell}" IsHitTestVisible="False"/>
                 <Border x:Name="DiameterLabel" Grid.Row="2" Style="{StaticResource PipeCell}">
                     <TextBlock Text="Номинальный диаметр DN, мм"/>
                 </Border>
-                <Border x:Name="NumericFields" Grid.Row="2" Grid.Column="1" Style="{StaticResource PipeCell}">
-                    <ComboBox x:Name="DiameterInput" IsEditable="True" AutomationProperties.Name="Номинальный диаметр DN"
-                              SelectionChanged="ValueChanged" LostKeyboardFocus="DiameterFocusLost"
-                              PreviewKeyDown="DiameterKeyDown"/>
-                </Border>
+                <ComboBox x:Name="DiameterInput" Grid.Row="2" Grid.Column="1"
+                          BorderThickness="0" Background="Transparent" Height="Auto" MinHeight="0" Margin="0"
+                          IsEditable="True" AutomationProperties.Name="Номинальный диаметр DN"
+                          SelectionChanged="ValueChanged" LostKeyboardFocus="DiameterFocusLost"
+                          PreviewKeyDown="DiameterKeyDown"/>
+                <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource PipeCell}" IsHitTestVisible="False"
+                        Visibility="{Binding Visibility, ElementName=DiameterInput}"/>
                 <Border x:Name="ThreadLabel" Grid.Row="3" Style="{StaticResource PipeCell}" Visibility="Collapsed">
                     <TextBlock Text="Типоразмер резьбы"/>
                 </Border>
-                <Border x:Name="ThreadFields" Grid.Row="3" Grid.Column="1" Style="{StaticResource PipeCell}" Visibility="Collapsed">
-                    <ComboBox x:Name="ThreadInput" DisplayMemberPath="Label" SelectedValuePath="Id"
-                              SelectionChanged="ValueChanged" AutomationProperties.Name="Типоразмер резьбы"/>
-                </Border>
+                <ComboBox x:Name="ThreadInput" Grid.Row="3" Grid.Column="1" Visibility="Collapsed"
+                          BorderThickness="0" Background="Transparent" Height="Auto" MinHeight="0" Margin="0"
+                          DisplayMemberPath="Label" SelectedValuePath="Id"
+                          SelectionChanged="ValueChanged" AutomationProperties.Name="Типоразмер резьбы"/>
+                <Border Grid.Row="3" Grid.Column="1" Style="{StaticResource PipeCell}" IsHitTestVisible="False"
+                        Visibility="{Binding Visibility, ElementName=ThreadInput}"/>
             </Grid>
             <TextBlock x:Name="GeometryRadii" Margin="5,8,5,0"/>
             <TextBlock x:Name="ErrorText" Foreground="Firebrick" Margin="5,4,5,0"

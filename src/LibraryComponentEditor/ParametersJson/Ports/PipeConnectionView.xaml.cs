@@ -49,13 +49,13 @@ namespace LibraryComponentEditor
 
         private void ConnectorChanged(object sender, SelectionChangedEventArgs args)
         {
-            if (ThreadFields == null)
+            if (ThreadInput == null)
                 return;
             string connector = args.AddedItems.OfType<PipeChoice>().FirstOrDefault()?.Id;
             bool threaded = connector == "Thread";
             bool bound = connector?.StartsWith("=", StringComparison.Ordinal) == true;
-            ThreadFields.Visibility = ThreadLabel.Visibility = threaded || bound ? Visibility.Visible : Visibility.Collapsed;
-            NumericFields.Visibility = DiameterLabel.Visibility = threaded ? Visibility.Collapsed : Visibility.Visible;
+            ThreadInput.Visibility = ThreadLabel.Visibility = threaded || bound ? Visibility.Visible : Visibility.Collapsed;
+            DiameterInput.Visibility = DiameterLabel.Visibility = threaded ? Visibility.Collapsed : Visibility.Visible;
             QueueSave();
         }
 

@@ -108,6 +108,13 @@ namespace LibraryComponentEditor.LogicChecks
                     && !reassigned.Text.Contains("SetPipeParameters") && reassigned.Text.StartsWith(script),
                     error ?? "Reassigning to an electrical port left a pipe connection or changed unrelated Lua.");
 
+                string withAnotherPipe = boundConnector.Text + "\nStyle.GetPort(\"Other\"):SetPipeParameters(PipeConnectorType.Flange, 40)\n";
+                document.Refresh(withAnotherPipe, fixture.Parser.Analyze(withAnotherPipe));
+                var removed = document.PreparePortRemoval(withAnotherPipe, "Control", out error);
+                Check(removed != null && !removed.Text.Contains("GetPort(\"Control\")") &&
+                    removed.Text.Contains("GetPort(\"Other\"):SetPipeParameters") && removed.Text.StartsWith(script),
+                    error ?? "Removing a port did not clear its Lua calls or touched a different port.");
+
                 string alias = script + "\nlocal control = Style.GetPort(\"Control\")\n";
                 document.Refresh(alias, fixture.Parser.Analyze(alias));
                 Check(document.PreparePortPlacement(alias, "Control", fields, out _) == null,
