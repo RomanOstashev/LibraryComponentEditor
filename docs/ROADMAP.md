@@ -198,7 +198,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · Можно начать сразу.
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md) · [Модельная геометрия](https://help.rengabim.com/stdl/ru/class_model_geometry.html)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md) · [Модельная геометрия](https://help.rengabim.com/stdl/ru/class_model_geometry.html)
 
 ---
 
@@ -231,7 +231,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [A01 · Узлы, зависимости и результаты](#a01)
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md) · [Состав шаблона](https://help.rengabim.com/stdl/ru/style_template_structure.html)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md) · [Состав шаблона](https://help.rengabim.com/stdl/ru/style_template_structure.html)
 
 ---
 
@@ -264,7 +264,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [A01 · Узлы, зависимости и результаты](#a01)
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md) · [LCE · состояние после PR №26](https://github.com/RomanOstashev/LibraryComponentEditor/tree/8f1c5d189d89ee81e9acad243b562dc4db7558c8) · [Локальная система Placement3D](https://help.rengabim.com/stdl/ru/class_placement3_d.html)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md) · [LCE · состояние после PR №26](https://github.com/RomanOstashev/LibraryComponentEditor/tree/8f1c5d189d89ee81e9acad243b562dc4db7558c8) · [Локальная система Placement3D](https://help.rengabim.com/stdl/ru/class_placement3_d.html)
 
 ---
 
@@ -297,7 +297,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [A02 · Синхронизация Lua и дерева построений](#a02) · [A03 · Общая карточка и предварительный просмотр](#a03)
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md) · [LCE · состояние после PR №26](https://github.com/RomanOstashev/LibraryComponentEditor/tree/8f1c5d189d89ee81e9acad243b562dc4db7558c8)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md) · [LCE · состояние после PR №26](https://github.com/RomanOstashev/LibraryComponentEditor/tree/8f1c5d189d89ee81e9acad243b562dc4db7558c8)
 
 ---
 
@@ -330,7 +330,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [A03 · Общая карточка и предварительный просмотр](#a03)
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md)
 
 ---
 
@@ -396,7 +396,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [A06 · Параллелепипед](#a06)
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md) · [LCE · состояние после PR №26](https://github.com/RomanOstashev/LibraryComponentEditor/tree/8f1c5d189d89ee81e9acad243b562dc4db7558c8)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md) · [LCE · состояние после PR №26](https://github.com/RomanOstashev/LibraryComponentEditor/tree/8f1c5d189d89ee81e9acad243b562dc4db7558c8)
 
 ---
 
@@ -462,7 +462,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [A07 · Выбор построения](#a07)
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md) · [Модельная геометрия](https://help.rengabim.com/stdl/ru/class_model_geometry.html)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md) · [Модельная геометрия](https://help.rengabim.com/stdl/ru/class_model_geometry.html)
 
 ---
 
@@ -495,7 +495,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [A06 · Параллелепипед](#a06)
 
-**Материалы** · [LCE · состояние после PR №26](https://github.com/RomanOstashev/LibraryComponentEditor/tree/8f1c5d189d89ee81e9acad243b562dc4db7558c8) · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md)
+**Материалы** · [LCE · состояние после PR №26](https://github.com/RomanOstashev/LibraryComponentEditor/tree/8f1c5d189d89ee81e9acad243b562dc4db7558c8) · [Архитектура LCE](ARCHITECTURE.md)
 
 ---
 
@@ -528,7 +528,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [A07 · Выбор построения](#a07)
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md) · [LCE · состояние после PR №26](https://github.com/RomanOstashev/LibraryComponentEditor/tree/8f1c5d189d89ee81e9acad243b562dc4db7558c8)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md) · [LCE · состояние после PR №26](https://github.com/RomanOstashev/LibraryComponentEditor/tree/8f1c5d189d89ee81e9acad243b562dc4db7558c8)
 
 ---
 
@@ -561,7 +561,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [A11 · Отменить последнее изменение](#a11)
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md)
 
 ---
 
@@ -662,7 +662,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [B02 · Связать с параметром](#b02)
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md) · [STDL 3.0 · построение блока VRF](https://rengastdlscripting.readthedocs.io/latest/tutorial_mep_lua.html) · [Renga Software · наружный блок, Lua](https://github.com/RengaSoftware/StyleTemplateSamples/blob/master/OutdoorAirConditionerUnit/OutdoorAirConditionerUnit.lua)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md) · [STDL 3.0 · построение блока VRF](https://rengastdlscripting.readthedocs.io/latest/tutorial_mep_lua.html) · [Renga Software · наружный блок, Lua](https://github.com/RengaSoftware/StyleTemplateSamples/blob/master/OutdoorAirConditionerUnit/OutdoorAirConditionerUnit.lua)
 
 ---
 
@@ -693,7 +693,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [B02 · Связать с параметром](#b02)
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md) · [Инженерные объекты](https://help.rengabim.com/stdl/ru/engineering_system_object.html)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md) · [Инженерные объекты](https://help.rengabim.com/stdl/ru/engineering_system_object.html)
 
 ---
 
@@ -1150,7 +1150,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [A08 · Открыть шаблон](#a08)
 
-**Материалы** · [Сборка RST](https://help.rengabim.com/stdl/ru/style_template_building.html) · [Тестирование в Renga](https://help.rengabim.com/stdl/ru/testing_and_debugging.html) · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md)
+**Материалы** · [Сборка RST](https://help.rengabim.com/stdl/ru/style_template_building.html) · [Тестирование в Renga](https://help.rengabim.com/stdl/ru/testing_and_debugging.html) · [Архитектура LCE](ARCHITECTURE.md)
 
 ---
 
@@ -1208,7 +1208,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [A08 · Открыть шаблон](#a08) · [B05 · Проверка типоразмера](#b05) · [B07 · Цилиндр](#b07) · [B08 · Переместить](#b08) · [B09 · Повернуть](#b09) · [C06 · Трубопроводное подключение](#c06) · [C08 · Создать RST](#c08)
 
-**Материалы** · [Renga Software · наружный блок, Lua](https://github.com/RengaSoftware/StyleTemplateSamples/blob/master/OutdoorAirConditionerUnit/OutdoorAirConditionerUnit.lua) · [Renga Software · наружный блок, JSON](https://github.com/RengaSoftware/StyleTemplateSamples/blob/master/OutdoorAirConditionerUnit/OutdoorAirConditionerUnit.json) · [Тестирование в Renga](https://help.rengabim.com/stdl/ru/testing_and_debugging.html) · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md)
+**Материалы** · [Renga Software · наружный блок, Lua](https://github.com/RengaSoftware/StyleTemplateSamples/blob/master/OutdoorAirConditionerUnit/OutdoorAirConditionerUnit.lua) · [Renga Software · наружный блок, JSON](https://github.com/RengaSoftware/StyleTemplateSamples/blob/master/OutdoorAirConditionerUnit/OutdoorAirConditionerUnit.json) · [Тестирование в Renga](https://help.rengabim.com/stdl/ru/testing_and_debugging.html) · [Архитектура LCE](ARCHITECTURE.md)
 
 ---
 
@@ -1243,7 +1243,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [B08 · Переместить](#b08) · [B09 · Повернуть](#b09) · [C08 · Создать RST](#c08)
 
-**Материалы** · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md) · [Трёхмерное моделирование](https://help.rengabim.com/stdl/ru/group___three-dimensional.html) · [Тестирование в Renga](https://help.rengabim.com/stdl/ru/testing_and_debugging.html)
+**Материалы** · [Архитектура LCE](ARCHITECTURE.md) · [Трёхмерное моделирование](https://help.rengabim.com/stdl/ru/group___three-dimensional.html) · [Тестирование в Renga](https://help.rengabim.com/stdl/ru/testing_and_debugging.html)
 
 ---
 
@@ -1272,7 +1272,7 @@ STDL поддерживает семь базовых тел, пять спос�
 
 **Зависимости** · [D01 · Предпросмотр булевых операций](#d01) · [A09 · Удалить построение](#a09)
 
-**Материалы** · [Трёхмерное моделирование](https://help.rengabim.com/stdl/ru/group___three-dimensional.html) · [STDL 3.0 · примеры построения тел](https://rengastdlscripting.readthedocs.io/latest/geometry.html) · [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md)
+**Материалы** · [Трёхмерное моделирование](https://help.rengabim.com/stdl/ru/group___three-dimensional.html) · [STDL 3.0 · примеры построения тел](https://rengastdlscripting.readthedocs.io/latest/geometry.html) · [Архитектура LCE](ARCHITECTURE.md)
 
 ---
 
@@ -3622,7 +3622,7 @@ STDL поддерживает семь базовых тел, пять спос�
 Руководство 3.0 использовано для учебных примеров. Целевые вызовы и применимость представлений проверяются по справочнику STDL 4.4.
 
 - [LCE · состояние после PR №26](https://github.com/RomanOstashev/LibraryComponentEditor/tree/8f1c5d189d89ee81e9acad243b562dc4db7558c8)
-- [LCE · технологический стек](https://github.com/RomanOstashev/LibraryComponentEditor/blob/8f1c5d189d89ee81e9acad243b562dc4db7558c8/docs/technology-stack.md)
+- [Архитектура LCE](ARCHITECTURE.md)
 - [Renga STDL 4.4 · справочник](https://help.rengabim.com/stdl/ru/index.html)
 - [Руководство по STDL 3.0](https://rengastdlscripting.readthedocs.io/latest/index.html)
 - [STDL 3.0 · примеры построения тел](https://rengastdlscripting.readthedocs.io/latest/geometry.html)
