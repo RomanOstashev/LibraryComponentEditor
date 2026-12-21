@@ -52,10 +52,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (ThreadInput == null)
                 return;
             string connector = args.AddedItems.OfType<PipeChoice>().FirstOrDefault()?.Id;
-            bool threaded = connector == "Thread";
-            bool bound = connector?.StartsWith("=", StringComparison.Ordinal) == true;
-            ThreadInput.Visibility = ThreadLabel.Visibility = threaded || bound ? Visibility.Visible : Visibility.Collapsed;
-            DiameterInput.Visibility = DiameterLabel.Visibility = threaded ? Visibility.Collapsed : Visibility.Visible;
+            var fields = FieldsFor(connector);
+            ThreadInput.Visibility = ThreadLabel.Visibility = fields.Thread ? Visibility.Visible : Visibility.Collapsed;
+            DiameterInput.Visibility = DiameterLabel.Visibility = fields.Diameter ? Visibility.Visible : Visibility.Collapsed;
             QueueSave();
         }
 
@@ -92,10 +91,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private (string Connector, string Diameter, string Thread) ReadInput()
         {
             string connector = ConnectorInput.SelectedValue as string;
-            bool bound = connector?.StartsWith("=", StringComparison.Ordinal) == true;
-            return (connector, connector == "Thread" ? null : DiameterInput.Text,
-                connector == "Thread" || bound ? ThreadInput.SelectedValue as string : null);
+            var fields = FieldsFor(connector);
+            return (connector, fields.Diameter ? DiameterInput.Text : null,
+                fields.Thread ? ThreadInput.SelectedValue as string : null);
         }
+
+        private static (bool Diameter, bool Thread) FieldsFor(string connector) =>
+            (connector != "Thread", connector == "Thread" || connector?.StartsWith("=", StringComparison.Ordinal) == true);
 
         private void ApplyInput()
         {

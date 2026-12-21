@@ -79,11 +79,7 @@ namespace LibraryComponentEditor
                 var id = selection?.Kind == TemplateSelectionKind.Construction ? SourcesPane.FindConstruction(selection.Value.Name) : null;
                 RestoreConstructionSelection(id, templateSelected: !id.HasValue);
                 if (selection?.Kind == TemplateSelectionKind.Port)
-                {
-                    Ports.RestoreSelection(selection.Value);
-                    Constructions.RestorePortSelection(selection.Value.Name);
-                    RefreshPortMarker();
-                }
+                    RestorePortHistorySelection(selection.Value);
             }
             else if (selection?.Kind == TemplateSelectionKind.Parameters)
                 ParameterLists.RestoreSelection(selection.Value);
@@ -91,11 +87,16 @@ namespace LibraryComponentEditor
             {
                 if (ModelingDraft.Draft?.IsPort == true)
                     ShowModelingDraft(null);
-                Ports.RestoreSelection(selection.Value);
-                Constructions.RestorePortSelection(selection.Value.Name);
-                RefreshPortMarker();
+                RestorePortHistorySelection(selection.Value);
                 UpdateModelingActions();
             }
+        }
+
+        private void RestorePortHistorySelection(TemplateSelection selection)
+        {
+            Ports.RestoreSelection(selection);
+            Constructions.RestorePortSelection(selection.Name);
+            RefreshPortMarker();
         }
 
         private void ShowConstructionStatus(string status)

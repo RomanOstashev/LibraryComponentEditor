@@ -13,7 +13,7 @@ namespace LibraryComponentEditor
         private bool _stopping;
         private IApplication _application;
         private ActionEventSource _actionEvents;
-        private EditorWindow _window;
+        private readonly EditorWindowSession _editorWindow = new EditorWindowSession();
 
         public bool Initialize(string pluginFolder)
         {
@@ -84,27 +84,7 @@ namespace LibraryComponentEditor
             dispatcher.Invoke(() => OpenEditor(hostWindow));
         }
 
-        private void OpenEditor(IntPtr hostWindow)
-        {
-            if (_window != null)
-            {
-                _window.BringToFront();
-                return;
-            }
-
-            var window = new EditorWindow();
-            window.Closed += (sender, args) => _window = null;
-            _window = window;
-            try
-            {
-                window.ShowOnHostMonitor(hostWindow);
-            }
-            catch
-            {
-                window.Close();
-                throw;
-            }
-        }
+        private void OpenEditor(IntPtr hostWindow) => _editorWindow.Open(hostWindow);
 
         public void Stop()
         {
@@ -131,9 +111,9 @@ namespace LibraryComponentEditor
                 try
                 {
                     if (dispatcher != null)
-                        dispatcher.Stop(() => _window?.CloseFromHost());
+                        dispatcher.Stop(_editorWindow.CloseFromHost);
                     else
-                        _window?.CloseFromHost();
+                        _editorWindow.CloseFromHost();
                 }
                 finally
                 {

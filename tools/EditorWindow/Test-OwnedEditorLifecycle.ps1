@@ -18,10 +18,12 @@ try {
     # closed the LCE window before the native host unloads the plugin.
     $hosted = [Activator]::CreateInstance($pluginType)
     $openHosted = $pluginType.GetMethod('OpenHostedEditor', [Reflection.BindingFlags]'Instance, NonPublic')
-    $windowField = $pluginType.GetField('_window', [Reflection.BindingFlags]'Instance, NonPublic')
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $session = $pluginType.GetField('_editorWindow', $flags).GetValue($hosted)
+    $windowField = $session.GetType().GetField('_window', $flags)
     try {
         $openHosted.Invoke($hosted, @($handle))
-        $hostedEditor = $windowField.GetValue($hosted)
+        $hostedEditor = $windowField.GetValue($session)
         Assert ($null -ne $hostedEditor) 'The production path did not open an editor.'
         $dispatcher = $hostedEditor.Dispatcher
         $thread = $dispatcher.Thread
@@ -29,18 +31,18 @@ try {
             $thread.IsAlive) 'LCE did not own a dedicated STA dispatcher.'
         $close = [Delegate]::CreateDelegate([Action], $hostedEditor, $hostedEditor.GetType().GetMethod('Close'))
         $dispatcher.Invoke($close)
-        Assert ($null -eq $windowField.GetValue($hosted) -and -not $dispatcher.HasShutdownStarted) 'The hosted window did not close normally.'
+        Assert ($null -eq $windowField.GetValue($session) -and -not $dispatcher.HasShutdownStarted) 'The hosted window did not close normally.'
         $openHosted.Invoke($hosted, @($handle))
-        $reopened = $windowField.GetValue($hosted)
+        $reopened = $windowField.GetValue($session)
         Assert ($null -ne $reopened -and $reopened -ne $hostedEditor -and $reopened.Dispatcher -eq $dispatcher) 'The hosted editor did not reopen.'
         if ($CloseBeforeStop) {
             $close = [Delegate]::CreateDelegate([Action], $reopened, $reopened.GetType().GetMethod('Close'))
             $dispatcher.Invoke($close)
-            Assert ($null -eq $windowField.GetValue($hosted)) 'LCE did not close before host shutdown.'
+            Assert ($null -eq $windowField.GetValue($session)) 'LCE did not close before host shutdown.'
         }
         [LceTests.NativeWindow]::StopOnWorker($hosted)
         [LceTests.NativeWindow]::StopOnWorker($hosted)
-        Assert ($null -eq $windowField.GetValue($hosted) -and $dispatcher.HasShutdownFinished -and
+        Assert ($null -eq $windowField.GetValue($session) -and $dispatcher.HasShutdownFinished -and
             -not $thread.IsAlive -and ($null -eq $caller -or -not $caller.HasShutdownStarted)) 'Stop returned before LCE shut down, or touched the host dispatcher.'
 
     } finally {
