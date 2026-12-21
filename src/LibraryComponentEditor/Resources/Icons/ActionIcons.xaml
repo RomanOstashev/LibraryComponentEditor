@@ -13,6 +13,15 @@
     <GeometryDrawing x:Key="AddActionGlyph" Pen="{StaticResource ActionIconPen}"
                      Geometry="M12,5 V19 M19,12 H5" />
 
+    <DrawingImage x:Key="PortFaceBindingIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M3 9 L10 5 L14 7 M3 9 L10 13 L14 11 M3 9 V17 L10 21 L17 17 V13 M10 13 V21 M10 13 L21 3 M16 3 H21 V8" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="PortPlacementIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>

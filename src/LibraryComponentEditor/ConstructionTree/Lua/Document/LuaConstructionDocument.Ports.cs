@@ -52,6 +52,28 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return error == null ? new Change(updated, CreateSnapshot(analysis), name) : null;
         }
 
+        internal Change ReassignPortPlacement(string text, string name, string replacement, out string error)
+        {
+            if (!TryFindPortPlacement(text, name, out var port, out error)
+                || !TryFindPortPlacement(text, replacement, out var target, out error))
+                return null;
+            if (port == null || port.PortNameLength <= 0 || target != null)
+            {
+                error = target != null ? "У выбранного порта уже есть размещение."
+                    : "Сначала разместите исходный порт в 3D.";
+                return null;
+            }
+            string updated = LuaTextEdits.Apply(text, new[] {
+                (port.PortNameOffset, port.PortNameLength, LuaTextEdits.Quote(replacement))
+            });
+            var analysis = _parser.Analyze(updated);
+            error = analysis.Diagnostic;
+            if (error == null && (analysis.PortPlacements.Count(entry => entry.Name == replacement) != 1
+                || analysis.PortPlacements.Any(entry => entry.Name == name)))
+                error = "Не удалось проверить переназначение в Lua.";
+            return error == null ? new Change(updated, CreateSnapshot(analysis), replacement) : null;
+        }
+
         internal string RenamePortPlacement(string text, string name, string replacement, out string error)
         {
             if (!TryFindPortPlacement(text, name, out var port, out error))

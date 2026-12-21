@@ -71,7 +71,7 @@
             <Button x:Name="BindPortFaceButton" Style="{StaticResource EntryActionButton}" Visibility="Collapsed"
                     ToolTip="Привязать порт к грани" AutomationProperties.Name="Привязать порт к грани"
                     Click="RequestPortFace">
-                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource PortPlacementIcon}" />
+                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource PortFaceBindingIcon}" />
             </Button>
         </StackPanel>
     </TabControl.Tag>
@@ -81,6 +81,11 @@
                 <TextBlock x:Name="DraftError" DockPanel.Dock="Bottom" Margin="6" MaxHeight="32"
                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                            AutomationProperties.LiveSetting="Polite" />
+                <DockPanel x:Name="PortTarget" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
+                    <TextBlock DockPanel.Dock="Left" Text="Порт" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <ComboBox x:Name="PortChoice" DisplayMemberPath="Text" SelectedValuePath="Name"
+                              SelectionChanged="ChoosePort" AutomationProperties.Name="Порт для размещения" />
+                </DockPanel>
                 <DockPanel x:Name="RotationAxis" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
                     <TextBlock DockPanel.Dock="Left" Text="Ось" Margin="0,0,6,0" VerticalAlignment="Center" />
                     <ComboBox x:Name="AxisPreset" SelectionChanged="ChooseAxis" AutomationProperties.Name="Направление оси поворота">

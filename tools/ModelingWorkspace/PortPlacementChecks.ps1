@@ -3,7 +3,7 @@
     try {
         $json = Join-Path $folder 'parameters.json'
         $lua = Join-Path $folder 'script.lua'
-        $parameters = '{"metadata":{"defaultName":"Port placement"},"ports":[{"name":"Control","text":"Control","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[{"name":"Dimensions","text":"Dimensions","params":[{"name":"Width","text":"Width","type":"Length","default":800,"min":100,"max":1200}]}]}'
+        $parameters = '{"metadata":{"defaultName":"Port placement"},"ports":[{"name":"Control","text":"Control","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]},{"name":"Aux","text":"AAA","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[{"name":"Dimensions","text":"Dimensions","params":[{"name":"Width","text":"Width","type":"Length","default":800,"min":100,"max":1200}]}]}'
         $script = @'
 -- Keep this comment
 local block = CreateBlock(200, 200, 80)
@@ -14,6 +14,10 @@ Style.SetDetailedGeometry(geometry)
         [IO.File]::WriteAllText($json, $parameters)
         [IO.File]::WriteAllText($lua, $script)
         Open-TestStyleTemplate $editor $folder
+        $editor.FindName('InspectorTabs').SelectedIndex = 2
+        $ports = $editor.FindName('Ports')
+        $list = $ports.FindName('PortList')
+        $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Control'
         $palette = $editor.FindName('ModelingTools')
         $button = $palette.FindName('PlacePortButton')
         $card = $editor.FindName('ModelingDraft')
@@ -178,15 +182,21 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton ($card.FindName('BindPortFaceButton'))
         try {
             $bounds = $scene.FindName('AcceptedGeometry').Content.Bounds
-            $camera.Position = [Windows.Media.Media3D.Point3D]::new($bounds.X + $bounds.SizeX / 2 + 20,
-                $bounds.Y + $bounds.SizeY / 2 + 20, 1200)
-            $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, -1200)
-            $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 1, 0)
+            $camera.Position = [Windows.Media.Media3D.Point3D]::new(1200, 20, 45)
+            $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-1200, 0, 0)
+            $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
             $editor.UpdateLayout()
             $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
             [void]$pick.Invoke($scene, [object[]]@($center, $false))
             $linked = [IO.File]::ReadAllText($lua)
-            Assert ($linked.Contains('PortFace=') -and $linked.Contains('Point3D(0, 0, 80)')) 'Binding used the click coordinates instead of the face center.'
+            Assert ($linked.Contains('PortFace=') -and $linked.Contains('Point3D(100, 0, 40), Vector3D(1, 0, 0)')) 'Binding did not use the side-face center and its outward normal.'
+            $portChoice = $card.FindName('PortChoice')
+            Assert ($portChoice.IsEnabled -and $portChoice.SelectedValue -ceq 'Control') 'The tool ignored the port selected in the right pane.'
+            $portChoice.SelectedValue = 'Aux'
+            Assert ([IO.File]::ReadAllText($lua) -ceq $linked.Replace('GetPort("Control"):SetPlacement', 'GetPort("Aux"):SetPlacement') -and
+                [IO.File]::ReadAllText($json) -ceq $parameters) 'Reassignment changed the placement or the declared ports.'
+            Click-ModelingButton ($editor.FindName('UndoModelingButton'))
+            Assert ([IO.File]::ReadAllText($lua) -ceq $linked) 'Undo did not restore the original binding.'
         } finally {
             $camera.Position = $originalPosition
             $camera.LookDirection = $originalDirection

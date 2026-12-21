@@ -9,7 +9,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         internal event Action<string> PrimitiveRequested;
         internal event Action<string> SolidActionRequested;
-        internal event Action<Button> PortRequested;
+        internal event Action PortRequested;
 
         public ModelingPalette()
         {
@@ -25,7 +25,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal void SetPortAction(bool enabled) => PlacePortButton.IsEnabled = enabled;
 
-        private void RequestPort(object sender, RoutedEventArgs args) => PortRequested?.Invoke((Button)sender);
+        private void RequestPort(object sender, RoutedEventArgs args) => PortRequested?.Invoke();
 
         private void RequestSolidAction(object sender, RoutedEventArgs args) =>
             SolidActionRequested?.Invoke((string)((Button)sender).Tag);

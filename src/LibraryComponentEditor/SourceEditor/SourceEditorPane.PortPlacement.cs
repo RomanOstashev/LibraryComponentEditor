@@ -55,6 +55,19 @@ namespace LibraryComponentEditor.SourceEditor
                 new TemplateSelection(TemplateSelectionKind.Port, name), null, out error);
         }
 
+        internal string ReassignPortPlacement(string name, string replacement, string expectedScript)
+        {
+            if (!TryReadPortSources(name, out string error) || !TryReadPortSources(replacement, out error))
+                return error;
+            if (LuaText != expectedScript)
+                return "Исходник Lua изменился. Откройте размещение порта заново.";
+            var change = _luaDocument.ReassignPortPlacement(LuaText, name, replacement, out error);
+            if (change == null)
+                return error;
+            return TryCommitModelingChange(LuaText, change, new TemplateSelection(TemplateSelectionKind.Port, name),
+                new TemplateSelection(TemplateSelectionKind.Port, replacement), out error) ? null : error;
+        }
+
         internal TemplateScriptEdit PreparePortRename(string name, string replacement)
         {
             if (!TryReadPortSources(name, out string error))

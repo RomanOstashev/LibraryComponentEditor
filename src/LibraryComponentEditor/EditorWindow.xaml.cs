@@ -59,6 +59,7 @@ namespace LibraryComponentEditor
             ModelingDraft.PrimitiveEditFinished += ApplyPrimitiveEdit;
             ModelingDraft.PortEditFinished += QueuePortEdit;
             ModelingDraft.CommitFieldInput = CommitFieldInput;
+            ModelingDraft.ReassignPort = ReassignPortPlacement;
             SizeTrials.Changed += ApplyTrials;
             ModelingDraft.WorkPlanePointRequested += ToggleWorkPlanePoint;
             Scene.WorkPlanePointRequested += ApplyWorkPlanePoint;

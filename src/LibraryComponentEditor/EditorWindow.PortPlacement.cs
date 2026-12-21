@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using System.Windows.Controls;
+using LibraryComponentEditor.Files;
 using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using LibraryComponentEditor.ModelingWorkspace;
@@ -11,35 +11,31 @@ namespace LibraryComponentEditor
     {
         private const string PortPointHint = "Щёлкните по телу или по плоскости XY. Shift — шаг 100 мм на XY, Esc — выход из выбора точки.";
 
-        private void UpdatePortTool() => ModelingTools.SetPortAction(CanRunModelingAction && Ports.Entries.Any());
+        private void UpdatePortTool() => ModelingTools.SetPortAction(CanRunModelingAction && Ports.SelectedPortName != null);
 
         private bool ConfirmPortDraftDiscard() => ModelingDraft.Draft?.IsPort != true || !HasDraftChanges
             || ConfirmationWindow.Confirm(this, "Несохранённое размещение",
                 "Отбросить изменения в параметрах порта?", "Отбросить");
 
-        private void RequestPortPlacement(Button button)
+        private void RequestPortPlacement()
         {
-            if (!CanRunModelingAction)
-                return;
+            if (Ports.SelectedPortName is string name)
+                SelectPortForPlacement(name);
+        }
 
-            var ports = Ports.Entries.ToArray();
-            if (ports.Length == 1)
-            {
-                SelectPortForPlacement(ports[0].Name);
-                return;
-            }
-            if (ports.Length == 0)
-                return;
+        private string ReassignPortPlacement(string replacement)
+        {
+            var draft = ModelingDraft.Draft;
+            if (draft?.IsPlacedPort != true || HasDraftChanges)
+                return "Сначала завершите правку параметров порта.";
 
-            var menu = new ContextMenu { PlacementTarget = button };
-            foreach (var port in ports)
-            {
-                string name = port.Name;
-                var item = new MenuItem { Header = port.Text, ToolTip = name };
-                item.Click += (sender, args) => SelectPortForPlacement(name);
-                menu.Items.Add(item);
-            }
-            menu.IsOpen = true;
+            string error = SourcesPane.ReassignPortPlacement(draft.PortName, replacement, draft.SourceText);
+            if (error != null)
+                return error;
+            Ports.RestoreSelection(new TemplateSelection(TemplateSelectionKind.Port, replacement));
+            Constructions.RestorePortSelection(replacement);
+            OpenPortDraft(replacement);
+            return null;
         }
 
         private void SelectPortForPlacement(string name)
@@ -67,6 +63,7 @@ namespace LibraryComponentEditor
             }
             OpenModelingDraft(ConstructionDraft.ForPort(name, SourcesPane.LuaText,
                 SourcesPane.PlacedPortNames.Contains(name, StringComparer.Ordinal), fields));
+            ModelingDraft.SetPortChoices(Ports.Entries);
         }
 
         private void StartPortPointPicking()
