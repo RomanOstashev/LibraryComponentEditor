@@ -18,7 +18,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
             var body = _snapshot.EntryFor(bodyId);
             if (_snapshot.FindConstruction(body.Name) != bodyId
-                || _snapshot.Analysis.Constructions.Count(entry => entry.Name == body.Name) != 1
+                || _snapshot.Analysis.Constructions.Count(candidate => candidate.Name == body.Name) != 1
                 || !TryFindPortPlacement(source, portName, out var port, out error))
                 return null;
 

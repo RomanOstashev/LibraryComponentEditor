@@ -6,7 +6,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed partial class LuaConstructionDocument
     {
         private static bool ValidPipeEnum(string type, string name) =>
-            ParameterValues.CoreEnums[type].Contains(name, StringComparer.Ordinal);
+            LibraryComponentEditor.ParametersJson.ParameterValues.CoreEnums[type].Contains(name, StringComparer.Ordinal);
 
         private bool TryFindPipeConnection(string source, string port, out LuaConstruction current, out string error)
         {
