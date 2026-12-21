@@ -127,6 +127,18 @@ namespace LibraryComponentEditor.LogicChecks
                 string alias = script + "\nlocal control = Style.GetPort(\"Control\")\n";
                 document.Refresh(alias, fixture.Parser.Analyze(alias));
                 Check(document.PreparePortPlacement(alias, "Control", fields, out _) == null,
+                foreach (string reference in new[] {
+                    "local api = Style; local ports = api; local p = ports.GetPort(\"Control\"); p:SetAnchor(axis)",
+                    "local member = \"GetPort\"; local p = Style[member](\"Control\")"
+                })
+                {
+                    string opaque = script + "\n" + reference + "\n";
+                    document.Refresh(opaque, fixture.Parser.Analyze(opaque));
+                    Check(document.HasPortReference(opaque, "Control") && !document.HasPortReference(opaque, "Other")
+                        && document.RenamePortPlacement(opaque, "Control", "Wire", out _) == null,
+                        "A namespace alias or computed port member allowed an unsafe declaration edit.");
+                }
+
                     "Existing alias use was not protected from a competing placement.");
             }
         }

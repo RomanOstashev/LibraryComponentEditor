@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -34,6 +35,11 @@ namespace LibraryComponentEditor
                 ConfigurePipeTab(ModelingDraft.Draft);
             };
             Ports.PrepareScriptEdit = SourcesPane.PreparePortScriptEdit;
+            Ports.RequireCleanPortDraft = () =>
+            {
+                if (ModelingDraft.Draft?.IsPort == true && HasDraftChanges)
+                    throw new IOException("Сначала завершите или отмените правку в карточке порта.");
+            };
             Ports.LinkedChangeSaved += (before, after, undo, redo, script) =>
             {
                 if (ModelingDraft.Draft?.IsPort == true)
@@ -61,6 +67,7 @@ namespace LibraryComponentEditor
             };
             ModelingDraft.PrimitiveEditFinished += ApplyPrimitiveEdit;
             ModelingDraft.PortEditFinished += QueuePortEdit;
+            ModelingDraft.InitialPortApplyRequested += ApplyModelingDraft;
             ModelingDraft.CommitFieldInput = CommitFieldInput;
             ModelingDraft.ReassignPort = ReassignPortPlacement;
             SizeTrials.Changed += ApplyTrials;

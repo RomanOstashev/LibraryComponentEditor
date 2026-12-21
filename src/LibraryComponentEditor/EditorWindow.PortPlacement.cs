@@ -10,8 +10,11 @@ namespace LibraryComponentEditor
     public partial class EditorWindow
     {
         private const string PortPointHint = "Щёлкните по телу или сетке. Shift — центр плоской грани или узел сетки; Esc — выход.";
+        private const string ManualPortHint = "Введите координаты и нажмите Enter, чтобы разместить порт.";
+        private const string TrialPortHint = "Завершите проверку типоразмера, чтобы выбрать точку порта в 3D.";
 
-        private void UpdatePortTool() => ModelingTools.SetPortAction(CanRunModelingAction && Ports.SelectedPortName != null);
+        private void UpdatePortTool() =>
+            ModelingTools.SetPortAction(CanRunModelingAction && !SourcesPane.TrialActive && Ports.SelectedPortName != null);
 
         private bool ConfirmPortDraftDiscard() => ModelingDraft.Draft?.IsPort != true || !HasDraftChanges
             || ConfirmationWindow.Confirm(this, "Несохранённое размещение",
@@ -68,6 +71,11 @@ namespace LibraryComponentEditor
 
         private void StartPortPointPicking()
         {
+            if (SourcesPane.TrialActive)
+            {
+                ModelingDraft.ShowError(TrialPortHint);
+                return;
+            }
             if (!ModelingDraft.FinishInlineInput())
                 return;
             if (SourcesPane.HasUnsavedLua)
@@ -86,7 +94,8 @@ namespace LibraryComponentEditor
         private void ApplyPortPoint(Point3D? point, Vector3D normal)
         {
             var draft = ModelingDraft.Draft;
-            if (draft?.IsPort != true || !ModelingDraft.FinishInlineInput() || SourcesPane.HasUnsavedLua)
+            if (draft?.IsPort != true || SourcesPane.TrialActive || !ModelingDraft.FinishInlineInput()
+                || SourcesPane.HasUnsavedLua)
                 return;
             if (!point.HasValue)
             {

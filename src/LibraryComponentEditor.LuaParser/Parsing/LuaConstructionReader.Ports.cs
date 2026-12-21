@@ -45,9 +45,41 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             // Alias, nested calls and dynamic names are not safe to replace from a card.
             return root.DescendantNodes().OfType<ExpressionSyntax>()
-                .Where(access => IsPortAccess(access) && !_placementAccesses.Contains(access.Span.Start))
-                .Select(access => access.Parent is FunctionCallExpressionSyntax call && call.Expression == access
-                    ? PortName(call) : null).Distinct(StringComparer.Ordinal).ToArray();
+                .Where(access => !_placementAccesses.Contains(access.Span.Start) && IsPossiblePortAccess(access))
+                .Select(access =>
+                {
+                    ExpressionSyntax target = access;
+                    while (target.Parent is ParenthesizedExpressionSyntax parentheses)
+                        target = parentheses;
+                    return target.Parent is FunctionCallExpressionSyntax call && call.Expression == target
+                        ? PortName(call) : null;
+                }).Distinct(StringComparer.Ordinal).ToArray();
+        }
+
+        private bool IsPossiblePortAccess(ExpressionSyntax access)
+        {
+            bool dynamicMember = access is ElementAccessExpressionSyntax index
+                && !(LuaLexicalScope.WithoutParentheses(index.KeyExpression) is LiteralExpressionSyntax);
+            return (dynamicMember || LuaLexicalScope.StaticMemberName(access) == "GetPort")
+                && IsPossibleStyleReceiver(LuaLexicalScope.ReceiverOf(access));
+        }
+
+        private bool IsPossibleStyleReceiver(ExpressionSyntax receiver)
+        {
+            var visited = new HashSet<IVariable>();
+            while (LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax name)
+            {
+                if (name.Identifier.ValueText == "Style")
+                    return true;
+
+                var variable = _scope.Value.FindVariable(name);
+                if (variable == null || !visited.Add(variable)
+                    || !(variable.Declaration is LocalVariableDeclarationStatementSyntax local)
+                    || local.Names.Count != 1 || local.EqualsValues?.Values.Count != 1)
+                    return false;
+                receiver = local.EqualsValues.Values[0];
+            }
+            return false;
         }
 
         private static bool IsPortAccess(ExpressionSyntax access) =>

@@ -23,6 +23,8 @@ namespace LibraryComponentEditor
                 return;
             }
             SizeTrials.ShowError(null);
+            if (SourcesPane.TrialActive && ModelingDraft.Draft?.IsPort == true)
+                Scene.SetWorkPlanePicking(false);
             RefreshAcceptedGeometry();
             RefreshPortMarker();
             UpdateDraftPreview();

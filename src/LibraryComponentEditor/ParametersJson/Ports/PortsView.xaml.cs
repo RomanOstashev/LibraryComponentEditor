@@ -16,6 +16,7 @@ namespace LibraryComponentEditor
         internal string SelectedPortName => SelectedPort?.Name;
         internal IEnumerable<StyleEntry> Entries => _catalog?.RootEntries ?? Array.Empty<StyleEntry>();
         internal Action<string> RequireUnplacedPort { get; set; }
+        internal Action RequireCleanPortDraft { get; set; }
         internal Func<string, string, bool, TemplateScriptEdit> PrepareScriptEdit { get; set; }
         internal event Action<string, string, TemplateSelection?, TemplateSelection?, TemplateScriptEdit> LinkedChangeSaved;
         internal event Action PortSelectionChanged;
@@ -71,8 +72,12 @@ namespace LibraryComponentEditor
                 {
                     string name = (string)draft.Element("name");
                     bool removePipe = HasPipeCategory(original?.Json) && !HasPipeCategory(draft);
-                    var script = original != null && (original.Name != name || removePipe)
-                        ? PrepareScriptEdit?.Invoke(original.Name, name, removePipe) : null;
+                    TemplateScriptEdit script = null;
+                    if (original != null && (original.Name != name || removePipe))
+                    {
+                        RequireCleanPortDraft?.Invoke();
+                        script = PrepareScriptEdit?.Invoke(original.Name, name, removePipe);
+                    }
                     Change(catalog => catalog.Save(null, original, draft), script);
                 })
             {

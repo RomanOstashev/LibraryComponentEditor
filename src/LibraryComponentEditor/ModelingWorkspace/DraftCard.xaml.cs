@@ -13,6 +13,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private bool _changingDraft;
         internal event Action PrimitiveEditFinished;
         internal event Action PortEditFinished;
+        internal event Action InitialPortApplyRequested;
         internal Func<string, string> ReassignPort { get; set; }
         internal ConstructionDraft Draft { get; private set; }
         internal event Action DraftChanged;
