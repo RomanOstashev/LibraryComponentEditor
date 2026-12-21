@@ -26,10 +26,15 @@
     Assert (-not $fit.IsEnabled) 'Fit is enabled without visible geometry.'
     $tools = $palette.FindName('Tools')
     $actions = $palette.FindName('Actions')
-    Assert ($palette.Content.Children[0].Child -eq $tools -and $palette.Content.Children[1].Child -eq $actions -and
-        $actions.Children.Count -eq 3 -and $tools.Children.Count -eq 2 -and $tools.Children[0] -eq $button -and
+    $toolRows = $palette.FindName('ToolRows')
+    $secondary = $palette.FindName('SecondaryTools')
+    Assert ($palette.Content.Children[0].Child -eq $toolRows -and $palette.Content.Children[1].Child -eq $actions -and
+        $toolRows.Children[0] -eq $tools -and $toolRows.Children[1] -eq $secondary -and
+        $secondary.Children.Count -eq 1 -and $secondary.Children[0] -eq $palette.FindName('PlacePortButton') -and
+        $actions.Children.Count -eq 3 -and
+        $tools.Children.Count -eq 2 -and $tools.Children[0] -eq $button -and
         $tools.Children[1] -eq $palette.FindName('CreateCylinderButton') -and
-        $tools.Columns -eq 5 -and $actions.Columns -eq 5) 'The 3D palette should contain only creation tools in its five-column grid.'
+        $tools.Columns -eq 5 -and $actions.Columns -eq 5) 'The port must be in the second row of the creation tools, not the action group.'
 
     $editor.UpdateLayout()
     $zero = [Windows.Point]::new(0, 0)

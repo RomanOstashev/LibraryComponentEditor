@@ -8,9 +8,10 @@ namespace LibraryComponentEditor.ConstructionTree
     internal sealed class ConstructionRow
     {
         private ConstructionRow(ConstructionNode node, string caption, string icon, string hint,
-            IReadOnlyList<ConstructionRow> inputs = null, Guid? editorTargetId = null, bool opensPlacement = false)
+            IReadOnlyList<ConstructionRow> inputs = null, Guid? editorTargetId = null, bool opensPlacement = false, string portName = null)
         {
             Node = node;
+            PortName = portName;
             EditorTargetId = editorTargetId;
             OpensPlacement = opensPlacement;
             Caption = caption;
@@ -27,6 +28,24 @@ namespace LibraryComponentEditor.ConstructionTree
         public bool IsExpanded { get; set; }
         internal Guid? EditorTargetId { get; }
         internal bool OpensPlacement { get; }
+        internal string PortName { get; }
+        internal string PortRootName { get; private set; }
+
+        internal static ConstructionRow CreatePort(string name, ConstructionModel model, IEnumerable<ConstructionArgument> arguments,
+            IEnumerable<ConstructionArgument> pipeArguments)
+        {
+            var children = new List<ConstructionRow>();
+            AddSection("Назначение параметров", arguments);
+            AddSection("Трубопроводное подключение", pipeArguments);
+            return new ConstructionRow(null, "Порт", "Port", name, children, portName: name) { PortRootName = name };
+
+            void AddSection(string label, IEnumerable<ConstructionArgument> inputs)
+            {
+                var fields = CreateArguments(model, null, inputs, null, false, name).ToArray();
+                if (fields.Length != 0)
+                    children.Add(new ConstructionRow(null, label, null, null, fields, portName: name));
+            }
+        }
 
         internal (Guid? Node, string Caption, string Icon, string Hint) StateKey =>
             (Node?.Id, Node == null ? Caption : null, Icon, Node == null ? Hint : null);
@@ -99,7 +118,7 @@ namespace LibraryComponentEditor.ConstructionTree
         }
 
         private static IEnumerable<ConstructionRow> CreateArguments(ConstructionModel model, ConstructionNode node,
-            IEnumerable<ConstructionArgument> arguments, Guid? editorTarget, bool opensPlacement)
+            IEnumerable<ConstructionArgument> arguments, Guid? editorTarget, bool opensPlacement, string portName = null)
         {
             foreach (var group in arguments.GroupBy(argument => argument.Name))
             {
@@ -108,9 +127,10 @@ namespace LibraryComponentEditor.ConstructionTree
                     var target = argument.InputId.HasValue ? model.GetNode(argument.InputId.Value) : node;
                     string name = argument.InputId.HasValue ? target.Name : argument.ParameterPath;
                     string icon = argument.ParameterPath == null ? null : "ParameterUse";
-                    return new ConstructionRow(target, name, icon, argument.ParameterPath, editorTargetId: editorTarget, opensPlacement: opensPlacement);
+                    return new ConstructionRow(portName == null ? target : null, name, icon, argument.ParameterPath,
+                        editorTargetId: editorTarget, opensPlacement: opensPlacement, portName: portName);
                 }).ToArray();
-                yield return new ConstructionRow(null, group.Key, null, null, inputs, editorTarget, opensPlacement);
+                yield return new ConstructionRow(null, group.Key, null, null, inputs, editorTarget, opensPlacement, portName);
             }
         }
 

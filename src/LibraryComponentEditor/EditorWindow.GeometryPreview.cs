@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ModelingWorkspace;
 
 namespace LibraryComponentEditor
@@ -10,6 +11,8 @@ namespace LibraryComponentEditor
     public partial class EditorWindow
     {
         private ConstructionModel _shownConstructionModel;
+        private Dictionary<Guid, SolidRecipe> _portSurfaceSolids = new Dictionary<Guid, SolidRecipe>();
+        private string[] _shownPortNames = Array.Empty<string>();
 
         private PrimitivePreview PreviewGeometry(ConstructionDraft draft, double[] values) =>
             draft.InputId is Guid input ? PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(input), draft.Operation, values)
@@ -39,6 +42,17 @@ namespace LibraryComponentEditor
         {
             string error = "";
             var draft = ModelingDraft.Draft;
+            if (draft?.IsPort == true)
+            {
+                Scene.ShowDraft(null);
+                Scene.ShowRotationAxis(null);
+                ModelingDraft.SetCanPickPoint(!SourcesPane.HasUnsavedLua && !SourcesPane.TrialActive);
+                ModelingDraft.ShowError(SourcesPane.TrialActive ? TrialPortHint
+                    : Scene.IsPickingWorkPlanePoint ? PortPointHint : !draft.IsPlacedPort ? ManualPortHint : null);
+                RefreshPortMarker();
+                UpdateModelingActions();
+                return;
+            }
             double[] values = null;
             var preview = draft == null || draft.IsClone ? null : BuildDraftPreview(draft, out values, out error);
             if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
@@ -59,12 +73,14 @@ namespace LibraryComponentEditor
 
         private void ShowConstructionModel(ConstructionModel model, string status)
         {
-            if (!ReferenceEquals(model, _shownConstructionModel))
+            var ports = SourcesPane.PlacedPortNames;
+            if (!ReferenceEquals(model, _shownConstructionModel) || !_shownPortNames.SequenceEqual(ports))
             {
                 _shownConstructionModel = model;
+                _shownPortNames = ports;
                 if (_pickedSolid.HasValue && !model.ResultSolids.Any(node => node.Id == _pickedSolid))
                     _pickedSolid = null;
-                Constructions.ShowModel(model);
+                Constructions.ShowModel(model, SourcesPane.GetPortRows());
                 RefreshAcceptedGeometry();
                 Scene.SelectBody(_pickedSolid ?? Constructions.SelectedEditorNodeId);
                 var draft = ModelingDraft.Draft;
@@ -82,6 +98,7 @@ namespace LibraryComponentEditor
                 }
             }
 
+            RefreshPortMarker();
             RefreshTrialOptions();
             ShowConstructionStatus(status);
             UpdateModelingActions();
@@ -92,9 +109,10 @@ namespace LibraryComponentEditor
             var editingId = ModelingDraft.Draft?.TargetId;
             var draft = ModelingDraft.Draft;
             Guid? beingTransformed = draft?.TargetId == null ? draft?.InputId : null;
-            Scene.ShowAccepted(SourcesPane.ResultBodies.Where(body => (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
-                    && body.Id != beingTransformed)
-                .Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.FromRecipe(body.Shape))));
+            var bodies = SourcesPane.ResultBodies.Where(body => (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
+                    && body.Id != beingTransformed).ToArray();
+            _portSurfaceSolids = bodies.ToDictionary(body => body.Id, body => body.Shape);
+            Scene.ShowAccepted(bodies.Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.FromRecipe(body.Shape))));
         }
     }
 }

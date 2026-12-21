@@ -13,6 +13,20 @@
     <GeometryDrawing x:Key="AddActionGlyph" Pen="{StaticResource ActionIconPen}"
                      Geometry="M12,5 V19 M19,12 H5" />
 
+    <DrawingImage x:Key="PortPlacementIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M17 7 L8.8 15.2 M9 7 H17 V15" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="7,17" RadiusX="2.5" RadiusY="2.5" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="AddActionIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>

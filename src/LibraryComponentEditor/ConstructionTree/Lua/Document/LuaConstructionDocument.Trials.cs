@@ -38,6 +38,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && preview.GetSolid(_snapshot.IndexOf(node.Id)) == null))
                 error = "Пробные значения дают недопустимые размеры тела.";
 
+            if (error == null)
+                foreach (var port in PortPlacements)
+                    if (_snapshot.Values.GetPortPlacement(port, out _) != null && preview.GetPortPlacement(port, out error) == null)
+                        break;
+
             if (error != null)
                 return false;
 

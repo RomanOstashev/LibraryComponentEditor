@@ -6,7 +6,7 @@ using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
-    internal sealed class PrimitivePreview
+    internal sealed partial class PrimitivePreview
     {
         private PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges)
         {
@@ -26,11 +26,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (preview == null || shape.Steps.Count == 0 && extraOperation == null)
                 return preview;
 
-            var matrix = Matrix3D.Identity;
-            foreach (var step in shape.Steps)
-                if (!AppendTransform(ref matrix, step.Operation, step.Values))
-                    return null;
-            if (extraOperation != null && !AppendTransform(ref matrix, extraOperation, extraValues))
+            if (!TryRecipeMatrix(shape, out var matrix, extraOperation, extraValues))
                 return null;
 
             var mesh = preview.Mesh.Clone();
@@ -40,6 +36,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
             mesh.Normals = new Vector3DCollection(preview.Mesh.Normals.Select(normal => matrix.Transform(normal)));
             mesh.Freeze();
             return new PrimitivePreview(mesh, new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point))));
+        }
+
+        private static bool TryRecipeMatrix(SolidRecipe shape, out Matrix3D matrix, string extraOperation = null,
+            double[] extraValues = null)
+        {
+            matrix = Matrix3D.Identity;
+            foreach (var step in shape.Steps)
+                if (!AppendTransform(ref matrix, step.Operation, step.Values))
+                    return false;
+            return extraOperation == null || AppendTransform(ref matrix, extraOperation, extraValues);
         }
 
         private static bool AppendTransform(ref Matrix3D matrix, string operation, double[] values)

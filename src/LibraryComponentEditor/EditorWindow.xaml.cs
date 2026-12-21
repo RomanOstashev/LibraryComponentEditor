@@ -28,7 +28,7 @@ namespace LibraryComponentEditor
             ParameterLists.ChangeSaved += SourcesPane.RecordParametersChange;
             ParameterLists.PrepareReferenceEdit = SourcesPane.PrepareParameterReferenceEdit;
             ParameterLists.LinkedChangeSaved += SourcesPane.RecordLinkedParameterChange;
-            Ports.ChangeSaved += SourcesPane.RecordParametersChange;
+            InitializePortEditing();
             ModelingTools.PrimitiveRequested += ShowPrimitiveDraft;
             ModelingTools.SolidActionRequested += RequestSolidAction;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
@@ -99,7 +99,7 @@ namespace LibraryComponentEditor
                 base.OnClosing(args);
                 if (!args.Cancel && !_closingFromHost)
                 {
-                    bool canClose = SourcesPane.ConfirmClose();
+                    bool canClose = ConfirmPortDraftDiscard() && SourcesPane.ConfirmClose();
                     args.Cancel = !_closingFromHost && !canClose;
                 }
             }

@@ -12,6 +12,13 @@ namespace LibraryComponentEditor
         {
             var draft = ModelingDraft.Draft;
             var field = draft.Fields[index];
+            if (draft.IsPort)
+            {
+                if (string.IsNullOrWhiteSpace(text.TrimStart('=')))
+                    return "Введите число или формулу.";
+                ModelingDraft.UpdateDraftAndNotify(() => field.Text = text);
+                return null;
+            }
             if (text.Length == 0 || text[0] != '=')
             {
                 double literal = field.DefaultValue;

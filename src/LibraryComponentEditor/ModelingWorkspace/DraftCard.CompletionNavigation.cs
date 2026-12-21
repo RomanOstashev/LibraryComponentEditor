@@ -59,7 +59,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return false;
             if (args.Key == Key.Enter)
             {
-                FinishInlineInput();
+                if (FinishInlineInput() && Draft?.IsPort == true)
+                {
+                    if (Draft.IsPlacedPort)
+                        PortEditFinished?.Invoke();
+                    else
+                        InitialPortApplyRequested?.Invoke();
+                }
                 return true;
             }
             if (args.Key != Key.Escape)

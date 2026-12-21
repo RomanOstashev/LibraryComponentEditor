@@ -14,6 +14,8 @@ namespace LibraryComponentEditor.ConstructionTree
         private ConstructionRow SelectedRow => SelectedItem as ConstructionRow;
         internal Guid? SelectedNodeId => SelectedRow?.EditorTargetId.HasValue == true ? null : SelectedRow?.Node?.Id;
         internal Guid? SelectedEditorNodeId => SelectedRow?.EditorTargetId ?? SelectedNodeId;
+        internal string SelectedPortRootName => SelectedRow?.PortRootName;
+        internal string SelectedPortName => SelectedRow?.PortName;
         internal bool SelectedPlacement => SelectedRow?.OpensPlacement == true;
         internal bool IsTemplateSelected => ReferenceEquals(SelectedItem, TemplateRoot);
         internal event Action SelectionRequested;
@@ -23,7 +25,7 @@ namespace LibraryComponentEditor.ConstructionTree
             InitializeComponent();
         }
 
-        internal void ShowModel(ConstructionModel model)
+        internal void ShowModel(ConstructionModel model, IEnumerable<ConstructionRow> ports)
         {
             if (model == null)
                 throw new ArgumentNullException(nameof(model));
@@ -35,7 +37,7 @@ namespace LibraryComponentEditor.ConstructionTree
             try
             {
                 // Show the source order; evaluation still uses the dependency order.
-                var rows = ConstructionRow.CreateRoots(model).ToArray();
+                var rows = ConstructionRow.CreateRoots(model).Concat(ports).ToArray();
                 var selectedPath = new List<ConstructionRow>();
                 RestoreRows(TemplateRoot.Items.Cast<ConstructionRow>(), rows, selected, selectedPath);
                 TemplateRoot.ItemsSource = rows;
@@ -43,7 +45,7 @@ namespace LibraryComponentEditor.ConstructionTree
                 if (selectedPath.Count > 0)
                     SelectPath(selectedPath);
                 else
-                    SelectRow(selection, templateSelected);
+                    SelectRow(selection, templateSelected || selected?.PortName != null);
             }
             finally
             {
@@ -57,6 +59,23 @@ namespace LibraryComponentEditor.ConstructionTree
             try
             {
                 SelectRow(id, templateSelected);
+            }
+            finally
+            {
+                _restoringSelection = false;
+            }
+        }
+
+        internal void RestorePortSelection(string name)
+        {
+            var row = name == null ? null : TemplateRoot.Items.Cast<ConstructionRow>().FirstOrDefault(candidate => candidate.PortRootName == name);
+            _restoringSelection = true;
+            try
+            {
+                if (row != null)
+                    SelectPath(new[] { row });
+                else
+                    SelectRow(null, templateSelected: true);
             }
             finally
             {

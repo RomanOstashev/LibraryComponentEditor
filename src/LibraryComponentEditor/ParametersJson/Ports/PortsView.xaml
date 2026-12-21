@@ -21,6 +21,6 @@
             </local:EntryActions.Resources>
         </local:EntryActions>
         <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Style="{StaticResource StatusFeedback}" />
-        <ListBox x:Name="PortList" TabIndex="0" AutomationProperties.Name="Порты" ItemTemplate="{StaticResource EntryLabel}" />
+        <ListBox x:Name="PortList" TabIndex="0" SelectionChanged="NotifyPortSelection" AutomationProperties.Name="Порты" ItemTemplate="{StaticResource EntryLabel}" />
     </DockPanel>
 </UserControl>

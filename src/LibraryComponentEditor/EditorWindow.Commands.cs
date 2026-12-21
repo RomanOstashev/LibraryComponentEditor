@@ -7,9 +7,9 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
-        private bool CanRunModelingAction => !_closing && !_closed && ModelingDraft.Draft?.HasChanges != true;
+        private bool CanRunModelingAction => !_closing && !_closed && !HasDraftChanges;
         private bool CanMoveHistory(bool redo) => !_closing && !_closed && SourcesPane.CanMoveHistory(redo)
-            && (!SourcesPane.IsScriptHistoryStep(redo) || CanRunModelingAction);
+            && (!(SourcesPane.IsScriptHistoryStep(redo) || ModelingDraft.Draft?.IsPort == true) || CanRunModelingAction);
 
         private void UpdateModelingActions()
         {
@@ -17,16 +17,31 @@ namespace LibraryComponentEditor
             var choices = draft?.SourceText == SourcesPane.LuaText ? SourcesPane.ParameterValues : null;
             ModelingDraft.SetParameterChoices(choices);
             UpdateSolidActions();
+            UpdatePortTool();
             var removal = Constructions.SelectedNodeId;
-            RemoveConstructionButton.IsEnabled = CanRunModelingAction && removal.HasValue && SourcesPane.CanRemoveConstruction(removal.Value);
+            RemoveConstructionButton.IsEnabled = CanRunModelingAction && (removal.HasValue && SourcesPane.CanRemoveConstruction(removal.Value)
+                || SourcesPane.CanRemovePortPlacement(Constructions.SelectedPortRootName));
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);
         }
 
         private void RequestConstructionRemoval(object sender, RoutedEventArgs args)
         {
+            if (!CanRunModelingAction)
+                return;
+            if (Constructions.SelectedPortRootName is string port)
+            {
+                if (!SourcesPane.TryRemovePortPlacement(port, out string portError))
+                {
+                    ShowConstructionStatus(portError);
+                    return;
+                }
+                ShowModelingDraft(null);
+                RestoreConstructionSelection(null, templateSelected: true);
+                return;
+            }
             var id = Constructions.SelectedNodeId;
-            if (!CanRunModelingAction || !id.HasValue)
+            if (!id.HasValue)
                 return;
             var dependents = SourcesPane.GetRemovalDependents(id.Value);
             bool cascade = dependents.Length > 0;
@@ -61,13 +76,27 @@ namespace LibraryComponentEditor
             if (isScriptStep)
             {
                 ShowModelingDraft(null);
-                var id = selection.HasValue ? SourcesPane.FindConstruction(selection.Value.Name) : null;
+                var id = selection?.Kind == TemplateSelectionKind.Construction ? SourcesPane.FindConstruction(selection.Value.Name) : null;
                 RestoreConstructionSelection(id, templateSelected: !id.HasValue);
+                if (selection?.Kind == TemplateSelectionKind.Port)
+                    RestorePortHistorySelection(selection.Value);
             }
             else if (selection?.Kind == TemplateSelectionKind.Parameters)
                 ParameterLists.RestoreSelection(selection.Value);
             else if (selection?.Kind == TemplateSelectionKind.Port)
-                Ports.RestoreSelection(selection.Value);
+            {
+                if (ModelingDraft.Draft?.IsPort == true)
+                    ShowModelingDraft(null);
+                RestorePortHistorySelection(selection.Value);
+                UpdateModelingActions();
+            }
+        }
+
+        private void RestorePortHistorySelection(TemplateSelection selection)
+        {
+            Ports.RestoreSelection(selection);
+            Constructions.RestorePortSelection(selection.Name);
+            RefreshPortMarker();
         }
 
         private void ShowConstructionStatus(string status)

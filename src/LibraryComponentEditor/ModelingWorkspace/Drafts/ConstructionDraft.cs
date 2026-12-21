@@ -18,7 +18,26 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Operation = operation;
         }
 
-        internal string SourceText { get; }
+        internal static ConstructionDraft ForPort(string name, string source, bool placed, string[] fields)
+        {
+            var draft = new ConstructionDraft(source, null, null, null, fields.Select((text, index) =>
+                new DraftField(PortPlacementFields.Label(index), 0, 0, false, false, true, null, null,
+                    index < 3 ? "мм" : "", initialExpression: text)).ToArray());
+            draft.PortName = name;
+            draft.IsPlacedPort = placed;
+            return draft;
+        }
+
+        internal string PortName { get; private set; }
+        internal bool IsPlacedPort { get; private set; }
+        internal bool IsPort => PortName != null;
+        internal string SourceText { get; private set; }
+
+        internal void RefreshPortSource(string source)
+        {
+            if (IsPort)
+                SourceText = source;
+        }
         internal string Operation { get; }
         internal Guid? TargetId { get; }
         internal Guid? InputId { get; }
@@ -26,7 +45,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool IsPrimitive => LuaPrimitiveSignatures.HasEditablePlacement(Operation);
         internal bool IsTransform => LuaPrimitiveSignatures.IsTransform(Operation);
         internal bool IsClone => Operation == LuaPrimitiveSignatures.CloneOperation;
-        public string Header => ActionHeader(Operation);
+        public string Header => IsPort ? "Параметры порта" : ActionHeader(Operation);
         internal static string ActionHeader(string operation) =>
             operation == LuaPrimitiveSignatures.RotateOperation ? "Поворот"
             : operation == LuaPrimitiveSignatures.ShiftOperation ? "Перемещение"

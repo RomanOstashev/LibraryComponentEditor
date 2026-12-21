@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
 using LibraryComponentEditor.ConstructionTree;
 
@@ -11,6 +12,31 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private IReadOnlyList<ConstructionNode> _actions = Array.Empty<ConstructionNode>();
         private Guid? _bodyId;
         private readonly TabItem _placementTab = new TabItem { Header = "Система координат" };
+        private readonly TabItem _pipeConnectionTab = new TabItem { Header = "Трубопроводное подключение" };
+        private Func<UIElement> _createPipeContent;
+        internal bool IsPipeConnectionSelected => ReferenceEquals(SelectedItem, _pipeConnectionTab);
+
+        internal void SetPipeConnectionTab(Func<UIElement> createContent)
+        {
+            _createPipeContent = createContent;
+            if (createContent != null && !Items.Contains(_pipeConnectionTab))
+                Items.Add(_pipeConnectionTab);
+            else if (createContent == null && Items.Contains(_pipeConnectionTab))
+                ChangeDraftState(() =>
+                {
+                    if (IsPipeConnectionSelected)
+                        SelectEditorTab(BodyTab);
+                    _pipeConnectionTab.Content = null;
+                    Items.Remove(_pipeConnectionTab);
+                });
+        }
+
+        internal void SelectPipeConnectionTab()
+        {
+            if (Items.Contains(_pipeConnectionTab))
+                SelectedItem = _pipeConnectionTab;
+        }
+
         internal event Action<Guid, bool> DraftTabRequested;
         internal event Action PlacementTabLeft;
         internal bool IsPlacementSelected => ReferenceEquals(SelectedItem, _placementTab);
@@ -86,6 +112,22 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return;
             if (!(args.RemovedItems.OfType<TabItem>().FirstOrDefault() is TabItem previous))
                 return;
+            if (Draft.IsPort && (ReferenceEquals(selected, BodyTab) || ReferenceEquals(selected, _pipeConnectionTab)))
+            {
+                if (ReferenceEquals(selected, _pipeConnectionTab))
+                {
+                    if (!FinishInlineInput())
+                    {
+                        ChangeDraftState(() => SelectedItem = previous);
+                        return;
+                    }
+                    PlacementTabLeft?.Invoke();
+                    _pipeConnectionTab.Content = _createPipeContent?.Invoke();
+                }
+                else
+                    _pipeConnectionTab.Content = null;
+                return;
+            }
             bool placement = ReferenceEquals(selected, _placementTab);
             bool body = placement || ReferenceEquals(selected, BodyTab);
             if (body && Draft.IsPrimitive)

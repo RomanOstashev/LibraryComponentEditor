@@ -91,7 +91,10 @@ function Test-ConstructionTree($editor) {
     $view = $editor.FindName('Constructions')
     $root = $view.FindName('TemplateRoot')
     $showModel = $view.GetType().GetMethod('ShowModel', [Reflection.BindingFlags]'Instance, NonPublic')
-    [void]$showModel.Invoke($view, @($model))
+    $viewArguments = [object[]]::new(2)
+    $viewArguments[0] = $model
+    $viewArguments[1] = [Array]::CreateInstance($view.GetType().Assembly.GetType('LibraryComponentEditor.ConstructionTree.ConstructionRow'), 0)
+    [void]$showModel.Invoke($view, $viewArguments)
     $editor.UpdateLayout()
     Assert (($root.Items.Node.Name -join '|') -ceq 'Плоскость|Вычитание|Корпус|Резец') 'The tree did not show source order independently of evaluation order.'
     Assert ($root.Items[1].Caption -eq 'Вычитание · Результат') 'Missing result row.'
@@ -104,6 +107,7 @@ function Test-ConstructionTree($editor) {
     Assert ($operation.ItemContainerGenerator.ContainerFromIndex(0).IsVisible -and
         $operation.ItemContainerGenerator.ContainerFromIndex(1).IsVisible) 'The input branches are not visible when expanded.'
 
-    [void]$showModel.Invoke($view, @($modelConstructor.Invoke((, (ConvertTo-TestNodes @())))))
+    $viewArguments[0] = $modelConstructor.Invoke((, (ConvertTo-TestNodes @())))
+    [void]$showModel.Invoke($view, $viewArguments)
     Assert ($root.IsVisible -and $root.Items.Count -eq 0) 'Replacing the template retained the previous constructions.'
 }

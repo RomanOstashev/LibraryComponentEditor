@@ -29,7 +29,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return;
             _parameterChoices = choices;
             foreach (var field in Draft.Fields)
-                field.SetParameterChoices(choices);
+                field.SetParameterChoices(choices, Draft.IsPort);
         }
 
         internal void RefreshReadOnlyValues(StyleParameterValues parameters, double[] values, StyleParameterOption[] savedParameters, string[] savedFormulas)
@@ -92,7 +92,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 CloseCompletion();
             if (input == _editingInput)
             {
-                FinishInlineInput();
+                if (FinishInlineInput() && Draft?.IsPort == true)
+                    PortEditFinished?.Invoke();
                 return;
             }
             if (!field.IsReadOnly && input.Text.IndexOf(',') >= 0 && field.TryRead(null, out _))
@@ -100,7 +101,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 field.Text = NumberInput.NormalizeDecimalSeparator(input.Text);
                 input.SetCurrentValue(TextBox.TextProperty, field.Text);
             }
-            if (Draft?.TargetId.HasValue == true && !Draft.IsTransform)
+            if (Draft?.IsPort == true)
+                PortEditFinished?.Invoke();
+            else if (Draft?.TargetId.HasValue == true && !Draft.IsTransform)
                 PrimitiveEditFinished?.Invoke();
         }
 
@@ -135,6 +138,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             {
                 _editingInput = input;
                 UpdateCompletion(input, field, args);
+                if (Draft.IsPort)
+                    DraftChanged?.Invoke();
                 return;
             }
 

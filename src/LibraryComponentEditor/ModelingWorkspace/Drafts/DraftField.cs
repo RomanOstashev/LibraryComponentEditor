@@ -19,16 +19,19 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private readonly bool _bindable;
         private readonly string _unit;
 
-        public DraftField(string label, double initial, double defaultValue, bool positive, bool readOnly, bool bindable, StyleParameterOption savedParameter, string savedFormula, string unit = "мм")
+        public DraftField(string label, double initial, double defaultValue, bool positive, bool readOnly, bool bindable, StyleParameterOption savedParameter, string savedFormula, string unit = "мм", string initialExpression = null)
         {
             Label = label;
+            WrapLabel = initialExpression != null;
             _resolvedValue = initial;
             _savedParameter = savedParameter;
             _savedFormula = savedFormula;
             DefaultValue = defaultValue;
-            Text = _initialText = savedParameter == null
-                ? (savedFormula == null ? initial.ToString("R", CultureInfo.InvariantCulture) : "=" + savedFormula)
-                : "=" + savedParameter.Path;
+            Text = _initialText = initialExpression == null
+                ? (savedParameter == null
+                    ? (savedFormula == null ? initial.ToString("R", CultureInfo.InvariantCulture) : "=" + savedFormula)
+                    : "=" + savedParameter.Path)
+                : NumberInput.TryReadReal(initialExpression, out _) ? initialExpression : "=" + initialExpression;
             Positive = positive;
             _readOnly = readOnly;
             _bindable = bindable;
@@ -36,6 +39,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         }
 
         public string Label { get; }
+        public bool WrapLabel { get; }
         public bool IsReadOnly => _readOnly || Parameter != null || Formula != null;
         public bool CanEditExpression => _bindable;
         public bool HasFormula => Formula != null || _savedFormula != null;
@@ -67,9 +71,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             option.Type != "Length" && option.Type != "Angle" || ParameterValues.Unit(option.Type) == _unit;
         private bool Positive { get; }
 
-        internal void SetParameterChoices(StyleParameterValues parameters)
+        internal void SetParameterChoices(StyleParameterValues parameters, bool allowAllNumeric = false)
         {
-            ParameterChoices = _bindable && parameters != null ? parameters.Options(_unit != "мм") : Array.Empty<StyleParameterOption>();
+            ParameterChoices = _bindable && parameters != null ? parameters.Options(allowAllNumeric || _unit != "мм") : Array.Empty<StyleParameterOption>();
             Notify(nameof(ParameterChoices));
             if (IsReadOnly)
                 ShowReadOnlyText();

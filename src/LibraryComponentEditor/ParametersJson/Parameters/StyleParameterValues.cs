@@ -14,6 +14,30 @@ namespace LibraryComponentEditor.ParametersJson
         private IReadOnlyList<StyleParameterOption> _lengthOptions;
         private IReadOnlyList<StyleParameterOption> _numericOptions;
 
+        internal IEnumerable<(string Group, string Name, string Label)> CoreEnumOptions(string enumType)
+        {
+            if (_groups == null || !global::LibraryComponentEditor.ParameterValues.CoreEnums.TryGetValue(enumType, out var members))
+                yield break;
+            foreach (var group in _groups.Where(group => !string.IsNullOrEmpty(group.Key) && group.Count() == 1))
+            {
+                var parent = group.First();
+                var entries = parent.Element("params")?.Elements("item") ?? Enumerable.Empty<XElement>();
+                foreach (var entry in entries.GroupBy(item => (string)item.Element("name"), StringComparer.Ordinal))
+                {
+                    if (string.IsNullOrEmpty(entry.Key) || entry.Count() != 1)
+                        continue;
+                    var item = entry.First();
+                    if ((string)item.Element("type") == "CoreEnum"
+                        && (string)(item.Element("coreEnumType") ?? item.Element("CoreEnumType")) == enumType
+                        && members.Contains((string)item.Element("default"), StringComparer.Ordinal))
+                    {
+                        string label = ((string)parent.Element("text") ?? group.Key) + " / " + ((string)item.Element("text") ?? entry.Key);
+                        yield return (group.Key, entry.Key, label);
+                    }
+                }
+            }
+        }
+
         internal StyleParameterOption FindOption(string group, string name, bool allowAllNumeric = false) =>
             Options(allowAllNumeric).FirstOrDefault(option => option.Group == group && option.Name == name);
 

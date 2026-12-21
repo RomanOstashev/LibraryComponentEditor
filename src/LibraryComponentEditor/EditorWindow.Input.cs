@@ -49,7 +49,7 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            if (args.Handled || ModelingDraft.Draft == null)
+            if (args.Handled || ModelingDraft.Draft == null || IsPipeInput(args.OriginalSource))
                 return;
 
             if (args.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control
@@ -115,12 +115,16 @@ namespace LibraryComponentEditor
         private bool IsModelingShortcutSource(object source, bool allowDraftField = false)
         {
             if (!(source is Visual visual) || SourcesPane.ContainsTextInput(source)
+                || IsPipeInput(visual)
                 || source is ComboBox || source is TextBoxBase && !(allowDraftField && ModelingDraft.IsAncestorOf(visual)))
                 return false;
 
             return ReferenceEquals(this, visual) || IsInPane(Constructions, visual) || IsInPane(Scene, visual)
                 || IsInPane(ModelingTools, visual) || IsInPane(ModelingDraft, visual);
         }
+
+        private bool IsPipeInput(object source) => ModelingDraft.IsPipeConnectionSelected
+            && source is Visual visual && IsInPane(ModelingDraft, visual);
 
         private static bool IsInPane(Visual pane, Visual source) => ReferenceEquals(pane, source) || pane.IsAncestorOf(source);
 

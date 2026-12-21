@@ -22,8 +22,8 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            if (current?.HasChanges == true && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
-                "Отбросить изменения в параметрах тела и выбрать другой инструмент?", "Отбросить"))
+            if (HasDraftChanges && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
+                "Отбросить изменения и выбрать другой инструмент?", "Отбросить"))
                 return;
 
             OpenModelingDraft(ConstructionDraftFactory.Create(SourcesPane.LuaText, operation));
@@ -50,6 +50,7 @@ namespace LibraryComponentEditor
             _selectionBeforeDraft = Constructions.SelectedEditorNodeId;
             _pickedSolidBeforeDraft = _pickedSolid;
             _templateSelectedBeforeDraft = Constructions.IsTemplateSelected;
+            _portBeforeDraft = Constructions.SelectedPortName;
             ShowModelingDraft(draft);
         }
 
@@ -70,6 +71,11 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             if (draft == null || (draft.TargetId.HasValue && !draft.HasChanges))
                 return;
+            if (draft.IsPort)
+            {
+                ApplyPortDraft(draft);
+                return;
+            }
 
             if (!TryCommitDraft(draft, out string error, keepEditor: keepEditor))
                 ModelingDraft.ShowError(error);
@@ -100,7 +106,7 @@ namespace LibraryComponentEditor
                 return;
             var draft = ModelingDraft.Draft;
             ShowModelingDraft(null);
-            RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft, _pickedSolidBeforeDraft);
+            RestoreSelectionBeforeDraft();
             if (draft.IsTransform && _selectionBeforeDraft is Guid id)
                 EditPrimitive(id);
         }
@@ -134,6 +140,7 @@ namespace LibraryComponentEditor
             bool placementSelected = previous?.TargetId == draft?.TargetId && ModelingDraft.IsPlacementSelected;
             ModelingDraft.ShowDraft(draft, root?.Id, root?.HasPlacement == true,
                 root == null ? Array.Empty<ConstructionNode>() : model.GetActions(root.Id).ToArray(), placementSelected);
+            ConfigurePipeTab(draft);
             if (previousTarget != draft?.TargetId || previous?.InputId != draft?.InputId)
                 RefreshAcceptedGeometry();
         }

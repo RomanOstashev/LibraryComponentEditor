@@ -16,6 +16,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("object type in Lua header", ObjectTypeInLuaHeader),
                 ("object type preserves script encoding", ObjectTypeHeaderPreservesEncoding),
                 ("static STDL presentation calls", StaticPresentationCalls),
+                ("port placement, trials and safe updates", PortPlacementRoundTrip),
                 ("copy, shift and rotate", CopyShiftRotate),
                 ("branch with multiple consumers", MultipleConsumers),
                 ("template history storage", HistoryStorage)
