@@ -132,6 +132,8 @@ namespace LibraryComponentEditor.LogicChecks
                     "local api = Style; local ports = api; local p = ports.GetPort(\"Control\"); p:SetAnchor(axis)",
                     "local api, dummy = Style, nil; local p = api.GetPort(\"Control\")",
                     "local api; api = Style; local p = api.GetPort(\"Control\")",
+                    "local p = _ENV.Style.GetPort(\"Control\")",
+                    "local api = _G[\"Style\"]; local p = api.GetPort(\"Control\")",
                     "local member = \"GetPort\"; local p = Style[member](\"Control\")"
                 })
                 {
@@ -141,11 +143,16 @@ namespace LibraryComponentEditor.LogicChecks
                         && document.RenamePortPlacement(opaque, "Control", "Wire", out _) == null,
                         "A namespace alias or computed port member allowed an unsafe declaration edit.");
                 }
-                string escape = script + "\nconfigurePorts(Style)\n";
-                document.Refresh(escape, fixture.Parser.Analyze(escape));
-                Check(document.HasPortReference(escape, "Control") && document.HasPortReference(escape, "Other"),
-                    "Escaping Style into an opaque call did not protect unknown port names.");
-
+                foreach (string reference in new[] {
+                    "configurePorts(Style)", "portApi = Style; local p = _ENV.portApi.GetPort(\"Control\")",
+                    "local env = _ENV; local p = env.Style.GetPort(\"Control\")"
+                })
+                {
+                    string escape = script + "\n" + reference + "\n";
+                    document.Refresh(escape, fixture.Parser.Analyze(escape));
+                    Check(document.HasPortReference(escape, "Control") && document.HasPortReference(escape, "Other"),
+                        "Escaping Style or the global environment did not protect unknown port names.");
+                }
             }
         }
     }

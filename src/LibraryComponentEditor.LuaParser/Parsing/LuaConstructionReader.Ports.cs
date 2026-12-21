@@ -70,32 +70,36 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var references = new List<string>();
             foreach (var access in nodes.OfType<ExpressionSyntax>())
             {
-                if (LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(access)) is IdentifierNameSyntax owner
-                    && IsStyleTable(owner) && !_placementAccesses.Contains(access.Span.Start))
+                if (IsStyleTable(LuaLexicalScope.ReceiverOf(access)) && !_placementAccesses.Contains(access.Span.Start))
                 {
-                    bool dynamicMember = access is ElementAccessExpressionSyntax index
-                        && !(LuaLexicalScope.WithoutParentheses(index.KeyExpression) is LiteralExpressionSyntax);
-                    if (dynamicMember || LuaLexicalScope.StaticMemberName(access) == "GetPort")
+                    if (IsDynamicMember(access) || LuaLexicalScope.StaticMemberName(access) == "GetPort")
                     {
                         var target = Outermost(access);
                         references.Add(target.Parent is FunctionCallExpressionSyntax call && call.Expression == target
                             ? PortName(call) : null);
                     }
                 }
-                if (access is IdentifierNameSyntax name && IsStyleTable(name) && !trackedValues.Contains(name.Span.Start))
+                bool environment = IsEnvironmentName(access);
+                if ((environment || IsStyleTable(access)) && (environment || !trackedValues.Contains(access.Span.Start))
+                    && !(access is ParenthesizedExpressionSyntax))
                 {
-                    var value = Outermost(name);
+                    var value = Outermost(access);
                     if ((!(value.Parent is ExpressionSyntax parent) || LuaLexicalScope.ReceiverOf(parent) != value)
                         && !LuaLexicalScope.IsAssignmentTarget(value)
-                        && _scope.Value.FindVariable(name).ReadLocations.Any(read => read.Span == name.Span))
-                        references.Add(null); // The Style table escapes into code we cannot inspect safely.
+                        && (!(access is IdentifierNameSyntax name)
+                            || _scope.Value.FindVariable(name)?.ReadLocations.Any(read => read.Span == name.Span) == true))
+                        references.Add(null); // The Style table or environment escapes into opaque code.
                 }
             }
             return references.Distinct(StringComparer.Ordinal).ToArray();
 
-            bool IsStyleTable(IdentifierNameSyntax name)
+            bool IsStyleTable(ExpressionSyntax expression)
             {
-                if (name.Identifier.ValueText != "Style" && aliases.Count == 0)
+                expression = LuaLexicalScope.WithoutParentheses(expression);
+                if (IsEnvironmentStyle(expression))
+                    return true;
+                if (!(expression is IdentifierNameSyntax name)
+                    || name.Identifier.ValueText != "Style" && aliases.Count == 0)
                     return false;
                 var variable = _scope.Value.FindVariable(name);
                 return variable != null && (name.Identifier.ValueText == "Style" && variable.Kind == VariableKind.Global
@@ -104,13 +108,27 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             void Link(IdentifierNameSyntax target, ExpressionSyntax value)
             {
-                if (target == null || !(LuaLexicalScope.WithoutParentheses(value) is IdentifierNameSyntax source))
+                if (target == null)
+                    return;
+                var to = _scope.Value.FindVariable(target);
+                if (to == null)
+                    return;
+                value = LuaLexicalScope.WithoutParentheses(value);
+                if (IsEnvironmentStyle(value))
+                {
+                    if (to.Kind != VariableKind.Global)
+                        trackedValues.Add(value.Span.Start);
+                    MarkAlias(to);
+                    return;
+                }
+                if (!(value is IdentifierNameSyntax source))
                     return;
                 var from = _scope.Value.FindVariable(source);
-                var to = _scope.Value.FindVariable(target);
-                if (from == null || to == null)
+                if (from == null)
                     return;
-                trackedValues.Add(source.Span.Start);
+                // A global assignment can also be reached through _ENV or _G.
+                if (to.Kind != VariableKind.Global)
+                    trackedValues.Add(source.Span.Start);
                 if (source.Identifier.ValueText == "Style" && from.Kind == VariableKind.Global)
                     MarkAlias(to);
                 if (!forwards.TryGetValue(from, out var targets))
@@ -124,6 +142,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     pending.Enqueue(variable);
             }
         }
+
+        private static bool IsEnvironmentName(ExpressionSyntax expression) =>
+            LuaLexicalScope.WithoutParentheses(expression) is IdentifierNameSyntax name
+            && (name.Identifier.ValueText == "_ENV" || name.Identifier.ValueText == "_G");
+
+        private static bool IsEnvironmentStyle(ExpressionSyntax expression) =>
+            IsEnvironmentName(LuaLexicalScope.ReceiverOf(expression))
+            && (IsDynamicMember(expression) || LuaLexicalScope.StaticMemberName(expression) == "Style");
+
+        private static bool IsDynamicMember(ExpressionSyntax expression) =>
+            expression is ElementAccessExpressionSyntax index
+            && !(LuaLexicalScope.WithoutParentheses(index.KeyExpression) is LiteralExpressionSyntax);
 
         private static ExpressionSyntax Outermost(ExpressionSyntax expression)
         {
