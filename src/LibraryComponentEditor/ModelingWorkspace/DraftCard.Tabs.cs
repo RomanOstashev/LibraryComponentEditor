@@ -21,6 +21,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
             _createPipeContent = createContent;
             if (createContent != null && !Items.Contains(_pipeConnectionTab))
                 Items.Add(_pipeConnectionTab);
+            else if (createContent == null && Items.Contains(_pipeConnectionTab))
+                ChangeDraftState(() =>
+                {
+                    if (IsPipeConnectionSelected)
+                        SelectEditorTab(BodyTab);
+                    _pipeConnectionTab.Content = null;
+                    Items.Remove(_pipeConnectionTab);
+                });
         }
 
         internal event Action<Guid, bool> DraftTabRequested;
