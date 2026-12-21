@@ -42,40 +42,55 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return new PrimitivePreview(mesh, new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point))));
         }
 
-        internal static int FaceAt(SolidRecipe shape, Point3D point)
+        internal static (Point3D Origin, Vector3D Normal)? PortSurfaceAt(SolidRecipe shape, Point3D point, bool snap)
         {
             if (shape == null)
-                return 0;
-            var matrix = Matrix3D.Identity;
+                return null;
+            var world = Matrix3D.Identity;
             foreach (var step in shape.Steps)
-                if (!AppendTransform(ref matrix, step.Operation, step.Values))
-                    return 0;
-            if (!matrix.HasInverse)
-                return 0;
-            matrix.Invert();
-            var hit = matrix.Transform(point);
+                if (!AppendTransform(ref world, step.Operation, step.Values))
+                    return null;
+            if (!world.HasInverse)
+                return null;
+            var inverse = world;
+            inverse.Invert();
+            var hit = inverse.Transform(point);
             var v = shape.Values;
             bool cylinder = shape.Operation == LuaPrimitiveSignatures.CylinderOperation;
             int n = cylinder ? 2 : 3;
+            var origin = new Point3D(v[n], v[n + 1], v[n + 2]);
+            double height = v[n - 1];
             double epsilon = Math.Max(1e-6, v.Take(n).Min() * 1e-6);
             bool Near(double a, double b) => Math.Abs(a - b) <= epsilon;
-            var faces = new System.Collections.Generic.List<int>();
-            if (Near(hit.Z, v[n + 2])) faces.Add(-3);
-            if (Near(hit.Z, v[n + 2] + v[n - 1])) faces.Add(3);
-            if (cylinder)
+
+            Vector3D normal;
+            var center = hit;
+            if (Near(hit.Z, origin.Z) || Near(hit.Z, origin.Z + height))
             {
-                double x = hit.X - v[n], y = hit.Y - v[n + 1];
-                if (Math.Sqrt(x * x + y * y) >= v[0] - epsilon)
-                    return 0;
+                normal = new Vector3D(0, 0, Near(hit.Z, origin.Z) ? -1 : 1);
+                center = new Point3D(origin.X, origin.Y, normal.Z > 0 ? origin.Z + height : origin.Z);
             }
-            else
+            else if (cylinder)
             {
-                if (Near(hit.X, v[n] - v[0] / 2)) faces.Add(-1);
-                if (Near(hit.X, v[n] + v[0] / 2)) faces.Add(1);
-                if (Near(hit.Y, v[n + 1] - v[1] / 2)) faces.Add(-2);
-                if (Near(hit.Y, v[n + 1] + v[1] / 2)) faces.Add(2);
+                normal = new Vector3D(hit.X - origin.X, hit.Y - origin.Y, 0);
+                if (normal.LengthSquared <= epsilon * epsilon)
+                    return null;
+                // The curved wall has no planar face center; keep the cursor position.
             }
-            return faces.Count == 1 ? faces[0] : 0;
+            else if (Near(hit.X, origin.X - v[0] / 2) || Near(hit.X, origin.X + v[0] / 2))
+            {
+                normal = new Vector3D(Math.Sign(hit.X - origin.X), 0, 0);
+                center = new Point3D(origin.X + normal.X * v[0] / 2, origin.Y, origin.Z + height / 2);
+            }
+            else if (Near(hit.Y, origin.Y - v[1] / 2) || Near(hit.Y, origin.Y + v[1] / 2))
+            {
+                normal = new Vector3D(0, Math.Sign(hit.Y - origin.Y), 0);
+                center = new Point3D(origin.X, origin.Y + normal.Y * v[1] / 2, origin.Z + height / 2);
+            }
+            else return null;
+            normal = world.Transform(normal);
+            normal.Normalize();
+            return (snap ? world.Transform(center) : point, normal);
         }
 
         private static bool AppendTransform(ref Matrix3D matrix, string operation, double[] values)

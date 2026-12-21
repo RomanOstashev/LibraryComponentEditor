@@ -57,6 +57,36 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return text.Insert(offset, separator + string.Join(newline, lines) + newline);
         }
 
+        internal static string RemoveStandaloneStatement(string text, int start, int length)
+        {
+            int lineStart = start == 0 ? 0 : text.LastIndexOf('\n', start - 1) + 1;
+            int end = start + length;
+            int newline = text.IndexOf('\n', end);
+            int lineEnd = newline < 0 ? text.Length : newline;
+            if (!string.IsNullOrWhiteSpace(text.Substring(lineStart, start - lineStart))
+                || !string.IsNullOrWhiteSpace(text.Substring(end, lineEnd - end)))
+                return text.Remove(start, length);
+
+            int removeEnd = newline < 0 ? text.Length : newline + 1;
+            while (removeEnd < text.Length)
+            {
+                int next = text.IndexOf('\n', removeEnd);
+                int tail = next < 0 ? text.Length : next;
+                if (!string.IsNullOrWhiteSpace(text.Substring(removeEnd, tail - removeEnd)))
+                    break;
+                removeEnd = next < 0 ? text.Length : next + 1;
+            }
+            while (lineStart > 0)
+            {
+                int previousBreak = lineStart - 1;
+                int previousStart = previousBreak == 0 ? 0 : text.LastIndexOf('\n', previousBreak - 1) + 1;
+                if (!string.IsNullOrWhiteSpace(text.Substring(previousStart, previousBreak - previousStart)))
+                    break;
+                lineStart = previousStart;
+            }
+            return text.Remove(lineStart, removeEnd - lineStart);
+        }
+
         internal static string Apply(string text, IEnumerable<(int Start, int Length, string Text)> edits)
         {
             // Offsets always refer to the original source, so apply edits from right to left.

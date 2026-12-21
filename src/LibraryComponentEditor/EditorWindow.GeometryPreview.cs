@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ModelingWorkspace;
 
 namespace LibraryComponentEditor
@@ -10,6 +11,7 @@ namespace LibraryComponentEditor
     public partial class EditorWindow
     {
         private ConstructionModel _shownConstructionModel;
+        private Dictionary<Guid, SolidRecipe> _portSurfaceSolids = new Dictionary<Guid, SolidRecipe>();
         private string[] _shownPortNames = Array.Empty<string>();
 
         private PrimitivePreview PreviewGeometry(ConstructionDraft draft, double[] values) =>
@@ -45,8 +47,7 @@ namespace LibraryComponentEditor
                 Scene.ShowDraft(null);
                 Scene.ShowRotationAxis(null);
                 ModelingDraft.SetCanPickPoint(!SourcesPane.HasUnsavedLua);
-                ModelingDraft.SetCanBindPortFace(!SourcesPane.HasUnsavedLua && SourcesPane.ResultBodies.Any());
-                ModelingDraft.ShowError(Scene.IsPickingPortFace ? PortFaceHint : Scene.IsPickingWorkPlanePoint ? PortPointHint : null);
+                ModelingDraft.ShowError(Scene.IsPickingWorkPlanePoint ? PortPointHint : null);
                 RefreshPortMarker();
                 UpdateModelingActions();
                 return;
@@ -107,9 +108,10 @@ namespace LibraryComponentEditor
             var editingId = ModelingDraft.Draft?.TargetId;
             var draft = ModelingDraft.Draft;
             Guid? beingTransformed = draft?.TargetId == null ? draft?.InputId : null;
-            Scene.ShowAccepted(SourcesPane.ResultBodies.Where(body => (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
-                    && body.Id != beingTransformed)
-                .Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.FromRecipe(body.Shape))));
+            var bodies = SourcesPane.ResultBodies.Where(body => (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
+                    && body.Id != beingTransformed).ToArray();
+            _portSurfaceSolids = bodies.ToDictionary(body => body.Id, body => body.Shape);
+            Scene.ShowAccepted(bodies.Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.FromRecipe(body.Shape))));
         }
     }
 }

@@ -9,7 +9,7 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
-        private const string PortPointHint = "Щёлкните по телу или по плоскости XY. Shift — шаг 100 мм на XY, Esc — выход из выбора точки.";
+        private const string PortPointHint = "Щёлкните по телу или сетке. Shift — центр плоской грани или узел сетки; Esc — выход.";
 
         private void UpdatePortTool() => ModelingTools.SetPortAction(CanRunModelingAction && Ports.SelectedPortName != null);
 
@@ -80,9 +80,13 @@ namespace LibraryComponentEditor
             ModelingDraft.ShowError(PortPointHint);
         }
 
-        private void ApplyPortPoint(ConstructionDraft draft, Point3D? point)
+        private (Point3D Origin, Vector3D Normal)? ResolvePortSurface(Guid body, Point3D point, bool snap) =>
+            _portSurfaceSolids.TryGetValue(body, out var recipe) ? PrimitivePreview.PortSurfaceAt(recipe, point, snap) : null;
+
+        private void ApplyPortPoint(Point3D? point, Vector3D normal)
         {
-            if (!ModelingDraft.FinishInlineInput() || SourcesPane.HasUnsavedLua)
+            var draft = ModelingDraft.Draft;
+            if (draft?.IsPort != true || !ModelingDraft.FinishInlineInput() || SourcesPane.HasUnsavedLua)
                 return;
             if (!point.HasValue)
             {
@@ -91,12 +95,17 @@ namespace LibraryComponentEditor
             }
 
             var hit = point.Value;
+            // Project a stable world axis onto the tangent plane for the local X direction.
+            var reference = Math.Abs(normal.X) < 0.9 ? new Vector3D(1, 0, 0) : new Vector3D(0, 1, 0);
+            var tangent = reference - Vector3D.DotProduct(reference, normal) * normal;
+            tangent.Normalize();
+            double[] values = { Math.Round(hit.X, 3), Math.Round(hit.Y, 3), Math.Round(hit.Z, 3),
+                normal.X, normal.Y, normal.Z, tangent.X, tangent.Y, tangent.Z };
             Scene.SetWorkPlanePicking(false);
             ModelingDraft.UpdateDraftAndNotify(() =>
             {
-                draft.Fields[0].SetLiteral(Math.Round(hit.X, 3));
-                draft.Fields[1].SetLiteral(Math.Round(hit.Y, 3));
-                draft.Fields[2].SetLiteral(Math.Round(hit.Z, 3));
+                for (int i = 0; i < values.Length; i++)
+                    draft.Fields[i].SetLiteral(values[i]);
             });
             ApplyPortDraft(draft);
         }

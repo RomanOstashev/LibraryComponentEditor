@@ -19,7 +19,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool HasPendingPortInput => Draft?.IsPort == true && _editingInput != null;
         internal Func<int, string, string> CommitFieldInput { get; set; }
         internal event Action WorkPlanePointRequested;
-        internal event Action PortFaceRequested;
         internal event Action ApplyRequested;
         internal event Action CancelRequested;
 
@@ -46,7 +45,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
                 PortTarget.Visibility = port ? Visibility.Visible : Visibility.Collapsed;
                 if (!port) PortChoice.ItemsSource = null;
-                BindPortFaceButton.Visibility = port ? Visibility.Visible : Visibility.Collapsed;
                 BodyTab.Header = port ? draft.Header : "Параметры тела";
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
                 CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
@@ -114,10 +112,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 ShowError(error);
             }));
         }
-
-        internal void SetCanBindPortFace(bool enabled) => BindPortFaceButton.IsEnabled = enabled;
-
-        private void RequestPortFace(object sender, RoutedEventArgs args) => PortFaceRequested?.Invoke();
 
         internal void SetCanPickPoint(bool canPick) => PickPointButton.IsEnabled = canPick;
 

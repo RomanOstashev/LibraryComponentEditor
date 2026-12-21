@@ -156,7 +156,8 @@ Style.SetDetailedGeometry(geometry)
         $remove = $editor.FindName('RemoveConstructionButton')
         Assert $remove.IsEnabled 'Remove construction is disabled for a selected port.'
         Invoke-ModelingKey ($editor.FindName('Constructions')) Delete
-        Assert (-not ($root.Items | Where-Object Icon -eq 'Port') -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Delete did not remove only the port placement.'
+        Assert (-not ($root.Items | Where-Object Icon -eq 'Port') -and [IO.File]::ReadAllText($json) -ceq $parameters -and
+            [IO.File]::ReadAllText($lua) -notmatch '\r?\n[ \t]*\r?\n\z') 'Delete did not remove the placement and its trailing blank lines.'
         Click-ModelingButton ($editor.FindName('UndoModelingButton'))
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Undo did not restore the placement exactly.'
         Click-ModelingButton $remove
@@ -179,7 +180,6 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton ($editor.FindName('UndoModelingButton'))
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Undo did not restore both files after rename.'
         Click-ModelingButton $button
-        Click-ModelingButton ($card.FindName('BindPortFaceButton'))
         try {
             $bounds = $scene.FindName('AcceptedGeometry').Content.Bounds
             $camera.Position = [Windows.Media.Media3D.Point3D]::new(1200, 20, 45)
@@ -187,9 +187,15 @@ Style.SetDetailedGeometry(geometry)
             $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
             $editor.UpdateLayout()
             $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
+            $frameAt = $scene.GetType().GetMethod('PortFrameAt', $flags)
+            $ghost = $frameAt.Invoke($scene, [object[]]@($center, $false))
+            Assert ($ghost.Item1 -eq [Windows.Media.Media3D.Point3D]::new(100, 20, 45) -and $ghost.Item2.X -eq 1) 'The phantom did not follow the side face or its normal.'
             [void]$pick.Invoke($scene, [object[]]@($center, $false))
+            Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(100, 20, 45), Vector3D(1, 0, 0)')) 'Ordinary click did not store the hit and normal.'
+            Click-ModelingButton $pointButton
+            [void]$pick.Invoke($scene, [object[]]@($center, $true))
             $linked = [IO.File]::ReadAllText($lua)
-            Assert ($linked.Contains('PortFace=') -and $linked.Contains('Point3D(100, 0, 40), Vector3D(1, 0, 0)')) 'Binding did not use the side-face center and its outward normal.'
+            Assert (-not $linked.Contains('PortFace=') -and $linked.Contains('Point3D(100, 0, 40), Vector3D(1, 0, 0)')) 'Shift did not pick the face center and its outward normal as numbers.'
             $portChoice = $card.FindName('PortChoice')
             Assert ($portChoice.IsEnabled -and $portChoice.SelectedValue -ceq 'Control') 'The tool ignored the port selected in the right pane.'
             $portChoice.SelectedItem = $portChoice.Items | Where-Object Name -ceq 'Aux'

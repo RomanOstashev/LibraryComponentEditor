@@ -68,11 +68,6 @@
                     AutomationProperties.Name="Указать систему координат">
                 <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ConstructionPlacementIcon}" />
             </Button>
-            <Button x:Name="BindPortFaceButton" Style="{StaticResource EntryActionButton}" Visibility="Collapsed"
-                    ToolTip="Привязать порт к грани" AutomationProperties.Name="Привязать порт к грани"
-                    Click="RequestPortFace">
-                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource PortFaceBindingIcon}" />
-            </Button>
         </StackPanel>
     </TabControl.Tag>
     <TabItem x:Name="BodyTab" Header="Параметры тела">

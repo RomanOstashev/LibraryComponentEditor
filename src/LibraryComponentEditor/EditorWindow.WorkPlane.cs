@@ -54,11 +54,6 @@ namespace LibraryComponentEditor
             if (!Scene.IsPickingWorkPlanePoint)
                 return;
             var draft = ModelingDraft.Draft;
-            if (draft?.IsPort == true)
-            {
-                ApplyPortPoint(draft, point);
-                return;
-            }
             if (!ModelingDraft.FinishInlineInput() || !CanSaveWorkPlanePoint())
                 return;
             if (!CanPickWorkPlanePoint(draft))
