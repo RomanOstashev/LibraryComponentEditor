@@ -1,0 +1,62 @@
+using System.IO;
+using System.Linq;
+
+namespace LibraryComponentEditor.LogicChecks
+{
+    internal static partial class Program
+    {
+        private static void PortPlacementRoundTrip()
+        {
+            using (var fixture = new Fixture("ports.lua"))
+            {
+                fixture.Open();
+                string path = fixture.Template.ParametersPath;
+                string json = File.ReadAllText(path).Replace("200", "800").Replace("400", "1200")
+                    .Replace("\"ports\": []", "\"ports\": [{\"name\":\"Control\",\"text\":\"Управление\"}]");
+                File.WriteAllText(path, json);
+                var document = fixture.Open();
+                string script = fixture.Template.Script;
+                var fields = document.GetPortFields(script, "Control", out var error);
+                Check(fields != null, error ?? "Missing port fields.");
+                fields[0] = "bodyWidth / 2";
+                fields[2] = "500 / 2";
+                fields[3] = "1";
+                fields[5] = "0";
+                fields[6] = "0";
+                fields[8] = "-1";
+
+                var change = document.PreparePortPlacement(script, "Control", fields, out error);
+                Check(change != null, error ?? "Placement was not saved.");
+                Check(change.Text.StartsWith(script) && change.Text.Contains("GetPort(\"Control\"):SetPlacement")
+                    && change.Text.Contains("Vector3D(1, 0, 0), Vector3D(0, 0, -1)"), "Lua changed the source or swapped X and Z.");
+                document = fixture.SaveScriptAndReopen(script, change.Text);
+                var defaultPlacement = document.GetPortPreview("Control");
+                Number(400, defaultPlacement[0], "Default X");
+                Number(250, defaultPlacement[2], "Default Z");
+                Number(1, defaultPlacement[3], "Arrow points along world +X");
+                Check(document.TrySetTrials(Trial(1000), out error), error ?? "Valid trial failed.");
+                Number(500, document.GetPortPreview("Control")[0], "Trial X");
+                Number(1, document.GetPortPreview("Control")[3], "Trial direction");
+                Check(File.ReadAllText(path) == json && File.ReadAllText(fixture.Template.ScriptPath) == change.Text,
+                    "Trial or placement altered the JSON or wrote trial data to Lua.");
+
+                string placed = fixture.Template.Script;
+                fields = document.GetPortFields(placed, "Control", out error);
+                Check(fields != null && fields[0].Contains("/ 2"), error ?? "Reopening lost the formula.");
+                fields[1] = "20";
+                var second = document.PreparePortPlacement(placed, "Control", fields, out error);
+                Check(second != null && fixture.Parser.Analyze(second.Text).PortPlacements.Length == 1
+                    && second.Text.StartsWith(script), error ?? "Second apply duplicated or replaced unrelated Lua.");
+                fields[6] = "1";
+                fields[8] = "0";
+                Check(document.PreparePortPlacement(placed, "Control", fields, out _) == null, "Parallel axes were accepted.");
+                Check(document.HasPortReference(placed, "Control"), "Renaming a placed port would leave its Lua call behind.");
+
+                string alias = script + "\nlocal control = Style.GetPort(\"Control\")\n";
+                document.Refresh(alias, fixture.Parser.Analyze(alias));
+                Check(document.PreparePortPlacement(alias, "Control", fields, out _) == null,
+                    "Existing alias use was not protected from a competing placement.");
+            }
+        }
+    }
+}

@@ -11,6 +11,10 @@ namespace LibraryComponentEditor
         private string _path;
         private StyleEntryCatalog _catalog;
         private StyleEntry SelectedPort => (StyleEntry)PortList.SelectedItem;
+        internal string SelectedPortName => SelectedPort?.Name;
+        internal Func<StyleEntry, string> EditPlacement { get; set; }
+        internal Action<string> RequireUnplacedPort { get; set; }
+        internal event Action PortSelectionChanged;
         internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
         private TemplateSelection CurrentSelection => new TemplateSelection(TemplateSelectionKind.Port, SelectedPort?.Name);
 
@@ -41,6 +45,18 @@ namespace LibraryComponentEditor
             PortActions.IsEnabled = true;
         }
 
+        private void NotifyPortSelection(object sender, SelectionChangedEventArgs args)
+        {
+            PlacePortButton.IsEnabled = SelectedPort != null;
+            PortSelectionChanged?.Invoke();
+        }
+
+        private void PlacePort(object sender, RoutedEventArgs args)
+        {
+            if (SelectedPort != null)
+                StatusText.Text = EditPlacement?.Invoke(SelectedPort) ?? "";
+        }
+
         private void AddPort(object sender, RoutedEventArgs args) => OpenPort(null);
 
         private void EditPort(object sender, RoutedEventArgs args) => OpenPort(SelectedPort);
@@ -48,7 +64,12 @@ namespace LibraryComponentEditor
         private void OpenPort(StyleEntry original)
         {
             var dialog = new PortWindow(original, _catalog.UsedNames(null, original),
-                draft => Change(catalog => catalog.Save(null, original, draft)))
+                draft =>
+                {
+                    if (original != null && original.Name != (string)draft.Element("name"))
+                        RequireUnplacedPort?.Invoke(original.Name);
+                    Change(catalog => catalog.Save(null, original, draft));
+                })
             {
                 Owner = Window.GetWindow(this)
             };
@@ -68,6 +89,7 @@ namespace LibraryComponentEditor
                 return;
             StyleEntryList.TryAction(StatusText, () => Change(catalog =>
             {
+                RequireUnplacedPort?.Invoke(original.Name);
                 catalog.Delete(null, original);
                 return null;
             }));

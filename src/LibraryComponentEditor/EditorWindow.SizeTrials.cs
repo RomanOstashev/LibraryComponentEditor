@@ -24,6 +24,7 @@ namespace LibraryComponentEditor
             }
             SizeTrials.ShowError(null);
             RefreshAcceptedGeometry();
+            RefreshPortMarker();
             UpdateDraftPreview();
         }
     }

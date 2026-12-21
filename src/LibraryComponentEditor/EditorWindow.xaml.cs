@@ -29,6 +29,9 @@ namespace LibraryComponentEditor
             ParameterLists.PrepareReferenceEdit = SourcesPane.PrepareParameterReferenceEdit;
             ParameterLists.LinkedChangeSaved += SourcesPane.RecordLinkedParameterChange;
             Ports.ChangeSaved += SourcesPane.RecordParametersChange;
+            Ports.EditPlacement = EditPortPlacement;
+            Ports.RequireUnplacedPort = SourcesPane.RequirePortWithoutLuaReferences;
+            Ports.PortSelectionChanged += RefreshPortMarker;
             ModelingTools.PrimitiveRequested += ShowPrimitiveDraft;
             ModelingTools.SolidActionRequested += RequestSolidAction;
             ModelingDraft.DraftChanged += UpdateDraftPreview;

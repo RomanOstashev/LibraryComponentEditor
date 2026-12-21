@@ -61,6 +61,8 @@
         </helix:HelixViewport3D>
         <Canvas IsHitTestVisible="False">
             <Line x:Name="RotationGuide" Stroke="Gold" StrokeThickness="2" StrokeDashArray="5,4" Visibility="Collapsed" />
+            <Path x:Name="PortArrow" Stroke="DeepSkyBlue" StrokeThickness="2" Visibility="Collapsed" />
+            <Ellipse x:Name="PortMarker" Width="8" Height="8" Fill="DeepSkyBlue" Visibility="Collapsed" />
             <Ellipse x:Name="SnapMarker" Width="8" Height="8" Fill="Black" Visibility="Collapsed" />
         </Canvas>
         <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" Padding="2"

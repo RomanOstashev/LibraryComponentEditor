@@ -11,7 +11,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal LuaAnalysis(string diagnostic, LuaConstruction[] constructions, int[] publishedSolids = null,
             LuaPublication publication = null, LuaSolidAddition[] additions = null, int[] otherReferences = null,
             LuaParameterReference[] parameterReferences = null, string[] identifiers = null,
-            int parameterInsertionOffset = 0, int[][] localReferences = null, StyleFeatures styleFeatures = StyleFeatures.None)
+            int parameterInsertionOffset = 0, int[][] localReferences = null, StyleFeatures styleFeatures = StyleFeatures.None,
+            LuaConstruction[] portPlacements = null, string[] otherPortReferences = null)
         {
             Diagnostic = diagnostic;
             Constructions = constructions;
@@ -24,6 +25,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             ParameterInsertionOffset = parameterInsertionOffset;
             LocalReferences = localReferences;
             UsedStyleFeatures = styleFeatures;
+            PortPlacements = portPlacements ?? Array.Empty<LuaConstruction>();
+            OtherPortReferences = otherPortReferences ?? Array.Empty<string>();
         }
 
         [DataMember]
@@ -53,6 +56,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         [DataMember]
         public StyleFeatures UsedStyleFeatures { get; private set; }
+
+        [DataMember]
+        public LuaConstruction[] PortPlacements { get; private set; }
+
+        [DataMember]
+        public string[] OtherPortReferences { get; private set; }
 
         internal byte[] Serialize()
         {

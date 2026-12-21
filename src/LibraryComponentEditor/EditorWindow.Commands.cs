@@ -61,8 +61,10 @@ namespace LibraryComponentEditor
             if (isScriptStep)
             {
                 ShowModelingDraft(null);
-                var id = selection.HasValue ? SourcesPane.FindConstruction(selection.Value.Name) : null;
+                var id = selection?.Kind == TemplateSelectionKind.Construction ? SourcesPane.FindConstruction(selection.Value.Name) : null;
                 RestoreConstructionSelection(id, templateSelected: !id.HasValue);
+                if (selection?.Kind == TemplateSelectionKind.Port)
+                    Ports.RestoreSelection(selection.Value);
             }
             else if (selection?.Kind == TemplateSelectionKind.Parameters)
                 ParameterLists.RestoreSelection(selection.Value);

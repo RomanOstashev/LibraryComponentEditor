@@ -82,6 +82,7 @@ namespace LibraryComponentEditor
                 }
             }
 
+            RefreshPortMarker();
             RefreshTrialOptions();
             ShowConstructionStatus(status);
             UpdateModelingActions();
