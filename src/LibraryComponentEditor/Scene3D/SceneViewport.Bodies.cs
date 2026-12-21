@@ -106,6 +106,16 @@ namespace LibraryComponentEditor.Scene3D
             SelectionRequested?.Invoke(null);
         }
 
+        private Point3D? HitBodyPoint(Point point)
+        {
+            var hits = Viewport.Viewport.FindHits(point);
+            if (hits != null)
+                foreach (var hit in hits)
+                    if (_bodyIds.ContainsKey(hit.RayHit.ModelHit))
+                        return hit.RayHit.PointHit;
+            return null;
+        }
+
         private Rect3D VisibleBounds()
         {
             var bounds = AcceptedGeometry.Content?.Bounds ?? Rect3D.Empty;

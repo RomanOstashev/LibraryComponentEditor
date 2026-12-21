@@ -8,10 +8,12 @@ namespace LibraryComponentEditor.Scene3D
     public partial class SceneViewport
     {
         private double[] _portPlacement;
+        private Point3D? _draftPortOrigin;
 
-        internal void ShowPortMarker(double[] values)
+        internal void ShowPortMarker(double[] values, Point3D? draftOrigin)
         {
             _portPlacement = values;
+            _draftPortOrigin = draftOrigin;
             RefreshGuides();
         }
 
@@ -19,16 +21,19 @@ namespace LibraryComponentEditor.Scene3D
         {
             PortArrow.Visibility = PortMarker.Visibility = Visibility.Collapsed;
             var p = _portPlacement;
-            if (projection == null || p == null)
+            if (projection == null || (!_draftPortOrigin.HasValue && p == null))
                 return;
 
-            var origin = new Point3D(p[0], p[1], p[2]);
+            var origin = _draftPortOrigin ?? new Point3D(p[0], p[1], p[2]);
             if (projection.TryProjectLine(origin, origin, out Point point, out _))
             {
                 Canvas.SetLeft(PortMarker, point.X - PortMarker.Width / 2);
                 Canvas.SetTop(PortMarker, point.Y - PortMarker.Height / 2);
                 PortMarker.Visibility = Visibility.Visible;
             }
+
+            if (_draftPortOrigin.HasValue)
+                return;
 
             var end = origin + new Vector3D(p[3], p[4], p[5]) * 140;
             if (!projection.TryProjectLine(origin, end, out Point start, out Point tip))

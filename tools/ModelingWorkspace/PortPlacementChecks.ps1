@@ -4,7 +4,13 @@
         $json = Join-Path $folder 'parameters.json'
         $lua = Join-Path $folder 'script.lua'
         $parameters = '{"metadata":{"defaultName":"Port placement"},"ports":[{"name":"Control","text":"Control","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[{"name":"Dimensions","text":"Dimensions","params":[{"name":"Width","text":"Width","type":"Length","default":800,"min":100,"max":1200}]}]}'
-        $script = '-- Keep this comment'
+        $script = @'
+-- Keep this comment
+local block = CreateBlock(200, 200, 80)
+local geometry = ModelGeometry()
+geometry:AddSolid(block)
+Style.SetDetailedGeometry(geometry)
+'@
         [IO.File]::WriteAllText($json, $parameters)
         [IO.File]::WriteAllText($lua, $script)
         Open-TestStyleTemplate $editor $folder
@@ -27,6 +33,46 @@
             $card.SelectedItem.Header -ceq 'Параметры порта' -and $null -eq $card.FindName('PortCaption')) 'The port card must be under the tree without the port name.'
         $labels = $card.FindName('Fields').Items.Label
         Assert ($labels[3] -ceq 'Подключение (Z): X' -and $labels[6] -ceq 'Ориентация (X): X') 'Port axis labels are unclear.'
+        $scene = $editor.FindName('Scene')
+        $viewport = $scene.FindName('Viewport')
+        $camera = $viewport.Camera
+        $originalPosition = $camera.Position
+        $originalDirection = $camera.LookDirection
+        $originalUp = $camera.UpDirection
+        $pick = $scene.GetType().GetMethod('PickWorkPlanePoint', $flags)
+        $picking = $scene.GetType().GetProperty('IsPickingWorkPlanePoint', $flags)
+        $pointButton = $card.FindName('PickPointButton')
+        try {
+            Assert ($picking.GetValue($scene)) 'The port tool did not immediately start point picking.'
+            $bounds = $scene.FindName('AcceptedGeometry').Content.Bounds
+            $bodyX = $bounds.X + $bounds.SizeX / 2
+            $bodyY = $bounds.Y + $bounds.SizeY / 2
+            $camera.Position = [Windows.Media.Media3D.Point3D]::new($bodyX, $bodyY, 1200)
+            $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, -1200)
+            $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 1, 0)
+            $editor.UpdateLayout()
+            $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
+            [void]$pick.Invoke($scene, [object[]]@($center, $false))
+            Assert (-not $picking.GetValue($scene) -and
+                [double](Get-ModelingField $editor $card 2).Text -eq ($bounds.Z + $bounds.SizeZ)) 'The click picked XY instead of the visible face of the solid.'
+            Assert ([IO.File]::ReadAllText($lua) -ceq $script) 'Clicking a point saved the unfinished draft.'
+
+            Click-ModelingButton $pointButton
+            $camera.Position = [Windows.Media.Media3D.Point3D]::new(630, -160, 1200)
+            [void]$pick.Invoke($scene, [object[]]@($center, $true))
+            Assert ((Get-ModelingField $editor $card 0).Text -ceq '600' -and
+                (Get-ModelingField $editor $card 1).Text -ceq '-200' -and
+                (Get-ModelingField $editor $card 2).Text -ceq '0' -and
+                (Get-ModelingField $editor $card 5).Text -ceq '1') 'XY snap did not update only the port origin.'
+            Click-ModelingButton $pointButton
+            Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
+            Assert ($card.IsVisible -and -not $picking.GetValue($scene)) 'Escape closed the port draft instead of leaving point picking.'
+        } finally {
+            $camera.Position = $originalPosition
+            $camera.LookDirection = $originalDirection
+            $camera.UpDirection = $originalUp
+        }
+
         $x = Get-ModelingField $editor $card 0
         Set-ModelingInput $x '=Dimensions.Width / 2'
         Assert ($x.GetValue([Windows.Documents.TextElement]::TextEffectsProperty).Count -eq 1) 'The port does not highlight its formula reference.'
@@ -46,7 +92,6 @@
 
         $row = $root.Items | Where-Object Icon -eq 'Port'
         Assert ($row -and $row.Caption -ceq 'Порт' -and $row.Hint -ceq 'Control') 'Applying a port did not add it to the construction tree.'
-        $scene = $editor.FindName('Scene')
         $field = $scene.GetType().GetField('_portPlacement', $flags)
         $values = $field.GetValue($scene)
         Assert ($values[0] -eq 400 -and $values[2] -eq 250 -and $values[3] -eq 1) 'The marker does not use the saved origin and local Z.'

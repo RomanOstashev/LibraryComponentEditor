@@ -35,14 +35,17 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 _parameterChoices = null;
                 bool transform = draft?.IsTransform == true;
                 bool clone = draft?.IsClone == true;
-                BodyTab.ToolTip = draft != null && !transform && !clone && !draft.TargetId.HasValue
+                bool port = draft?.IsPort == true;
+                BodyTab.ToolTip = draft != null && !port && !transform && !clone && !draft.TargetId.HasValue
                     ? "Enter — создать тело, Esc — закрыть параметры" : null;
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
-                bool port = draft?.IsPort == true;
                 BodyTab.Header = port ? draft.Header : "Параметры тела";
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
                 CancelButton.Visibility = ApplyButton.Visibility = transform || port ? Visibility.Visible : Visibility.Collapsed;
-                PickPointButton.Visibility = draft != null && !transform && !clone && !port ? Visibility.Visible : Visibility.Collapsed;
+                PickPointButton.Visibility = draft != null && !transform && !clone ? Visibility.Visible : Visibility.Collapsed;
+                string pointAction = port ? "Указать точку порта в 3D" : "Указать систему координат";
+                PickPointButton.ToolTip = pointAction;
+                System.Windows.Automation.AutomationProperties.SetName(PickPointButton, pointAction);
                 Fields.Visibility = clone ? Visibility.Collapsed : Visibility.Visible;
                 Fields.IsEnabled = draft != null;
                 if (draft?.IsRotation == true)

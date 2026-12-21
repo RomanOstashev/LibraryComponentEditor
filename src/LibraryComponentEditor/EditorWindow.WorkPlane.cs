@@ -20,6 +20,12 @@ namespace LibraryComponentEditor
                 return;
             }
 
+            if (ModelingDraft.Draft?.IsPort == true)
+            {
+                StartPortPointPicking();
+                return;
+            }
+
             if (!ModelingDraft.FinishInlineInput() || !CanPickWorkPlanePoint(ModelingDraft.Draft)
                 || !CanSaveWorkPlanePoint())
                 return;
@@ -45,9 +51,16 @@ namespace LibraryComponentEditor
 
         private void ApplyWorkPlanePoint(Point3D? point)
         {
-            if (!Scene.IsPickingWorkPlanePoint || !ModelingDraft.FinishInlineInput() || !CanSaveWorkPlanePoint())
+            if (!Scene.IsPickingWorkPlanePoint)
                 return;
             var draft = ModelingDraft.Draft;
+            if (draft?.IsPort == true)
+            {
+                ApplyPortPoint(draft, point);
+                return;
+            }
+            if (!ModelingDraft.FinishInlineInput() || !CanSaveWorkPlanePoint())
+                return;
             if (!CanPickWorkPlanePoint(draft))
             {
                 StopWorkPlanePicking();
