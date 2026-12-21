@@ -145,6 +145,46 @@ function Test-StylePortEditing($editor, [string]$json) {
         @($buttons | Where-Object IsVisible).Count -eq 1 -and
         ($doc.metadata | ConvertTo-Json -Compress -Depth 20) -ceq $metadata -and
         (ConvertTo-Json -InputObject $doc.styleParameters -Compress -Depth 20) -ceq $parameters) 'Deleting ports changed metadata, parameters or empty-state commands.'
+    try { Test-PipeConnection $editor } finally { Open-TestStyleTemplate $editor ([IO.Path]::GetDirectoryName($json)) }
     $tabs.SelectedIndex = 0
     $editor.UpdateLayout()
+}
+
+function Test-PipeConnection($editor) {
+    $dir = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString()))).FullName
+    try {
+        $json = Join-Path $dir 'parameters.json'
+        $lua = Join-Path $dir 'script.lua'
+        $parameters = '{"metadata":{"defaultName":"Pipe check"},"ports":[{"name":"Pipe","text":"Pipe","flowDirection":"InletAndOutlet","systemCategories":["Heating"]},{"name":"Wire","text":"Wire","flowDirection":"InletAndOutlet","systemCategories":["PowerCircuit"]}],"styleParameters":[]}'
+        [IO.File]::WriteAllText($json, $parameters)
+        [IO.File]::WriteAllText($lua, '-- keep')
+        Open-TestStyleTemplate $editor $dir
+        $editor.FindName('InspectorTabs').SelectedIndex = 2
+        $ports = $editor.FindName('Ports')
+        $list = $ports.FindName('PortList')
+        $button = $ports.FindName('PipeConnectionButton')
+        $editor.UpdateLayout()
+        $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Wire'
+        Assert (-not $button.IsEnabled) 'Pipe connection is available on an electric port.'
+        $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Pipe'
+        Assert $button.IsEnabled 'Pipe connection is unavailable on a pipe port.'
+        Invoke-EditorDialog $editor $button 'LibraryComponentEditor.PipeConnectionWindow' {
+            param($dialog)
+            $dialog.FindName('ConnectorInput').SelectedValue = 'Flange'
+            $dialog.FindName('DiameterInput').Text = '50'
+            Invoke-ParameterButton $dialog.FindName('SaveConnectionButton')
+        }
+        Assert ([IO.File]::ReadAllText($lua).Contains('SetPipeParameters(PipeConnectorType.Flange, 50)')) 'Numeric DN did not save.'
+        Invoke-EditorDialog $editor $button 'LibraryComponentEditor.PipeConnectionWindow' {
+            param($dialog)
+            Assert ($dialog.FindName('DiameterInput').Text -ceq '50') 'DN did not reopen.'
+            $dialog.FindName('ConnectorInput').SelectedValue = 'Thread'
+            $dialog.FindName('ThreadInput').SelectedValue = 'D0_50'
+            Invoke-ParameterButton $dialog.FindName('SaveConnectionButton')
+        }
+        Assert ([IO.File]::ReadAllText($lua).Contains('SetPipeParameters(PipeConnectorType.Thread, PipeThreadSize.D0_50)') -and
+            [IO.File]::ReadAllText($json) -ceq $parameters) 'Thread connection failed to save separately from JSON.'
+    } finally {
+        [IO.Directory]::Delete($dir, $true)
+    }
 }

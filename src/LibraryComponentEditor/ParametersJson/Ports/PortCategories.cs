@@ -5,7 +5,7 @@ namespace LibraryComponentEditor
 {
     internal sealed class PortCategory
     {
-        private const string Pipe = "Трубопроводные системы";
+        internal const string Pipe = "Трубопроводные системы";
         private const string Duct = "Воздуховодные системы";
         private const string Electric = "Электрические системы";
 

@@ -29,6 +29,7 @@ namespace LibraryComponentEditor
             ParameterLists.PrepareReferenceEdit = SourcesPane.PrepareParameterReferenceEdit;
             ParameterLists.LinkedChangeSaved += SourcesPane.RecordLinkedParameterChange;
             Ports.ChangeSaved += SourcesPane.RecordParametersChange;
+            Ports.PipeConnectionRequested = EditPipeConnection;
             Ports.PrepareRename = SourcesPane.PreparePortRename;
             Ports.LinkedChangeSaved += (before, after, undo, redo, script) =>
             {

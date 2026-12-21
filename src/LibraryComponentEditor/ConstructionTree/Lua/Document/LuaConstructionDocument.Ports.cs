@@ -61,26 +61,29 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 error = "Новое техническое имя уже используется в Lua.";
                 return null;
             }
-            if (port == null)
+            var references = (port == null ? Enumerable.Empty<LuaConstruction>() : new[] { port })
+                .Concat(_snapshot.Analysis.PipeConnections.Where(entry => entry.Name == name)).ToArray();
+            if (references.Length == 0)
                 return text;
-            if (port.PortNameLength <= 0)
+            if (references.Any(entry => entry.PortNameLength <= 0))
             {
                 error = "Не удалось найти техническое имя порта в Lua.";
                 return null;
             }
-            string updated = LuaTextEdits.Apply(text, new[] {
-                (port.PortNameOffset, port.PortNameLength, LuaTextEdits.Quote(replacement))
-            });
+            string updated = LuaTextEdits.Apply(text, references.Select(entry =>
+                (entry.PortNameOffset, entry.PortNameLength, LuaTextEdits.Quote(replacement))));
             var analysis = _parser.Analyze(updated);
             error = analysis.Diagnostic;
-            if (error == null && (analysis.PortPlacements.Count(entry => entry.Name == replacement) != 1
-                || analysis.PortPlacements.Any(entry => entry.Name == name)))
+            var actual = analysis.PortPlacements.Concat(analysis.PipeConnections);
+            if (error == null && (actual.Count(entry => entry.Name == replacement) != references.Length
+                || actual.Any(entry => entry.Name == name)))
                 error = "Не удалось проверить переименование в Lua.";
             return error == null ? updated : null;
         }
 
         internal bool HasPortReference(string text, string name) =>
             !IsCurrent(text) || PortPlacements.Any(p => p.Name == name)
+            || _snapshot.Analysis.PipeConnections.Any(entry => entry.Name == name)
             || HasOtherPortReference(_snapshot.Analysis, name);
 
         private static bool HasOtherPortReference(LuaAnalysis analysis, string name) =>

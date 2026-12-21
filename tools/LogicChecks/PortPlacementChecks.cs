@@ -53,6 +53,23 @@ namespace LibraryComponentEditor.LogicChecks
                 Check(document.PreparePortPlacement(placed, "Control", fields, out _) == null, "Parallel axes were accepted.");
                 Check(document.HasPortReference(placed, "Control"), "Renaming a placed port would leave its Lua call behind.");
 
+                var flange = document.PreparePipeConnection(placed, "Control", "Flange", "50", out error);
+                Check(flange != null && flange.Text.Contains("SetPipeParameters(PipeConnectorType.Flange, 50)")
+                    && flange.Text.Contains("SetPlacement"), error ?? "Numeric DN or existing placement was lost.");
+                document = fixture.SaveScriptAndReopen(placed, flange.Text);
+                var readFlange = document.ReadPipeConnection(flange.Text, "Control", out error);
+                Check(error == null && readFlange.Type == "Flange" && readFlange.Diameter == "50", "Flanged pipe did not round-trip.");
+                var bound = document.PreparePipeConnection(flange.Text, "Control", "Flange", "=Dimensions.Width", out error);
+                Check(bound != null && bound.Text.Contains("SetPipeParameters(PipeConnectorType.Flange, (bodyWidth))"), error ?? "DN did not reuse the existing style parameter.");
+                var thread = document.PreparePipeConnection(flange.Text, "Control", "Thread", "D0_50", out error);
+                Check(thread != null && thread.Text.Contains("SetPipeParameters(PipeConnectorType.Thread, PipeThreadSize.D0_50)")
+                    && fixture.Parser.Analyze(thread.Text).PipeConnections.Length == 1, error ?? "Thread type was not saved as Enum.");
+                Check(document.PreparePipeConnection(flange.Text, "Control", "Flange", "0", out _) == null
+                    && document.PreparePipeConnection(flange.Text, "Control", "Thread", "50", out _) == null, "Invalid DN or thread value accepted.");
+                var renamed = document.RenamePortPlacement(flange.Text, "Control", "Control2", out error);
+                Check(renamed != null && fixture.Parser.Analyze(renamed).PipeConnections.Single().Name == "Control2",
+                    error ?? "Rename left the pipe connection pointing at the old name.");
+
                 string alias = script + "\nlocal control = Style.GetPort(\"Control\")\n";
                 document.Refresh(alias, fixture.Parser.Analyze(alias));
                 Check(document.PreparePortPlacement(alias, "Control", fields, out _) == null,

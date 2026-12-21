@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && otherUses[_nodes[i].SolidName].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
                 otherReferences.ToArray(), _style.References, identifiers, offset, ReadLocalReferences(root, parameterLocals), ReadPresentationFeatures(root, _scope),
-                _portPlacements.ToArray(), ReadOtherPortReferences(root));
+                _portPlacements.ToArray(), ReadOtherPortReferences(root), _pipeConnections.ToArray());
         }
 
         private int[][] ReadLocalReferences(CompilationUnitSyntax root, HashSet<int> parameterLocals)
@@ -90,7 +90,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 Bind(simple.Name.ValueText);
             }
-            else if (TryReadPortPlacement(statement) || TryReadGeometryStatement(statement) || statement.Kind() == SyntaxKind.EmptyStatement)
+            else if (TryReadPipeConnection(statement) || TryReadPortPlacement(statement) || TryReadGeometryStatement(statement) || statement.Kind() == SyntaxKind.EmptyStatement)
             {
                 return;
             }
