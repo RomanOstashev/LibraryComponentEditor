@@ -65,7 +65,11 @@
         $item = $root.ItemContainerGenerator.ContainerFromItem($row)
         Assert ($null -ne $item) 'No port tree row after reopening the template.'
         $item.IsSelected = $true
-        Assert ((Get-ModelingField $editor $card 0).Text -ceq '=Dimensions.Width / 2') 'Opening the port node did not restore the formula.'
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        Assert ($card.IsVisible -and $card.SelectedItem.Header -ceq 'Параметры порта') 'Selecting the port node did not reopen its card.'
+        $reopened = Get-ModelingField $editor $card 0
+        Assert ($reopened.DataContext.Text -ceq '=Dimensions.Width / 2' -and
+            $reopened.Text -ceq $reopened.DataContext.Text) "The reopened formula differs: field '$($reopened.DataContext.Text)', input '$($reopened.Text)'."
     } finally {
         [IO.Directory]::Delete($folder, $true)
     }
