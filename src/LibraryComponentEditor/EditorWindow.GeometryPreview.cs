@@ -45,7 +45,8 @@ namespace LibraryComponentEditor
                 Scene.ShowDraft(null);
                 Scene.ShowRotationAxis(null);
                 ModelingDraft.SetCanPickPoint(!SourcesPane.HasUnsavedLua);
-                ModelingDraft.ShowError(Scene.IsPickingWorkPlanePoint ? PortPointHint : null);
+                ModelingDraft.SetCanBindPortFace(!SourcesPane.HasUnsavedLua && SourcesPane.ResultBodies.Any());
+                ModelingDraft.ShowError(Scene.IsPickingPortFace ? PortFaceHint : Scene.IsPickingWorkPlanePoint ? PortPointHint : null);
                 RefreshPortMarker();
                 UpdateModelingActions();
                 return;

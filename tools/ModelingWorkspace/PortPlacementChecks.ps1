@@ -174,6 +174,24 @@ Style.SetDetailedGeometry(geometry)
             ([IO.File]::ReadAllText($json) | ConvertFrom-Json).ports[0].name -ceq 'ControlNew') 'Renaming did not update Lua and JSON together.'
         Click-ModelingButton ($editor.FindName('UndoModelingButton'))
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Undo did not restore both files after rename.'
+        Click-ModelingButton $button
+        Click-ModelingButton ($card.FindName('BindPortFaceButton'))
+        try {
+            $bounds = $scene.FindName('AcceptedGeometry').Content.Bounds
+            $camera.Position = [Windows.Media.Media3D.Point3D]::new($bounds.X + $bounds.SizeX / 2 + 20,
+                $bounds.Y + $bounds.SizeY / 2 + 20, 1200)
+            $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, -1200)
+            $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 1, 0)
+            $editor.UpdateLayout()
+            $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
+            [void]$pick.Invoke($scene, [object[]]@($center, $false))
+            $linked = [IO.File]::ReadAllText($lua)
+            Assert ($linked.Contains('PortFace=') -and $linked.Contains('Point3D(0, 0, 80)')) 'Binding used the click coordinates instead of the face center.'
+        } finally {
+            $camera.Position = $originalPosition
+            $camera.LookDirection = $originalDirection
+            $camera.UpDirection = $originalUp
+        }
     } finally {
         [IO.Directory]::Delete($folder, $true)
     }

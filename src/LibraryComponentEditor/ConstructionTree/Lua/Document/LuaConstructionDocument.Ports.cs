@@ -44,6 +44,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             var port = PortPlacements.Single(entry => entry.Name == name);
             string updated = text.Remove(port.Start, port.Length);
+            var link = ReadFaceLink(text, port.Start);
+            if (link.HasValue)
+                updated = updated.Remove(link.Value.Start, link.Value.Length);
             var analysis = _parser.Analyze(updated);
             error = analysis.Diagnostic;
             return error == null ? new Change(updated, CreateSnapshot(analysis), name) : null;

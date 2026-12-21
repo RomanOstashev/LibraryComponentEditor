@@ -112,13 +112,15 @@ namespace LibraryComponentEditor.Scene3D
             SelectionRequested?.Invoke(null);
         }
 
-        private Point3D? HitBodyPoint(Point point)
+        private Point3D? HitBodyPoint(Point point) => HitBody(point)?.Point;
+
+        private (Guid Id, Point3D Point)? HitBody(Point point)
         {
             var hits = Viewport.Viewport.FindHits(point);
             if (hits != null)
                 foreach (var hit in hits)
-                    if (_bodyIds.ContainsKey(hit.RayHit.ModelHit))
-                        return hit.RayHit.PointHit;
+                    if (_bodyIds.TryGetValue(hit.RayHit.ModelHit, out var body))
+                        return (body.Id, hit.RayHit.PointHit);
             return null;
         }
 

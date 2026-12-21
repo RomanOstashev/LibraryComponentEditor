@@ -42,6 +42,42 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return new PrimitivePreview(mesh, new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point))));
         }
 
+        internal static int FaceAt(SolidRecipe shape, Point3D point)
+        {
+            if (shape == null)
+                return 0;
+            var matrix = Matrix3D.Identity;
+            foreach (var step in shape.Steps)
+                if (!AppendTransform(ref matrix, step.Operation, step.Values))
+                    return 0;
+            if (!matrix.HasInverse)
+                return 0;
+            matrix.Invert();
+            var hit = matrix.Transform(point);
+            var v = shape.Values;
+            bool cylinder = shape.Operation == LuaPrimitiveSignatures.CylinderOperation;
+            int n = cylinder ? 2 : 3;
+            double epsilon = Math.Max(1e-6, v.Take(n).Min() * 1e-6);
+            bool Near(double a, double b) => Math.Abs(a - b) <= epsilon;
+            var faces = new System.Collections.Generic.List<int>();
+            if (Near(hit.Z, v[n + 2])) faces.Add(-3);
+            if (Near(hit.Z, v[n + 2] + v[n - 1])) faces.Add(3);
+            if (cylinder)
+            {
+                double x = hit.X - v[n], y = hit.Y - v[n + 1];
+                if (Math.Sqrt(x * x + y * y) >= v[0] - epsilon)
+                    return 0;
+            }
+            else
+            {
+                if (Near(hit.X, v[n] - v[0] / 2)) faces.Add(-1);
+                if (Near(hit.X, v[n] + v[0] / 2)) faces.Add(1);
+                if (Near(hit.Y, v[n + 1] - v[1] / 2)) faces.Add(-2);
+                if (Near(hit.Y, v[n + 1] + v[1] / 2)) faces.Add(2);
+            }
+            return faces.Count == 1 ? faces[0] : 0;
+        }
+
         private static bool AppendTransform(ref Matrix3D matrix, string operation, double[] values)
         {
             if (operation == LuaPrimitiveSignatures.ShiftOperation)

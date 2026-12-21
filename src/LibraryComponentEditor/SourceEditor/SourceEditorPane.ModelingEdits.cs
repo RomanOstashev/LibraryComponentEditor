@@ -98,6 +98,13 @@ namespace LibraryComponentEditor.SourceEditor
         private bool TryCommitModelingChange(string source, LuaConstructionDocument.Change change,
             TemplateSelection? undoSelection, TemplateSelection? redoSelection, out string error)
         {
+            if (undoSelection?.Kind == TemplateSelectionKind.Construction || redoSelection?.Kind == TemplateSelectionKind.Construction)
+            {
+                change = _luaDocument.RefreshPortFaces(change, out error);
+                if (change == null)
+                    return false;
+            }
+
             if (!TrySaveScriptChange(source, change.Text, undoSelection, redoSelection, out error))
                 return false;
             _luaDocument.Accept(change);

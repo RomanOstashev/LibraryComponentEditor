@@ -13,6 +13,14 @@ namespace LibraryComponentEditor.Scene3D
         private (Point3D Start, Point3D End)? _rotationAxis;
 
         internal event Action<Point3D?> WorkPlanePointRequested;
+        internal event Action<Guid?, Point3D?> PortFaceRequested;
+        internal bool IsPickingPortFace { get; private set; }
+
+        internal void SetPortFacePicking()
+        {
+            SetPointPicking(enabled: true, preferBody: true);
+            IsPickingPortFace = true;
+        }
         internal bool IsPickingWorkPlanePoint { get; private set; }
 
         internal void SetWorkPlanePicking(bool enabled) => SetPointPicking(enabled, preferBody: false);
@@ -23,6 +31,7 @@ namespace LibraryComponentEditor.Scene3D
         {
             IsPickingWorkPlanePoint = enabled;
             _preferBodyPoint = preferBody;
+            IsPickingPortFace = false;
             Viewport.Cursor = enabled ? Cursors.Cross : Cursors.Arrow;
             _snapPoint = null;
             RefreshGuides();
@@ -32,7 +41,12 @@ namespace LibraryComponentEditor.Scene3D
 
         internal void PickWorkPlanePoint(Point point, bool snap)
         {
-            if (IsPickingWorkPlanePoint)
+            if (IsPickingPortFace)
+            {
+                var hit = HitBody(point);
+                PortFaceRequested?.Invoke(hit?.Id, hit?.Point);
+            }
+            else if (IsPickingWorkPlanePoint)
                 WorkPlanePointRequested?.Invoke(PlacementHit(point, snap));
         }
 
@@ -62,7 +76,7 @@ namespace LibraryComponentEditor.Scene3D
 
         internal void UpdateSnapMarker(Point screen, bool snap)
         {
-            _snapPoint = IsPickingWorkPlanePoint && snap ? PlacementHit(screen, true) : null;
+            _snapPoint = IsPickingWorkPlanePoint && !IsPickingPortFace && snap ? PlacementHit(screen, true) : null;
             RefreshGuides();
         }
 

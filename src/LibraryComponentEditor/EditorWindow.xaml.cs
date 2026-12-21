@@ -61,6 +61,8 @@ namespace LibraryComponentEditor
             SizeTrials.Changed += ApplyTrials;
             ModelingDraft.WorkPlanePointRequested += ToggleWorkPlanePoint;
             Scene.WorkPlanePointRequested += ApplyWorkPlanePoint;
+            ModelingDraft.PortFaceRequested += TogglePortFacePicking;
+            Scene.PortFaceRequested += ApplyPortFace;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.SelectionRequested += ActivateConstructionSelection;

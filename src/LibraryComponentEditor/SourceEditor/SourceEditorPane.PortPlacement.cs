@@ -32,6 +32,8 @@ namespace LibraryComponentEditor.SourceEditor
             if (LuaText != expectedScript)
                 return "Исходник Lua изменился. Откройте размещение порта заново.";
             var change = _luaDocument.PreparePortPlacement(LuaText, name, fields, out error);
+            if (change != null)
+                change = _luaDocument.DetachPortFace(change, out error);
             if (change == null)
                 return error;
             if (change.Text == LuaText)
