@@ -11,13 +11,15 @@ namespace LibraryComponentEditor.SourceEditor
         {
             if (!TryReadPortSources(port, out error))
                 return false;
-            var entry = ParametersDocument.ReadSource(ParametersSource.SavedText).Element("ports")?.Elements("item")
-                .Single(item => (string)item.Element("name") == port);
-            if (PortsView.HasPipeCategory(entry))
+            if (HasSavedPipeCategory(port))
                 return true;
             error = "Подключение доступно только порту трубопроводной системы.";
             return false;
         }
+
+        private bool HasSavedPipeCategory(string port) => PortsView.HasPipeCategory(
+            ParametersDocument.ReadSource(ParametersSource.SavedText).Element("ports")?.Elements("item")
+                .Single(item => (string)item.Element("name") == port));
 
         internal (string Type, string Diameter, string Thread) ReadPipeConnection(string port, out string error) =>
             TryReadPipeSources(port, out error) ? _luaDocument.ReadPipeConnection(LuaText, port, out error) : default;

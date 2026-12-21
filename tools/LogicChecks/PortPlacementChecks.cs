@@ -103,6 +103,11 @@ namespace LibraryComponentEditor.LogicChecks
                     && !renamedAndChanged.Contains("SetPipeParameters"),
                     error ?? "Changing category and name together failed to preserve placement.");
 
+                var reassigned = document.ReassignPortPlacement(boundConnector.Text, "Control", "Wire", out error, removePipe: true);
+                Check(reassigned != null && fixture.Parser.Analyze(reassigned.Text).PortPlacements.Single().Name == "Wire"
+                    && !reassigned.Text.Contains("SetPipeParameters") && reassigned.Text.StartsWith(script),
+                    error ?? "Reassigning to an electrical port left a pipe connection or changed unrelated Lua.");
+
                 string alias = script + "\nlocal control = Style.GetPort(\"Control\")\n";
                 document.Refresh(alias, fixture.Parser.Analyze(alias));
                 Check(document.PreparePortPlacement(alias, "Control", fields, out _) == null,

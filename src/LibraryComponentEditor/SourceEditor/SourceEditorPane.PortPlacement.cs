@@ -62,7 +62,8 @@ namespace LibraryComponentEditor.SourceEditor
                 return error;
             if (LuaText != expectedScript)
                 return "Исходник Lua изменился. Откройте размещение порта заново.";
-            var change = _luaDocument.ReassignPortPlacement(LuaText, name, replacement, out error);
+            bool removePipe = HasSavedPipeCategory(name) && !HasSavedPipeCategory(replacement);
+            var change = _luaDocument.ReassignPortPlacement(LuaText, name, replacement, out error, removePipe);
             if (change == null)
                 return error;
             return TryCommitModelingChange(LuaText, change, new TemplateSelection(TemplateSelectionKind.Port, name),

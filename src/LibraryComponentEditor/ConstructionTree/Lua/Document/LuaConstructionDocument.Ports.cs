@@ -50,8 +50,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return error == null ? new Change(updated, CreateSnapshot(analysis), name) : null;
         }
 
-        internal Change ReassignPortPlacement(string text, string name, string replacement, out string error)
+        internal Change ReassignPortPlacement(string text, string name, string replacement, out string error, bool removePipe = false)
         {
+            if (removePipe)
+            {
+                var working = WithoutPipeConnection(text, name, out error);
+                return working?.ReassignPortPlacement(working._parsedText, name, replacement, out error);
+            }
             if (!TryFindPortPlacement(text, name, out var port, out error)
                 || !TryFindPortPlacement(text, replacement, out var target, out error))
                 return null;
@@ -79,31 +84,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (removePipe)
             {
-                if (!TryFindPortPlacement(text, name, out _, out error))
-                    return null;
-                var pipes = _snapshot.Analysis.PipeConnections.Where(entry => entry.Name == name).ToArray();
-                if (pipes.Length > 1 || pipes.Any(entry => entry.Comments.Length != 0))
-                {
-                    error = "Не удалось безопасно удалить трубопроводное подключение. Проверьте Lua.";
-                    return null;
-                }
-                if (pipes.Length != 0)
-                {
-                    text = LuaTextEdits.RemoveStandaloneStatement(text, pipes[0].Start, pipes[0].Length);
-                    var removed = _parser.Analyze(text);
-                    if (removed.Diagnostic != null || removed.PipeConnections.Any(entry => entry.Name == name)
-                        || HasOtherPortReference(removed, name))
-                    {
-                        error = removed.Diagnostic ?? "Не удалось проверить удаление трубопроводного подключения.";
-                        return null;
-                    }
-                    if (name != replacement)
-                    {
-                        var working = new LuaConstructionDocument(_parser) { _parameters = _parameters };
-                        working.Accept(text, CreateSnapshot(removed));
-                        return working.RenamePortPlacement(text, name, replacement, out error);
-                    }
-                }
+                var working = WithoutPipeConnection(text, name, out error);
+                return working?.EditPortDeclaration(working._parsedText, name, replacement, false, out error);
             }
             if (name == replacement)
             {
@@ -135,6 +117,32 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 || actual.Any(entry => entry.Name == name)))
                 error = "Не удалось проверить переименование в Lua.";
             return error == null ? updated : null;
+        }
+
+        private LuaConstructionDocument WithoutPipeConnection(string text, string name, out string error)
+        {
+            if (!TryFindPortPlacement(text, name, out _, out error))
+                return null;
+            var pipes = _snapshot.Analysis.PipeConnections.Where(entry => entry.Name == name).ToArray();
+            if (pipes.Length == 0)
+                return this;
+            if (pipes.Length > 1 || pipes[0].Comments.Length != 0)
+            {
+                error = "Не удалось безопасно удалить трубопроводное подключение. Проверьте Lua.";
+                return null;
+            }
+
+            string updated = LuaTextEdits.RemoveStandaloneStatement(text, pipes[0].Start, pipes[0].Length);
+            var analysis = _parser.Analyze(updated);
+            if (analysis.Diagnostic != null || analysis.PipeConnections.Any(entry => entry.Name == name)
+                || HasOtherPortReference(analysis, name))
+            {
+                error = analysis.Diagnostic ?? "Не удалось проверить удаление трубопроводного подключения.";
+                return null;
+            }
+            var working = new LuaConstructionDocument(_parser) { _parameters = _parameters };
+            working.Accept(updated, CreateSnapshot(analysis));
+            return working;
         }
 
         internal bool HasPortReference(string text, string name) =>
