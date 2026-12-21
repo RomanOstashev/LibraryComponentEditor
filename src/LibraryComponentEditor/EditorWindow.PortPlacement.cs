@@ -141,6 +141,7 @@ namespace LibraryComponentEditor
 
         private void ApplyPortDraft(ConstructionDraft draft)
         {
+            bool keepPipeTab = ModelingDraft.IsPipeConnectionSelected;
             Scene.SetWorkPlanePicking(false);
             if (draft.IsPlacedPort && !draft.HasChanges)
                 return;
@@ -153,6 +154,8 @@ namespace LibraryComponentEditor
             }
             Constructions.RestorePortSelection(draft.PortName);
             OpenPortDraft(draft.PortName);
+            if (keepPipeTab)
+                ModelingDraft.SelectPipeConnectionTab();
         }
 
         private void SelectScenePort(string name)

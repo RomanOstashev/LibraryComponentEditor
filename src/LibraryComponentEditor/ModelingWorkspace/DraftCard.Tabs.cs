@@ -31,6 +31,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 });
         }
 
+        internal void SelectPipeConnectionTab()
+        {
+            if (Items.Contains(_pipeConnectionTab))
+                SelectedItem = _pipeConnectionTab;
+        }
+
         internal event Action<Guid, bool> DraftTabRequested;
         internal event Action PlacementTabLeft;
         internal bool IsPlacementSelected => ReferenceEquals(SelectedItem, _placementTab);

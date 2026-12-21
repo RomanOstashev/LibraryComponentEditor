@@ -183,8 +183,13 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
         $editor.UpdateLayout()
         $tab = $card.Items[1]
         Assert ($tab.Header -ceq 'Трубопроводное подключение' -and [Windows.Controls.Grid]::GetRow($card) -eq 2) 'Pipe connection is not docked under the construction tree.'
+        $originX = Get-ModelingField $editor $card 0
+        Set-ModelingInput $originX '25'
+        Finish-ModelingInput $originX
         $card.SelectedItem = $tab
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
         $editor.UpdateLayout()
+        Assert ($card.SelectedItem -eq $tab -and [IO.File]::ReadAllText($lua).Contains('Point3D(25, 0, 0)')) 'Applying X lost the click that opened the pipe tab.'
         $view = $tab.Content
         Assert ($view -is [Windows.Controls.UserControl] -and $view.IsVisible) 'The pipe form did not open in the tab.'
         foreach ($name in 'ConnectorInput', 'DiameterInput', 'ThreadInput') {
