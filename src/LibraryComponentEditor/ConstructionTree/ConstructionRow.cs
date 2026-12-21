@@ -31,7 +31,7 @@ namespace LibraryComponentEditor.ConstructionTree
         internal string PortName { get; }
 
         internal static ConstructionRow CreatePort(string name) =>
-            new ConstructionRow(null, "Порт · " + name, "Port", name, portName: name);
+            new ConstructionRow(null, "Порт", "Port", name, portName: name);
 
         internal (Guid? Node, string Caption, string Icon, string Hint) StateKey =>
             (Node?.Id, Node == null ? Caption : null, Icon, Node == null ? Hint : null);

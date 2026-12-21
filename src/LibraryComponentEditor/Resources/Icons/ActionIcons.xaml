@@ -18,7 +18,12 @@
             <DrawingGroup>
                 <StaticResource ResourceKey="ActionIconCanvas" />
                 <GeometryDrawing Pen="{StaticResource ActionIconPen}"
-                                 Geometry="M11,6 L8,4 L3,7 V17 L8,20 L13,17 V13 M3,7 L8,10 M8,10 V20 M8,10 L13,7 M12,10 H21 M17,6 L21,10 L17,14" />
+                                 Geometry="M17 7 L8.8 15.2 M9 7 H17 V15" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="7,17" RadiusX="2.5" RadiusY="2.5" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>

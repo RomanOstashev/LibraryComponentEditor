@@ -18,9 +18,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Operation = operation;
         }
 
-        internal static ConstructionDraft ForPort(string name, string title, string source, bool placed, string[] fields)
+        internal static ConstructionDraft ForPort(string name, string source, bool placed, string[] fields)
         {
-            string[] groups = { "Начало", "Локальная Z", "Локальная X" };
+            string[] groups = { "Начало", "Подключение (Z)", "Ориентация (X)" };
             string[] axes = { "X", "Y", "Z" };
             var draft = new ConstructionDraft(source, null, null, null, fields.Select((text, index) =>
             {
@@ -29,13 +29,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     index < 3 ? "мм" : "", initialExpression: text);
             }).ToArray());
             draft.PortName = name;
-            draft.PortTitle = title;
             draft.IsPlacedPort = placed;
             return draft;
         }
 
         internal string PortName { get; private set; }
-        internal string PortTitle { get; private set; }
         internal bool IsPlacedPort { get; private set; }
         internal bool IsPort => PortName != null;
         internal string SourceText { get; }

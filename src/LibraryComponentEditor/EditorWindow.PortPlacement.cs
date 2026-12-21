@@ -56,8 +56,7 @@ namespace LibraryComponentEditor
                 ShowConstructionStatus(error);
                 return;
             }
-            string title = Ports.Entries.FirstOrDefault(port => port.Name == name)?.Text ?? name;
-            OpenModelingDraft(ConstructionDraft.ForPort(name, title, SourcesPane.LuaText,
+            OpenModelingDraft(ConstructionDraft.ForPort(name, SourcesPane.LuaText,
                 SourcesPane.PlacedPortNames.Contains(name, StringComparer.Ordinal), fields));
         }
 

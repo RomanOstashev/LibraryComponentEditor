@@ -1,4 +1,4 @@
-function Test-PortPlacement($editor) {
+﻿function Test-PortPlacement($editor) {
     $folder = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
     try {
         $json = Join-Path $folder 'parameters.json'
@@ -23,7 +23,10 @@ function Test-PortPlacement($editor) {
 
         Click-ModelingButton $button
         $editor.UpdateLayout()
-        Assert ($card.IsVisible -and $card.Parent -eq $editor.FindName('PortDraftHost')) 'The port card is not in the lower-right pane.'
+        Assert ($card.IsVisible -and [Windows.Controls.Grid]::GetRow($card) -eq 2 -and
+            $card.SelectedItem.Header -ceq 'Параметры порта' -and $null -eq $card.FindName('PortCaption')) 'The port card must be under the tree without the port name.'
+        $labels = $card.FindName('Fields').Items.Label
+        Assert ($labels[3] -ceq 'Подключение (Z): X' -and $labels[6] -ceq 'Ориентация (X): X') 'Port axis labels are unclear.'
         $x = Get-ModelingField $editor $card 0
         Set-ModelingInput $x '=Dimensions.Width / 2'
         Assert ($x.GetValue([Windows.Documents.TextElement]::TextEffectsProperty).Count -eq 1) 'The port does not highlight its formula reference.'
@@ -42,7 +45,7 @@ function Test-PortPlacement($editor) {
         Click-ModelingButton $apply
 
         $row = $root.Items | Where-Object Icon -eq 'Port'
-        Assert ($row -and $row.Hint -ceq 'Control') 'Applying a port did not add it to the construction tree.'
+        Assert ($row -and $row.Caption -ceq 'Порт' -and $row.Hint -ceq 'Control') 'Applying a port did not add it to the construction tree.'
         $scene = $editor.FindName('Scene')
         $field = $scene.GetType().GetField('_portPlacement', $flags)
         $values = $field.GetValue($scene)

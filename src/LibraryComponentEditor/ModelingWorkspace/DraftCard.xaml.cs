@@ -40,8 +40,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
                 bool port = draft?.IsPort == true;
                 BodyTab.Header = port ? draft.Header : "Параметры тела";
-                PortCaption.Text = port ? draft.PortTitle : "";
-                PortCaption.Visibility = port ? Visibility.Visible : Visibility.Collapsed;
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
                 CancelButton.Visibility = ApplyButton.Visibility = transform || port ? Visibility.Visible : Visibility.Collapsed;
                 PickPointButton.Visibility = draft != null && !transform && !clone && !port ? Visibility.Visible : Visibility.Collapsed;
