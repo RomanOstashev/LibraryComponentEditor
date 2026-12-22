@@ -164,6 +164,8 @@ namespace LibraryComponentEditor.Stdl
                 StatusText.Text = _exporting
                     ? (published ? "RST создан" : "Экспорт не выполнен")
                     : (result.ExitCode == 0 ? "Ошибок не обнаружено" : "Проверка не пройдена");
+                if (result.GeometryWarning != null)
+                    StatusText.Text = published ? "RST создан (есть предупреждение LCE)" : "Есть предупреждение LCE";
                 string output = result.Output.Trim();
                 string errors = result.Errors.Trim();
                 ResultText.Text = output + (output.Length > 0 && errors.Length > 0 ? Environment.NewLine : "") + errors;
@@ -172,6 +174,9 @@ namespace LibraryComponentEditor.Stdl
                 if (_exporting)
                     ResultText.Text = (published ? $"Создан файл: {result.ExportedPath}" :
                         "Новый RST не создан. Предыдущий файл не изменён.") + Environment.NewLine + ResultText.Text;
+                if (result.GeometryWarning != null)
+                    ResultText.Text += Environment.NewLine + Environment.NewLine +
+                        "Предупреждение LCE: " + result.GeometryWarning;
             }
             catch (Exception error) when (FileErrors.IsExpected(error) || error is Win32Exception ||
                 error is InvalidOperationException || error is TimeoutException || error is ArgumentException ||

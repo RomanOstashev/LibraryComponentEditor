@@ -16,6 +16,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("object type in Lua header", ObjectTypeInLuaHeader),
                 ("object type preserves script encoding", ObjectTypeHeaderPreservesEncoding),
                 ("static STDL presentation calls", StaticPresentationCalls),
+                ("geometry publication warnings", GeometryPublicationWarnings),
                 ("port placement, trials and safe updates", PortPlacementRoundTrip),
                 ("port axis reversal and formula round-trip", ReversePortAxisRoundTrip),
                 ("copy, shift and rotate", CopyShiftRotate),

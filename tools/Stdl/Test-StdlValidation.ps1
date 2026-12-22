@@ -85,7 +85,7 @@ function Test-StdlValidation($editor) {
         $json = Join-Path $folder 'parameters.json'
         $lua = Join-Path $folder 'script.lua'
         $parameters = '{"metadata":{"defaultName":"Validation test","description":"STDL source validation","version":"1.0.0","author":"LCE"},"styleParameters":[],"ports":[]}'
-        $script = 'local block = CreateBlock(100, 100, 100)'
+        $script = "local block = CreateBlock(100, 100, 100)`nlocal geometry = ModelGeometry()`ngeometry:AddSolid(block)`nStyle.SetDetailedGeometry(geometry)"
         [IO.File]::WriteAllText($json, $parameters)
         [IO.File]::WriteAllText($lua, $script)
         Open-TestStyleTemplate $editor $folder
@@ -150,6 +150,18 @@ function Test-StdlValidation($editor) {
 
         $jsonBuffer.Text = $parameters
         $luaBuffer.Text = $script
+        Write-Output 'STDL validation: detecting unpublished geometry from the saved snapshot.'
+        $missingPublication = $script.Replace('Style.SetDetailedGeometry(geometry)', '-- Style.SetDetailedGeometry(geometry)')
+        [IO.File]::WriteAllText($lua, $missingPublication)
+        Assert-StdlValidationResult $editor 0
+        Assert ($view.FindName('StatusText').Text -ceq 'Есть предупреждение LCE' -and
+            $view.FindName('ResultText').Text.Contains('Предупреждение LCE:') -and
+            $view.FindName('ResultText').Text.Contains('Style.SetDetailedGeometry') -and
+            [IO.File]::ReadAllText($lua) -ceq $missingPublication) 'A valid Lua file missing publication was not warned about, or was rewritten.'
+        [IO.File]::WriteAllText($lua, $script)
+        Assert-StdlValidationResult $editor 0
+        Assert (-not $view.FindName('ResultText').Text.Contains('Предупреждение LCE:')) 'A repaired publication kept the warning.'
+
         Write-Output 'STDL validation: checking invalid saved inputs.'
         [IO.File]::WriteAllText($lua, 'local =')
         Assert-StdlValidationResult $editor 1

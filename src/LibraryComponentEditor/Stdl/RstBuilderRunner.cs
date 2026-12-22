@@ -6,23 +6,26 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using LibraryComponentEditor.Files;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.Stdl
 {
     internal sealed class RstBuilderResult
     {
-        internal RstBuilderResult(int exitCode, string output, string errors, string exportedPath = null)
+        internal RstBuilderResult(int exitCode, string output, string errors, string exportedPath = null, string geometryWarning = null)
         {
             ExitCode = exitCode;
             Output = output;
             Errors = errors;
             ExportedPath = exportedPath;
+            GeometryWarning = geometryWarning;
         }
 
         internal int ExitCode { get; }
         internal string Output { get; }
         internal string Errors { get; }
         internal string ExportedPath { get; }
+        internal string GeometryWarning { get; }
     }
 
     internal static class RstBuilderRunner
@@ -84,7 +87,7 @@ namespace LibraryComponentEditor.Stdl
                     File.Replace(staged, outputPath, null);
                 else
                     File.Move(staged, outputPath);
-                return new RstBuilderResult(result.ExitCode, result.Output, result.Errors, outputPath);
+                return new RstBuilderResult(result.ExitCode, result.Output, result.Errors, outputPath, result.GeometryWarning);
             }
             finally
             {
@@ -96,6 +99,19 @@ namespace LibraryComponentEditor.Stdl
         {
             try { Directory.Delete(directory, true); }
             catch (Exception error) when (FileErrors.IsExpected(error)) { }
+        }
+
+        private static string CheckGeometry(string lua, CancellationToken cancellation)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            // The same disk snapshot used by RstBuilder, not the live source editor.
+            // This isolated parser belongs to the background run (never share the UI worker).
+            using (var parser = new LuaDiagnostics())
+            {
+                string warning = LuaGeometryPublicationCheck.Warning(parser.Analyze(File.ReadAllText(lua)));
+                cancellation.ThrowIfCancellationRequested();
+                return warning;
+            }
         }
 
         private static RstBuilderResult Run(string builder, string json, string lua, CancellationToken cancellation,
@@ -134,7 +150,8 @@ namespace LibraryComponentEditor.Stdl
                     cancellation.ThrowIfCancellationRequested();
                     if (!Task.WaitAll(new Task[] { output, errors }, TimeSpan.FromSeconds(2)))
                         throw new IOException("Не удалось получить вывод RstBuilder.");
-                    return new RstBuilderResult(process.ExitCode, output.Result, errors.Result);
+                    string warning = process.ExitCode == 0 ? CheckGeometry(lua, cancellation) : null;
+                    return new RstBuilderResult(process.ExitCode, output.Result, errors.Result, geometryWarning: warning);
                 }
                 finally
                 {
