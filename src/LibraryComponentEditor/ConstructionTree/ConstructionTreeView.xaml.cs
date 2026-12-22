@@ -50,6 +50,7 @@ namespace LibraryComponentEditor.ConstructionTree
                 // Show the source order; evaluation still uses the dependency order.
                 var rows = ConstructionRow.CreateRoots(model).Concat(ports).ToArray();
                 var selectedPath = new List<ConstructionRow>();
+                AssignRowDepths(rows);
                 RestoreRows(Items.Cast<ConstructionRow>(), rows, selected, selectedPath);
                 ClearSelection();
                 ItemsSource = rows;
@@ -176,7 +177,7 @@ namespace LibraryComponentEditor.ConstructionTree
                     : element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
             }
             // Clicking the unused area is now the equivalent of selecting the old template root.
-            if (ReferenceEquals(element, this))
+            if (ReferenceEquals(element, this) && !IsStickyHeaderHit(args.OriginalSource as DependencyObject))
                 ClearSelection();
         }
 

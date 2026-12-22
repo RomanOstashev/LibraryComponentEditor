@@ -21,6 +21,7 @@ namespace LibraryComponentEditor.ConstructionTree
             Inputs = inputs ?? Array.Empty<ConstructionRow>();
         }
 
+        public int Depth { get; internal set; }
         public ConstructionNode Node { get; }
         public string Caption { get; }
         public string Icon { get; }
