@@ -160,6 +160,7 @@ namespace LibraryComponentEditor.Stdl
                     return;
                 }
                 var result = task.GetAwaiter().GetResult();
+                SourceNotice.ToolTip = $"{SourceNotice.ToolTip}\nRstBuilder {result.BuilderVersion}: STDL {RstBuilderRunner.StdlVersion} подтверждена.";
                 ExitCodeText.Text = result.ExitCode.ToString();
                 StatusText.Text = _exporting
                     ? (published ? "RST создан" : "Экспорт не выполнен")
@@ -174,6 +175,8 @@ namespace LibraryComponentEditor.Stdl
                 if (_exporting)
                     ResultText.Text = (published ? $"Создан файл: {result.ExportedPath}" :
                         "Новый RST не создан. Предыдущий файл не изменён.") + Environment.NewLine + ResultText.Text;
+                ResultText.Text += Environment.NewLine + Environment.NewLine +
+                    $"RstBuilder {result.BuilderVersion}: совместимость с STDL {RstBuilderRunner.StdlVersion} подтверждена.";
                 if (result.GeometryWarning != null)
                     ResultText.Text += Environment.NewLine + Environment.NewLine +
                         "Предупреждение LCE: " + result.GeometryWarning;

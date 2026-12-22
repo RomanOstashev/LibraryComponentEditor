@@ -116,7 +116,8 @@ function Test-StdlValidation($editor) {
             Assert ($dialog.IsVisible -and -not (Test-Path -LiteralPath $settingsPath)) 'An invalid executable path was accepted.'
             $path.Text = $builder
             Click-ModelingButton $save
-            Assert $dialog.DialogResult 'Valid SDK path was not saved.'
+            Wait-RstBuilderSettings $dialog
+            Assert $dialog.DialogResult ('Valid SDK path was not saved: ' + $dialog.FindName('ErrorText').Text)
         }
         Assert ([IO.File]::ReadAllText($settingsPath) -ceq $builder) 'SDK path was not persisted.'
         $field.SetValue($editor, (New-TestRstBuilderSettings $editor $settingsPath))
@@ -128,9 +129,12 @@ function Test-StdlValidation($editor) {
             Assert ($dialog.FindName('PathInput').Text -ceq $builder) 'New settings instance did not reload the path.'
             $dialog.FindName('PathInput').Text = $updatedBuilder
             Click-ModelingButton ($dialog.FindName('SaveButton'))
-            Assert $dialog.DialogResult 'SDK path could not be changed.'
+            Wait-RstBuilderSettings $dialog
+            Assert $dialog.DialogResult ('SDK path could not be changed: ' + $dialog.FindName('ErrorText').Text)
         }
         Assert ([IO.File]::ReadAllText($settingsPath) -ceq $updatedBuilder) 'Updated SDK path was not persisted.'
+
+        Test-RstBuilderCompatibility $editor $root $settingsPath $updatedBuilder
 
         $jsonBuffer = $sources.FindName('ParametersSource').FindName('Code')
         $luaBuffer = $sources.FindName('LuaSource').FindName('Code')

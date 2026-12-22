@@ -35,12 +35,10 @@ namespace LibraryComponentEditor.Stdl
             }
         }
 
-        internal string SavePath(string path)
+        internal string SavePath(RstBuilderCompatibility verified)
         {
-            path = Path.GetFullPath(path.Trim());
-            if (!IsAvailable(path))
-                throw new IOException("Выберите существующий файл RstBuilder.exe из комплекта STDL SDK.");
-
+            // Callers hold the checked binary handles until the settings commit.
+            string path = verified.Path;
             lock (SettingsLock)
             {
                 string folder = Path.GetDirectoryName(_settingsPath);

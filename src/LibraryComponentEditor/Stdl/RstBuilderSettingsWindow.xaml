@@ -4,7 +4,7 @@
         Title="Настройки" Language="ru-RU"
         Icon="/LibraryComponentEditor;component/Resources/Icons/LceLogo.png"
         Style="{DynamicResource Renga.WPF.Style.DialogWindow}"
-        Width="570" Height="205" MinWidth="420" MinHeight="185"
+        Width="570" Height="235" MinWidth="420" MinHeight="205"
         WindowStyle="SingleBorderWindow" ResizeMode="CanResize" WindowStartupLocation="CenterOwner"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
@@ -23,7 +23,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBox x:Name="PathInput" Style="{StaticResource PathPickerInput}" AutomationProperties.LabeledBy="{Binding ElementName=PathLabel}" />
+            <TextBox x:Name="PathInput" TextChanged="PathChanged" Style="{StaticResource PathPickerInput}" AutomationProperties.LabeledBy="{Binding ElementName=PathLabel}" />
             <Button x:Name="BrowseButton" Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource PathBrowseButton}"
                     ToolTip="Выбрать RstBuilder.exe" AutomationProperties.Name="Выбрать RstBuilder.exe" Click="Browse"/>
         </Grid>
@@ -32,6 +32,7 @@
                        Text="Укажите файл из официального комплекта STDL SDK 4.4. Путь сохраняется для текущего пользователя Windows."/>
         </ScrollViewer>
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="CheckButton" Content="Проверить" Margin="0,0,8,0" Click="CheckCompatibility"/>
             <Button x:Name="CancelButton" Content="Отмена" IsCancel="True" Margin="0,0,8,0"/>
             <Button x:Name="SaveButton" Content="Сохранить" IsDefault="True" Click="Save"/>
         </StackPanel>

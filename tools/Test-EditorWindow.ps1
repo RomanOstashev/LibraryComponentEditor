@@ -41,6 +41,7 @@ $open = $pluginType.GetMethod('OpenEditor', [Reflection.BindingFlags]'Instance, 
 
 . "$PSScriptRoot/EditorWindow/LayoutChecks.ps1"
 . "$PSScriptRoot/Stdl/Test-StdlValidation.ps1"
+. "$PSScriptRoot/Stdl/Test-RstBuilderCompatibility.ps1"
 . "$PSScriptRoot/Stdl/Test-StdlExport.ps1"
 . "$PSScriptRoot/Stdl/Test-OutdoorUnit.ps1"
 

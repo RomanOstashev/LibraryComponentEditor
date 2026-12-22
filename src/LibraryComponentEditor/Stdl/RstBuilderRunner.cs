@@ -1,10 +1,6 @@
 using System;
-using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
-using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ConstructionTree.Lua;
 
@@ -12,13 +8,15 @@ namespace LibraryComponentEditor.Stdl
 {
     internal sealed class RstBuilderResult
     {
-        internal RstBuilderResult(int exitCode, string output, string errors, string exportedPath = null, string geometryWarning = null)
+        internal RstBuilderResult(int exitCode, string output, string errors, string exportedPath = null, string geometryWarning = null,
+            string builderVersion = null)
         {
             ExitCode = exitCode;
             Output = output;
             Errors = errors;
             ExportedPath = exportedPath;
             GeometryWarning = geometryWarning;
+            BuilderVersion = builderVersion;
         }
 
         internal int ExitCode { get; }
@@ -26,6 +24,7 @@ namespace LibraryComponentEditor.Stdl
         internal string Errors { get; }
         internal string ExportedPath { get; }
         internal string GeometryWarning { get; }
+        internal string BuilderVersion { get; }
     }
 
     internal static class RstBuilderRunner
@@ -36,10 +35,18 @@ namespace LibraryComponentEditor.Stdl
         internal static RstBuilderResult Execute(string builder, string parametersPath, string scriptPath,
             CancellationToken cancellation, string outputPath = null, bool replaceExisting = false)
         {
-            if (!RstBuilderSettings.IsAvailable(builder))
-                throw new IOException("RstBuilder.exe недоступен. Укажите путь в настройках.");
-            cancellation.ThrowIfCancellationRequested();
+            using (var verified = RstBuilderCompatibility.OpenVerified(builder, cancellation))
+            {
+                var result = ExecuteVerified(verified.Path, parametersPath, scriptPath, cancellation, outputPath, replaceExisting);
+                return new RstBuilderResult(result.ExitCode, result.Output, result.Errors, result.ExportedPath,
+                    result.GeometryWarning, verified.Version);
+            }
+        }
 
+        private static RstBuilderResult ExecuteVerified(string builder, string parametersPath, string scriptPath,
+            CancellationToken cancellation, string outputPath, bool replaceExisting)
+        {
+            cancellation.ThrowIfCancellationRequested();
             string scratch = Path.Combine(Path.GetTempPath(), "LCE-stdl-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(scratch);
             try
@@ -117,55 +124,11 @@ namespace LibraryComponentEditor.Stdl
         private static RstBuilderResult Run(string builder, string json, string lua, CancellationToken cancellation,
             string outputPath = null)
         {
-            var start = new ProcessStartInfo(builder)
-            {
-                Arguments = $"\"{json}\" \"{lua}\" -s {StdlVersion}" +
-                    (outputPath == null ? "" : $" -o \"{outputPath}\""),
-                WorkingDirectory = Path.GetDirectoryName(builder),
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                // RstBuilder 4.4 writes UTF-16LE to redirected console streams.
-                StandardOutputEncoding = Encoding.Unicode,
-                StandardErrorEncoding = Encoding.Unicode
-            };
-
-            using (var process = Process.Start(start))
-            {
-                if (process == null)
-                    throw new IOException("Не удалось запустить RstBuilder.");
-                try
-                {
-                    // Drain both streams concurrently so errors cannot fill a pipe and deadlock the builder.
-                    var output = process.StandardOutput.ReadToEndAsync();
-                    var errors = process.StandardError.ReadToEndAsync();
-                    var elapsed = Stopwatch.StartNew();
-                    while (!process.WaitForExit(100))
-                    {
-                        cancellation.ThrowIfCancellationRequested();
-                        if (elapsed.Elapsed >= Timeout)
-                            throw new TimeoutException("RstBuilder не завершился за 60 секунд.");
-                    }
-                    cancellation.ThrowIfCancellationRequested();
-                    if (!Task.WaitAll(new Task[] { output, errors }, TimeSpan.FromSeconds(2)))
-                        throw new IOException("Не удалось получить вывод RstBuilder.");
-                    string warning = process.ExitCode == 0 ? CheckGeometry(lua, cancellation) : null;
-                    return new RstBuilderResult(process.ExitCode, output.Result, errors.Result, geometryWarning: warning);
-                }
-                finally
-                {
-                    try
-                    {
-                        if (!process.HasExited)
-                        {
-                            process.Kill();
-                            process.WaitForExit(2000);
-                        }
-                    }
-                    catch (Exception error) when (error is InvalidOperationException || error is Win32Exception) { }
-                }
-            }
+            string arguments = RstBuilderProcess.ValidationArguments(json, lua) +
+                (outputPath == null ? "" : $" -o \"{outputPath}\"");
+            var result = RstBuilderProcess.Run(builder, arguments, Path.GetDirectoryName(builder), Timeout, cancellation);
+            string warning = result.ExitCode == 0 ? CheckGeometry(lua, cancellation) : null;
+            return new RstBuilderResult(result.ExitCode, result.Output, result.Errors, geometryWarning: warning);
         }
     }
 }
