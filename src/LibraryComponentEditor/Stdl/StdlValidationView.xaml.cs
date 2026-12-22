@@ -1,17 +1,15 @@
 using System;
 using System.ComponentModel;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
 using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor.Stdl
 {
     public partial class StdlValidationView : UserControl
     {
-        private CancellationTokenSource _run;
+        private StdlBackgroundRun<RstBuilderResult> _run;
         private bool _hasTemplate;
         private bool _hasRun;
         private bool _sourcesChanged;
@@ -93,7 +91,7 @@ namespace LibraryComponentEditor.Stdl
             if (!CanRun)
                 return;
 
-            var run = new CancellationTokenSource();
+            var run = new StdlBackgroundRun<RstBuilderResult>();
             _run = run;
             _hasRun = true;
             _exporting = outputPath != null;
@@ -110,76 +108,26 @@ namespace LibraryComponentEditor.Stdl
             ResultText.Text = "";
             SetBusy(true);
 
-            // The plugin can be invoked from a host that does not install a WPF synchronization
-            // context for the caller. Always dispatch completion to this view's owning STA.
-            var dispatcher = Dispatcher;
-            var token = run.Token;
-            Task.Run(() => RstBuilderRunner.Execute(builder, parameters, script, token, outputPath, replaceExisting), token)
-                .ContinueWith(task => PostCompletion(dispatcher, run, task), TaskScheduler.Default);
+            run.Start(Dispatcher, token => RstBuilderRunner.Execute(builder, parameters, script,
+                token, outputPath, replaceExisting), CompleteValidation);
         }
 
-        private void PostCompletion(Dispatcher dispatcher, CancellationTokenSource run, Task<RstBuilderResult> task)
-        {
-            if (!dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished)
-            {
-                try
-                {
-                    var operation = dispatcher.BeginInvoke(DispatcherPriority.Normal,
-                        new Action(() => CompleteValidation(run, task)));
-                    if (operation.Status != DispatcherOperationStatus.Aborted)
-                        return;
-                }
-                catch (InvalidOperationException) { }
-            }
-
-            // The owner has closed. Observe any failure and release the run without touching WPF.
-            if (task.IsFaulted)
-                _ = task.Exception;
-            run.Dispose();
-        }
-
-        private void CompleteValidation(CancellationTokenSource run, Task<RstBuilderResult> task)
+        private void CompleteValidation(StdlBackgroundRun<RstBuilderResult> run, Task<RstBuilderResult> task)
         {
             try
             {
                 // A new template (or a new run) may have replaced this run.
                 if (!ReferenceEquals(_run, run))
-                {
-                    if (task.IsFaulted)
-                        _ = task.Exception;
                     return;
-                }
                 // Publishing is the commit point: a completed export must not be reported
                 // as cancelled merely because the user clicked Cancel before UI completion.
                 bool published = task.Status == TaskStatus.RanToCompletion && task.Result.ExportedPath != null;
                 if (!published && (run.IsCancellationRequested || task.IsCanceled))
                 {
-                    if (task.IsFaulted)
-                        _ = task.Exception;
                     StatusText.Text = _exporting ? "Экспорт отменён" : "Проверка отменена";
                     return;
                 }
-                var result = task.GetAwaiter().GetResult();
-                SourceNotice.ToolTip = $"{SourceNotice.ToolTip}\nRstBuilder {result.BuilderVersion}: STDL {RstBuilderRunner.StdlVersion} подтверждена.";
-                ExitCodeText.Text = result.ExitCode.ToString();
-                StatusText.Text = _exporting
-                    ? (published ? "RST создан" : "Экспорт не выполнен")
-                    : (result.ExitCode == 0 ? "Ошибок не обнаружено" : "Проверка не пройдена");
-                if (result.GeometryWarning != null)
-                    StatusText.Text = published ? "RST создан (есть предупреждение LCE)" : "Есть предупреждение LCE";
-                string output = result.Output.Trim();
-                string errors = result.Errors.Trim();
-                ResultText.Text = output + (output.Length > 0 && errors.Length > 0 ? Environment.NewLine : "") + errors;
-                if (ResultText.Text.Length == 0)
-                    ResultText.Text = result.ExitCode == 0 ? "Сборщик не сообщил об ошибках." : "Сборщик не вернул сообщение.";
-                if (_exporting)
-                    ResultText.Text = (published ? $"Создан файл: {result.ExportedPath}" :
-                        "Новый RST не создан. Предыдущий файл не изменён.") + Environment.NewLine + ResultText.Text;
-                ResultText.Text += Environment.NewLine + Environment.NewLine +
-                    $"RstBuilder {result.BuilderVersion}: совместимость с STDL {RstBuilderRunner.StdlVersion} подтверждена.";
-                if (result.GeometryWarning != null)
-                    ResultText.Text += Environment.NewLine + Environment.NewLine +
-                        "Предупреждение LCE: " + result.GeometryWarning;
+                ShowResult(task.GetAwaiter().GetResult(), published);
             }
             catch (Exception error) when (FileErrors.IsExpected(error) || error is Win32Exception ||
                 error is InvalidOperationException || error is TimeoutException || error is ArgumentException ||
@@ -198,8 +146,31 @@ namespace LibraryComponentEditor.Stdl
                     _run = null;
                     SetBusy(false);
                 }
-                run.Dispose();
             }
+        }
+
+        private void ShowResult(RstBuilderResult result, bool published)
+        {
+            SourceNotice.ToolTip = $"{SourceNotice.ToolTip}\nRstBuilder {result.BuilderVersion}: STDL {RstBuilderRunner.StdlVersion} подтверждена.";
+            ExitCodeText.Text = result.ExitCode.ToString();
+            StatusText.Text = _exporting
+                ? (published ? "RST создан" : "Экспорт не выполнен")
+                : (result.ExitCode == 0 ? "Ошибок не обнаружено" : "Проверка не пройдена");
+            if (result.GeometryWarning != null)
+                StatusText.Text = published ? "RST создан (есть предупреждение LCE)" : "Есть предупреждение LCE";
+            string output = result.Output.Trim();
+            string errors = result.Errors.Trim();
+            ResultText.Text = output + (output.Length > 0 && errors.Length > 0 ? Environment.NewLine : "") + errors;
+            if (ResultText.Text.Length == 0)
+                ResultText.Text = result.ExitCode == 0 ? "Сборщик не сообщил об ошибках." : "Сборщик не вернул сообщение.";
+            if (_exporting)
+                ResultText.Text = (published ? $"Создан файл: {result.ExportedPath}" :
+                    "Новый RST не создан. Предыдущий файл не изменён.") + Environment.NewLine + ResultText.Text;
+            ResultText.Text += Environment.NewLine + Environment.NewLine +
+                $"RstBuilder {result.BuilderVersion}: совместимость с STDL {RstBuilderRunner.StdlVersion} подтверждена.";
+            if (result.GeometryWarning != null)
+                ResultText.Text += Environment.NewLine + Environment.NewLine +
+                    "Предупреждение LCE: " + result.GeometryWarning;
         }
     }
 }

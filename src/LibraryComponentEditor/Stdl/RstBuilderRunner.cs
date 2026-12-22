@@ -47,12 +47,10 @@ namespace LibraryComponentEditor.Stdl
             CancellationToken cancellation, string outputPath, bool replaceExisting)
         {
             cancellation.ThrowIfCancellationRequested();
-            string scratch = Path.Combine(Path.GetTempPath(), "LCE-stdl-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(scratch);
-            try
+            using (var scratch = new StdlScratchDirectory("LCE-stdl-"))
             {
-                string json = Path.Combine(scratch, "parameters.json");
-                string lua = Path.Combine(scratch, "script.lua");
+                string json = Path.Combine(scratch.Path, "parameters.json");
+                string lua = Path.Combine(scratch.Path, "script.lua");
 
                 // RstBuilder receives the saved bytes, not any editor buffer or re-encoded string.
                 // Keep both sources stable during copying; subsequent edits do not affect the run.
@@ -61,10 +59,6 @@ namespace LibraryComponentEditor.Stdl
 
                 return outputPath == null ? Run(builder, json, lua, cancellation) :
                     Export(builder, json, lua, outputPath, replaceExisting, cancellation);
-            }
-            finally
-            {
-                DeleteScratch(scratch);
             }
         }
 
@@ -76,11 +70,9 @@ namespace LibraryComponentEditor.Stdl
             if (!string.Equals(Path.GetExtension(outputPath), ".rst", StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Укажите файл с расширением .rst.");
             string folder = Path.GetDirectoryName(outputPath);
-            string staging = Path.Combine(folder, ".lce-rst-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(staging);
-            try
+            using (var staging = new StdlScratchDirectory(".lce-rst-", folder))
             {
-                string staged = Path.Combine(staging, Path.GetFileName(outputPath));
+                string staged = Path.Combine(staging.Path, Path.GetFileName(outputPath));
                 var result = Run(builder, json, lua, cancellation, staged);
                 if (result.ExitCode != 0)
                     return result;
@@ -96,16 +88,6 @@ namespace LibraryComponentEditor.Stdl
                     File.Move(staged, outputPath);
                 return new RstBuilderResult(result.ExitCode, result.Output, result.Errors, outputPath, result.GeometryWarning);
             }
-            finally
-            {
-                DeleteScratch(staging);
-            }
-        }
-
-        private static void DeleteScratch(string directory)
-        {
-            try { Directory.Delete(directory, true); }
-            catch (Exception error) when (FileErrors.IsExpected(error)) { }
         }
 
         private static string CheckGeometry(string lua, CancellationToken cancellation)

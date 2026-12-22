@@ -5,8 +5,6 @@ function Test-StdlExport($editor, [string]$root, [string]$json, [string]$lua, [s
     $sources = $editor.FindName('SourcesPane')
     $view = $sources.FindName('Validation')
     $check = $sources.FindName('CheckStdlButton')
-    $field = $editor.GetType().GetField('_chooseRstFile', [Reflection.BindingFlags]'Instance, NonPublic')
-    $original = $field.GetValue($editor)
     $targetFolder = [IO.Directory]::CreateDirectory((Join-Path $root 'Папка экспорта')).FullName
     $target = Join-Path $targetFolder 'Новый шаблон.rst'
     $jsonBuffer = $sources.FindName('ParametersSource').FindName('Code')
@@ -14,11 +12,7 @@ function Test-StdlExport($editor, [string]$root, [string]$json, [string]$lua, [s
     try {
         Write-Output 'STDL export: cancel chooser.'
         Assert $export.IsEnabled 'Export stays disabled with a saved template.'
-        $field.SetValue($editor, [Func[Microsoft.Win32.SaveFileDialog,bool]]{
-            param($dialog)
-            return $false
-        })
-        Click-ModelingButton $export
+        Invoke-StdlExportChoice $editor { param($dialog) return $false }
         Assert ($view.FindName('Progress').Visibility -eq 'Collapsed' -and -not (Test-Path -LiteralPath $target)) 'Canceling export started a build.'
 
         $choice = {
@@ -30,12 +24,11 @@ function Test-StdlExport($editor, [string]$root, [string]$json, [string]$lua, [s
             $dialog.FileName = $target
             return $true
         }.GetNewClosure()
-        $field.SetValue($editor, [Func[Microsoft.Win32.SaveFileDialog,bool]]$choice)
         $sources.SelectedIndex = 0
         $jsonBuffer.Text = '{ invalid unsaved JSON '
         $luaBuffer.Text = 'local ='
         Write-Output 'STDL export: valid saved sources, Cyrillic and spaces, unsaved drafts.'
-        Click-ModelingButton $export
+        Invoke-StdlExportChoice $editor $choice
         Assert ($sources.SelectedItem -eq $sources.FindName('ValidationTab') -and
             -not $check.IsEnabled -and -not $export.IsEnabled) 'Export did not select the result tab or disable both commands.'
         Assert ($view.FindName('SourceNotice').Text.Contains('Несохранённые изменения не учитываются')) 'Export did not disclose ignored drafts.'
@@ -52,7 +45,7 @@ function Test-StdlExport($editor, [string]$root, [string]$json, [string]$lua, [s
         $previousHash = (Get-FileHash -LiteralPath $target).Hash
         [IO.File]::WriteAllText($lua, 'local =')
         Write-Output 'STDL export: failed request preserves earlier RST.'
-        Click-ModelingButton $export
+        Invoke-StdlExportChoice $editor $choice
         Wait-StdlValidation $view
         Assert ($view.FindName('ExitCodeText').Text -eq '1' -and
             $view.FindName('StatusText').Text -ceq 'Экспорт не выполнен' -and
@@ -62,14 +55,13 @@ function Test-StdlExport($editor, [string]$root, [string]$json, [string]$lua, [s
         [IO.File]::WriteAllText($lua, $script)
         [IO.File]::WriteAllText($target, 'previous file')
         Write-Output 'STDL export: successful confirmed replacement.'
-        Click-ModelingButton $export
+        Invoke-StdlExportChoice $editor $choice
         Wait-StdlValidation $view
         Assert ($view.FindName('ExitCodeText').Text -eq '0' -and
             $view.FindName('StatusText').Text -ceq 'RST создан' -and
             (Get-Item -LiteralPath $target).Length -gt 13 -and
             @(Get-ChildItem -LiteralPath $targetFolder -Force).Count -eq 1) "Fresh replacement or staging cleanup failed: $($view.FindName('ResultText').Text)"
     } finally {
-        $field.SetValue($editor, $original)
         [IO.File]::WriteAllText($lua, $script)
     }
 }

@@ -1,12 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Security.Cryptography;
-using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
-using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor.Stdl
 {
@@ -17,7 +13,6 @@ namespace LibraryComponentEditor.Stdl
         private static readonly object CacheLock = new object();
         private static readonly Dictionary<string, (string Fingerprint, string Version)> Proofs =
             new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase);
-        private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(10);
         private readonly FileStream _binary;
         private readonly FileStream _library;
         internal string Path { get; }
@@ -63,7 +58,7 @@ namespace LibraryComponentEditor.Stdl
                     Proofs.Remove(lease.Path);
                 }
 
-                lease.Verify(cancellation);
+                lease.Version = RstBuilderCompatibilityProbe.Verify(lease.Path, cancellation);
                 cancellation.ThrowIfCancellationRequested();
                 lock (CacheLock)
                 {
@@ -99,56 +94,6 @@ namespace LibraryComponentEditor.Stdl
             using (var sha = SHA256.Create())
                 return Convert.ToBase64String(sha.ComputeHash(_binary)) + ":" +
                     (_library == null ? "" : Convert.ToBase64String(sha.ComputeHash(_library)));
-        }
-
-        private void Verify(CancellationToken cancellation)
-        {
-            string scratch = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LCE-builder-probe-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(scratch);
-            try
-            {
-                var version = RstBuilderProcess.Run(Path, "--version", scratch, ProbeTimeout, cancellation);
-                string versionText = DecodeVersionText(version.Output + "\n" + version.Errors);
-                var match = Regex.Match(versionText, @"\bRstBuilder\s+version\s*[:=]?\s*(\d+(?:\.\d+){1,3})\b",
-                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-                if (version.ExitCode != 0 || !match.Success)
-                    throw new IOException("Не удалось определить версию RstBuilder: " + Details(versionText));
-                Version = match.Groups[1].Value;
-
-                string json = System.IO.Path.Combine(scratch, "parameters.json");
-                string lua = System.IO.Path.Combine(scratch, "script.lua");
-                var utf8 = new UTF8Encoding(false);
-                File.WriteAllText(json,
-                    "{\"metadata\":{\"defaultName\":\"LCE probe\",\"description\":\"Compatibility probe\",\"version\":\"1.0.0\",\"author\":\"LCE\"},\"styleParameters\":[],\"ports\":[]}", utf8);
-                File.WriteAllText(lua,
-                    "local body = CreateBlock(1, 1, 1)\nlocal geometry = ModelGeometry()\ngeometry:AddSolid(body)\nStyle.SetDetailedGeometry(geometry)\n", utf8);
-                var result = RstBuilderProcess.Run(Path, RstBuilderProcess.ValidationArguments(json, lua), scratch, ProbeTimeout, cancellation);
-                if (result.ExitCode != 0 || Directory.EnumerateFiles(scratch, "*.rst", SearchOption.AllDirectories).Any())
-                    throw new IOException($"RstBuilder {Version}: поддержка STDL {RstBuilderRunner.StdlVersion} не подтверждена. " +
-                        Details(result.Errors + "\n" + result.Output));
-            }
-            finally
-            {
-                try { Directory.Delete(scratch, true); }
-                catch (Exception error) when (FileErrors.IsExpected(error)) { }
-            }
-        }
-
-        // Newer versions may use UTF-8 rather than UTF-16LE for console output.
-        // Recover ASCII version text from paired bytes without guessing any code page for user data.
-        private static string DecodeVersionText(string text)
-        {
-            if (text.IndexOf("RstBuilder", StringComparison.OrdinalIgnoreCase) >= 0)
-                return text;
-            byte[] bytes = Encoding.Unicode.GetBytes(text);
-            return Encoding.UTF8.GetString(bytes);
-        }
-
-        private static string Details(string text)
-        {
-            text = text.Trim();
-            return text.Length == 0 ? "Сборщик не вернул сообщение." :
-                text.Length <= 1000 ? text : text.Substring(0, 1000) + "…";
         }
 
         public void Dispose()

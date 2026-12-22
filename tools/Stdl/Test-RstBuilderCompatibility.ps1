@@ -1,15 +1,4 @@
 ﻿# Official old SDK is pinned to ensure the actual negative scenario cannot silently become compatible.
-function Get-OldTestRstBuilder([string]$root) {
-    $archive = Join-Path $root 'RengaSTDLSDK-4.3.zip'
-    $folder = Join-Path $root 'Old SDK 4.3'
-    Invoke-WebRequest 'https://dl.rengabim.com/previous_versions/sdk/RengaSTDLSDK-4.3.zip' -UseBasicParsing -OutFile $archive
-    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne '139c1bc1dd15923c0052ed1adf6777e7dfdf4051befc22d8ef7d682a29737726') {
-        throw 'Unexpected Renga STDL SDK 4.3 archive.'
-    }
-    Expand-Archive -LiteralPath $archive -DestinationPath $folder
-    return [IO.Path]::GetFullPath((Join-Path $folder 'RstBuilder/RstBuilder.exe'))
-}
-
 function Wait-RstBuilderSettings($dialog) {
     $deadline = [DateTime]::UtcNow.AddSeconds(25)
     while ($dialog.IsVisible -and -not $dialog.FindName('SaveButton').IsEnabled -and [DateTime]::UtcNow -lt $deadline) {
@@ -51,7 +40,7 @@ function Test-RstBuilderCompatibility($editor, [string]$root, [string]$settingsP
     $sources = $editor.FindName('SourcesPane')
     $check = $sources.FindName('CheckStdlButton')
     $view = $sources.FindName('Validation')
-    $oldBuilder = Get-OldTestRstBuilder $root
+    $oldBuilder = Get-TestRstBuilder $root '4.3'
     $newBuilder = New-CompatTestBuilder $root
     Write-Output 'STDL compatibility: reject actual older SDK and preserve settings.'
     Invoke-EditorDialog $editor $settings 'LibraryComponentEditor.Stdl.RstBuilderSettingsWindow' {
@@ -102,8 +91,6 @@ function Test-RstBuilderCompatibility($editor, [string]$root, [string]$settingsP
     $backup = $updatedBuilder + '.backup'
     Copy-Item -LiteralPath $updatedBuilder -Destination $backup
     $export = $editor.FindName('ExportRstButton')
-    $field = $editor.GetType().GetField('_chooseRstFile', [Reflection.BindingFlags]'Instance, NonPublic')
-    $original = $field.GetValue($editor)
     $target = Join-Path $root 'incompatible.rst'
     try {
         # Old proof is in memory; overwrite the same existing path with an executable that cannot run.
@@ -115,14 +102,12 @@ function Test-RstBuilderCompatibility($editor, [string]$root, [string]$settingsP
             $view.FindName('ExitCodeText').Text -eq '—') 'Replaced RstBuilder was not rejected by validation.'
 
         $choice = { param($dialog) $dialog.FileName = $target; return $true }.GetNewClosure()
-        $field.SetValue($editor, [Func[Microsoft.Win32.SaveFileDialog,bool]]$choice)
-        Click-ModelingButton $export
+        Invoke-StdlExportChoice $editor $choice
         Wait-StdlValidation $view
         Assert ($view.FindName('StatusText').Text -ceq 'Экспорт не выполнен' -and
             -not (Test-Path -LiteralPath $target)) 'Replaced RstBuilder was not rejected by export.'
         Assert ([IO.File]::ReadAllText($settingsPath) -ceq $updatedBuilder) 'Failed recheck lost the stored path.'
     } finally {
-        $field.SetValue($editor, $original)
         Copy-Item -LiteralPath $backup -Destination $updatedBuilder -Force
         Remove-Item -LiteralPath $backup
     }

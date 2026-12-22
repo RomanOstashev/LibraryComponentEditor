@@ -1,11 +1,9 @@
 using System;
 using System.ComponentModel;
 using System.IO;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
 using Microsoft.Win32;
 using LibraryComponentEditor.Files;
 
@@ -14,7 +12,7 @@ namespace LibraryComponentEditor.Stdl
     public partial class RstBuilderSettingsWindow : Window
     {
         private readonly RstBuilderSettings _settings;
-        private CancellationTokenSource _run;
+        private StdlBackgroundRun<RstBuilderCompatibility> _run;
         private bool _closed;
         internal string BuilderPath { get; private set; }
 
@@ -29,8 +27,7 @@ namespace LibraryComponentEditor.Stdl
             Closed += (sender, args) =>
             {
                 _closed = true;
-                try { _run?.Cancel(); }
-                catch (ObjectDisposedException) { } // Dispatcher may have aborted the completion.
+                _run?.Cancel();
             };
         }
 
@@ -93,38 +90,15 @@ namespace LibraryComponentEditor.Stdl
                 ErrorText.Text = "Выберите существующий файл RstBuilder.exe из комплекта STDL SDK.";
                 return;
             }
-            var run = _run = new CancellationTokenSource();
-            var token = run.Token;
+            var run = _run = new StdlBackgroundRun<RstBuilderCompatibility>();
             SetBusy(true);
             ErrorText.Text = $"Проверяется совместимость с STDL {RstBuilderRunner.StdlVersion}…";
 
-            var dispatcher = Dispatcher;
-            Task.Run(() => RstBuilderCompatibility.OpenVerified(path, token), token)
-                .ContinueWith(task =>
-                {
-                    int released = 0;
-                    Action release = () =>
-                    {
-                        if (Interlocked.Exchange(ref released, 1) == 0)
-                            Release(run, task);
-                    };
-                    if (!dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished)
-                    {
-                        try
-                        {
-                            var operation = dispatcher.BeginInvoke(DispatcherPriority.Normal,
-                                new Action(() => CompleteCheck(run, task, save, release)));
-                            operation.Aborted += (s, e) => release();
-                            if (operation.Status != DispatcherOperationStatus.Aborted)
-                                return;
-                        }
-                        catch (InvalidOperationException) { }
-                    }
-                    release();
-                }, TaskScheduler.Default);
+            run.Start(Dispatcher, token => RstBuilderCompatibility.OpenVerified(path, token),
+                (current, task) => CompleteCheck(current, task, save), verified => verified.Dispose());
         }
 
-        private void CompleteCheck(CancellationTokenSource run, Task<RstBuilderCompatibility> task, bool save, Action release)
+        private void CompleteCheck(StdlBackgroundRun<RstBuilderCompatibility> run, Task<RstBuilderCompatibility> task, bool save)
         {
             try
             {
@@ -147,21 +121,11 @@ namespace LibraryComponentEditor.Stdl
                 _run = null;
                 if (!_closed)
                     SetBusy(false);
-                release();
             }
         }
 
         private static bool Expected(Exception error) => FileErrors.IsExpected(error.GetBaseException()) ||
             error is Win32Exception || error is TimeoutException || error is ArgumentException ||
             error is InvalidOperationException || error is NotSupportedException;
-
-        private static void Release(CancellationTokenSource run, Task<RstBuilderCompatibility> task)
-        {
-            if (task.Status == TaskStatus.RanToCompletion)
-                task.Result.Dispose();
-            else if (task.IsFaulted)
-                _ = task.Exception;
-            run.Dispose();
-        }
     }
 }

@@ -58,24 +58,17 @@ function Test-OutdoorUnit($editor, [string]$root) {
     # Exercise the actual toolbar/export command and official builder already selected
     # by Test-StdlValidation, substituting only the native save dialog choice.
     $target = Join-Path $folder 'Наружный блок.rst'
-    $field = $editor.GetType().GetField('_chooseRstFile', [Reflection.BindingFlags]'Instance, NonPublic')
-    $original = $field.GetValue($editor)
-    try {
-        $choice = {
-            param($dialog)
-            $dialog.FileName = $target
-            return $true
-        }.GetNewClosure()
-        $field.SetValue($editor, [Func[Microsoft.Win32.SaveFileDialog,bool]]$choice)
-        Click-ModelingButton ($editor.FindName('ExportRstButton'))
-        $view = $sources.FindName('Validation')
-        Wait-StdlValidation $view
-        Assert ($view.FindName('ExitCodeText').Text -eq '0' -and
-            $view.FindName('StatusText').Text -ceq 'RST создан' -and $view.FindName('ResultText').Text.Contains($target) -and
-            (Test-Path -LiteralPath $target) -and (Get-Item -LiteralPath $target).Length -gt 0) "C09: RST export failed: $($view.FindName('ResultText').Text)"
-        Assert ([IO.File]::ReadAllText($lua) -ceq $updated -and (Get-FileHash -LiteralPath $json).Hash -eq $hash) 'C09: export rewrote source files.'
-        Write-Output 'C09 outdoor unit: two sizes, both ports, source save/reopen and real RST export passed. Renga import is manual.'
-    } finally {
-        $field.SetValue($editor, $original)
-    }
+    $choice = {
+        param($dialog)
+        $dialog.FileName = $target
+        return $true
+    }.GetNewClosure()
+    Invoke-StdlExportChoice $editor $choice
+    $view = $sources.FindName('Validation')
+    Wait-StdlValidation $view
+    Assert ($view.FindName('ExitCodeText').Text -eq '0' -and
+        $view.FindName('StatusText').Text -ceq 'RST создан' -and $view.FindName('ResultText').Text.Contains($target) -and
+        (Test-Path -LiteralPath $target) -and (Get-Item -LiteralPath $target).Length -gt 0) "C09: RST export failed: $($view.FindName('ResultText').Text)"
+    Assert ([IO.File]::ReadAllText($lua) -ceq $updated -and (Get-FileHash -LiteralPath $json).Hash -eq $hash) 'C09: export rewrote source files.'
+    Write-Output 'C09 outdoor unit: two sizes, both ports, source save/reopen and real RST export passed. Renga import is manual.'
 }
