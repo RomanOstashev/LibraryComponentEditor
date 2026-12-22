@@ -18,6 +18,10 @@ namespace LibraryComponentEditor.SourceEditor
         private IEnumerable<SourceTextEditor> Editors => Items.Cast<TabItem>().Select(tab => (SourceTextEditor)tab.Content);
         private bool HasChanges => Editors.Any(editor => editor.HasChanges);
 
+        internal bool HasUnsavedSources => HasChanges;
+        internal (string Parameters, string Script)? SavedSourcePaths => _template == null
+            ? ((string, string)?)null : (_template.ParametersPath, _template.ScriptPath);
+
         internal event Action ParametersSaved;
         internal event Action<string> ObjectContextSourceChanged;
         internal event Action ParametersDraftChanged;

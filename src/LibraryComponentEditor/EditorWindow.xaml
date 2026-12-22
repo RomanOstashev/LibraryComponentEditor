@@ -100,6 +100,15 @@
                                         Click="OpenExistingStyleDialog">
                                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource OpenActionIcon}" />
                                 </Button>
+                                <Button x:Name="CheckStdlButton" Style="{StaticResource EntryActionButton}" IsEnabled="False"
+                                        ToolTip="Проверить исходники STDL" AutomationProperties.Name="Проверить исходники STDL"
+                                        Click="CheckStdlSources">
+                                    <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource CheckStdlIcon}" />
+                                </Button>
+                                <Button x:Name="SettingsButton" Style="{StaticResource EntryActionButton}"
+                                        ToolTip="Настройки" AutomationProperties.Name="Настройки" Click="OpenSettings">
+                                    <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource SettingsIcon}" />
+                                </Button>
                             </StackPanel>
                         </Border>
                     </Grid>

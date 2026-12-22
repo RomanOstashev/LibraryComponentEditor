@@ -56,6 +56,21 @@ namespace LibraryComponentEditor.Files
             }
         }
 
+        internal static void CopySavedPair(string parameters, string script, string jsonCopy, string scriptCopy)
+        {
+            // The same lock protects LCE's linked writes; open both handles before copying either file.
+            // FileShare.Read denies both in-place writes and atomic replacements during the snapshot.
+            lock (TextLock)
+            using (var json = new FileStream(parameters, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var lua = new FileStream(script, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var jsonOutput = new FileStream(jsonCopy, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var scriptOutput = new FileStream(scriptCopy, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                json.CopyTo(jsonOutput);
+                lua.CopyTo(scriptOutput);
+            }
+        }
+
         // The caller holds TextLock, including when a linked save needs to roll back.
         private static void ReplaceExpectedText(string path, string expected, string text)
         {

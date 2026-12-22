@@ -80,6 +80,7 @@ namespace LibraryComponentEditor
             RestoreConstructionSelection(null, templateSelected: true);
             InspectorTabs.SelectedItem = MetadataTab;
             ModelingTools.Visibility = Visibility.Visible;
+            CheckStdlButton.IsEnabled = true;
         }
 
         private void SaveObjectType(RengaObjectType type)
