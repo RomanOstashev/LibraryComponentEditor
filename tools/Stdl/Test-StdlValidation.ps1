@@ -192,6 +192,7 @@ function Test-StdlValidation($editor) {
         Assert ($view.FindName('ExitCodeText').Text -eq '—' -and $check.IsEnabled) 'Pending validation leaked into a reopened template.'
         Assert-StdlValidationResult $editor 0
         Test-StdlExport $editor $root $json $lua $parameters $script
+        Test-OutdoorUnit $editor $root
         Write-Output 'RstBuilder 4.4: validation tab, settings, valid and invalid saved files, drafts, cancellation and reset verified.'
     } finally {
         $field.SetValue($editor, $original)
