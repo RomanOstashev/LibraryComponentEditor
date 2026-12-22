@@ -123,6 +123,14 @@ namespace LibraryComponentEditor.ConstructionTree
 
         private void SelectHeaderRow(object sender, MouseButtonEventArgs args)
         {
+            // The eye is an independent command; its click must not change the selection.
+            var visual = args.OriginalSource as DependencyObject;
+            while (visual != null && !ReferenceEquals(visual, sender))
+            {
+                if (visual is Button)
+                    return;
+                visual = visual is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(visual) : LogicalTreeHelper.GetParent(visual);
+            }
             if (((FrameworkElement)sender).DataContext is ConstructionRow row)
             {
                 args.Handled = true;

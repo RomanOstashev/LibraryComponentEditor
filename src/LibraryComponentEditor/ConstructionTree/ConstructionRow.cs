@@ -26,6 +26,13 @@ namespace LibraryComponentEditor.ConstructionTree
         public string Icon { get; }
         public string Hint { get; }
         public IReadOnlyList<ConstructionRow> Inputs { get; }
+        private string _visibilityState = "Unavailable";
+        public string VisibilityState
+        {
+            get => _visibilityState;
+            internal set { if (_visibilityState != value) { _visibilityState = value; Notify(nameof(VisibilityState)); } }
+        }
+        internal bool IsConstruction { get; private set; }
         private bool _isExpanded;
         private bool _isSelectedInSet;
         public bool IsExpanded
@@ -80,7 +87,9 @@ namespace LibraryComponentEditor.ConstructionTree
             var actions = model.GetDependents(node.Id).Where(action =>
                 ConstructionModel.IsSolidAction(action) && action.Inputs[0].NodeId == node.Id)
                 .Select(action => CreateTree(model, action));
-            return CreateConstruction(node, RoleLabel(model.GetRole(node.Id)), CreateInputs(model, node).Concat(actions).ToArray());
+            var row = CreateConstruction(node, RoleLabel(model.GetRole(node.Id)), CreateInputs(model, node).Concat(actions).ToArray());
+            row.IsConstruction = true;
+            return row;
         }
 
         private static ConstructionRow CreateConstruction(ConstructionNode node, string role,

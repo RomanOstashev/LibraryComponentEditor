@@ -71,6 +71,7 @@ namespace LibraryComponentEditor
         private void ShowTemplate(StyleTemplate template)
         {
             ShowModelingDraft(null);
+            ResetSceneVisibility();
             _parametersPath = template.ParametersPath;
             ShowInspector(template.Metadata);
             SizeTrials.Reset();

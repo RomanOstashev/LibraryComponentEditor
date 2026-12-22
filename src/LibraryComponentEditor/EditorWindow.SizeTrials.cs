@@ -25,6 +25,7 @@ namespace LibraryComponentEditor
             SizeTrials.ShowError(null);
             if (SourcesPane.TrialActive && ModelingDraft.Draft?.IsPort == true)
                 Scene.SetWorkPlanePicking(false);
+            RefreshVisibilityRows();
             RefreshAcceptedGeometry();
             RefreshPortMarker();
             UpdateDraftPreview();

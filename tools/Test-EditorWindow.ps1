@@ -92,6 +92,7 @@ try {
     Assert-PaneTabs $editor
     Test-ParametersTab $editor
     Test-NewStyleTemplate $editor $Scenario
+    Test-TreeVisibility $editor
     Test-ConstructionTree $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'

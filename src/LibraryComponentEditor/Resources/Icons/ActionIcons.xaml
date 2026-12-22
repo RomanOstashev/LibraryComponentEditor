@@ -92,6 +92,37 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
+    <GeometryDrawing x:Key="VisibilityEyeGlyph" Pen="{StaticResource ActionIconPen}"
+                     Geometry="M2 12 C5 6 8 4 12 4 C16 4 19 6 22 12 C19 18 16 20 12 20 C8 20 5 18 2 12Z" />
+    <DrawingImage x:Key="VisibleObjectIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <StaticResource ResourceKey="VisibilityEyeGlyph" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}">
+                    <GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="3" RadiusY="3" /></GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="HiddenObjectIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <StaticResource ResourceKey="VisibilityEyeGlyph" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M4 3 L20 21" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="MixedObjectIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <StaticResource ResourceKey="VisibilityEyeGlyph" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M9 12 H15" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="CollapseTreeIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>

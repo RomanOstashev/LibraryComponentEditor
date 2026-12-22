@@ -4,6 +4,7 @@
 . (Join-Path $PSScriptRoot 'ConstructionWorkflowChecks.ps1')
 . (Join-Path $PSScriptRoot 'ConstructionCommandChecks.ps1')
 . (Join-Path $PSScriptRoot 'TreeSelectionChecks.ps1')
+. (Join-Path $PSScriptRoot 'TreeVisibilityChecks.ps1')
 . (Join-Path $PSScriptRoot 'TemplateHistoryChecks.ps1')
 . (Join-Path $PSScriptRoot 'ParameterChoiceChecks.ps1')
 . (Join-Path $PSScriptRoot 'FormulaTrialChecks.ps1')

@@ -18,11 +18,6 @@ namespace LibraryComponentEditor.Scene3D
 
         internal event Action<string> PortSelectionRequested;
 
-        internal void ShowPortMarkers(IEnumerable<(string Name, double[] Values)> placements, string selected, Point3D? draftOrigin)
-        {
-            ShowSelectedPortMarkers(placements, selected == null ? Array.Empty<string>() : new[] { selected }, draftOrigin);
-        }
-
         internal void ShowSelectedPortMarkers(IEnumerable<(string Name, double[] Values)> placements, IEnumerable<string> selected, Point3D? draftOrigin)
         {
             var valid = placements.Where(port => port.Values?.Length >= 6).ToArray();
@@ -33,6 +28,8 @@ namespace LibraryComponentEditor.Scene3D
                 _portGuides.Remove(name);
             }
 
+            if (Viewport.ToolTip is string hovered && !names.Contains(hovered))
+                Viewport.ToolTip = null;
             _selectedPorts.Clear();
             _selectedPorts.UnionWith(selected);
             foreach (var (name, values) in valid)

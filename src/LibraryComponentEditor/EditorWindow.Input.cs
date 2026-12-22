@@ -48,6 +48,14 @@ namespace LibraryComponentEditor
                 return;
             }
 
+            if (!args.Handled && args.Key == Key.H && (modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+                && IsModelingShortcutSource(args.OriginalSource))
+            {
+                args.Handled = true;
+                ChangeSelectedVisibility(modifiers.HasFlag(ModifierKeys.Shift));
+                return;
+            }
+
             if (!args.Handled && modifiers == ModifierKeys.Control && IsModelingShortcutSource(args.OriginalSource)
                 && (args.Key == Key.Add || args.Key == Key.OemPlus || args.Key == Key.Subtract || args.Key == Key.OemMinus))
             {

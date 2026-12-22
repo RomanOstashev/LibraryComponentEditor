@@ -21,6 +21,16 @@ namespace LibraryComponentEditor.ConstructionTree
         internal bool SelectedPlacement => SelectedRow?.OpensPlacement == true;
         internal bool HasNoSelection => _selectedRows.Count == 0;
         internal event Action SelectionRequested;
+        internal event Action<ConstructionRow> VisibilityRequested;
+
+        private void ToggleRowVisibility(object sender, RoutedEventArgs args)
+        {
+            if (((FrameworkElement)sender).DataContext is ConstructionRow row)
+            {
+                args.Handled = true;
+                VisibilityRequested?.Invoke(row);
+            }
+        }
 
         public ConstructionTreeView()
         {
