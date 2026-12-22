@@ -92,16 +92,15 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
-    <GeometryDrawing x:Key="VisibilityEyeGlyph" Pen="{StaticResource ActionIconPen}"
-                     Geometry="M2 12 C5 6 8 4 12 4 C16 4 19 6 22 12 C19 18 16 20 12 20 C8 20 5 18 2 12Z" />
+    <!-- Obra eye / eye-off share the same exact outline and pupil. The mixed state uses the outline with a short dash. -->
+    <GeometryDrawing x:Key="VisibilityEyeGlyph" Pen="{StaticResource ActionIconPen}" Geometry="M3 12C7 4 17 4 21 12C17 20 7 20 3 12Z" />
+    <GeometryDrawing x:Key="VisibilityPupilGlyph" Brush="{StaticResource ActionIconBrush}" Geometry="M12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15Z" />
     <DrawingImage x:Key="VisibleObjectIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>
                 <StaticResource ResourceKey="ActionIconCanvas" />
                 <StaticResource ResourceKey="VisibilityEyeGlyph" />
-                <GeometryDrawing Pen="{StaticResource ActionIconPen}">
-                    <GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="3" RadiusY="3" /></GeometryDrawing.Geometry>
-                </GeometryDrawing>
+                <StaticResource ResourceKey="VisibilityPupilGlyph" />
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
@@ -109,8 +108,9 @@
         <DrawingImage.Drawing>
             <DrawingGroup>
                 <StaticResource ResourceKey="ActionIconCanvas" />
+                <StaticResource ResourceKey="VisibilityPupilGlyph" />
                 <StaticResource ResourceKey="VisibilityEyeGlyph" />
-                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M4 3 L20 21" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M5 3.40308L19 20.5" />
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
