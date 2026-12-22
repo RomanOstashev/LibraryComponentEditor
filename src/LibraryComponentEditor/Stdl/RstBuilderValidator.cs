@@ -66,8 +66,9 @@ namespace LibraryComponentEditor.Stdl
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8
+                // RstBuilder 4.4 writes UTF-16LE to redirected console streams.
+                StandardOutputEncoding = Encoding.Unicode,
+                StandardErrorEncoding = Encoding.Unicode
             };
 
             using (var process = Process.Start(start))

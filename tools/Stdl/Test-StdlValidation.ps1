@@ -34,7 +34,7 @@ function Assert-StdlValidationResult($editor, [int]$exitCode, [switch]$draft) {
         $code = $dialog.FindName('ExitCodeText').Text
         $output = $dialog.FindName('ResultText')
         Assert ($dialog.FindName('Progress').Visibility -eq 'Collapsed' -and
-            $code -eq [string]$exitCode -and $output.IsReadOnly -and $output.Text.Length -gt 0) "Expected RstBuilder exit code $exitCode; actual: $code. $($output.Text)"
+            $code -eq [string]$exitCode -and $output.IsReadOnly -and $output.Text.Length -gt 0 -and -not $output.Text.Contains([char]0)) "Expected RstBuilder exit code $exitCode; actual: $code. $($output.Text)"
     }
 }
 
@@ -56,7 +56,7 @@ function Test-StdlValidation($editor) {
         $folder = [IO.Directory]::CreateDirectory((Join-Path $root 'Template with spaces')).FullName
         $json = Join-Path $folder 'parameters.json'
         $lua = Join-Path $folder 'script.lua'
-        $parameters = '{"metadata":{"defaultName":"Validation test","description":"","version":"1.0.0","author":"LCE"},"styleParameters":[],"ports":[]}'
+        $parameters = '{"metadata":{"defaultName":"Validation test","description":"STDL source validation","version":"1.0.0","author":"LCE"},"styleParameters":[],"ports":[]}'
         $script = 'local block = CreateBlock(100, 100, 100)'
         [IO.File]::WriteAllText($json, $parameters)
         [IO.File]::WriteAllText($lua, $script)
