@@ -102,6 +102,22 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(50,0,50),Vector3D(1,0,
         [void]$change.Invoke($editor, @($true))
         Assert ($geometry.Content.Children.Count -eq 2 -and $guides.Count -eq 1) 'Show with no selection did not restore hidden objects.'
 
+        # Build the same menu used by the right-click handler and verify its scoped style and commands.
+        $createMenu = $scene.GetType().GetMethod('CreateVisibilityMenu', $flags)
+        $menu = $createMenu.Invoke($scene, @($null, 'Control'))
+        Assert ($menu.Style -eq $scene.FindResource('LceContextMenu') -and $menu.Items.Count -eq 2 -and
+            -not $menu.Items[0].IsEnabled -and $menu.Items[1].IsEnabled -and
+            $menu.Items[0].InputGestureText -ceq 'Ctrl+Shift+H' -and $menu.Items[1].InputGestureText -ceq 'Ctrl+H' -and
+            $menu.Items[0].Icon.Source -eq $scene.FindResource('VisibleObjectIcon') -and
+            $menu.Items[1].Icon.Source -eq $scene.FindResource('HiddenObjectIcon') -and
+            $menu.Items[0].Style -eq $scene.FindResource('LceContextCommand')) 'Visibility menu lost its style, shortcuts, icons or enabled state.'
+        $menu.Items[1].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
+        Assert ($port.VisibilityState -ceq 'Hidden' -and $geometry.Content.Children.Count -eq 2) 'Styled menu hide affected an unrelated body.'
+        $menu = $createMenu.Invoke($scene, @($null, 'Control'))
+        Assert ($menu.Items[0].IsEnabled -and -not $menu.Items[1].IsEnabled) 'Styled menu did not reflect the hidden state.'
+        $menu.Items[0].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
+        Assert ($port.VisibilityState -ceq 'Visible' -and $guides.Count -eq 1) 'Styled menu show failed to restore the picked port.'
+
         # Context commands also scope to the picked visual without requiring a selection.
         $context = $editor.GetType().GetMethod('ChangeContextVisibility', $flags)
         [void]$context.Invoke($editor, @($null, 'Control', $false))

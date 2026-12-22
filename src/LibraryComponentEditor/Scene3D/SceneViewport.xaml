@@ -9,6 +9,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/LibraryComponentEditor;component/Scene3D/ScenePalette.xaml" />
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ViewportTools.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ContextMenu.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <system:Double x:Key="AxisThickness">1.5</system:Double>
             <system:Double x:Key="AxisDepthOffset">0.01</system:Double>
