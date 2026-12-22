@@ -17,13 +17,26 @@ function Test-StdlExport($editor, [string]$root, [string]$json, [string]$lua, [s
 
         $choice = {
             param($dialog)
-            if (-not ($dialog.OverwritePrompt -and $dialog.AddExtension -and $dialog.CheckPathExists -and
+            if (-not (-not $dialog.OverwritePrompt -and $dialog.AddExtension -and $dialog.CheckPathExists -and
                 $dialog.Filter.Contains('*.rst') -and $dialog.DefaultExt.TrimStart('.') -eq 'rst')) {
                 throw "Export chooser lacks RST extension or overwrite protection: ext=$($dialog.DefaultExt), overwrite=$($dialog.OverwritePrompt), add=$($dialog.AddExtension), check=$($dialog.CheckPathExists), filter=$($dialog.Filter)."
             }
             $dialog.FileName = $target
             return $true
         }.GetNewClosure()
+        # A file appears after the picker selects an empty path. Explicit confirmation
+        # must still appear; cancelling it must preserve that competing file.
+        $competingChoice = {
+            param($dialog)
+            $dialog.FileName = $target
+            [IO.File]::WriteAllText($target, 'competing file')
+            return $true
+        }.GetNewClosure()
+        Invoke-StdlExportChoice $editor $competingChoice -cancelReplacement
+        Assert ([IO.File]::ReadAllText($target) -ceq 'competing file' -and
+            $view.FindName('Progress').Visibility -eq 'Collapsed') 'Export replaced a file that appeared during selection.'
+        Remove-Item -LiteralPath $target
+
         $sources.SelectedIndex = 0
         $jsonBuffer.Text = '{ invalid unsaved JSON '
         $luaBuffer.Text = 'local ='
@@ -45,7 +58,7 @@ function Test-StdlExport($editor, [string]$root, [string]$json, [string]$lua, [s
         $previousHash = (Get-FileHash -LiteralPath $target).Hash
         [IO.File]::WriteAllText($lua, 'local =')
         Write-Output 'STDL export: failed request preserves earlier RST.'
-        Invoke-StdlExportChoice $editor $choice
+        Invoke-StdlExportChoice $editor $choice -confirmReplacement
         Wait-StdlValidation $view
         Assert ($view.FindName('ExitCodeText').Text -eq '1' -and
             $view.FindName('StatusText').Text -ceq 'Экспорт не выполнен' -and
@@ -54,8 +67,14 @@ function Test-StdlExport($editor, [string]$root, [string]$json, [string]$lua, [s
 
         [IO.File]::WriteAllText($lua, $script)
         [IO.File]::WriteAllText($target, 'previous file')
+        Write-Output 'STDL export: modification after replacement prompt is not overwritten.'
+        $updateTarget = { [IO.File]::WriteAllText($target, 'new competing version') }.GetNewClosure()
+        Invoke-StdlExportChoice $editor $choice -confirmReplacement -beforeConfirm $updateTarget
+        Wait-StdlValidation $view
+        Assert ($view.FindName('StatusText').Text -ceq 'Экспорт не выполнен' -and
+            [IO.File]::ReadAllText($target) -ceq 'new competing version') 'Export overwrote a file changed after the prompt.'
         Write-Output 'STDL export: successful confirmed replacement.'
-        Invoke-StdlExportChoice $editor $choice
+        Invoke-StdlExportChoice $editor $choice -confirmReplacement
         Wait-StdlValidation $view
         Assert ($view.FindName('ExitCodeText').Text -eq '0' -and
             $view.FindName('StatusText').Text -ceq 'RST создан' -and

@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Threading;
-using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.Stdl
@@ -32,61 +31,36 @@ namespace LibraryComponentEditor.Stdl
         internal const string StdlVersion = "4.4";
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
-        internal static RstBuilderResult Execute(string builder, string parametersPath, string scriptPath,
-            CancellationToken cancellation, string outputPath = null, bool replaceExisting = false)
+        internal static RstBuilderResult Execute(string builder, StdlSourceSnapshot snapshot,
+            CancellationToken cancellation, RstExportTarget target = null)
         {
             using (var verified = RstBuilderCompatibility.OpenVerified(builder, cancellation))
             {
-                var result = ExecuteVerified(verified.Path, parametersPath, scriptPath, cancellation, outputPath, replaceExisting);
+                string json = snapshot.ParametersPath;
+                string lua = snapshot.ScriptPath;
+                cancellation.ThrowIfCancellationRequested();
+                var result = target == null ? Run(verified.Path, json, lua, cancellation) :
+                    Export(verified.Path, json, lua, target, cancellation);
                 return new RstBuilderResult(result.ExitCode, result.Output, result.Errors, result.ExportedPath,
                     result.GeometryWarning, verified.Version);
             }
         }
 
-        private static RstBuilderResult ExecuteVerified(string builder, string parametersPath, string scriptPath,
-            CancellationToken cancellation, string outputPath, bool replaceExisting)
-        {
-            cancellation.ThrowIfCancellationRequested();
-            using (var scratch = new StdlScratchDirectory("LCE-stdl-"))
-            {
-                string json = Path.Combine(scratch.Path, "parameters.json");
-                string lua = Path.Combine(scratch.Path, "script.lua");
-
-                // RstBuilder receives the saved bytes, not any editor buffer or re-encoded string.
-                // Keep both sources stable during copying; subsequent edits do not affect the run.
-                AtomicFile.CopySavedPair(parametersPath, scriptPath, json, lua);
-                cancellation.ThrowIfCancellationRequested();
-
-                return outputPath == null ? Run(builder, json, lua, cancellation) :
-                    Export(builder, json, lua, outputPath, replaceExisting, cancellation);
-            }
-        }
-
-        private static RstBuilderResult Export(string builder, string json, string lua, string outputPath,
-            bool replaceExisting, CancellationToken cancellation)
+        private static RstBuilderResult Export(string builder, string json, string lua, RstExportTarget target,
+            CancellationToken cancellation)
         {
             // Stage on the destination volume; never let the builder overwrite an earlier export.
-            outputPath = Path.GetFullPath(outputPath);
-            if (!string.Equals(Path.GetExtension(outputPath), ".rst", StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Укажите файл с расширением .rst.");
-            string folder = Path.GetDirectoryName(outputPath);
-            using (var staging = new StdlScratchDirectory(".lce-rst-", folder))
+            using (var staging = new StdlScratchDirectory(".lce-rst-", Path.GetDirectoryName(target.Path)))
             {
-                string staged = Path.Combine(staging.Path, Path.GetFileName(outputPath));
+                string staged = Path.Combine(staging.Path, Path.GetFileName(target.Path));
                 var result = Run(builder, json, lua, cancellation, staged);
                 if (result.ExitCode != 0)
                     return result;
                 if (!File.Exists(staged) || new FileInfo(staged).Length == 0)
                     throw new IOException("Сборщик не создал новый файл RST.");
                 cancellation.ThrowIfCancellationRequested();
-
-                // Move (rather than overwrite) if the selected path was new at confirmation.
-                // A competing file created since selection is not silently replaced.
-                if (replaceExisting && File.Exists(outputPath))
-                    File.Replace(staged, outputPath, null);
-                else
-                    File.Move(staged, outputPath);
-                return new RstBuilderResult(result.ExitCode, result.Output, result.Errors, outputPath, result.GeometryWarning);
+                target.Publish(staged);
+                return new RstBuilderResult(result.ExitCode, result.Output, result.Errors, target.Path, result.GeometryWarning);
             }
         }
 

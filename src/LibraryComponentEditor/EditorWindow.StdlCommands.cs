@@ -57,8 +57,7 @@ namespace LibraryComponentEditor
             if (builder == null || _closing || _closed)
                 return;
 
-            string outputPath = null;
-            bool replaceExisting = false;
+            RstExportTarget target = null;
             if (export)
             {
                 var dialog = new SaveFileDialog
@@ -68,19 +67,30 @@ namespace LibraryComponentEditor
                     DefaultExt = ".rst",
                     AddExtension = true,
                     CheckPathExists = true,
-                    OverwritePrompt = true,
+                    OverwritePrompt = false,
                     FileName = "category.rst",
                     InitialDirectory = Path.GetDirectoryName(paths.Value.Parameters)
                 };
                 if (!_chooseRstFile(dialog) || _closing || _closed)
                     return;
-                outputPath = dialog.FileName;
-                replaceExisting = File.Exists(outputPath);
+                try
+                {
+                    target = new RstExportTarget(dialog.FileName);
+                    if (target.Exists && !ConfirmationWindow.Confirm(this, "Заменить RST?",
+                        $"Файл уже существует:\n{target.Path}\nЗаменить его после успешного экспорта?", "Заменить"))
+                        return;
+                }
+                catch (Exception error) when (FileErrors.IsExpected(error) || error is ArgumentException || error is NotSupportedException)
+                {
+                    SourcesPane.SelectedItem = SourcesPane.ValidationTab;
+                    SourcesPane.Validation.ReportStartFailure(true, error);
+                    return;
+                }
                 SourcesPane.SelectedItem = SourcesPane.ValidationTab;
             }
 
             SourcesPane.Validation.StartOperation(builder, paths.Value.Parameters, paths.Value.Script,
-                SourcesPane.HasUnsavedSources || HasDraftChanges, outputPath, replaceExisting);
+                SourcesPane.HasUnsavedSources || HasDraftChanges, target);
         }
     }
 }

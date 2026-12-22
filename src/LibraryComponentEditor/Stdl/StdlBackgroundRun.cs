@@ -22,7 +22,7 @@ namespace LibraryComponentEditor.Stdl
         // A Renga host may not install a WPF synchronization context. Completion always goes
         // through the owning dispatcher, with cleanup even if shutdown aborts the callback.
         internal void Start(Dispatcher dispatcher, Func<CancellationToken, T> work,
-            Action<StdlBackgroundRun<T>, Task<T>> complete, Action<T> disposeResult = null)
+            Action<StdlBackgroundRun<T>, Task<T>> complete, Action<T> disposeResult = null, Action disposeInput = null)
         {
             Task.Run(() => work(_token), _token).ContinueWith(task =>
             {
@@ -38,7 +38,11 @@ namespace LibraryComponentEditor.Stdl
                         else if (task.IsFaulted)
                             _ = task.Exception;
                     }
-                    finally { _source.Dispose(); }
+                    finally
+                    {
+                        try { disposeInput?.Invoke(); }
+                        finally { _source.Dispose(); }
+                    }
                 };
                 if (!dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished)
                 {

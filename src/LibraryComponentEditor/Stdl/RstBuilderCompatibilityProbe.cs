@@ -17,7 +17,7 @@ namespace LibraryComponentEditor.Stdl
             {
                 string scratch = temporary.Path;
                 var version = RstBuilderProcess.Run(builder, "--version", scratch, ProbeTimeout, cancellation);
-                string versionText = DecodeVersionText(version.Output + "\n" + version.Errors);
+                string versionText = version.Output + "\n" + version.Errors;
                 var match = Regex.Match(versionText, @"\bRstBuilder\s+version\s*[:=]?\s*(\d+(?:\.\d+){1,3})\b",
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 if (version.ExitCode != 0 || !match.Success)
@@ -37,16 +37,6 @@ namespace LibraryComponentEditor.Stdl
                         Details(result.Errors + "\n" + result.Output));
                 return versionNumber;
             }
-        }
-
-        // Newer versions may use UTF-8 rather than UTF-16LE for console output.
-        // Recover ASCII version text from paired bytes without guessing any code page for user data.
-        private static string DecodeVersionText(string text)
-        {
-            if (text.IndexOf("RstBuilder", StringComparison.OrdinalIgnoreCase) >= 0)
-                return text;
-            byte[] bytes = Encoding.Unicode.GetBytes(text);
-            return Encoding.UTF8.GetString(bytes);
         }
 
         private static string Details(string text)

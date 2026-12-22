@@ -42,6 +42,7 @@ namespace LibraryComponentEditor.SourceEditor
                 ModelingAvailabilityChanged?.Invoke();
             };
             ParametersSource.SourceReloaded += Validation.MarkSourcesChanged;
+            ParametersSource.SourceConflictDetected += Validation.MarkSourcesChanged;
             ParametersSource.SourceReloaded += NotifyObjectContextSourceChanged;
             ParametersSource.TextChanged += () =>
             {
@@ -53,6 +54,7 @@ namespace LibraryComponentEditor.SourceEditor
             LuaSource.SourceSaved += Validation.MarkSourcesChanged;
             LuaSource.SourceSaved += NotifyObjectContextSourceChanged;
             LuaSource.SourceReloaded += Validation.MarkSourcesChanged;
+            LuaSource.SourceConflictDetected += Validation.MarkSourcesChanged;
             LuaSource.SourceReloaded += NotifyObjectContextSourceChanged;
             LuaSource.TextChanged += ScheduleLuaSync;
             _syncTimer.Tick += (sender, args) => SynchronizeLua();

@@ -86,18 +86,28 @@ namespace LibraryComponentEditor.Stdl
         }
 
         internal void StartOperation(string builder, string parameters, string script, bool hasDraft,
-            string outputPath = null, bool replaceExisting = false)
+            RstExportTarget target = null)
         {
             if (!CanRun)
                 return;
 
-            var run = new StdlBackgroundRun<RstBuilderResult>();
-            _run = run;
             _hasRun = true;
-            _exporting = outputPath != null;
+            _exporting = target != null;
+            StdlSourceSnapshot snapshot;
+            try
+            {
+                // Capture before the background compatibility probe or a later UI save.
+                snapshot = new StdlSourceSnapshot(parameters, script);
+            }
+            catch (Exception error) when (FileErrors.IsExpected(error) || error is ArgumentException || error is NotSupportedException)
+            {
+                ReportStartFailure(_exporting, error);
+                return;
+            }
+            var run = _run = new StdlBackgroundRun<RstBuilderResult>();
             _sourcesChanged = false;
             _notice = (_exporting
-                ? $"STDL {RstBuilderRunner.StdlVersion}: экспортируются сохранённые файлы с диска в {outputPath}."
+                ? $"STDL {RstBuilderRunner.StdlVersion}: экспортируются сохранённые файлы с диска в {target.Path}."
                 : ScopeNotice) + $" Снимок на момент запуска ({DateTime.Now:HH:mm:ss})."
                 + (hasDraft ? " Несохранённые изменения не учитываются." : "")
                 + " Поведение стиля проверяется в Renga.";
@@ -108,8 +118,27 @@ namespace LibraryComponentEditor.Stdl
             ResultText.Text = "";
             SetBusy(true);
 
-            run.Start(Dispatcher, token => RstBuilderRunner.Execute(builder, parameters, script,
-                token, outputPath, replaceExisting), CompleteValidation);
+            run.Start(Dispatcher, token => RstBuilderRunner.Execute(builder, snapshot, token, target),
+                CompleteValidation, disposeInput: snapshot.Dispose);
+        }
+
+        internal void ReportStartFailure(bool exporting, Exception error)
+        {
+            _hasRun = true;
+            _exporting = exporting;
+            _sourcesChanged = false;
+            _notice = exporting ? "Экспорт RST не запущен." : ScopeNotice;
+            SourceNotice.ToolTip = null;
+            UpdateNotice();
+            ExitCodeText.Text = "—";
+            ShowFailure(error);
+            SetBusy(false);
+        }
+
+        private void ShowFailure(Exception error)
+        {
+            StatusText.Text = _exporting ? "Экспорт не выполнен" : "Проверку выполнить не удалось";
+            ResultText.Text = (_exporting ? "Новый RST не создан. " : "") + error.GetBaseException().Message;
         }
 
         private void CompleteValidation(StdlBackgroundRun<RstBuilderResult> run, Task<RstBuilderResult> task)
@@ -134,10 +163,7 @@ namespace LibraryComponentEditor.Stdl
                 error is NotSupportedException || error is AggregateException)
             {
                 if (ReferenceEquals(_run, run))
-                {
-                    StatusText.Text = _exporting ? "Экспорт не выполнен" : "Проверку выполнить не удалось";
-                    ResultText.Text = (_exporting ? "Новый RST не создан. " : "") + error.GetBaseException().Message;
-                }
+                    ShowFailure(error);
             }
             finally
             {

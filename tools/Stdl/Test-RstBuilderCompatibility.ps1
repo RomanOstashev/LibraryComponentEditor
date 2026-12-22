@@ -19,23 +19,27 @@ using System.IO;
 using System.Text;
 public static class LceNewerBuilderProbe {
     public static int Main(string[] args) {
-        Console.OutputEncoding = Encoding.Unicode;
+        Console.OutputEncoding = new UTF8Encoding(false);
         if (args.Length == 1 && args[0] == "--version") {
             if (File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "slow"))) System.Threading.Thread.Sleep(5000);
             Console.WriteLine("RstBuilder version 99.1.0");
             return 0;
         }
-        // Only accept the isolated probe; fail if it accidentally receives user data or export flags.
-        return args.Length == 4 && args[2] == "-s" && args[3] == "4.4" &&
-            File.ReadAllText(args[0]).Contains("Compatibility probe") &&
-            File.ReadAllText(args[1]).Contains("Style.SetDetailedGeometry") ? 0 : 1;
+        if (args.Length != 4 || args[2] != "-s" || args[3] != "4.4")
+            return 1;
+        string script = File.ReadAllText(args[1]);
+        if (File.ReadAllText(args[0]).Contains("Compatibility probe"))
+            return script.Contains("Style.SetDetailedGeometry") ? 0 : 1;
+        Console.Error.WriteLine(script.Contains("launch snapshot marker")
+            ? "Ошибка совместимого сборщика: исходный снимок" : "Ошибка совместимого сборщика: изменённый снимок");
+        return 1;
     }
 }
 '@ -OutputAssembly $path -OutputType ConsoleApplication -ErrorAction Stop
     return $path
 }
 
-function Test-RstBuilderCompatibility($editor, [string]$root, [string]$settingsPath, [string]$updatedBuilder) {
+function Test-RstBuilderCompatibility($editor, [string]$root, [string]$settingsPath, [string]$updatedBuilder, [string]$lua) {
     $settings = $editor.FindName('SettingsButton')
     $sources = $editor.FindName('SourcesPane')
     $check = $sources.FindName('CheckStdlButton')
@@ -86,6 +90,25 @@ function Test-RstBuilderCompatibility($editor, [string]$root, [string]$settingsP
         } catch { }
     }
     Assert ($released -and [IO.File]::ReadAllText($settingsPath) -ceq $updatedBuilder) 'Canceling the in-progress probe saved settings or kept its executable locked.'
+
+    # Trigger a fresh delayed compatibility probe for a persisted path. A subsequent
+    # save must not alter the copied input; the UTF-8 diagnostic must remain readable.
+    Write-Output 'STDL compatibility: snapshot at launch and UTF-8 diagnostics.'
+    $originalLua = [IO.File]::ReadAllText($lua)
+    try {
+        [IO.File]::WriteAllText($settingsPath, $slowBuilder)
+        [IO.File]::WriteAllText($lua, $originalLua + "`n-- launch snapshot marker")
+        $sources.SelectedItem = $sources.FindName('ValidationTab')
+        Click-ModelingButton $check
+        [IO.File]::WriteAllText($lua, $originalLua + "`n-- saved after launch")
+        Wait-StdlValidation $view
+        Assert ($view.FindName('ExitCodeText').Text -eq '1' -and
+            $view.FindName('ResultText').Text.Contains('Ошибка совместимого сборщика: исходный снимок') -and
+            -not $view.FindName('ResultText').Text.Contains('изменённый снимок')) "Snapshot or UTF-8 regression: $($view.FindName('ResultText').Text)"
+    } finally {
+        [IO.File]::WriteAllText($lua, $originalLua)
+        [IO.File]::WriteAllText($settingsPath, $updatedBuilder)
+    }
 
     Write-Output 'STDL compatibility: replaced executable must be checked before passing template files.'
     $backup = $updatedBuilder + '.backup'

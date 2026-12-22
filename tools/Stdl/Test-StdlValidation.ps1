@@ -21,12 +21,24 @@ function New-TestRstBuilderSettings($editor, [string]$path) {
     return $constructor.Invoke(@($path))
 }
 
-function Invoke-StdlExportChoice($editor, [scriptblock]$choose) {
+function Invoke-StdlExportChoice($editor, [scriptblock]$choose, [switch]$confirmReplacement, [switch]$cancelReplacement, [scriptblock]$beforeConfirm) {
     $field = $editor.GetType().GetField('_chooseRstFile', [Reflection.BindingFlags]'Instance, NonPublic')
     $original = $field.GetValue($editor)
     try {
         $field.SetValue($editor, [Func[Microsoft.Win32.SaveFileDialog,bool]]$choose)
-        Click-ModelingButton ($editor.FindName('ExportRstButton'))
+        $button = $editor.FindName('ExportRstButton')
+        if ($confirmReplacement -or $cancelReplacement) {
+            Invoke-EditorDialog $editor $button 'LibraryComponentEditor.ConfirmationWindow' {
+                param($dialog)
+                Assert ($dialog.Title -ceq 'Заменить RST?') 'Expected explicit RST replacement confirmation.'
+                if ($beforeConfirm) { & $beforeConfirm }
+                $name = if ($cancelReplacement) { 'CancelButton' } else { 'ConfirmButton' }
+                $confirm = $dialog.FindName($name)
+                [void]$confirm.GetType().GetMethod('OnClick', [Reflection.BindingFlags]'Instance, NonPublic').Invoke($confirm, $null)
+            }
+        } else {
+            Click-ModelingButton $button
+        }
     } finally {
         $field.SetValue($editor, $original)
     }
@@ -87,7 +99,7 @@ function Test-StdlToolbar($editor) {
     Assert-ActionIcon $settings 'SettingsIcon' 24
 }
 
-function Test-StdlSettings($editor, [string]$root, [string]$settingsPath, [string]$builder, $field) {
+function Test-StdlSettings($editor, [string]$root, [string]$settingsPath, [string]$builder, $field, [string]$lua) {
     $settings = $editor.FindName('SettingsButton')
     $check = $editor.FindName('SourcesPane').FindName('CheckStdlButton')
     Write-Output 'STDL validation: checking settings.'
@@ -131,7 +143,7 @@ function Test-StdlSettings($editor, [string]$root, [string]$settingsPath, [strin
     }
     Assert ([IO.File]::ReadAllText($settingsPath) -ceq $updatedBuilder) 'Updated SDK path was not persisted.'
 
-    Test-RstBuilderCompatibility $editor $root $settingsPath $updatedBuilder
+    Test-RstBuilderCompatibility $editor $root $settingsPath $updatedBuilder $lua
 }
 
 function Test-StdlSavedInputs($editor, [string]$root, [string]$folder, [string]$json, [string]$lua, [string]$parameters, [string]$script) {
@@ -154,6 +166,14 @@ function Test-StdlSavedInputs($editor, [string]$root, [string]$folder, [string]$
     $editor.UpdateLayout()
     Assert ($view.FindName('ExitCodeText').Text -eq '0' -and -not $sources.FindName('SourceSaveButton').IsVisible) 'The result was lost or source save buttons appeared.'
 
+
+    Write-Output 'STDL validation: external file conflict while draft remains open.'
+    [IO.File]::WriteAllText($lua, $script + "`n-- external edit")
+    $refresh = $sources.GetType().GetMethod('Refresh', [Reflection.BindingFlags]'Instance, NonPublic')
+    [void]$refresh.Invoke($sources, @())
+    Assert ($view.FindName('SourceNotice').Text.Contains('Сохранённые исходники изменились') -and
+        $luaBuffer.Text -ceq 'local =') 'An external conflict did not mark validation stale or lost the draft.'
+    [IO.File]::WriteAllText($lua, $script)
 
     $jsonBuffer.Text = $parameters
     $luaBuffer.Text = $script
@@ -232,7 +252,7 @@ function Test-StdlValidation($editor) {
         $editor.UpdateLayout()
         Assert ($check.IsVisible -and $check.IsEnabled) 'Validation stays disabled after opening a template.'
 
-        Test-StdlSettings $editor $root $settingsPath $builder $field
+        Test-StdlSettings $editor $root $settingsPath $builder $field $lua
         Test-StdlSavedInputs $editor $root $folder $json $lua $parameters $script
         Test-StdlLifecycle $editor $folder $json $parameters
         Test-StdlExport $editor $root $json $lua $parameters $script

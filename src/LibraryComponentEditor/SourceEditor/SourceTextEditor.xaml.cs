@@ -16,6 +16,7 @@ namespace LibraryComponentEditor.SourceEditor
 
         private string _path;
         private string _savedText;
+        private string _observedDiskText;
         private string _status;
         private Action<string, string, string> _write;
         private Func<string, string> _diagnostic;
@@ -28,6 +29,7 @@ namespace LibraryComponentEditor.SourceEditor
             origin is Visual visual && (ReferenceEquals(Code, visual) || Code.IsAncestorOf(visual));
         internal event Action SourceSaved;
         internal event Action SourceReloaded;
+        internal event Action SourceConflictDetected;
         internal event Action ManualSaveCompleted;
         internal event Action TextChanged;
 
@@ -71,11 +73,19 @@ namespace LibraryComponentEditor.SourceEditor
                 if (preserveDraft)
                 {
                     if (diskText == _savedText)
+                    {
+                        _observedDiskText = diskText;
                         return true;
+                    }
                     if (HasChanges)
                     {
                         _status = "Файл изменился на диске. Правки остались в редакторе.";
                         UpdateStatus();
+                        if (diskText != _observedDiskText)
+                        {
+                            _observedDiskText = diskText;
+                            SourceConflictDetected?.Invoke();
+                        }
                         return false;
                     }
                 }
@@ -94,7 +104,7 @@ namespace LibraryComponentEditor.SourceEditor
         private void ShowText(string text)
         {
             int offset = Code.CaretOffset;
-            _savedText = text;
+            _savedText = _observedDiskText = text;
             _status = _diagnostic?.Invoke(text);
             Code.Text = text;
             Code.CaretOffset = Math.Min(offset, text.Length);
@@ -146,7 +156,7 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
             }
 
-            _savedText = text;
+            _savedText = _observedDiskText = text;
             _status = diagnostic ?? "";
             if (Code.Text != text)
             {
