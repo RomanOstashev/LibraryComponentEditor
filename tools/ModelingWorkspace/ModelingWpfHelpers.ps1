@@ -10,6 +10,9 @@ function Assert-ModelingActionColumns($editor, $palette, $buttons) {
     $spacing = $primitiveOrigins[1] - $primitiveOrigins[0]
     for ($i = 0; $i -lt $origins.Count; $i++) {
         Assert ([Math]::Abs($origins[$i] - ($primitiveOrigins[0] + $i * $spacing)) -le 1) 'Primitive and action buttons use different column spacing.'
+        if ($i -gt 0) {
+            Assert ([Math]::Abs(($origins[$i] - $origins[$i - 1]) - $spacing) -le 1) 'Action buttons are not evenly spaced.'
+        }
     }
 }
 
