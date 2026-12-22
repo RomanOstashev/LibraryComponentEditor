@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ConstructionTree
 {
-    internal sealed class ConstructionRow
+    internal sealed class ConstructionRow : INotifyPropertyChanged
     {
         private ConstructionRow(ConstructionNode node, string caption, string icon, string hint,
             IReadOnlyList<ConstructionRow> inputs = null, Guid? editorTargetId = null, bool opensPlacement = false, string portName = null)
@@ -25,7 +26,20 @@ namespace LibraryComponentEditor.ConstructionTree
         public string Icon { get; }
         public string Hint { get; }
         public IReadOnlyList<ConstructionRow> Inputs { get; }
-        public bool IsExpanded { get; set; }
+        private bool _isExpanded;
+        private bool _isSelectedInSet;
+        public bool IsExpanded
+        {
+            get => _isExpanded;
+            set { if (_isExpanded != value) { _isExpanded = value; Notify(nameof(IsExpanded)); } }
+        }
+        public bool IsSelectedInSet
+        {
+            get => _isSelectedInSet;
+            internal set { if (_isSelectedInSet != value) { _isSelectedInSet = value; Notify(nameof(IsSelectedInSet)); } }
+        }
+        public event PropertyChangedEventHandler PropertyChanged;
+        private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         internal Guid? EditorTargetId { get; }
         internal bool OpensPlacement { get; }
         internal string PortName { get; }

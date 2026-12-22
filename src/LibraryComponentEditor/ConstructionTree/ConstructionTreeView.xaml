@@ -11,7 +11,7 @@
     </TreeView.Resources>
     <TreeView.ItemTemplate>
         <HierarchicalDataTemplate ItemsSource="{Binding Inputs}" ItemContainerStyle="{StaticResource ConstructionRowContainer}">
-            <StackPanel x:Name="RowHeader" Orientation="Horizontal" ToolTip="{Binding Hint}" MouseLeftButtonDown="ActivateSelectedRow">
+            <StackPanel x:Name="RowHeader" Orientation="Horizontal" ToolTip="{Binding Hint}" PreviewMouseLeftButtonDown="SelectHeaderRow" Background="Transparent">
                 <Image x:Name="ToolIcon" Width="16" Height="16" Margin="0,0,4,0">
                     <Image.Style>
                         <Style TargetType="Image">
@@ -26,6 +26,9 @@
                 <TextBlock Text="{Binding Caption}" VerticalAlignment="Center" />
             </StackPanel>
             <HierarchicalDataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsSelectedInSet}" Value="True">
+                    <Setter TargetName="RowHeader" Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.SelectedItemBackground}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Icon}" Value="Port">
                     <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource PortPlacementIcon}" />
                 </DataTrigger>

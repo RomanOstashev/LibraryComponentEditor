@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
+using LibraryComponentEditor.ConstructionTree;
 
 namespace LibraryComponentEditor
 {
@@ -25,6 +27,11 @@ namespace LibraryComponentEditor
             var model = _shownConstructionModel;
             var solid = id.HasValue ? model?.Nodes.FirstOrDefault(node => node.Id == id) : null;
             var primitive = solid == null ? null : model.GetSceneSelectionRoot(solid);
+            if (Scene.AdditiveSelection)
+            {
+                Constructions.ChooseSceneRow(primitive?.Id, null, additive: true);
+                return;
+            }
             Constructions.RestoreSelection(primitive?.Id, clearSelection: primitive == null);
             ActivateSelection(solid?.Id);
         }
@@ -39,7 +46,7 @@ namespace LibraryComponentEditor
             var id = Constructions.SelectedEditorNodeId;
             var draft = ModelingDraft.Draft;
             string port = Constructions.SelectedPortName;
-            if (draft != null && (draft.TargetId != id || draft.PortName != port))
+            if (draft != null && (Constructions.HasMultipleSelection || draft.TargetId != id || draft.PortName != port))
             {
                 if (HasDraftChanges && !TrySavePortBeforeChangingSelection(draft) && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
                     "Отбросить изменения и сменить выбор?", "Отбросить"))
@@ -51,7 +58,7 @@ namespace LibraryComponentEditor
             }
 
             _pickedSolid = pickedSolid;
-            Scene.SelectBody(pickedSolid ?? id);
+            RefreshSceneSelection();
             if (port != null)
             {
                 if (ModelingDraft.Draft == null)
@@ -85,9 +92,23 @@ namespace LibraryComponentEditor
         {
             _pickedSolid = pickedSolid;
             Constructions.RestoreSelection(id, clearSelection);
-            Scene.SelectBody(pickedSolid ?? Constructions.SelectedEditorNodeId);
+            RefreshSceneSelection();
             RefreshPortMarker();
             UpdateModelingActions();
         }
+        private IEnumerable<Guid> SelectedSceneBodies()
+        {
+            if (_shownConstructionModel == null)
+                return Array.Empty<Guid>();
+            if (!Constructions.HasMultipleSelection && _pickedSolid.HasValue)
+                return new[] { _pickedSolid.Value };
+            var ids = new HashSet<Guid>(Constructions.SelectedRows.Select(row => row.EditorTargetId ?? row.Node?.Id)
+                .Where(id => id.HasValue).Select(id => id.Value));
+            return _shownConstructionModel.ResultSolids.Where(node => ids.Contains(node.Id)
+                || ids.Contains(_shownConstructionModel.GetSceneSelectionRoot(node).Id)).Select(node => node.Id);
+        }
+
+        private void RefreshSceneSelection() => Scene.SelectBodies(SelectedSceneBodies());
+
     }
 }

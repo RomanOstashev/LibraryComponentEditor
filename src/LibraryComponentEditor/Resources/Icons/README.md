@@ -8,7 +8,7 @@
 | Копировать | `CopyActionIcon` | Obra `copy` |
 | Редактировать | `EditActionIcon` | Obra `edit` |
 | Удалить / сбросить правки | `DeleteActionIcon` | Obra `add`, поворот на 45° |
-| Удалить построение | `RemoveConstructionIcon` | Obra `delete` |
+| Свернуть / развернуть ветви дерева | `CollapseTreeIcon` / `ExpandTreeIcon` | Значки LCE с пропорциями и обводкой Obra |
 | Отменить последнее изменение | `UndoModelingIcon` | Значок LCE с пропорциями и обводкой Obra |
 | Повторить изменение | `RedoModelingIcon` | Зеркальное отражение значка отмены LCE |
 | Параллелепипед | `BlockActionIcon` | Obra `box-3d` |

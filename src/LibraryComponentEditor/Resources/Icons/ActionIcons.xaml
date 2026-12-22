@@ -92,12 +92,19 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
-    <DrawingImage x:Key="RemoveConstructionIcon">
+    <DrawingImage x:Key="CollapseTreeIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>
                 <StaticResource ResourceKey="ActionIconCanvas" />
-                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
-                                 Geometry="M5 7L5.93366 20.0712C5.97104 20.5946 6.40648 21 6.93112 21H17.0689C17.5935 21 18.029 20.5946 18.0663 20.0712L19 7 M3 7H21 M8 6V4C8 3.44772 8.44772 3 9 3H15C15.5523 3 16 3.44772 16 4V6 M10 11V17 M14 11V17" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M7 4 L12 9 L17 4 M7 20 L12 15 L17 20" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="ExpandTreeIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M7 9 L12 4 L17 9 M7 15 L12 20 L17 15" />
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>

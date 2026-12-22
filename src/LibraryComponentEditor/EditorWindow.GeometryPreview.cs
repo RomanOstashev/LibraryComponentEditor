@@ -82,7 +82,7 @@ namespace LibraryComponentEditor
                     _pickedSolid = null;
                 Constructions.ShowModel(model, SourcesPane.GetPortRows());
                 RefreshAcceptedGeometry();
-                Scene.SelectBody(_pickedSolid ?? Constructions.SelectedEditorNodeId);
+                RefreshSceneSelection();
                 var draft = ModelingDraft.Draft;
                 if (draft?.TargetId is Guid target && !draft.HasChanges && draft.SourceText != SourcesPane.LuaText)
                 {

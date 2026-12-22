@@ -48,8 +48,16 @@ namespace LibraryComponentEditor
                 return;
             }
 
+            if (!args.Handled && modifiers == ModifierKeys.Control && IsModelingShortcutSource(args.OriginalSource)
+                && (args.Key == Key.Add || args.Key == Key.OemPlus || args.Key == Key.Subtract || args.Key == Key.OemMinus))
+            {
+                args.Handled = true;
+                Constructions.SetExpansion(args.Key == Key.Add || args.Key == Key.OemPlus);
+                return;
+            }
+
             if (!args.Handled && args.Key == Key.Delete && Keyboard.Modifiers == ModifierKeys.None
-                && RemoveConstructionButton.IsEnabled && IsModelingShortcutSource(args.OriginalSource))
+                && CanRemoveSelectedConstruction && IsModelingShortcutSource(args.OriginalSource))
             {
                 args.Handled = true;
                 RequestConstructionRemoval(this, args);

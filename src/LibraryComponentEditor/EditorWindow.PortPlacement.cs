@@ -236,8 +236,13 @@ namespace LibraryComponentEditor
 
         private void SelectScenePort(string name)
         {
-            Constructions.RestorePortSelection(name);
-            ActivateConstructionSelection();
+            if (Scene.AdditiveSelection)
+                Constructions.ChooseSceneRow(null, name, additive: true);
+            else
+            {
+                Constructions.RestorePortSelection(name);
+                ActivateConstructionSelection();
+            }
         }
 
         private void RefreshPortMarker()
@@ -250,7 +255,10 @@ namespace LibraryComponentEditor
                 && NumberInput.TryReadReal(draft.Fields[2].Text, out var z))
                 origin = new Point3D(x, y, z);
             var placements = SourcesPane.PlacedPortNames.Select(name => (name, SourcesPane.GetPortPreview(name)));
-            Scene.ShowPortMarkers(placements, draft?.PortName ?? Constructions.SelectedPortName, origin);
+            var selected = Constructions.SelectedRows.Select(row => row.PortName).Where(name => name != null);
+            if (draft?.PortName != null)
+                selected = selected.Concat(new[] { draft.PortName });
+            Scene.ShowSelectedPortMarkers(placements, selected, origin);
         }
     }
 }

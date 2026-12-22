@@ -19,9 +19,7 @@ namespace LibraryComponentEditor
             ModelingDraft.SetParameterChoices(choices);
             UpdateContextActions();
             UpdatePortTool();
-            var removal = Constructions.SelectedNodeId;
-            RemoveConstructionButton.IsEnabled = CanRunModelingAction && (removal.HasValue && SourcesPane.CanRemoveConstruction(removal.Value)
-                || SourcesPane.CanRemovePortPlacement(Constructions.SelectedPortRootName));
+
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);
         }
@@ -39,9 +37,16 @@ namespace LibraryComponentEditor
                 reverse: CanReverseSelectedPortAxis());
         }
 
+        private bool CanRemoveSelectedConstruction => CanRunModelingAction && !Constructions.HasMultipleSelection
+            && (Constructions.SelectedNodeId is Guid id && SourcesPane.CanRemoveConstruction(id)
+                || SourcesPane.CanRemovePortPlacement(Constructions.SelectedPortRootName));
+
+        private void CollapseConstructions(object sender, RoutedEventArgs args) => Constructions.SetExpansion(false);
+        private void ExpandConstructions(object sender, RoutedEventArgs args) => Constructions.SetExpansion(true);
+
         private void RequestConstructionRemoval(object sender, RoutedEventArgs args)
         {
-            if (!CanRunModelingAction)
+            if (!CanRemoveSelectedConstruction)
                 return;
             if (Constructions.SelectedPortRootName is string port)
             {

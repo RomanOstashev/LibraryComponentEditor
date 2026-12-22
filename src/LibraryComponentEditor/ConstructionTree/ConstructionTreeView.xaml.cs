@@ -13,13 +13,13 @@ namespace LibraryComponentEditor.ConstructionTree
     {
         private bool _restoringSelection;
 
-        private ConstructionRow SelectedRow => SelectedItem as ConstructionRow;
+        private ConstructionRow SelectedRow => _selectedRows.Count == 1 ? _selectedRows.First() : null;
         internal Guid? SelectedNodeId => SelectedRow?.EditorTargetId.HasValue == true ? null : SelectedRow?.Node?.Id;
         internal Guid? SelectedEditorNodeId => SelectedRow?.EditorTargetId ?? SelectedNodeId;
         internal string SelectedPortRootName => SelectedRow?.PortRootName;
         internal string SelectedPortName => SelectedRow?.PortName;
         internal bool SelectedPlacement => SelectedRow?.OpensPlacement == true;
-        internal bool HasNoSelection => SelectedItem == null;
+        internal bool HasNoSelection => _selectedRows.Count == 0;
         internal event Action SelectionRequested;
 
         public ConstructionTreeView()
@@ -32,7 +32,7 @@ namespace LibraryComponentEditor.ConstructionTree
             if (model == null)
                 throw new ArgumentNullException(nameof(model));
 
-            var selected = SelectedRow;
+            var selected = SelectedItem as ConstructionRow;
             Guid? selection = SelectedEditorNodeId;
             _restoringSelection = true;
             try
@@ -47,6 +47,16 @@ namespace LibraryComponentEditor.ConstructionTree
                     SelectPath(selectedPath);
                 else
                     SelectRow(selection);
+                var restored = EnumerateRows(false).Where(row => row.IsSelectedInSet).ToArray();
+                if (restored.Length != 0)
+                {
+                    if (SelectedItem == null)
+                        SelectPath(FindPath(Items.Cast<ConstructionRow>(), restored[0]));
+                    SetSelectedRows(restored);
+                    _rangeAnchor = SelectedItem as ConstructionRow;
+                }
+                else
+                    SyncSingleSelection();
             }
             finally
             {
@@ -60,7 +70,10 @@ namespace LibraryComponentEditor.ConstructionTree
             try
             {
                 if (id.HasValue || clearSelection)
+                {
                     SelectRow(id);
+                    SyncSingleSelection();
+                }
             }
             finally
             {
@@ -78,6 +91,7 @@ namespace LibraryComponentEditor.ConstructionTree
                     SelectPath(new[] { row });
                 else
                     ClearSelection();
+                SyncSingleSelection();
             }
             finally
             {
@@ -101,6 +115,11 @@ namespace LibraryComponentEditor.ConstructionTree
         {
             if (SelectedItem != null)
                 FindSelectedContainer(this)?.SetCurrentValue(TreeViewItem.IsSelectedProperty, false);
+            else if (!_restoringSelection && !_changingSelection && _selectedRows.Count != 0)
+            {
+                SyncSingleSelection();
+                SelectionRequested?.Invoke();
+            }
         }
 
         private static TreeViewItem FindSelectedContainer(ItemsControl parent)
@@ -162,15 +181,11 @@ namespace LibraryComponentEditor.ConstructionTree
                     continue;
                 var old = matches.Dequeue();
                 row.IsExpanded = old.IsExpanded;
+                row.IsSelectedInSet = old.IsSelectedInSet;
                 int count = selectedPath.Count;
-                if (ReferenceEquals(old, selected))
-                    selectedPath.Add(row);
-                else if (old.Inputs.Count > 0 && row.Inputs.Count > 0)
-                {
-                    RestoreRows(old.Inputs, row.Inputs, selected, selectedPath);
-                    if (selectedPath.Count > count)
-                        selectedPath.Insert(count, row);
-                }
+                RestoreRows(old.Inputs, row.Inputs, selected, selectedPath);
+                if (ReferenceEquals(old, selected) || selectedPath.Count > count)
+                    selectedPath.Insert(count, row);
             }
         }
 
@@ -195,14 +210,12 @@ namespace LibraryComponentEditor.ConstructionTree
         protected override void OnSelectedItemChanged(RoutedPropertyChangedEventArgs<object> args)
         {
             base.OnSelectedItemChanged(args);
-            if (!_restoringSelection)
+            if (!_restoringSelection && !_changingSelection)
+            {
+                SyncSingleSelection();
                 SelectionRequested?.Invoke();
+            }
         }
 
-        private void ActivateSelectedRow(object sender, MouseButtonEventArgs args)
-        {
-            if (((FrameworkElement)sender).DataContext is ConstructionRow row && ReferenceEquals(row, SelectedItem))
-                SelectionRequested?.Invoke();
-        }
     }
 }

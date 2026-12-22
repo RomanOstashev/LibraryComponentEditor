@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace LibraryComponentEditor.ConstructionTree
+{
+    public partial class ConstructionTreeView
+    {
+        private readonly HashSet<ConstructionRow> _selectedRows = new HashSet<ConstructionRow>();
+        private ConstructionRow _rangeAnchor;
+        private bool _changingSelection;
+
+        internal IReadOnlyCollection<ConstructionRow> SelectedRows => _selectedRows;
+        internal bool HasMultipleSelection => _selectedRows.Count > 1;
+
+        private void SetSelectedRows(IEnumerable<ConstructionRow> rows)
+        {
+            var next = new HashSet<ConstructionRow>(rows);
+            foreach (var old in _selectedRows)
+                if (!next.Contains(old))
+                    old.IsSelectedInSet = false;
+            _selectedRows.Clear();
+            foreach (var row in next)
+            {
+                _selectedRows.Add(row);
+                row.IsSelectedInSet = true;
+            }
+        }
+
+        private void SyncSingleSelection()
+        {
+            if (_changingSelection)
+                return;
+            _rangeAnchor = SelectedItem as ConstructionRow;
+            SetSelectedRows(_rangeAnchor == null ? Array.Empty<ConstructionRow>() : new[] { _rangeAnchor });
+        }
+
+        private IEnumerable<ConstructionRow> EnumerateRows(bool visibleOnly)
+        {
+            return Walk(Items.Cast<ConstructionRow>());
+            IEnumerable<ConstructionRow> Walk(IEnumerable<ConstructionRow> rows)
+            {
+                foreach (var row in rows)
+                {
+                    yield return row;
+                    if (!visibleOnly || row.IsExpanded)
+                        foreach (var child in Walk(row.Inputs))
+                            yield return child;
+                }
+            }
+        }
+
+        internal void ChooseRows(ConstructionRow row, ModifierKeys modifiers)
+        {
+            if (row == null)
+                return;
+            var selection = new HashSet<ConstructionRow>(_selectedRows);
+            if (modifiers.HasFlag(ModifierKeys.Shift))
+            {
+                var visible = EnumerateRows(true).ToList();
+                int from = visible.IndexOf(_rangeAnchor), to = visible.IndexOf(row);
+                if (from < 0 || to < 0)
+                    from = to;
+                if (!modifiers.HasFlag(ModifierKeys.Control))
+                    selection.Clear();
+                if (from >= 0)
+                    for (int i = Math.Min(from, to); i <= Math.Max(from, to); i++)
+                        selection.Add(visible[i]);
+            }
+            else if (modifiers.HasFlag(ModifierKeys.Control))
+            {
+                if (!selection.Add(row))
+                    selection.Remove(row);
+                _rangeAnchor = row;
+            }
+            else
+            {
+                selection.Clear();
+                selection.Add(row);
+                _rangeAnchor = row;
+            }
+
+            var primary = selection.Contains(row) ? row : selection.FirstOrDefault();
+            _changingSelection = true;
+            try
+            {
+                if (primary == null)
+                    RestoreSelection(null, clearSelection: true);
+                else
+                    SelectPath(FindPath(Items.Cast<ConstructionRow>(), primary));
+                SetSelectedRows(selection);
+            }
+            finally { _changingSelection = false; }
+            SelectionRequested?.Invoke();
+        }
+
+        private static ConstructionRow[] FindPath(IEnumerable<ConstructionRow> rows, ConstructionRow wanted)
+        {
+            foreach (var row in rows)
+            {
+                if (ReferenceEquals(row, wanted))
+                    return new[] { row };
+                var children = FindPath(row.Inputs, wanted);
+                if (children.Length != 0)
+                    return new[] { row }.Concat(children).ToArray();
+            }
+            return Array.Empty<ConstructionRow>();
+        }
+
+        internal void ChooseSceneRow(Guid? id, string port, bool additive)
+        {
+            var row = port != null
+                ? Items.Cast<ConstructionRow>().FirstOrDefault(candidate => candidate.PortRootName == port)
+                : id.HasValue ? FindRowPath(Items.Cast<ConstructionRow>(), id.Value).LastOrDefault() : null;
+            if (row != null)
+                ChooseRows(row, additive ? ModifierKeys.Control : ModifierKeys.None);
+            else if (!additive)
+                ClearSelection();
+        }
+
+        private void SelectHeaderRow(object sender, MouseButtonEventArgs args)
+        {
+            if (((FrameworkElement)sender).DataContext is ConstructionRow row)
+            {
+                args.Handled = true;
+                ChooseRows(row, Keyboard.Modifiers);
+                FindSelectedContainer(this)?.Focus();
+            }
+        }
+
+        internal void SetExpansion(bool expand)
+        {
+            _changingSelection = true;
+            try
+            {
+                foreach (var row in ExpansionScope().ToArray())
+                    if (row.Inputs.Count > 0)
+                        row.IsExpanded = expand;
+            }
+            finally { _changingSelection = false; }
+        }
+
+        private IEnumerable<ConstructionRow> ExpansionScope()
+        {
+            if (_selectedRows.Count == 0)
+                return EnumerateRows(false);
+            return Walk(_selectedRows).Distinct();
+            IEnumerable<ConstructionRow> Walk(IEnumerable<ConstructionRow> rows)
+            {
+                foreach (var row in rows)
+                {
+                    yield return row;
+                    foreach (var child in Walk(row.Inputs))
+                        yield return child;
+                }
+            }
+        }
+    }
+}

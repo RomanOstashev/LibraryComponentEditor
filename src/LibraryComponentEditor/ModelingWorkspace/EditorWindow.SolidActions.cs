@@ -7,7 +7,7 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
-        private Guid? SelectedSolidActionSource() => Constructions.SelectedPortName == null &&
+        private Guid? SelectedSolidActionSource() => !Constructions.HasMultipleSelection && Constructions.SelectedPortName == null &&
             ModelingDraft.Draft?.IsPort != true ? _pickedSolid ?? Constructions.SelectedEditorNodeId : null;
 
         private Guid? SolidActionSource() => CanRunModelingAction && ModelingDraft.Draft?.TargetId.HasValue != false

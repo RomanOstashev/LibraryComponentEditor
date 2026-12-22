@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -12,7 +13,8 @@ namespace LibraryComponentEditor.Scene3D
     public partial class SceneViewport
     {
         private readonly Dictionary<Model3D, (Guid Id, Point3DCollection Edges)> _bodyIds = new Dictionary<Model3D, (Guid, Point3DCollection)>();
-        private Guid? _selectedBody;
+        private readonly HashSet<Guid> _selectedBodies = new HashSet<Guid>();
+        internal bool AdditiveSelection { get; private set; }
 
         internal event Action<Guid?> SelectionRequested;
 
@@ -52,9 +54,16 @@ namespace LibraryComponentEditor.Scene3D
 
         internal void SelectBody(Guid? id)
         {
-            if (_selectedBody == id)
+            SelectBodies(id.HasValue ? new[] { id.Value } : Array.Empty<Guid>());
+        }
+
+        internal void SelectBodies(IEnumerable<Guid> ids)
+        {
+            var next = new HashSet<Guid>(ids);
+            if (_selectedBodies.SetEquals(next))
                 return;
-            _selectedBody = id;
+            _selectedBodies.Clear();
+            _selectedBodies.UnionWith(next);
             UpdateAcceptedEdges();
         }
 
@@ -64,7 +73,7 @@ namespace LibraryComponentEditor.Scene3D
             var selectedEdges = new Point3DCollection();
             foreach (var body in _bodyIds.Values)
             {
-                var target = body.Id == _selectedBody ? selectedEdges : regularEdges;
+                var target = _selectedBodies.Contains(body.Id) ? selectedEdges : regularEdges;
                 foreach (var point in body.Edges)
                     target.Add(point);
             }
@@ -83,7 +92,11 @@ namespace LibraryComponentEditor.Scene3D
                 PickWorkPlaneAt(point);
             }
             else
-                SelectAt(point);
+            {
+                AdditiveSelection = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+                try { SelectAt(point); }
+                finally { AdditiveSelection = false; }
+            }
         }
 
         internal void SelectAt(Point point)
