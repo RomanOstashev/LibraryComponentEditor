@@ -1,3 +1,3 @@
-https://dl.rengabim.com/SDK/RengaSDK.zip
+https://dl.rengabim.com/previous_versions/sdk/RengaSDK-9.4.34553.zip
 Net/Renga.NET.PluginUtility.dll a9d6b126f468648b5c6fa8351775380086e05f432c44259f550a72ff773f4279
 tlb/RengaCOMAPI.tlb 0d458a600bd1543917f9c6f3618d23c1283972bf634c293bfca5f8cd39884897
