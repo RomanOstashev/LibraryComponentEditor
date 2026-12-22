@@ -2,6 +2,17 @@
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
 
+function Assert-ModelingActionColumns($editor, $palette, $buttons) {
+    $editor.UpdateLayout()
+    $zero = [Windows.Point]::new(0, 0)
+    $origins = @($buttons | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
+    $primitiveOrigins = @($palette.FindName('Tools').Children | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
+    $spacing = $primitiveOrigins[1] - $primitiveOrigins[0]
+    for ($i = 0; $i -lt $origins.Count; $i++) {
+        Assert ([Math]::Abs($origins[$i] - ($primitiveOrigins[0] + $i * $spacing)) -le 1) 'Primitive and action buttons use different column spacing.'
+    }
+}
+
 function Invoke-ModelingKey($control, [Windows.Input.Key]$key, [bool]$handled = $true) {
     $inputSource = [Windows.PresentationSource]::FromVisual($control)
     Assert ($null -ne $inputSource) "The field for $key is no longer in the visible table."

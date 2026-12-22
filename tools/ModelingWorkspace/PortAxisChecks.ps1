@@ -30,10 +30,7 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
         Assert ($button.IsVisible -and $button.IsEnabled -and $frame.IsVisible -and
             @($solidActions | Where-Object Visibility -ne 'Collapsed').Count -eq 0) 'Port selection must show only reversal.'
-        $editor.UpdateLayout()
-        $zero = [Windows.Point]::new(0, 0)
-        Assert ([Math]::Abs($button.TranslatePoint($zero, $palette).X -
-            $palette.FindName('CreateBlockButton').TranslatePoint($zero, $palette).X) -le 1) 'The port action did not move to the first column.'
+        Assert-ModelingActionColumns $editor $palette @($button)
 
         $card = $editor.FindName('ModelingDraft')
         Click-ModelingButton ($card.FindName('PickPointButton'))

@@ -48,13 +48,7 @@ Style.SetDetailedGeometry(geometry)
         Assert ($shift.IsVisible -and $rotate.IsVisible -and $clone.IsVisible -and
             $shift.IsEnabled -and $rotate.IsEnabled -and $clone.IsEnabled -and
             $palette.FindName('ReversePortAxisButton').Visibility -eq 'Collapsed') 'Selected solid did not show only solid actions.'
-        $editor.UpdateLayout()
-        $zero = [Windows.Point]::new(0, 0)
-        $origins = @($shift, $rotate, $clone | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
-        $primitiveOrigins = @($palette.FindName('Tools').Children | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
-        Assert ([Math]::Abs(($origins[1] - $origins[0]) - ($origins[2] - $origins[1])) -le 1 -and
-            [Math]::Abs($origins[0] - $primitiveOrigins[0]) -le 1 -and
-            [Math]::Abs($origins[1] - $primitiveOrigins[1]) -le 1) 'Primitive and action buttons use different column spacing.'
+        Assert-ModelingActionColumns $editor $palette @($shift, $rotate, $clone)
         Click-ModelingButton $shift
         $field = Get-ModelingField $editor $card 0
         Set-ModelingInput $field '=Габариты.Ширина/2'

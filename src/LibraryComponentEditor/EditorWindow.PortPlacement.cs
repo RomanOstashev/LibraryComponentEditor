@@ -37,6 +37,7 @@ namespace LibraryComponentEditor
             {
                 RefreshPortMarker();
                 UpdatePortTool();
+                UpdateContextActions();
             };
             ModelingTools.PortRequested += RequestPortPlacement;
             ModelingTools.ReversePortAxisRequested += ReverseSelectedPortAxis;
@@ -52,11 +53,8 @@ namespace LibraryComponentEditor
         private const string ManualPortHint = "Введите координаты и нажмите Enter, чтобы разместить порт.";
         private const string TrialPortHint = "Завершите проверку типоразмера, чтобы выбрать точку порта в 3D.";
 
-        private void UpdatePortTool()
-        {
+        private void UpdatePortTool() =>
             ModelingTools.SetPortAction(CanRunModelingAction && !SourcesPane.TrialActive && Ports.SelectedPortName != null);
-            ModelingTools.SetPortAxisAction(Constructions.SelectedPortName != null, CanReverseSelectedPortAxis());
-        }
 
         private bool CanReverseSelectedPortAxis() => CanRunModelingAction && !Scene.IsPickingWorkPlanePoint
             && SourcesPane.CanReversePortAxis(Constructions.SelectedPortName);
@@ -150,6 +148,7 @@ namespace LibraryComponentEditor
             Scene.SetPortPointPicking();
             ModelingDraft.ShowError(PortPointHint);
             UpdatePortTool();
+            UpdateContextActions();
         }
 
         private (Point3D Origin, Vector3D Normal)? ResolvePortSurface(Guid body, Point3D point, bool snap) =>
