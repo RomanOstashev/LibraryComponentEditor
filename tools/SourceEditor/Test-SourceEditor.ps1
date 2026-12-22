@@ -58,7 +58,7 @@ function Test-SourceToolbar($tabs, [string]$json) {
     $saveRight = $save.TranslatePoint([Windows.Point]::new($save.ActualWidth, 0), $tabs).X
     $saveTop = $save.TranslatePoint([Windows.Point]::new(0, 0), $tabs).Y
     Assert ($discardLeft -ge $lastTabRight -and [Math]::Abs($saveRight - $tabs.ActualWidth) -le 1 -and
-        $saveTop -lt $lastTab.ActualHeight) 'The source commands are not aligned to the right of the tabs.'
+        $saveTop -lt $lastTab.ActualHeight) ("The source commands are not aligned to the right of the tabs: last=$lastTabRight, discard=$discardLeft, saveRight=$saveRight, width=$($tabs.ActualWidth), saveTop=$saveTop, tabHeight=$($lastTab.ActualHeight).")
     $tabs.SelectedIndex = 1
     Update-SourceLayout $tabs
     Assert ($save.CommandTarget -eq $luaView -and $discard.CommandTarget -eq $luaView) 'The header still targets JSON after switching to Lua.'

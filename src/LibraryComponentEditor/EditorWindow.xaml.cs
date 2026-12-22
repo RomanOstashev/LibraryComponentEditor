@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -69,6 +70,40 @@ namespace LibraryComponentEditor
             Thickness border = InspectorTabs.BorderThickness;
             double contentWidth = Math.Max(Math.Ceiling(headerWidth), ParameterLists.MinWidth);
             InspectorColumn.MinWidth = contentWidth + border.Left + border.Right;
+            FitEditorMinimumWidth();
+        }
+
+        private void SourcesPaneLoaded(object sender, RoutedEventArgs args)
+        {
+            SourcesPane.ApplyTemplate();
+            if (!(SourcesPane.Template.FindName("TabHeaders", SourcesPane) is FrameworkElement headers))
+                return;
+
+            headers.SizeChanged -= SourceHeadersSizeChanged;
+            headers.SizeChanged += SourceHeadersSizeChanged;
+            FitSourceColumn(headers.ActualWidth);
+        }
+
+        private void SourceHeadersSizeChanged(object sender, SizeChangedEventArgs args) =>
+            FitSourceColumn(args.NewSize.Width);
+
+        private void FitSourceColumn(double headerWidth)
+        {
+            // Reserve room for all three source tabs and both toolbar buttons, even with an unsaved draft.
+            WorkspaceColumn.MinWidth = Math.Max(190, Math.Ceiling(headerWidth) + 2 * EntryActions.ButtonWidth + 3);
+            FitEditorMinimumWidth();
+        }
+
+        private void FitEditorMinimumWidth()
+        {
+            if (WorkspaceLayout == null)
+                return;
+            double paneWidths = WorkspaceLayout.ColumnDefinitions.Sum(column =>
+                column.Width.IsAbsolute ? column.Width.Value : column.MinWidth);
+            double frameWidth = Math.Max(WorkspaceLayout.Margin.Left + WorkspaceLayout.Margin.Right,
+                ActualWidth - WorkspaceLayout.ActualWidth);
+            // Keep some room to adjust the splitters even at the minimum editor size.
+            MinWidth = Math.Max(720, Math.Ceiling(paneWidths + frameWidth + 32));
         }
 
         protected override void OnActivated(EventArgs args)
