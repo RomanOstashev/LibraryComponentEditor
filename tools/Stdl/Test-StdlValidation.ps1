@@ -216,17 +216,30 @@ function Test-StdlLateCancellation($view) {
     $runField = $type.GetField('_run', $flags)
     $exportingField = $type.GetField('_exporting', $flags)
     $run = [Activator]::CreateInstance($runField.FieldType, $true)
-    $resultType = $runField.FieldType.GetGenericArguments()[0]
-    $completionType = ([type]'System.Threading.Tasks.TaskCompletionSource`1').MakeGenericType([type[]]@($resultType))
-    $completion = [Activator]::CreateInstance($completionType)
+    # Construct the exact generic Task in CLR reflection, avoiding the PowerShell
+    # type adapter's inability to instantiate TaskCompletionSource<T> for an internal T.
+    Add-Type -TypeDefinition @'
+using System;
+using System.Threading.Tasks;
+namespace LceTests {
+    public static class FaultedStdlTask {
+        public static object Create(Type runType, Exception error) {
+            Type completionType = typeof(TaskCompletionSource<>).MakeGenericType(runType.GetGenericArguments());
+            object completion = Activator.CreateInstance(completionType);
+            completionType.GetMethod("SetException", new[] { typeof(Exception) }).Invoke(completion, new object[] { error });
+            return completionType.GetProperty("Task").GetValue(completion, null);
+        }
+    }
+}
+'@
     $recovery = 'C:\Temp\.lce-recovery-test.rst'
     $fault = [IO.IOException]::new("Previous RST saved at $recovery")
-    $completion.SetException([Exception]$fault)
+    $faultedTask = [LceTests.FaultedStdlTask]::Create($runField.FieldType, $fault)
     $runField.SetValue($view, $run)
     $exportingField.SetValue($view, $true)
     try {
         [void]$type.GetMethod('CancelRun', $flags).Invoke($view, @())
-        [void]$type.GetMethod('CompleteValidation', $flags).Invoke($view, [object[]]@($run, $completion.Task))
+        [void]$type.GetMethod('CompleteValidation', $flags).Invoke($view, [object[]]@($run, $faultedTask))
         Assert ($view.FindName('StatusText').Text -ceq 'Экспорт не выполнен' -and
             $view.FindName('ResultText').Text.Contains($recovery)) 'Late cancellation hid a fault with the RST recovery path.'
     } finally {
