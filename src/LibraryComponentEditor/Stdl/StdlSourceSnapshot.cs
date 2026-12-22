@@ -9,6 +9,7 @@ namespace LibraryComponentEditor.Stdl
         private readonly StdlScratchDirectory _directory;
         internal string ParametersPath { get; }
         internal string ScriptPath { get; }
+        internal StdlSourceStamp Stamp { get; }
 
         internal StdlSourceSnapshot(string parametersPath, string scriptPath)
         {
@@ -18,6 +19,7 @@ namespace LibraryComponentEditor.Stdl
             try
             {
                 AtomicFile.CopySavedPair(parametersPath, scriptPath, ParametersPath, ScriptPath);
+                Stamp = new StdlSourceStamp(parametersPath, scriptPath, ParametersPath, ScriptPath);
             }
             catch
             {

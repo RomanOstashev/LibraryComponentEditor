@@ -68,7 +68,11 @@ function Test-StdlExport($editor, [string]$root, [string]$json, [string]$lua, [s
         [IO.File]::WriteAllText($lua, $script)
         [IO.File]::WriteAllText($target, 'previous file')
         Write-Output 'STDL export: modification after replacement prompt is not overwritten.'
-        $updateTarget = { [IO.File]::WriteAllText($target, 'new competing version') }.GetNewClosure()
+        $updateTarget = {
+            $replacement = $target + '.competing'
+            [IO.File]::WriteAllText($replacement, 'new competing version')
+            [IO.File]::Replace($replacement, $target, $null)
+        }.GetNewClosure()
         Invoke-StdlExportChoice $editor $choice -confirmReplacement -beforeConfirm $updateTarget
         Wait-StdlValidation $view
         Assert ($view.FindName('StatusText').Text -ceq 'Экспорт не выполнен' -and

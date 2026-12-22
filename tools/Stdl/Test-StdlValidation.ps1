@@ -168,12 +168,19 @@ function Test-StdlSavedInputs($editor, [string]$root, [string]$folder, [string]$
 
 
     Write-Output 'STDL validation: external file conflict while draft remains open.'
-    [IO.File]::WriteAllText($lua, $script + "`n-- external edit")
+    [IO.File]::WriteAllText($lua, 'local = -- external edit')
     $refresh = $sources.GetType().GetMethod('Refresh', [Reflection.BindingFlags]'Instance, NonPublic')
     [void]$refresh.Invoke($sources, @())
     Assert ($view.FindName('SourceNotice').Text.Contains('Сохранённые исходники изменились') -and
         $luaBuffer.Text -ceq 'local =') 'An external conflict did not mark validation stale or lost the draft.'
+    # Validate the external version B while draft C and baseline A are still in the editor.
+    Assert-StdlValidationResult $editor 1 -draft
+    [void]$refresh.Invoke($sources, @())
+    Assert (-not $view.FindName('SourceNotice').Text.Contains('Сохранённые исходники изменились')) 'Fresh result was marked stale by an unchanged external conflict.'
     [IO.File]::WriteAllText($lua, $script)
+    [void]$refresh.Invoke($sources, @())
+    Assert ($view.FindName('SourceNotice').Text.Contains('Сохранённые исходники изменились') -and
+        $luaBuffer.Text -ceq 'local =') 'Returning to the editor baseline did not invalidate the result for B.'
 
     $jsonBuffer.Text = $parameters
     $luaBuffer.Text = $script

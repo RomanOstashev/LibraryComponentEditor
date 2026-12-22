@@ -15,6 +15,7 @@ namespace LibraryComponentEditor.Stdl
         private bool _sourcesChanged;
         private string _notice;
         private bool _exporting;
+        private StdlSourceStamp _stamp;
         internal bool CanRun => _hasTemplate && _run == null;
 
         internal event Action ValidationRequested;
@@ -33,6 +34,7 @@ namespace LibraryComponentEditor.Stdl
             previous?.Cancel();
             _hasTemplate = hasTemplate;
             _hasRun = false;
+            _stamp = null;
             _exporting = false;
             _sourcesChanged = false;
             ExitCodeText.Text = "—";
@@ -53,7 +55,7 @@ namespace LibraryComponentEditor.Stdl
 
         internal void MarkSourcesChanged()
         {
-            if (!_hasRun)
+            if (!_hasRun || _sourcesChanged || _stamp == null || _stamp.MatchesCurrent())
                 return;
             _sourcesChanged = true;
             UpdateNotice();
@@ -98,6 +100,7 @@ namespace LibraryComponentEditor.Stdl
             {
                 // Capture before the background compatibility probe or a later UI save.
                 snapshot = new StdlSourceSnapshot(parameters, script);
+                _stamp = snapshot.Stamp;
             }
             catch (Exception error) when (FileErrors.IsExpected(error) || error is ArgumentException || error is NotSupportedException)
             {
@@ -125,6 +128,7 @@ namespace LibraryComponentEditor.Stdl
         internal void ReportStartFailure(bool exporting, Exception error)
         {
             _hasRun = true;
+            _stamp = null;
             _exporting = exporting;
             _sourcesChanged = false;
             _notice = exporting ? "Экспорт RST не запущен." : ScopeNotice;
@@ -138,7 +142,8 @@ namespace LibraryComponentEditor.Stdl
         private void ShowFailure(Exception error)
         {
             StatusText.Text = _exporting ? "Экспорт не выполнен" : "Проверку выполнить не удалось";
-            ResultText.Text = (_exporting ? "Новый RST не создан. " : "") + error.GetBaseException().Message;
+            ResultText.Text = (_exporting ? "Новый RST не создан. " : "") +
+                (error is System.IO.IOException ? error.Message : error.GetBaseException().Message);
         }
 
         private void CompleteValidation(StdlBackgroundRun<RstBuilderResult> run, Task<RstBuilderResult> task)
@@ -157,6 +162,7 @@ namespace LibraryComponentEditor.Stdl
                     return;
                 }
                 ShowResult(task.GetAwaiter().GetResult(), published);
+                MarkSourcesChanged();
             }
             catch (Exception error) when (FileErrors.IsExpected(error) || error is Win32Exception ||
                 error is InvalidOperationException || error is TimeoutException || error is ArgumentException ||

@@ -31,14 +31,39 @@ namespace LibraryComponentEditor.Stdl
                 return;
             }
 
-            // Reject changes since the dialog. FileShare.Delete is needed for File.Replace,
-            // but deny in-place writes while retaining the read handle through commit.
-            using (var file = File.Open(Path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            // Secure the actual file at the chosen path by moving it to a unique recovery
+            // name first. A path-based File.Replace after checking an opened handle is not
+            // a compare-and-swap: another process can rename that path even with sharing locks.
+            // Every move below refuses to overwrite a competing file.
+            string recovery = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Path),
+                ".lce-recovery-" + Guid.NewGuid().ToString("N") + ".rst");
+            File.Move(Path, recovery);
+            try
             {
-                if (!_confirmedHash.SequenceEqual(Hash(file)))
-                    throw new IOException("Файл RST изменился после подтверждения замены. Повторите экспорт.");
-                File.Replace(staged, Path, null);
+                using (var file = File.Open(recovery, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    if (!_confirmedHash.SequenceEqual(Hash(file)))
+                        throw new IOException("Файл RST изменился после подтверждения замены. Повторите экспорт.");
+                    File.Move(staged, Path);
+                }
             }
+            catch (Exception error)
+            {
+                try { File.Move(recovery, Path); }
+                catch (Exception restore) when (restore is IOException || restore is UnauthorizedAccessException)
+                {
+                    // Another writer may already have created a new file at the destination.
+                    // Preserve both files, tell the user where the original is, and never overwrite it.
+                    throw new IOException("Экспорт не завершён: " + error.Message +
+                        $" Предыдущий файл сохранён по пути {recovery}. " + restore.Message, new AggregateException(error, restore));
+                }
+                throw;
+            }
+
+            // Publication succeeded. A cleanup failure must not report a successfully created RST
+            // as failed; the prior file remains recoverable rather than being discarded.
+            try { File.Delete(recovery); }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { }
         }
 
         private static byte[] Hash(Stream file)
