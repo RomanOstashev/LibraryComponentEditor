@@ -79,6 +79,21 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(50,0,50),Vector3D(1,0,
         $choose = $tree.GetType().GetMethod('ChooseRows', $flags)
         [void]$choose.Invoke($tree, @($branch.PSObject.BaseObject, [Windows.Input.ModifierKeys]::None))
         [void]$choose.Invoke($tree, @($port.PSObject.BaseObject, [Windows.Input.ModifierKeys]::Control))
+        [void]$toggle.Invoke($editor, @($port.PSObject.BaseObject))
+        Assert ($branch.VisibilityState -ceq 'Hidden' -and $port.VisibilityState -ceq 'Hidden' -and
+            $geometry.Content.Children.Count -eq 0 -and $guides.Count -eq 0) 'Eye on a selected port did not hide all selected objects.'
+        [void]$toggle.Invoke($editor, @($branch.PSObject.BaseObject))
+        Assert ($branch.VisibilityState -ceq 'Visible' -and $port.VisibilityState -ceq 'Visible' -and
+            $geometry.Content.Children.Count -eq 2 -and $guides.Count -eq 1) 'Eye on selected branch did not show all selected objects.'
+        Clear-ConstructionSelection $tree
+        [void]$toggle.Invoke($editor, @($port.PSObject.BaseObject))
+        $selectAll = $editor.GetType().GetMethod('TrySelectAllConstructions', $flags)
+        Assert ($selectAll.Invoke($editor, @($scene))) 'Scene Ctrl+A not handled.'
+        Assert (-not $port.IsSelectedInSet -and $branch.IsSelectedInSet -and $copy.IsSelectedInSet) 'Scene Ctrl+A included hidden port or missed visible bodies.'
+        Clear-ConstructionSelection $tree
+        [void]$toggle.Invoke($editor, @($port.PSObject.BaseObject))
+        [void]$choose.Invoke($tree, @($branch.PSObject.BaseObject, [Windows.Input.ModifierKeys]::None))
+        [void]$choose.Invoke($tree, @($port.PSObject.BaseObject, [Windows.Input.ModifierKeys]::Control))
         $change = $editor.GetType().GetMethod('ChangeSelectedVisibility', $flags)
         [void]$change.Invoke($editor, @($false))
         Assert ($branch.VisibilityState -ceq 'Hidden' -and $port.VisibilityState -ceq 'Hidden' -and

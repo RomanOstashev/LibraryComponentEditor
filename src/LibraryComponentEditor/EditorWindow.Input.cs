@@ -40,6 +40,13 @@ namespace LibraryComponentEditor
                 return;
             }
 
+            if (!args.Handled && args.Key == Key.A && modifiers == ModifierKeys.Control
+                && TrySelectAllConstructions(args.OriginalSource))
+            {
+                args.Handled = true;
+                return;
+            }
+
             bool redo = args.Key == Key.Y;
             if (!args.Handled && (args.Key == Key.Z || redo) && Keyboard.Modifiers == ModifierKeys.Control
                 && CanMoveHistoryFrom(args.OriginalSource, redo))
@@ -113,6 +120,25 @@ namespace LibraryComponentEditor
                 args.Handled = true;
                 ApplyModelingDraft();
             }
+        }
+
+        private bool TrySelectAllConstructions(object source)
+        {
+            if (!(source is Visual visual) || !IsModelingShortcutSource(source))
+                return false;
+            if (IsInPane(Constructions, visual))
+            {
+                Constructions.SelectAllRows();
+                return true;
+            }
+            if (!IsInPane(Scene, visual) || Scene.IsPickingWorkPlanePoint)
+                return false;
+            var visible = _availableObjects.Where(item => !_hiddenObjects.Contains(item)).ToArray();
+            var model = _shownConstructionModel;
+            var ids = model == null ? Enumerable.Empty<Guid>() : visible.Where(item => item.Body.HasValue)
+                .Select(item => model.GetSceneSelectionRoot(model.GetNode(item.Body.Value)).Id);
+            Constructions.SelectSceneRows(ids, visible.Where(item => item.Port != null).Select(item => item.Port));
+            return true;
         }
 
         private bool TrySwitchWorkspaceTab(object source, bool backward)

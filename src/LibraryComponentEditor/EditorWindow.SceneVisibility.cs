@@ -68,8 +68,12 @@ namespace LibraryComponentEditor
 
         private void ToggleVisibility(ConstructionRow row)
         {
-            if (_visibilityScopes.TryGetValue(row, out var scope) && scope.Count > 0)
-                ApplyVisibility(scope, show: scope.Any(item => _hiddenObjects.Contains(item)));
+            if (!_visibilityScopes.TryGetValue(row, out var scope) || scope.Count == 0)
+                return;
+            bool show = scope.Any(item => _hiddenObjects.Contains(item));
+            // The clicked eye determines the direction; all selected rows share that action.
+            ApplyVisibility(Constructions.HasMultipleSelection && Constructions.SelectedRows.Contains(row)
+                ? SelectedVisibilityScope() : scope, show);
         }
 
         private bool IsDraftBodyVisible(Guid id)

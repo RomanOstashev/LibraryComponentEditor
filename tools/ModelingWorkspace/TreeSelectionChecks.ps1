@@ -65,6 +65,15 @@ Style.SetDetailedGeometry(geometry)
         Assert ($selectedRows.GetValue($tree).Count -eq 2 -and -not $right.IsSelectedInSet -and
             $selectedEdges.Points.Count -eq 48) 'Ctrl-pick in the scene did not toggle the associated tree row.'
         Clear-ConstructionSelection $tree
+        $selectAll = $editor.GetType().GetMethod('TrySelectAllConstructions', $flags)
+        Assert ($selectAll.Invoke($editor, @($tree))) 'Ctrl+A in tree was not handled.'
+        Assert ($selectedRows.GetValue($tree).Count -gt 3 -and $left.IsSelectedInSet -and $right.IsSelectedInSet -and
+            $third.IsSelectedInSet -and $selectedEdges.Points.Count -eq 72 -and -not $card.IsVisible) 'Tree select all missed collapsed descendants or geometry.'
+        Clear-ConstructionSelection $tree
+        Assert ($selectAll.Invoke($editor, @($scene))) 'Ctrl+A in scene was not handled.'
+        Assert ($selectedRows.GetValue($tree).Count -eq 3 -and $selectedEdges.Points.Count -eq 72 -and
+            -not $card.IsVisible) 'Scene select all did not select the three visible bodies.'
+        Clear-ConstructionSelection $tree
         Assert ($selectedRows.GetValue($tree).Count -eq 0 -and -not $card.IsVisible -and
             $selectedEdges.Points.Count -eq 0 -and [IO.File]::ReadAllText($lua) -ceq $source) 'Clearing the selection changed the model or left highlighting.'
     } finally {

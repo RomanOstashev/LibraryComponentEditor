@@ -83,7 +83,29 @@ namespace LibraryComponentEditor.ConstructionTree
                 _rangeAnchor = row;
             }
 
-            var primary = selection.Contains(row) ? row : selection.FirstOrDefault();
+            ReplaceSelection(selection, selection.Contains(row) ? row : selection.FirstOrDefault());
+        }
+
+        internal void SelectAllRows() => SelectRows(EnumerateRows(false));
+
+        internal void SelectSceneRows(IEnumerable<Guid> bodyIds, IEnumerable<string> ports)
+        {
+            var ids = new HashSet<Guid>(bodyIds);
+            var names = new HashSet<string>(ports, StringComparer.Ordinal);
+            SelectRows(EnumerateRows(false).Where(row => row.IsConstruction && row.Node != null && ids.Contains(row.Node.Id)
+                || row.PortRootName != null && names.Contains(row.PortRootName)));
+        }
+
+        private void SelectRows(IEnumerable<ConstructionRow> rows)
+        {
+            var selection = new HashSet<ConstructionRow>(rows);
+            var primary = EnumerateRows(true).FirstOrDefault(selection.Contains) ?? selection.FirstOrDefault();
+            _rangeAnchor = primary;
+            ReplaceSelection(selection, primary);
+        }
+
+        private void ReplaceSelection(HashSet<ConstructionRow> selection, ConstructionRow primary)
+        {
             _changingSelection = true;
             try
             {

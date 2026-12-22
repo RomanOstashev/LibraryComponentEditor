@@ -19,7 +19,7 @@
 
     <Grid ClipToBounds="True">
         <scene:WorkPlaneGrid x:Name="GridLines" IsHitTestVisible="False" />
-        <helix:HelixViewport3D x:Name="Viewport" Background="Transparent" ClipToBounds="True"
+        <helix:HelixViewport3D x:Name="Viewport" Background="Transparent" ClipToBounds="True" Focusable="True"
                                AutomationProperties.Name="Трёхмерная сцена"
                                ModelUpDirection="0,0,1" CameraMode="Inspect" CameraRotationMode="Turntable"
                                RotateGesture="RightClick" PanGesture="MiddleClick" PanGesture2="{x:Null}"

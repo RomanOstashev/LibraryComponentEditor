@@ -94,6 +94,8 @@ namespace LibraryComponentEditor.Scene3D
             }
             else
             {
+                // The next Ctrl+A belongs to the scene, even when Ctrl+click consumes the mouse event.
+                Viewport.Focus();
                 AdditiveSelection = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
                 if (AdditiveSelection)
                     args.Handled = true;
