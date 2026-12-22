@@ -37,12 +37,15 @@ function Test-TreeLayout($editor) {
         Assert ($deepEye.IsVisible -and $firstEye.IsVisible -and [Math]::Abs($firstX-$deepX) -lt 2 -and $deepX+$deepEye.ActualWidth -le $tree.ActualWidth) 'Deep rows push eyes out of the fixed column.'
         $scroll = $tree.Template.FindName('TreeScrollViewer',$tree)
         $sticky = $tree.Template.FindName('StickyAncestorRows',$tree)
+        $shadow = $tree.Template.FindName('StickyAncestorShadow',$tree)
+        Assert ($shadow.Visibility -eq 'Collapsed' -and -not $shadow.IsHitTestVisible) 'The sticky shadow appeared without pinned rows or intercepted input.'
         $scroll.ScrollToVerticalOffset(85)
         $editor.UpdateLayout()
         Assert ($sticky.Items.Count -gt 0 -and $sticky.Items[0].Caption -and $sticky.Items.Count*20 -lt $scroll.ViewportHeight) 'Scrolling deep branches did not show a bounded sticky ancestor stack.'
+        Assert ($shadow.Visibility -eq 'Visible' -and $shadow.Height -eq 6 -and $shadow.Background -is [Windows.Media.LinearGradientBrush]) 'Pinned rows have no soft shadow.'
         $scroll.ScrollToTop()
         $editor.UpdateLayout()
-        Assert ($sticky.Items.Count -eq 0) 'Sticky ancestors remained after scrolling to the top.'
+        Assert ($sticky.Items.Count -eq 0 -and $shadow.Visibility -eq 'Collapsed') 'Sticky ancestors or shadow remained after scrolling to the top.'
     } finally {
         $tree.Width = $oldWidth
         $tree.Height = $oldHeight

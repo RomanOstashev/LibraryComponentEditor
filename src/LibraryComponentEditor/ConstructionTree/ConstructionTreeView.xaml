@@ -135,11 +135,32 @@
                               HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                     <ItemsPresenter Width="{Binding ViewportWidth, ElementName=TreeScrollViewer}" />
                 </ScrollViewer>
-                <ItemsControl x:Name="StickyAncestorRows" Panel.ZIndex="1"
-                              ItemTemplate="{StaticResource ConstructionHeaderTemplate}"
-                              Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
-                              HorizontalAlignment="Left" VerticalAlignment="Top"
-                              Width="{Binding ViewportWidth, ElementName=TreeScrollViewer}" />
+                <StackPanel Panel.ZIndex="1" HorizontalAlignment="Left" VerticalAlignment="Top"
+                            Width="{Binding ViewportWidth, ElementName=TreeScrollViewer}">
+                    <ItemsControl x:Name="StickyAncestorRows"
+                                  ItemTemplate="{StaticResource ConstructionHeaderTemplate}"
+                                  Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" />
+                    <!-- Paint only below the pinned rows, without blocking scrolling or clicks. -->
+                    <Border x:Name="StickyAncestorShadow" Height="6" IsHitTestVisible="False">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#26000000" Offset="0" />
+                                <GradientStop Color="#10000000" Offset="0.45" />
+                                <GradientStop Color="#00000000" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasItems, ElementName=StickyAncestorRows}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                    </Border>
+                </StackPanel>
             </Grid>
         </ControlTemplate>
     </TreeView.Template>
