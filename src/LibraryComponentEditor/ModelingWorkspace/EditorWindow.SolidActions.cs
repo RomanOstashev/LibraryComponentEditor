@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
@@ -7,8 +8,11 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
+        private Guid? SelectedSolidActionSource() => Constructions.SelectedPortName == null &&
+            ModelingDraft.Draft?.IsPort != true ? _pickedSolid ?? Constructions.SelectedEditorNodeId : null;
+
         private Guid? SolidActionSource() => CanRunModelingAction && ModelingDraft.Draft?.TargetId.HasValue != false
-            ? _pickedSolid ?? Constructions.SelectedEditorNodeId : null;
+            ? SelectedSolidActionSource() : null;
 
         private bool CanRunSolidAction(Guid? source, string operation) =>
             source.HasValue && SourcesPane.CanDerive(source.Value, operation);
@@ -16,7 +20,9 @@ namespace LibraryComponentEditor
         private void UpdateSolidActions()
         {
             var source = SolidActionSource();
-            ModelingTools.SetSolidActions(CanRunSolidAction(source, LuaPrimitiveSignatures.ShiftOperation),
+            var selected = SelectedSolidActionSource();
+            bool visible = selected.HasValue && _shownConstructionModel?.ResultSolids.Any(node => node.Id == selected.Value) == true;
+            ModelingTools.SetSolidActions(visible, CanRunSolidAction(source, LuaPrimitiveSignatures.ShiftOperation),
                 CanRunSolidAction(source, LuaPrimitiveSignatures.RotateOperation),
                 CanRunSolidAction(source, LuaPrimitiveSignatures.CloneOperation));
         }

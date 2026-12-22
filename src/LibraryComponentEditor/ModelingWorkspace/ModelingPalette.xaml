@@ -49,21 +49,22 @@
                 </UniformGrid>
             </StackPanel>
         </Border>
-        <Border Padding="6,3" Margin="0,6,0,0" Style="{StaticResource ViewportToolFrame}">
+        <Border x:Name="ActionsFrame" Padding="6,3" Margin="0,6,0,0"
+                Visibility="Collapsed" Style="{StaticResource ViewportToolFrame}">
             <UniformGrid x:Name="Actions" Style="{StaticResource ModelingButtonGrid}" AutomationProperties.Name="Действия">
-                <Button x:Name="ShiftButton" Style="{StaticResource SolidActionButton}" Tag="Shift"
+                <Button x:Name="ShiftButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Shift"
                         ToolTip="Переместить" AutomationProperties.Name="Переместить" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ShiftActionIcon}" />
                 </Button>
-                <Button x:Name="RotateButton" Style="{StaticResource SolidActionButton}" Tag="Rotate"
+                <Button x:Name="RotateButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Rotate"
                         ToolTip="Повернуть" AutomationProperties.Name="Повернуть" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource RotateActionIcon}" />
                 </Button>
-                <Button x:Name="CloneButton" Style="{StaticResource SolidActionButton}" Tag="Clone"
+                <Button x:Name="CloneButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Clone"
                         ToolTip="Копировать тело" AutomationProperties.Name="Копировать тело" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CopyActionIcon}" />
                 </Button>
-                <Button x:Name="ReversePortAxisButton" Style="{StaticResource SolidActionButton}"
+                <Button x:Name="ReversePortAxisButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}"
                         ToolTip="Развернуть ось порта" AutomationProperties.Name="Развернуть ось порта"
                         Click="RequestReversePortAxis">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ReversePortAxisIcon}" />

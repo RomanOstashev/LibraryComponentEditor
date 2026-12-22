@@ -55,7 +55,7 @@ namespace LibraryComponentEditor
         private void UpdatePortTool()
         {
             ModelingTools.SetPortAction(CanRunModelingAction && !SourcesPane.TrialActive && Ports.SelectedPortName != null);
-            ModelingTools.SetPortAxisAction(CanReverseSelectedPortAxis());
+            ModelingTools.SetPortAxisAction(Constructions.SelectedPortName != null, CanReverseSelectedPortAxis());
         }
 
         private bool CanReverseSelectedPortAxis() => CanRunModelingAction && !Scene.IsPickingWorkPlanePoint

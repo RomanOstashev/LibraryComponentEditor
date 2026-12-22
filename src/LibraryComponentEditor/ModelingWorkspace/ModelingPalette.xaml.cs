@@ -17,16 +17,31 @@ namespace LibraryComponentEditor.ModelingWorkspace
             InitializeComponent();
         }
 
-        internal void SetSolidActions(bool shift, bool rotate, bool clone)
+        internal void SetSolidActions(bool visible, bool shift, bool rotate, bool clone)
         {
-            ShiftButton.IsEnabled = shift;
-            RotateButton.IsEnabled = rotate;
-            CloneButton.IsEnabled = clone;
+            SetAction(ShiftButton, visible, shift);
+            SetAction(RotateButton, visible, rotate);
+            SetAction(CloneButton, visible, clone);
+            UpdateActionsFrame();
         }
 
         internal void SetPortAction(bool enabled) => PlacePortButton.IsEnabled = enabled;
 
-        internal void SetPortAxisAction(bool enabled) => ReversePortAxisButton.IsEnabled = enabled;
+        internal void SetPortAxisAction(bool visible, bool enabled)
+        {
+            SetAction(ReversePortAxisButton, visible, enabled);
+            UpdateActionsFrame();
+        }
+
+        private static void SetAction(Button button, bool visible, bool enabled)
+        {
+            button.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            button.IsEnabled = visible && enabled;
+        }
+
+        private void UpdateActionsFrame() =>
+            ActionsFrame.Visibility = ShiftButton.Visibility == Visibility.Visible ||
+                ReversePortAxisButton.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
 
         private void RequestReversePortAxis(object sender, RoutedEventArgs args) => ReversePortAxisRequested?.Invoke();
 

@@ -36,14 +36,8 @@
         $tools.Children[1] -eq $palette.FindName('CreateCylinderButton') -and
         $tools.Columns -eq 5 -and $actions.Columns -eq 5) 'The port must be in the second row of the creation tools, not the action group.'
 
-    $editor.UpdateLayout()
-    $zero = [Windows.Point]::new(0, 0)
-    $origins = @($actions.Children | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
-    $primitiveOrigins = @($tools.Children | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
-    Assert ([Math]::Abs(($origins[1] - $origins[0]) - ($origins[2] - $origins[1])) -le 1 -and
-        [Math]::Abs(($origins[2] - $origins[1]) - ($origins[3] - $origins[2])) -le 1 -and
-        [Math]::Abs($origins[0] - $primitiveOrigins[0]) -le 1 -and
-        [Math]::Abs($origins[1] - $primitiveOrigins[1]) -le 1) ("Primitive and action buttons use different column spacing. Tools: " + ($primitiveOrigins -join ', ') + " Actions: " + ($origins -join ', '))
+    Assert ($palette.FindName('ActionsFrame').Visibility -eq 'Collapsed' -and
+        @($actions.Children | Where-Object Visibility -ne 'Collapsed').Count -eq 0) 'Actions are visible without an applicable selection.'
 
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $editor.UpdateLayout()
