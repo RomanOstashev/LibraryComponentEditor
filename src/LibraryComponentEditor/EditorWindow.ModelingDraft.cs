@@ -49,7 +49,7 @@ namespace LibraryComponentEditor
         {
             _selectionBeforeDraft = Constructions.SelectedEditorNodeId;
             _pickedSolidBeforeDraft = _pickedSolid;
-            _templateSelectedBeforeDraft = Constructions.IsTemplateSelected;
+            _noSelectionBeforeDraft = Constructions.HasNoSelection;
             _portBeforeDraft = Constructions.SelectedPortName;
             ShowModelingDraft(draft);
         }

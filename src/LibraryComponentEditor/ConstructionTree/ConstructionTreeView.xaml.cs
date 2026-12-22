@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace LibraryComponentEditor.ConstructionTree
 {
@@ -17,7 +19,7 @@ namespace LibraryComponentEditor.ConstructionTree
         internal string SelectedPortRootName => SelectedRow?.PortRootName;
         internal string SelectedPortName => SelectedRow?.PortName;
         internal bool SelectedPlacement => SelectedRow?.OpensPlacement == true;
-        internal bool IsTemplateSelected => ReferenceEquals(SelectedItem, TemplateRoot);
+        internal bool HasNoSelection => SelectedItem == null;
         internal event Action SelectionRequested;
 
         public ConstructionTreeView()
@@ -32,20 +34,19 @@ namespace LibraryComponentEditor.ConstructionTree
 
             var selected = SelectedRow;
             Guid? selection = SelectedEditorNodeId;
-            bool templateSelected = IsTemplateSelected;
             _restoringSelection = true;
             try
             {
                 // Show the source order; evaluation still uses the dependency order.
                 var rows = ConstructionRow.CreateRoots(model).Concat(ports).ToArray();
                 var selectedPath = new List<ConstructionRow>();
-                RestoreRows(TemplateRoot.Items.Cast<ConstructionRow>(), rows, selected, selectedPath);
-                TemplateRoot.ItemsSource = rows;
-                TemplateRoot.Visibility = Visibility.Visible;
+                RestoreRows(Items.Cast<ConstructionRow>(), rows, selected, selectedPath);
+                ClearSelection();
+                ItemsSource = rows;
                 if (selectedPath.Count > 0)
                     SelectPath(selectedPath);
                 else
-                    SelectRow(selection, templateSelected || selected?.PortName != null);
+                    SelectRow(selection);
             }
             finally
             {
@@ -53,12 +54,13 @@ namespace LibraryComponentEditor.ConstructionTree
             }
         }
 
-        internal void RestoreSelection(Guid? id, bool templateSelected = false)
+        internal void RestoreSelection(Guid? id, bool clearSelection = false)
         {
             _restoringSelection = true;
             try
             {
-                SelectRow(id, templateSelected);
+                if (id.HasValue || clearSelection)
+                    SelectRow(id);
             }
             finally
             {
@@ -68,14 +70,14 @@ namespace LibraryComponentEditor.ConstructionTree
 
         internal void RestorePortSelection(string name)
         {
-            var row = name == null ? null : TemplateRoot.Items.Cast<ConstructionRow>().FirstOrDefault(candidate => candidate.PortRootName == name);
+            var row = name == null ? null : Items.Cast<ConstructionRow>().FirstOrDefault(candidate => candidate.PortRootName == name);
             _restoringSelection = true;
             try
             {
                 if (row != null)
                     SelectPath(new[] { row });
                 else
-                    SelectRow(null, templateSelected: true);
+                    ClearSelection();
             }
             finally
             {
@@ -83,33 +85,70 @@ namespace LibraryComponentEditor.ConstructionTree
             }
         }
 
-        private void SelectRow(Guid? id, bool templateSelected)
+        private void SelectRow(Guid? id)
         {
-            if (id.HasValue)
+            if (id.HasValue && SelectedNodeId == id)
+                return;
+            var path = id.HasValue ? FindRowPath(Items.Cast<ConstructionRow>(), id.Value)
+                : Array.Empty<ConstructionRow>();
+            if (path.Length == 0)
+                ClearSelection();
+            else
+                SelectPath(path);
+        }
+
+        internal void ClearSelection()
+        {
+            if (SelectedItem != null)
+                FindSelectedContainer(this)?.SetCurrentValue(TreeViewItem.IsSelectedProperty, false);
+        }
+
+        private static TreeViewItem FindSelectedContainer(ItemsControl parent)
+        {
+            foreach (var item in parent.Items)
             {
-                if (SelectedNodeId == id)
-                    return;
-                SelectPath(FindRowPath(TemplateRoot.Items.Cast<ConstructionRow>(), id.Value));
+                if (!(parent.ItemContainerGenerator.ContainerFromItem(item) is TreeViewItem child))
+                    continue;
+                if (child.IsSelected)
+                    return child;
+                var selected = FindSelectedContainer(child);
+                if (selected != null)
+                    return selected;
             }
-            else if (templateSelected && TemplateRoot.Visibility == Visibility.Visible)
-            {
-                TemplateRoot.IsSelected = true;
-            }
+            return null;
         }
 
         private void SelectPath(IReadOnlyList<ConstructionRow> path)
         {
-            var parent = TemplateRoot;
+            ItemsControl parent = this;
+            TreeViewItem selected = null;
             foreach (var row in path)
             {
-                parent.SetCurrentValue(TreeViewItem.IsExpandedProperty, true);
+                if (parent is TreeViewItem item)
+                    item.SetCurrentValue(TreeViewItem.IsExpandedProperty, true);
                 UpdateLayout();
                 if (!(parent.ItemContainerGenerator.ContainerFromItem(row) is TreeViewItem child))
                     return;
-                parent = child;
+                parent = selected = child;
             }
-            if (path.Count > 0)
-                parent.IsSelected = true;
+            if (selected != null)
+                selected.IsSelected = true;
+        }
+
+        protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs args)
+        {
+            base.OnPreviewMouseLeftButtonDown(args);
+            var element = args.OriginalSource as DependencyObject;
+            while (element != null && !ReferenceEquals(element, this))
+            {
+                if (element is TreeViewItem || element is ScrollBar)
+                    return;
+                element = element is FrameworkContentElement content ? content.Parent
+                    : element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+            }
+            // Clicking the unused area is now the equivalent of selecting the old template root.
+            if (ReferenceEquals(element, this))
+                ClearSelection();
         }
 
         private static void RestoreRows(IEnumerable<ConstructionRow> previous, IEnumerable<ConstructionRow> current,

@@ -1,4 +1,9 @@
-﻿function Click-ModelingButton($button) {
+﻿function Clear-ConstructionSelection($tree) {
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    [void]$tree.GetType().GetMethod('ClearSelection', $flags).Invoke($tree, $null)
+}
+
+function Click-ModelingButton($button) {
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
 

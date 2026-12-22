@@ -19,7 +19,7 @@ Style.SetDetailedGeometry(geometry)
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
-    $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+    $root = $editor.FindName('Constructions')
     $palette = $editor.FindName('ModelingTools')
     $shift = $palette.FindName('ShiftButton')
     $rotate = $palette.FindName('RotateButton')

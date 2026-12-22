@@ -89,7 +89,7 @@ function Test-ConstructionTree($editor) {
     Assert-ConstructionRejected $modelConstructor (ConvertTo-TestNodes @($freePlane, $invalidOperand)) 'должен связывать два тела'
 
     $view = $editor.FindName('Constructions')
-    $root = $view.FindName('TemplateRoot')
+    $root = $view
     $showModel = $view.GetType().GetMethod('ShowModel', [Reflection.BindingFlags]'Instance, NonPublic')
     $viewArguments = [object[]]::new(2)
     $viewArguments[0] = $model

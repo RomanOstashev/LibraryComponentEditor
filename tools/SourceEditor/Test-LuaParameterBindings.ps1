@@ -36,7 +36,7 @@ local function readWidth() return Dimensions_Width end
     $luaCode = $pane.FindName('LuaSource').FindName('Code')
     $jsonSource = $pane.FindName('ParametersSource')
     $jsonCode = $jsonSource.FindName('Code')
-    $tree = $editor.FindName('Constructions').FindName('TemplateRoot')
+    $tree = $editor.FindName('Constructions')
     $scene = $editor.FindName('Scene')
     $geometry = $scene.FindName('AcceptedGeometry')
     $card = $editor.FindName('ModelingDraft')

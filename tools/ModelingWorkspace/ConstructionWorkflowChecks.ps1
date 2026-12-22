@@ -3,7 +3,7 @@
     $card = $editor.FindName('ModelingDraft')
     $scene = $editor.FindName('Scene')
     $tree = $editor.FindName('Constructions')
-    $root = $tree.FindName('TemplateRoot')
+    $root = $tree
     $viewport = $scene.FindName('AcceptedGeometry')
     $edges = $scene.FindName('AcceptedEdges')
     $selectedEdges = $scene.FindName('SelectedEdges')
@@ -155,7 +155,7 @@
 
 function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) {
     $tree = $editor.FindName('Constructions')
-    $root = $tree.FindName('TemplateRoot')
+    $root = $tree
     $inspector = $editor.FindName('InspectorTabs')
     $card = $editor.FindName('ModelingDraft')
     $scene = $editor.FindName('Scene')
@@ -176,9 +176,9 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
     Assert ($card.IsVisible -and $inspector.IsVisible -and $draft.Content.Bounds.SizeX -eq 640 -and
         $draftEdges.Points.Count -eq 24 -and $draftEdges.Color -eq $editColor -and
         $outline.Points.Count -eq 0) 'Tree selection did not open the body editor and highlight its preview.'
-    $root.IsSelected = $true
+    Clear-ConstructionSelection $root
     Assert ($inspector.IsVisible -and -not $card.IsVisible -and $geometry.Content.Children.Count -eq 3 -and
-        $edges.Points.Count -eq 72 -and $outline.Points.Count -eq 0) 'Selecting the root did not restore the accepted scene and its usual edges.'
+        $edges.Points.Count -eq 72 -and $outline.Points.Count -eq 0) 'Clearing the selection did not restore the accepted scene and its usual edges.'
 
     $code.Text = $saved + "`r`n-- несохранённый комментарий"
     $pending = $code.Text
@@ -191,7 +191,7 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
     Test-FitAcceptedBodies $fit $viewport $geometry
     Move-PaneSplitter $editor 'ConstructionSplitter' ($paneWidth - $pane.ActualWidth) 0
     Test-FitAcceptedBodies $fit $viewport $geometry
-    Assert ($root.IsSelected -and $code.Text -ceq $pending -and
+    Assert ($null -eq $root.SelectedItem -and $code.Text -ceq $pending -and
         [IO.File]::ReadAllText($lua) -ceq $saved -and (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Fit changed selection, source text or template files.'
 
     $target = [Windows.Media.Media3D.Point3D]::new(2500, 0, 50)
@@ -207,7 +207,7 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
 
     $field = Get-ModelingField $editor $card 0
     $field.Text = '120'
-    Invoke-ConfirmationDialog $editor { $root.IsSelected = $true } 'Несохранённое построение' 'CancelButton' 'Отбросить'
+    Invoke-ConfirmationDialog $editor { Clear-ConstructionSelection $root } 'Несохранённое построение' 'CancelButton' 'Отбросить'
     Assert ($tree.SelectedItem.Node.Name -ceq 'block_2' -and $card.IsVisible -and
         $field.Text -ceq '120' -and $code.Text -ceq $pending) 'Declining to change selection lost the edit draft.'
     Invoke-ModelingKey $field Escape

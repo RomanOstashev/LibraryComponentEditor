@@ -8,7 +8,7 @@ namespace LibraryComponentEditor
         private Guid? _selectionBeforeDraft;
         private Guid? _pickedSolid;
         private Guid? _pickedSolidBeforeDraft;
-        private bool _templateSelectedBeforeDraft;
+        private bool _noSelectionBeforeDraft;
         private string _portBeforeDraft;
         private bool HasDraftChanges => ModelingDraft.Draft?.HasChanges == true || ModelingDraft.HasPendingPortInput;
 
@@ -25,7 +25,7 @@ namespace LibraryComponentEditor
             var model = _shownConstructionModel;
             var solid = id.HasValue ? model?.Nodes.FirstOrDefault(node => node.Id == id) : null;
             var primitive = solid == null ? null : model.GetSceneSelectionRoot(solid);
-            Constructions.RestoreSelection(primitive?.Id, templateSelected: primitive == null);
+            Constructions.RestoreSelection(primitive?.Id, clearSelection: primitive == null);
             ActivateSelection(solid?.Id);
         }
 
@@ -72,7 +72,7 @@ namespace LibraryComponentEditor
         private void RestoreSelectionBeforeDraft()
         {
             if (_portBeforeDraft == null)
-                RestoreConstructionSelection(_selectionBeforeDraft, _templateSelectedBeforeDraft, _pickedSolidBeforeDraft);
+                RestoreConstructionSelection(_selectionBeforeDraft, _noSelectionBeforeDraft, _pickedSolidBeforeDraft);
             else
             {
                 Constructions.RestorePortSelection(_portBeforeDraft);
@@ -81,10 +81,10 @@ namespace LibraryComponentEditor
             }
         }
 
-        private void RestoreConstructionSelection(Guid? id, bool templateSelected = false, Guid? pickedSolid = null)
+        private void RestoreConstructionSelection(Guid? id, bool clearSelection = false, Guid? pickedSolid = null)
         {
             _pickedSolid = pickedSolid;
-            Constructions.RestoreSelection(id, templateSelected);
+            Constructions.RestoreSelection(id, clearSelection);
             Scene.SelectBody(pickedSolid ?? Constructions.SelectedEditorNodeId);
             RefreshPortMarker();
             UpdateModelingActions();

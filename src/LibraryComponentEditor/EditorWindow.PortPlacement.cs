@@ -76,7 +76,7 @@ namespace LibraryComponentEditor
                     if (SourcesPane.PlacedPortNames.Contains(name, StringComparer.Ordinal))
                         ReloadPortDraft(name, keepPipeTab);
                     else
-                        RestoreConstructionSelection(null, templateSelected: true);
+                        RestoreConstructionSelection(null, clearSelection: true);
                     UpdateModelingActions();
                 }
                 ShowConstructionStatus(error);

@@ -15,7 +15,7 @@ function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
     $luaView = $editor.FindName('SourcesPane').FindName('LuaSource')
     $code = $luaView.FindName('Code')
     $tree = $editor.FindName('Constructions')
-    $root = $tree.FindName('TemplateRoot')
+    $root = $tree
     $geometry = $editor.FindName('Scene').FindName('AcceptedGeometry')
     $written = [IO.File]::ReadAllText($lua)
     $pending = $written + "`r`n-- остался в редакторе"
@@ -41,7 +41,7 @@ function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
     Assert ($code.Text -ceq $written -and ($root.Items.Node.Name -join '|') -ceq 'block_1|block_2|block_3' -and
         $geometry.Content.Children.Count -eq 3 -and $geometry.Content.Children[0].Bounds.Z -eq 35.25 -and
         $geometry.Content.Children[0].Bounds.SizeX -eq 640 -and $geometry.Content.Children[1].Bounds.SizeX -eq 175 -and
-        $geometry.Content.Children[1].Bounds.X -eq 2412.5 -and $root.IsSelected) 'Reopening did not restore saved sizes, positions, tree and Lua.'
+        $geometry.Content.Children[1].Bounds.X -eq 2412.5 -and $null -eq $root.SelectedItem) 'Reopening did not restore saved sizes, positions, tree and Lua.'
 }
 
 function Test-OpenEmptyStyleTemplate($editor, [string]$json, [string]$lua) {
@@ -52,9 +52,9 @@ function Test-OpenEmptyStyleTemplate($editor, [string]$json, [string]$lua) {
         [IO.File]::WriteAllText((Join-Path $empty 'script.lua'), '')
         Open-TestStyleTemplate $editor $empty
         $metadata = $editor.FindName('StyleMetadataEditor').FindName('MetadataNameInput')
-        $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+        $root = $editor.FindName('Constructions')
         $code = $editor.FindName('SourcesPane').FindName('LuaSource').FindName('Code')
-        Assert ($metadata.Text -ceq 'Пустой шаблон' -and $root.IsSelected -and $root.Items.Count -eq 0 -and
+        Assert ($metadata.Text -ceq 'Пустой шаблон' -and $null -eq $root.SelectedItem -and $root.Items.Count -eq 0 -and
             $code.Text -ceq '' -and -not $code.IsReadOnly) 'A template with empty Lua did not open as an editable document.'
         Open-TestStyleTemplate $editor $folder
         Assert ($code.Text -ceq [IO.File]::ReadAllText($lua)) 'The original template did not reopen.'
@@ -108,13 +108,13 @@ function Invoke-FolderPicker($dialog, [int]$command, [scriptblock]$openPicker) {
 function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
     $metadataView = $editor.FindName('StyleMetadataEditor')
     $button = $editor.FindName('NewStyleButton')
-    $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+    $root = $editor.FindName('Constructions')
     Assert ($editor.FindName('ModelingTools').Visibility -eq 'Collapsed') 'Modeling tools were shown without a template.'
     $openTemplate = $editor.FindName('OpenStyleButton')
     Assert ($openTemplate.IsVisible -and $openTemplate.IsEnabled) 'The open template command is unavailable at startup.'
     Assert-ActionIcon $openTemplate 'OpenActionIcon'
     Invoke-FolderPicker $editor 2 { Click-ModelingButton $openTemplate }
-    Assert ($root.Visibility -eq 'Collapsed') 'The construction root is visible without a template.'
+    Assert ($root.Items.Count -eq 0 -and $null -eq $root.SelectedItem -and $null -eq $root.FindName('TemplateRoot')) 'The construction tree must be empty without a template root.'
     Assert $button.IsVisible 'Missing new template action.'
     Assert-ActionIcon $button 'AddActionIcon'
     Assert ($button.ToolTip -eq 'Создать новый шаблон стиля') 'Unexpected command tooltip.'
@@ -191,7 +191,7 @@ function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
             Assert ($dialog.DialogResult -eq $true) 'Creation did not complete the dialog.'
         }
         $editor.UpdateLayout()
-        Assert ($root.IsVisible -and $root.Header -eq 'Шаблон стиля' -and $root.IsExpanded -and $root.Items.Count -eq 0) 'A new style must show a single empty construction root.'
+        Assert ($root.IsVisible -and $root.Items.Count -eq 0 -and $null -eq $root.SelectedItem -and $null -eq $root.FindName('TemplateRoot')) 'A new style must show an empty construction tree.'
         $parameters = [IO.File]::ReadAllText($json) | ConvertFrom-Json
         Assert ($parameters.metadata.defaultName -ceq $name) 'The JSON did not preserve the style name.'
         Assert ([IO.File]::Exists($lua) -and [IO.Directory]::GetFileSystemEntries($temp).Length -eq 2) 'Expected both template files in the chosen folder.'

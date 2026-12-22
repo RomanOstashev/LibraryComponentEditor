@@ -1,6 +1,6 @@
 function Select-AxisCheckPort($editor) {
     $editor.UpdateLayout()
-    $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+    $root = $editor.FindName('Constructions')
     $row = $root.Items | Where-Object Icon -eq 'Port'
     $item = $root.ItemContainerGenerator.ContainerFromItem($row)
     Assert ($null -ne $item) 'No placed port in the tree.'
@@ -32,7 +32,7 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         $solidActions = @('ShiftButton', 'RotateButton', 'CloneButton') | ForEach-Object { $palette.FindName($_) }
         Assert ($button.Visibility -eq 'Collapsed' -and -not $button.IsEnabled -and $frame.Visibility -eq 'Collapsed') 'Actions are visible without a selected object.'
         Assert-ActionIcon $button 'ReversePortAxisIcon' 22
-        $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+        $root = $editor.FindName('Constructions')
         Select-AxisCheckPort $editor
         Assert ($button.IsVisible -and $button.IsEnabled -and $frame.IsVisible -and
             @($solidActions | Where-Object Visibility -ne 'Collapsed').Count -eq 0) 'Port selection must show only reversal.'
@@ -64,7 +64,7 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         Select-ModelingNode $editor $root 'block'
         Assert ($button.Visibility -eq 'Collapsed' -and
             @($solidActions | Where-Object IsVisible).Count -eq 3) 'Switching to a body must hide reversal and show body actions.'
-        $root.IsSelected = $true
+        Clear-ConstructionSelection $root
         Assert ($frame.Visibility -eq 'Collapsed') 'Selecting template root must hide the action panel.'
         Open-TestStyleTemplate $editor $folder
         Assert ([IO.File]::ReadAllText($json) -ceq $parameters) 'Port metadata or flowDirection changed.'

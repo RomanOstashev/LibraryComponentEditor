@@ -77,7 +77,7 @@ namespace LibraryComponentEditor
             SourcesPane.OpenTemplate(template);
             StyleMetadataEditor.LoadObjectContext(template.Script, SourcesPane.ReadObjectFeatures,
                 SourcesPane.ReadDraftPortFeatures, SaveObjectType);
-            RestoreConstructionSelection(null, templateSelected: true);
+            RestoreConstructionSelection(null, clearSelection: true);
             InspectorTabs.SelectedItem = MetadataTab;
             ModelingTools.Visibility = Visibility.Visible;
         }

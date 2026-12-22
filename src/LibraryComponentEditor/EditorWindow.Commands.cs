@@ -51,7 +51,7 @@ namespace LibraryComponentEditor
                     return;
                 }
                 ShowModelingDraft(null);
-                RestoreConstructionSelection(null, templateSelected: true);
+                RestoreConstructionSelection(null, clearSelection: true);
                 return;
             }
             var id = Constructions.SelectedNodeId;
@@ -70,7 +70,7 @@ namespace LibraryComponentEditor
             }
 
             ShowModelingDraft(null);
-            RestoreConstructionSelection(null, templateSelected: true);
+            RestoreConstructionSelection(null, clearSelection: true);
         }
 
         private void RequestModelingUndo(object sender, RoutedEventArgs args) => MoveHistory(false);
@@ -91,7 +91,7 @@ namespace LibraryComponentEditor
             {
                 ShowModelingDraft(null);
                 var id = selection?.Kind == TemplateSelectionKind.Construction ? SourcesPane.FindConstruction(selection.Value.Name) : null;
-                RestoreConstructionSelection(id, templateSelected: !id.HasValue);
+                RestoreConstructionSelection(id, clearSelection: !id.HasValue);
                 if (selection?.Kind == TemplateSelectionKind.Port)
                     RestorePortHistorySelection(selection.Value);
             }

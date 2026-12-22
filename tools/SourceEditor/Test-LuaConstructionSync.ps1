@@ -2,7 +2,7 @@
 function Test-LuaConstructionSync($editor, [string]$lua) {
     $pane = $editor.FindName('SourcesPane')
     $code = $pane.FindName('LuaSource').FindName('Code')
-    $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+    $root = $editor.FindName('Constructions')
     $status = $editor.FindName('ConstructionSourceStatus')
     $sync = $pane.GetType().GetMethod('SynchronizeLua', [Reflection.BindingFlags]'Instance, NonPublic')
     $edit = $pane.GetType().GetMethod('TryEditLuaNumber', [Reflection.BindingFlags]'Instance, NonPublic')

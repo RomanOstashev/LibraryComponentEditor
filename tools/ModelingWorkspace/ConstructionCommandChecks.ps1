@@ -1,6 +1,6 @@
 ﻿function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $tree = $editor.FindName('Constructions')
-    $root = $tree.FindName('TemplateRoot')
+    $root = $tree
     $status = $editor.FindName('ConstructionSourceStatus')
     $palette = $editor.FindName('ModelingTools')
     $tabs = $editor.FindName('ConstructionTabs')
@@ -49,7 +49,7 @@
     $created = $code.Text
     Assert ($created -notmatch 'Placement3D') 'Creating with default placement should omit the optional Placement3D.'
     Assert ($undo.IsEnabled -and $remove.IsEnabled -and -not $code.Document.UndoStack.CanUndo) 'An accepted modeling change entered the local text undo stack.'
-    $root.IsSelected = $true
+    Clear-ConstructionSelection $root
     Select-ModelingNode $editor $root 'block_1'
     $width = Get-ModelingField $editor $card 0
     $width.Text = '260'
@@ -110,7 +110,7 @@
         $tree.SelectedItem.Node.Name -ceq 'block_1' -and $geometry.Content.Children.Count -eq 1) 'The first redo did not restore creation.'
     Click-ModelingButton $redo
     Assert ($code.Text -ceq $deleted -and [IO.File]::ReadAllText($lua) -ceq $deleted -and
-        $root.IsSelected -and $geometry.Content.Children.Count -eq 0 -and -not $redo.IsEnabled) 'The second redo did not replay deletion.'
+        $null -eq $root.SelectedItem -and $geometry.Content.Children.Count -eq 0 -and -not $redo.IsEnabled) 'The second redo did not replay deletion.'
     Click-ModelingButton $undo
     Click-ModelingButton $undo
 
@@ -167,7 +167,7 @@
     Click-ModelingButton $undo
     Assert ($tree.SelectedItem.Node.Name -ceq 'result' -and $tree.SelectedItem.Inputs.Count -eq 2) 'Undo did not restore the operands and selection.'
     Click-ModelingButton $redo
-    Assert ($root.IsSelected -and $code.Text -ceq $expected -and [IO.File]::ReadAllText($lua) -ceq $expected -and
+    Assert ($null -eq $root.SelectedItem -and $code.Text -ceq $expected -and [IO.File]::ReadAllText($lua) -ceq $expected -and
         $geometry.Content.Children.Count -eq 2) 'Redo did not restore the published operands after deleting their operation.'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $arguments = [object[]]@([IO.Path]::GetDirectoryName($json), '')

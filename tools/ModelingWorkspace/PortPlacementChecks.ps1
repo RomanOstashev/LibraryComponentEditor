@@ -21,7 +21,7 @@ Style.SetDetailedGeometry(geometry)
         $palette = $editor.FindName('ModelingTools')
         $button = $palette.FindName('PlacePortButton')
         $card = $editor.FindName('ModelingDraft')
-        $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+        $root = $editor.FindName('Constructions')
         $flags = [Reflection.BindingFlags]'Instance, NonPublic'
         $commit = $card.GetType().GetMethod('FinishInlineInput', $flags)
         Assert $button.IsEnabled 'An existing port cannot be placed from the 3D palette.'

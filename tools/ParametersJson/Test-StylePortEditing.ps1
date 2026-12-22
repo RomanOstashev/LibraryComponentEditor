@@ -168,7 +168,7 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
         Assert ($null -eq $ports.FindName('PipeConnectionButton')) 'Pipe connection still appears in the right pane.'
         $card = $editor.FindName('ModelingDraft')
         $tree = $editor.FindName('Constructions')
-        $root = $tree.FindName('TemplateRoot')
+        $root = $tree
         $editor.UpdateLayout()
         $wire = $root.Items | Where-Object Hint -ceq 'Wire'
         $wireContainer = $root.ItemContainerGenerator.ContainerFromItem($wire)
