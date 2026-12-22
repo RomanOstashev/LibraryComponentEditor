@@ -27,6 +27,7 @@ namespace LibraryComponentEditor.Scene3D
 
         private void SetPointPicking(bool enabled, bool preferBody)
         {
+            ClearPortHover();
             IsPickingWorkPlanePoint = enabled;
             _preferBodyPoint = preferBody;
             ShowPortGhost(null, null);
@@ -82,6 +83,10 @@ namespace LibraryComponentEditor.Scene3D
             bool navigating = args.RightButton == MouseButtonState.Pressed || args.MiddleButton == MouseButtonState.Pressed;
             var screen = args.GetPosition(Viewport.Viewport);
             bool snap = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+            if (navigating || IsPickingWorkPlanePoint)
+                ClearPortHover();
+            else
+                UpdatePortHover(screen);
             if (_preferBodyPoint)
             {
                 if (navigating)
@@ -113,6 +118,7 @@ namespace LibraryComponentEditor.Scene3D
 
         private void ClearWorkPlaneSnap(object sender, MouseEventArgs args)
         {
+            ClearPortHover();
             if (_preferBodyPoint)
                 ShowPortGhost(null, null);
             else

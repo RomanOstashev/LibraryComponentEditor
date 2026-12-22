@@ -64,13 +64,28 @@
             <Canvas x:Name="PortMarkersOverlay" />
             <Ellipse x:Name="SnapMarker" Width="8" Height="8" Fill="Black" Visibility="Collapsed" />
         </Canvas>
+        <Border x:Name="UnplacedPortsNotice" HorizontalAlignment="Left" VerticalAlignment="Top"
+                Margin="6" Padding="5,3" Visibility="Collapsed" IsHitTestVisible="False"
+                Style="{StaticResource ViewportToolFrame}">
+            <TextBlock x:Name="UnplacedPortsText" TextWrapping="Wrap" MaxWidth="220" />
+        </Border>
+        <Border x:Name="PortHoverNotice" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="6" Padding="5,3" Visibility="Collapsed" IsHitTestVisible="False"
+                Style="{StaticResource ViewportToolFrame}">
+            <TextBlock x:Name="PortHoverText" TextWrapping="Wrap" MaxWidth="220" />
+        </Border>
         <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" Padding="2"
                 Style="{StaticResource ViewportToolFrame}">
-            <Button x:Name="FitModelButton" Width="26" Height="26" Padding="1" IsEnabled="False"
-                    Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
-                    ToolTip="Вписать модель" AutomationProperties.Name="Вписать модель" Click="FitView">
-                <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource FitActionIcon}" />
-            </Button>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                <Button x:Name="FitModelButton" Width="26" Height="26" Padding="1" IsEnabled="False"
+                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                        ToolTip="Вписать модель" AutomationProperties.Name="Вписать модель" Click="FitView">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource FitActionIcon}" />
+                </Button>
+                <Button x:Name="TogglePortsButton" Height="26" Padding="5,1" IsEnabled="False" Focusable="False"
+                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}"
+                        Content="Скрыть порты" Click="TogglePortMarkers" />
+            </StackPanel>
         </Border>
     </Grid>
 </UserControl>

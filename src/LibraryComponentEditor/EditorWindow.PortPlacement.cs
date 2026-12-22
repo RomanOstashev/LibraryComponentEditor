@@ -238,7 +238,8 @@ namespace LibraryComponentEditor
                 && NumberInput.TryReadReal(draft.Fields[2].Text, out var z))
                 origin = new Point3D(x, y, z);
             var placements = SourcesPane.PlacedPortNames.Select(name => (name, SourcesPane.GetPortPreview(name)));
-            Scene.ShowPortMarkers(placements, draft?.PortName ?? Constructions.SelectedPortName, origin);
+            Scene.ShowPortMarkers(placements, draft?.PortName ?? Constructions.SelectedPortName, origin,
+                Ports.Entries.Select(port => (port.Name, port.Text)));
         }
     }
 }

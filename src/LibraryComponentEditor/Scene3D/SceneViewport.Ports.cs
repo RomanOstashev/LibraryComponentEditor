@@ -15,12 +15,19 @@ namespace LibraryComponentEditor.Scene3D
         private PortGuide _portGhost;
         private string _selectedPort;
         private Brush _selectedPortBrush;
+        private bool _showPortMarkers = true;
+        private readonly Dictionary<string, string> _portNames = new Dictionary<string, string>(StringComparer.Ordinal);
 
         internal event Action<string> PortSelectionRequested;
 
-        internal void ShowPortMarkers(IEnumerable<(string Name, double[] Values)> placements, string selected, Point3D? draftOrigin)
+        internal void ShowPortMarkers(IEnumerable<(string Name, double[] Values)> placements, string selected, Point3D? draftOrigin, IEnumerable<(string Name, string Label)> ports)
         {
-            var valid = placements.Where(port => port.Values?.Length >= 6).ToArray();
+            _portNames.Clear();
+            foreach (var (name, label) in ports)
+                _portNames[name] = string.IsNullOrWhiteSpace(label) || name == label ? name : $"{label} ({name})";
+            ClearPortHover();
+            var declaredPlacements = placements.ToArray();
+            var valid = declaredPlacements.Where(port => port.Values?.Length >= 6).ToArray();
             var names = new HashSet<string>(valid.Select(port => port.Name), StringComparer.Ordinal);
             foreach (var name in _portGuides.Keys.Where(name => !names.Contains(name)).ToArray())
             {
@@ -28,6 +35,20 @@ namespace LibraryComponentEditor.Scene3D
                 _portGuides.Remove(name);
             }
 
+            var placedNames = new HashSet<string>(declaredPlacements.Select(port => port.Name), StringComparer.Ordinal);
+            var unplaced = _portNames.Where(port => !placedNames.Contains(port.Key)).Select(port => port.Value).ToArray();
+            var unresolved = _portNames.Where(port => placedNames.Contains(port.Key) && !names.Contains(port.Key))
+                .Select(port => port.Value).ToArray();
+            var notices = new List<string>();
+            if (unplaced.Length != 0)
+                notices.Add("Без положения: " + string.Join(", ", unplaced));
+            if (unresolved.Length != 0)
+                notices.Add("Положение не вычислено: " + string.Join(", ", unresolved));
+            UnplacedPortsText.Text = string.Join(Environment.NewLine, notices);
+            TogglePortsButton.IsEnabled = _portNames.Count != 0;
+            if (!TogglePortsButton.IsEnabled)
+                _showPortMarkers = true;
+            UpdatePortVisibility();
             _selectedPort = selected;
             foreach (var (name, values) in valid)
             {
@@ -55,11 +76,13 @@ namespace LibraryComponentEditor.Scene3D
             if (_portGhost == null)
                 return;
             _portGhost.SetPlacement(origin, axis, GetSelectedPortBrush(), 3);
-            _portGhost.Refresh(GetGuideProjection());
+            _portGhost.Refresh(_showPortMarkers ? GetGuideProjection() : null);
         }
 
         private string HitPortMarker(Point point)
         {
+            if (!_showPortMarkers)
+                return null;
             string nearest = null;
             double distance = PortHitRadius * PortHitRadius;
             foreach (var entry in _portGuides)
@@ -74,6 +97,37 @@ namespace LibraryComponentEditor.Scene3D
             return nearest;
         }
 
+        private void TogglePortMarkers(object sender, RoutedEventArgs args)
+        {
+            if (!TogglePortsButton.IsEnabled)
+                return;
+            _showPortMarkers = !_showPortMarkers;
+            UpdatePortVisibility();
+            ClearPortHover();
+            RefreshGuides();
+        }
+
+        private void UpdatePortVisibility()
+        {
+            TogglePortsButton.Content = _showPortMarkers ? "Скрыть порты" : "Показать порты";
+            UnplacedPortsNotice.Visibility = _showPortMarkers && UnplacedPortsText.Text.Length != 0
+                ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void UpdatePortHover(Point point)
+        {
+            var name = IsPickingWorkPlanePoint ? null : HitPortMarker(point);
+            if (name == null)
+            {
+                ClearPortHover();
+                return;
+            }
+            PortHoverText.Text = _portNames.TryGetValue(name, out var label) ? label : name;
+            PortHoverNotice.Visibility = Visibility.Visible;
+        }
+
+        private void ClearPortHover() => PortHoverNotice.Visibility = Visibility.Collapsed;
+
         private Brush GetSelectedPortBrush()
         {
             if (_selectedPortBrush == null)
@@ -87,6 +141,8 @@ namespace LibraryComponentEditor.Scene3D
 
         private void RefreshPortGuide(ViewportProjection projection)
         {
+            if (!_showPortMarkers)
+                projection = null;
             foreach (var guide in _portGuides.Values)
                 guide.Refresh(projection);
             _draftPortGuide?.Refresh(projection);
