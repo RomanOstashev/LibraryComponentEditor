@@ -24,8 +24,8 @@ function Test-StdlExport($editor, [string]$root, [string]$json, [string]$lua, [s
         $choice = {
             param($dialog)
             if (-not ($dialog.OverwritePrompt -and $dialog.AddExtension -and $dialog.CheckPathExists -and
-                $dialog.Filter.Contains('*.rst') -and $dialog.DefaultExt -eq '.rst')) {
-                throw 'Export chooser lacks RST extension or overwrite protection.'
+                $dialog.Filter.Contains('*.rst') -and $dialog.DefaultExt.TrimStart('.') -eq 'rst')) {
+                throw "Export chooser lacks RST extension or overwrite protection: ext=$($dialog.DefaultExt), overwrite=$($dialog.OverwritePrompt), add=$($dialog.AddExtension), check=$($dialog.CheckPathExists), filter=$($dialog.Filter)."
             }
             $dialog.FileName = $target
             return $true
