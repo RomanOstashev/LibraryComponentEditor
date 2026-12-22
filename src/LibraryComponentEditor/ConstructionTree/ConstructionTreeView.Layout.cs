@@ -34,12 +34,24 @@ namespace LibraryComponentEditor.ConstructionTree
         public override void OnApplyTemplate()
         {
             LayoutUpdated -= RefreshStickyAncestors;
+            if (_stickyHeaders != null)
+                _stickyHeaders.PreviewMouseWheel -= ScrollPinnedRows;
             base.OnApplyTemplate();
             _treeScroll = GetTemplateChild("TreeScrollViewer") as ScrollViewer;
             _stickyHeaders = GetTemplateChild("StickyAncestorRows") as ItemsControl;
             _pinnedRows = Array.Empty<ConstructionRow>();
             if (_treeScroll != null && _stickyHeaders != null)
+            {
                 LayoutUpdated += RefreshStickyAncestors;
+                _stickyHeaders.PreviewMouseWheel += ScrollPinnedRows;
+            }
+        }
+
+        private void ScrollPinnedRows(object sender, MouseWheelEventArgs args)
+        {
+            // Sticky rows overlay the scroll viewer, so forward the wheel to its content.
+            _treeScroll.ScrollToVerticalOffset(_treeScroll.VerticalOffset - args.Delta / 120.0 * 20 * SystemParameters.WheelScrollLines);
+            args.Handled = true;
         }
 
         private static void AssignRowDepths(IEnumerable<ConstructionRow> rows, int depth = 0)
