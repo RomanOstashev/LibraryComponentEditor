@@ -94,6 +94,8 @@ namespace LibraryComponentEditor.Scene3D
             else
             {
                 AdditiveSelection = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+                if (AdditiveSelection)
+                    args.Handled = true;
                 try { SelectAt(point); }
                 finally { AdditiveSelection = false; }
             }

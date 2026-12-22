@@ -13,7 +13,8 @@ namespace LibraryComponentEditor
         protected override void OnPreviewMouseDown(MouseButtonEventArgs args)
         {
             base.OnPreviewMouseDown(args);
-            if (args.ChangedButton == MouseButton.Left && args.OriginalSource is DependencyObject target)
+            if (args.ChangedButton == MouseButton.Left && args.OriginalSource is DependencyObject target
+                && !Constructions.IsVisibilityControl(target))
                 ModelingDraft.FinishInputOnOutsideClick(target);
         }
 
@@ -56,7 +57,9 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            if (!args.Handled && modifiers == ModifierKeys.Control && IsModelingShortcutSource(args.OriginalSource)
+            bool treeExpansionShortcut = modifiers == ModifierKeys.Control
+                || modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && args.Key == Key.OemPlus;
+            if (!args.Handled && treeExpansionShortcut && IsModelingShortcutSource(args.OriginalSource)
                 && (args.Key == Key.Add || args.Key == Key.OemPlus || args.Key == Key.Subtract || args.Key == Key.OemMinus))
             {
                 args.Handled = true;

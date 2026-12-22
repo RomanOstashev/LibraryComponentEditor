@@ -16,6 +16,7 @@ namespace LibraryComponentEditor.Scene3D
 
         private void BeginVisibilityClick(object sender, MouseButtonEventArgs args)
         {
+            Viewport.ToolTip = null;
             _visibilityClickStart = args.GetPosition(Viewport.Viewport);
             _visibilityDragged = false;
         }

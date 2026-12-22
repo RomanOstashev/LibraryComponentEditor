@@ -121,16 +121,24 @@ namespace LibraryComponentEditor.ConstructionTree
                 ClearSelection();
         }
 
+        internal bool IsVisibilityControl(DependencyObject target)
+        {
+            for (var element = target; element != null && !ReferenceEquals(element, this);)
+            {
+                if (element is Button button && button.Name == "VisibilityButton" && IsAncestorOf(button))
+                    return true;
+                element = element is FrameworkContentElement content ? content.Parent
+                    : element is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(element)
+                    : LogicalTreeHelper.GetParent(element);
+            }
+            return false;
+        }
+
         private void SelectHeaderRow(object sender, MouseButtonEventArgs args)
         {
-            // The eye is an independent command; its click must not change the selection.
-            var visual = args.OriginalSource as DependencyObject;
-            while (visual != null && !ReferenceEquals(visual, sender))
-            {
-                if (visual is Button)
-                    return;
-                visual = visual is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(visual) : LogicalTreeHelper.GetParent(visual);
-            }
+            // The eye is an independent presentation command, not a row selection.
+            if (IsVisibilityControl(args.OriginalSource as DependencyObject))
+                return;
             if (((FrameworkElement)sender).DataContext is ConstructionRow row)
             {
                 args.Handled = true;

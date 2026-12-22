@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using HelixToolkit.Wpf;
@@ -15,6 +16,9 @@ namespace LibraryComponentEditor.Scene3D
         public SceneViewport()
         {
             InitializeComponent();
+            // Helix may mark camera mouse input handled; visibility still needs the release to distinguish a click from a drag.
+            Viewport.AddHandler(PreviewMouseRightButtonDownEvent, new MouseButtonEventHandler(BeginVisibilityClick), true);
+            Viewport.AddHandler(PreviewMouseRightButtonUpEvent, new MouseButtonEventHandler(EndVisibilityClick), true);
 
             var solidColor = (Color)FindResource("SceneSolidColor");
             _solidMaterial = CreateMaterial(solidColor, 1);

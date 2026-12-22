@@ -41,7 +41,14 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(50,0,50),Vector3D(1,0,
         $branchItem = $tree.ItemContainerGenerator.ContainerFromItem($branch)
         $eye = Find-ModelingVisual $branchItem { param($element) $element -is [Windows.Controls.Button] -and $element.Name -eq 'VisibilityButton' }
         Assert ($eye.IsVisible -and $eye.ToolTip -ceq 'Скрыть') 'The branch has no visible eye.'
+        $branchItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
+        $editor.UpdateLayout()
+        $copyItem = $branchItem.ItemContainerGenerator.ContainerFromItem($copy)
+        $copyEye = Find-ModelingVisual $copyItem { param($element) $element -is [Windows.Controls.Button] -and $element.Name -eq 'VisibilityButton' }
+        $zero = [Windows.Point]::new(0,0)
+        Assert ($copyEye.IsVisible -and [Math]::Abs($copyEye.TranslatePoint($zero, $tree).X - $eye.TranslatePoint($zero, $tree).X) -lt 2) 'Eyes are not right-aligned across nested rows.'
         [void]$toggle.Invoke($editor, @($copy.PSObject.BaseObject))
+        $editor.UpdateLayout()
         Assert ($geometry.Content.Children.Count -eq 1 -and $copy.VisibilityState -ceq 'Hidden' -and
             $branch.VisibilityState -ceq 'Mixed' -and $eye.ToolTip -match 'Частично') 'Hiding a child did not update the parent and scene.'
         Click-ModelingButton $eye

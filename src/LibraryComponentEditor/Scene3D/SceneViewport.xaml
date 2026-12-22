@@ -26,7 +26,6 @@
                                ZoomGesture="{x:Null}" IsInertiaEnabled="False"
                                RotateCursor="Arrow" PanCursor="Arrow" ZoomCursor="Arrow"
                                PreviewMouseLeftButtonDown="SelectFromScene" PreviewMouseMove="ShowWorkPlaneSnap"
-                               PreviewMouseRightButtonDown="BeginVisibilityClick" PreviewMouseRightButtonUp="EndVisibilityClick"
                                MouseLeave="ClearWorkPlaneSnap"
                                ZoomRectangleCursor="Arrow" ChangeFieldOfViewCursor="Arrow"
                                ShowCoordinateSystem="False" ShowViewCube="False" ShowCameraTarget="False">
