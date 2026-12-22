@@ -18,6 +18,7 @@ namespace LibraryComponentEditor.Stdl
         private string _notice;
 
         internal event Action ValidationRequested;
+        internal event Action<bool> ValidationAvailabilityChanged;
 
         public StdlValidationView()
         {
@@ -56,7 +57,7 @@ namespace LibraryComponentEditor.Stdl
             UpdateNotice();
         }
 
-        private void RequestValidation(object sender, RoutedEventArgs args)
+        internal void RequestValidation()
         {
             if (_hasTemplate && _run == null)
                 ValidationRequested?.Invoke();
@@ -79,7 +80,7 @@ namespace LibraryComponentEditor.Stdl
             Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             CancelButton.IsEnabled = busy;
-            CheckStdlButton.IsEnabled = _hasTemplate && !busy;
+            ValidationAvailabilityChanged?.Invoke(_hasTemplate && !busy);
         }
 
         internal void StartValidation(string builder, string parameters, string script, bool hasDraft)

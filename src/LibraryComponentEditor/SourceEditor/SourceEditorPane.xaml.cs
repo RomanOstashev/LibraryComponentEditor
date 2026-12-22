@@ -32,6 +32,7 @@ namespace LibraryComponentEditor.SourceEditor
         public SourceEditorPane()
         {
             InitializeComponent();
+            Validation.ValidationAvailabilityChanged += available => CheckStdlButton.IsEnabled = available;
             ParametersSource.SourceSaved += () =>
             {
                 Validation.MarkSourcesChanged();
@@ -142,6 +143,8 @@ namespace LibraryComponentEditor.SourceEditor
             }));
         }
 
+        private void RequestStdlValidation(object sender, RoutedEventArgs args) => Validation.RequestValidation();
+
         protected override void OnSelectionChanged(SelectionChangedEventArgs args)
         {
             base.OnSelectionChanged(args);
@@ -150,6 +153,8 @@ namespace LibraryComponentEditor.SourceEditor
 
             if (SourceEditorCommands != null)
                 SourceEditorCommands.Visibility = SelectedContent is SourceTextEditor ? Visibility.Visible : Visibility.Collapsed;
+            if (CheckStdlButton != null)
+                CheckStdlButton.Visibility = SelectedContent == Validation ? Visibility.Visible : Visibility.Collapsed;
             (SelectedContent as SourceTextEditor)?.Refresh();
             CommandManager.InvalidateRequerySuggested();
         }

@@ -8,7 +8,7 @@
         WindowStyle="SingleBorderWindow" ResizeMode="CanResize" WindowStartupLocation="CenterOwner"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
-        <ResourceDictionary Source="pack://application:,,,/Renga.WPF.Styles;component/Themes/Renga.Implicit.xaml" />
+        <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/PathPicker.xaml" />
     </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
@@ -23,10 +23,9 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBox x:Name="PathInput" Padding="4,0" AutomationProperties.LabeledBy="{Binding ElementName=PathLabel}"
-                     ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-            <Button x:Name="BrowseButton" Grid.Column="1" Margin="6,0,0,0" Width="28" Height="24"
-                    Content="…" ToolTip="Выбрать RstBuilder.exe" AutomationProperties.Name="Выбрать RstBuilder.exe" Click="Browse"/>
+            <TextBox x:Name="PathInput" Style="{StaticResource PathPickerInput}" AutomationProperties.LabeledBy="{Binding ElementName=PathLabel}" />
+            <Button x:Name="BrowseButton" Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource PathBrowseButton}"
+                    ToolTip="Выбрать RstBuilder.exe" AutomationProperties.Name="Выбрать RstBuilder.exe" Click="Browse"/>
         </Grid>
         <ScrollViewer Grid.Row="2" Margin="0,6" VerticalScrollBarVisibility="Auto" Focusable="False">
             <TextBlock x:Name="ErrorText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"

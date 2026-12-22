@@ -19,16 +19,23 @@
         </ResourceDictionary>
     </TabControl.Resources>
     <TabControl.Tag>
-        <StackPanel x:Name="SourceEditorCommands" Orientation="Horizontal"
+        <StackPanel Orientation="Horizontal"
                     DataContext="{Binding SelectedContent, RelativeSource={RelativeSource AncestorType=TabControl}}">
-            <Button x:Name="SourceDiscardButton" Style="{StaticResource DiscardSourceButton}"
-                    Command="{x:Static local:SourceTextEditor.DiscardChangesCommand}" CommandTarget="{Binding}"
-                    ToolTip="Удалить все изменения">
-                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />
-            </Button>
-            <Button x:Name="SourceSaveButton" Style="{StaticResource EntryActionButton}"
-                    Command="ApplicationCommands.Save" CommandTarget="{Binding}" ToolTip="Сохранить">
-                <Image Width="16" Height="16" Source="{StaticResource SaveActionIcon}" />
+            <StackPanel x:Name="SourceEditorCommands" Orientation="Horizontal">
+                <Button x:Name="SourceDiscardButton" Style="{StaticResource DiscardSourceButton}"
+                        Command="{x:Static local:SourceTextEditor.DiscardChangesCommand}" CommandTarget="{Binding}"
+                        ToolTip="Удалить все изменения">
+                    <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />
+                </Button>
+                <Button x:Name="SourceSaveButton" Style="{StaticResource EntryActionButton}"
+                        Command="ApplicationCommands.Save" CommandTarget="{Binding}" ToolTip="Сохранить">
+                    <Image Width="16" Height="16" Source="{StaticResource SaveActionIcon}" />
+                </Button>
+            </StackPanel>
+            <Button x:Name="CheckStdlButton" Style="{StaticResource EntryActionButton}"
+                    IsEnabled="False" Visibility="Collapsed"
+                    ToolTip="Проверить исходники STDL" Click="RequestStdlValidation">
+                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ApplyActionIcon}" />
             </Button>
         </StackPanel>
     </TabControl.Tag>

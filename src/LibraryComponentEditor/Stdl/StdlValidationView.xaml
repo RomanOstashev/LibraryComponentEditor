@@ -13,13 +13,9 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <WrapPanel Orientation="Horizontal">
-                <Button x:Name="CheckStdlButton" Content="Проверить" IsEnabled="False"
-                        ToolTip="Проверить исходники STDL" Click="RequestValidation" />
-                <Button x:Name="CancelButton" Content="Отмена" Margin="6,0,0,0"
-                        Visibility="Collapsed" Click="CancelValidation" />
-            </WrapPanel>
-            <TextBlock x:Name="SourceNotice" Grid.Row="1" Margin="0,6,0,0" TextWrapping="Wrap" />
+            <TextBlock x:Name="SourceNotice" TextWrapping="Wrap" />
+            <Button x:Name="CancelButton" Grid.Row="1" Content="Отмена" Margin="0,6,0,0"
+                    HorizontalAlignment="Left" Visibility="Collapsed" Click="CancelValidation" />
             <ProgressBar x:Name="Progress" Grid.Row="2" Margin="0,6,0,0" Height="6"
                          IsIndeterminate="True" Visibility="Collapsed" />
             <WrapPanel Grid.Row="3" Margin="0,6" Orientation="Horizontal">

@@ -31,7 +31,7 @@ function Assert-StdlValidationResult($editor, [int]$exitCode, [switch]$draft) {
     $sources.SelectedItem = $sources.FindName('ValidationTab')
     $editor.UpdateLayout()
     $view = $sources.FindName('Validation')
-    Click-ModelingButton ($view.FindName('CheckStdlButton'))
+    Click-ModelingButton ($sources.FindName('CheckStdlButton'))
     $notice = $view.FindName('SourceNotice').Text
     Assert ($notice.Contains('4.4') -and $notice.Contains('с диска') -and
         $notice.Contains('RST не создаётся')) 'The validation scope is not stated.'
@@ -57,7 +57,7 @@ function Test-StdlValidation($editor) {
         $sources = $editor.FindName('SourcesPane')
         $validationTab = $sources.FindName('ValidationTab')
         $view = $sources.FindName('Validation')
-        $check = $view.FindName('CheckStdlButton')
+        $check = $sources.FindName('CheckStdlButton')
         $settings = $editor.FindName('SettingsButton')
         Assert ($null -eq $editor.FindName('CheckStdlButton') -and
             ($sources.Items.Header -join '|') -ceq 'Параметры|Скрипт|Проверка') 'Validation is not a dedicated source tab.'
@@ -67,7 +67,15 @@ function Test-StdlValidation($editor) {
             -not $sources.FindName('SourceSaveButton').IsVisible -and -not $sources.FindName('SourceDiscardButton').IsVisible) 'The empty validation tab exposes an unavailable command or source save buttons.'
         $sources.SelectedIndex = 0
         $editor.UpdateLayout()
-        Assert $sources.FindName('SourceSaveButton').IsVisible 'The source save button disappeared from the parameter tab.'
+        Assert ($sources.FindName('SourceSaveButton').IsVisible -and -not $check.IsVisible) 'The parameter tab shows the wrong toolbar command.'
+        $save = $sources.FindName('SourceSaveButton')
+        $savePosition = $save.TranslatePoint([Windows.Point]::new(0, 0), $sources)
+        $sources.SelectedItem = $validationTab
+        $editor.UpdateLayout()
+        $checkPosition = $check.TranslatePoint([Windows.Point]::new(0, 0), $sources)
+        Assert ([Math]::Abs($savePosition.X - $checkPosition.X) -le 1 -and
+            [Math]::Abs($savePosition.Y - $checkPosition.Y) -le 1) 'The validation icon is not in the source save position.'
+        Assert-ActionIcon $check 'ApplyActionIcon'
         Assert-ActionIcon $settings 'SettingsIcon' 24
 
         $folder = [IO.Directory]::CreateDirectory((Join-Path $root 'Template with spaces')).FullName
@@ -94,6 +102,12 @@ function Test-StdlValidation($editor) {
             Assert-LceLogo $dialog
             $path = $dialog.FindName('PathInput')
             $save = $dialog.FindName('SaveButton')
+            $browse = $dialog.FindName('BrowseButton')
+            $dialog.UpdateLayout()
+            Assert ($path.Style -eq $dialog.FindResource('PathPickerInput') -and
+                $browse.Style -eq $dialog.FindResource('PathBrowseButton') -and
+                $browse.ActualWidth -eq 28 -and $browse.ActualHeight -eq 24 -and
+                $browse.Content -eq '…' -and $browse.Template.FindName('ButtonBorder', $browse).ActualWidth -eq 28) 'The path chooser does not reuse the full-size compact template.'
             $path.Text = Join-Path $root 'missing/RstBuilder.exe'
             Click-ModelingButton $save
             Assert ($dialog.IsVisible -and -not (Test-Path -LiteralPath $settingsPath)) 'An invalid executable path was accepted.'
@@ -125,7 +139,7 @@ function Test-StdlValidation($editor) {
             [IO.File]::ReadAllText($json) -ceq $parameters -and [IO.File]::ReadAllText($lua) -ceq $script) 'Validation used or saved the draft.'
         $sources.SelectedIndex = 1
         $editor.UpdateLayout()
-        Assert ($sources.FindName('SourceSaveButton').IsVisible -and $luaBuffer.Text -ceq 'local =') 'Switching to script loses the draft or its commands.'
+        Assert ($sources.FindName('SourceSaveButton').IsVisible -and -not $check.IsVisible -and $luaBuffer.Text -ceq 'local =') 'Switching to script loses the draft or its commands.'
         $sources.SelectedItem = $validationTab
         $editor.UpdateLayout()
         Assert ($view.FindName('ExitCodeText').Text -eq '0' -and -not $sources.FindName('SourceSaveButton').IsVisible) 'The result was lost or source save buttons appeared.'
