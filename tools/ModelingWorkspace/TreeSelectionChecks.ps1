@@ -100,6 +100,18 @@ Style.SetDetailedGeometry(geometry)
         Clear-ConstructionSelection $tree
         Assert ($selectedRows.GetValue($tree).Count -eq 0 -and -not $card.IsVisible -and
             $selectedEdges.Points.Count -eq 0 -and [IO.File]::ReadAllText($lua) -ceq $source) 'Clearing the selection changed the model or left highlighting.'
+
+        Assert (Select-AllConstructions $editor $scene) 'Could not select all before source reparse.'
+        $sources = $editor.FindName('SourcesPane')
+        $luaView = $sources.FindName('LuaSource')
+        $code = $luaView.FindName('Code')
+        $reduced = ($source -split "`n" | Where-Object { $_ -notmatch '^local (right|third) =|geometry:AddSolid\((right|third)\)' }) -join "`n"
+        $code.Text = $reduced
+        Save-Source $luaView
+        [void]$sources.GetType().GetMethod('SynchronizeLua', $flags).Invoke($sources, $null)
+        Assert ($selectedRows.GetValue($tree).Count -eq 1 -and $tree.SelectedItem.Node.Name -ceq 'left' -and
+            $card.IsVisible -and $selectedEdges.Points.Count -eq 24) 'Reparse reduced selection to one body without restoring its editor.'
+
     } finally {
         [IO.File]::WriteAllText($lua, $original)
         [void]$open.Invoke($editor, $folder)

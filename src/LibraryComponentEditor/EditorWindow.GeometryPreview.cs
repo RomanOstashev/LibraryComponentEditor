@@ -81,6 +81,7 @@ namespace LibraryComponentEditor
                 _shownPortNames = ports;
                 if (_pickedSolid.HasValue && !model.ResultSolids.Any(node => node.Id == _pickedSolid))
                     _pickedSolid = null;
+                bool wasMultiple = Constructions.HasMultipleSelection;
                 Constructions.ShowModel(model, SourcesPane.GetPortRows());
                 RefreshVisibilityRows();
                 RefreshAcceptedGeometry();
@@ -98,6 +99,7 @@ namespace LibraryComponentEditor
                     var block = draft.TargetId is Guid id ? SourcesPane.GetEditablePrimitive(id) : default;
                     ModelingDraft.RefreshReadOnlyValues(SourcesPane.ParameterValues, block.Values, block.BoundParameters, block.Formulas);
                 }
+                ReconcileSelectionAfterModelRefresh(wasMultiple);
             }
 
             RefreshPortMarker();

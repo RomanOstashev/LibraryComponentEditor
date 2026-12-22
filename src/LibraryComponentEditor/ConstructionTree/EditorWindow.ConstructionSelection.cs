@@ -47,6 +47,14 @@ namespace LibraryComponentEditor
 
         private void ActivateConstructionSelection() => ActivateSelection(null);
 
+        private void ReconcileSelectionAfterModelRefresh(bool wasMultiple)
+        {
+            // Rebuilding rows silently restores surviving selections. If only one remains, reopen its editor
+            // just as when Ctrl-click reduces a multiple selection to one row.
+            if (wasMultiple && !Constructions.HasMultipleSelection && !Constructions.HasNoSelection && ModelingDraft.Draft == null)
+                ActivateConstructionSelection();
+        }
+
         private void ActivateSelection(Guid? pickedSolid)
         {
             if (_closing || _closed)
