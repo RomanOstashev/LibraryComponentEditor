@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor.Stdl
@@ -81,7 +82,7 @@ namespace LibraryComponentEditor.Stdl
             CheckStdlButton.IsEnabled = _hasTemplate && !busy;
         }
 
-        internal async void StartValidation(string builder, string parameters, string script, bool hasDraft)
+        internal void StartValidation(string builder, string parameters, string script, bool hasDraft)
         {
             if (!_hasTemplate || _run != null)
                 return;
@@ -100,16 +101,53 @@ namespace LibraryComponentEditor.Stdl
             ResultText.Text = "";
             SetBusy(true);
 
+            // The plugin can be invoked from a host that does not install a WPF synchronization
+            // context for the caller. Always dispatch completion to this view's owning STA.
+            var dispatcher = Dispatcher;
+            var token = run.Token;
+            Task.Run(() => RstBuilderValidator.Validate(builder, parameters, script, token), token)
+                .ContinueWith(task => PostCompletion(dispatcher, run, task), TaskScheduler.Default);
+        }
+
+        private void PostCompletion(Dispatcher dispatcher, CancellationTokenSource run, Task<RstBuilderResult> task)
+        {
+            if (!dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished)
+            {
+                try
+                {
+                    var operation = dispatcher.BeginInvoke(DispatcherPriority.Normal,
+                        new Action(() => CompleteValidation(run, task)));
+                    if (operation.Status != DispatcherOperationStatus.Aborted)
+                        return;
+                }
+                catch (InvalidOperationException) { }
+            }
+
+            // The owner has closed. Observe any failure and release the run without touching WPF.
+            if (task.IsFaulted)
+                _ = task.Exception;
+            run.Dispose();
+        }
+
+        private void CompleteValidation(CancellationTokenSource run, Task<RstBuilderResult> task)
+        {
             try
             {
-                var result = await Task.Run(() => RstBuilderValidator.Validate(builder, parameters, script, run.Token));
+                // A new template (or a new run) may have replaced this run.
                 if (!ReferenceEquals(_run, run))
-                    return;
-                if (run.IsCancellationRequested)
                 {
+                    if (task.IsFaulted)
+                        _ = task.Exception;
+                    return;
+                }
+                if (run.IsCancellationRequested || task.IsCanceled)
+                {
+                    if (task.IsFaulted)
+                        _ = task.Exception;
                     StatusText.Text = "Проверка отменена";
                     return;
                 }
+                var result = task.GetAwaiter().GetResult();
                 ExitCodeText.Text = result.ExitCode.ToString();
                 StatusText.Text = result.ExitCode == 0 ? "Ошибок не обнаружено" : "Проверка не пройдена";
                 string output = result.Output.Trim();
@@ -117,11 +155,6 @@ namespace LibraryComponentEditor.Stdl
                 ResultText.Text = output + (output.Length > 0 && errors.Length > 0 ? Environment.NewLine : "") + errors;
                 if (ResultText.Text.Length == 0)
                     ResultText.Text = result.ExitCode == 0 ? "Сборщик не сообщил об ошибках." : "Сборщик не вернул сообщение.";
-            }
-            catch (OperationCanceledException)
-            {
-                if (ReferenceEquals(_run, run))
-                    StatusText.Text = "Проверка отменена";
             }
             catch (Exception error) when (FileErrors.IsExpected(error) || error is Win32Exception ||
                 error is InvalidOperationException || error is TimeoutException || error is ArgumentException ||

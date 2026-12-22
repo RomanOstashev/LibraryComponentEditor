@@ -50,6 +50,7 @@ function Test-StdlValidation($editor) {
     $field = $editor.GetType().GetField('_rstBuilderSettings', $flags)
     $original = $field.GetValue($editor)
     try {
+        Write-Output 'STDL validation: preparing official SDK.'
         $builder = Get-TestRstBuilder $root
         $settingsPath = Join-Path $root 'preferences/rstbuilder.path'
         $field.SetValue($editor, (New-TestRstBuilderSettings $editor $settingsPath))
@@ -81,6 +82,7 @@ function Test-StdlValidation($editor) {
         $editor.UpdateLayout()
         Assert ($check.IsVisible -and $check.IsEnabled) 'Validation stays disabled after opening a template.'
 
+        Write-Output 'STDL validation: checking settings.'
         Invoke-EditorDialog $editor $check 'LibraryComponentEditor.Stdl.RstBuilderSettingsWindow' {
             param($dialog)
             Assert ($dialog.FindName('PathInput').Text -eq '') 'First validation must request a path.'
@@ -117,6 +119,7 @@ function Test-StdlValidation($editor) {
         $luaBuffer = $sources.FindName('LuaSource').FindName('Code')
         $jsonBuffer.Text = '{ invalid unsaved JSON '
         $luaBuffer.Text = 'local ='
+        Write-Output 'STDL validation: checking saved inputs with drafts.'
         Assert-StdlValidationResult $editor 0 -draft
         Assert ($jsonBuffer.Text -ceq '{ invalid unsaved JSON ' -and $luaBuffer.Text -ceq 'local =' -and
             [IO.File]::ReadAllText($json) -ceq $parameters -and [IO.File]::ReadAllText($lua) -ceq $script) 'Validation used or saved the draft.'
@@ -130,6 +133,7 @@ function Test-StdlValidation($editor) {
 
         $jsonBuffer.Text = $parameters
         $luaBuffer.Text = $script
+        Write-Output 'STDL validation: checking invalid saved inputs.'
         [IO.File]::WriteAllText($lua, 'local =')
         Assert-StdlValidationResult $editor 1
         Assert ([IO.File]::ReadAllText($lua) -ceq 'local =') 'Validation changed the invalid saved Lua.'
@@ -145,6 +149,7 @@ function Test-StdlValidation($editor) {
         $sources.SelectedItem = $validationTab
         $editor.UpdateLayout()
         Assert ($view.FindName('ExitCodeText').Text -eq '—' -and $view.FindName('ResultText').Text -eq '') 'Opening a template retained the previous result.'
+        Write-Output 'STDL validation: testing cancellation and reopening.'
         Click-ModelingButton $check
         Assert (-not $check.IsEnabled -and $view.FindName('CancelButton').IsVisible) 'While checking, duplicate launch is possible or cancellation is missing.'
         Click-ModelingButton ($view.FindName('CancelButton'))
