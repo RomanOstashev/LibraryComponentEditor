@@ -75,7 +75,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private void DiameterFocusLost(object sender, KeyboardFocusChangedEventArgs args)
         {
-            if (!DiameterInput.IsDropDownOpen && !DiameterInput.IsKeyboardFocusWithin)
+            if (!DraftInputGuard.IsActive(this) && !DiameterInput.IsDropDownOpen && !DiameterInput.IsKeyboardFocusWithin)
                 ApplyInput();
         }
 

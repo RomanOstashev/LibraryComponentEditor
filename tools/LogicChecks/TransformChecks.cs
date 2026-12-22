@@ -22,6 +22,7 @@ namespace LibraryComponentEditor.LogicChecks
                         line.TrimEnd('\r') != $"geometry:AddSolid({copy.Name})"));
                 Check(stripped == original, "Copy/shift/rotate rewrote unrelated declarations, comments or whitespace.");
                 document = fixture.SaveScriptAndReopen(original, rotate.Text);
+                Check(document.Model.GetNode(Id(document, shift.Name)).Arguments.Count == 0, "Literal shift must not publish dummy coordinate arguments.");
 
                 var sequence = new[] { (Child: copy.Name, Input: "seed"), (Child: shift.Name, Input: copy.Name),
                     (Child: rotate.Name, Input: shift.Name) };

@@ -81,6 +81,7 @@ namespace LibraryComponentEditor.Scene3D
         {
             bool navigating = args.RightButton == MouseButtonState.Pressed || args.MiddleButton == MouseButtonState.Pressed;
             var screen = args.GetPosition(Viewport.Viewport);
+            UpdateVisibilityHover(screen, navigating);
             bool snap = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
             if (_preferBodyPoint)
             {
@@ -113,6 +114,7 @@ namespace LibraryComponentEditor.Scene3D
 
         private void ClearWorkPlaneSnap(object sender, MouseEventArgs args)
         {
+            Viewport.ToolTip = null;
             if (_preferBodyPoint)
                 ShowPortGhost(null, null);
             else

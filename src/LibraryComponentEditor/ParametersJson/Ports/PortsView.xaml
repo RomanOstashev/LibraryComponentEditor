@@ -20,6 +20,7 @@
                 <sys:String x:Key="DeleteTip">Удалить порт</sys:String>
             </local:EntryActions.Resources>
         </local:EntryActions>
+        <TextBlock x:Name="PlacementStatus" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,4" TextWrapping="Wrap" />
         <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Style="{StaticResource StatusFeedback}" />
         <ListBox x:Name="PortList" TabIndex="0" SelectionChanged="NotifyPortSelection" AutomationProperties.Name="Порты" ItemTemplate="{StaticResource EntryLabel}" />
     </DockPanel>

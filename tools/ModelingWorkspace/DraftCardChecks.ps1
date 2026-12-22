@@ -15,7 +15,7 @@
     $treePane = $editor.FindName('ConstructionPane')
     $splitter = $editor.FindName('ModelingDraftSplitter')
     $fullTreeHeight = $treePane.ActualHeight
-    $constructions = $editor.FindName('Constructions').FindName('TemplateRoot')
+    $constructions = $editor.FindName('Constructions')
     Assert ($palette.IsVisible -and $button.IsVisible -and $button.IsEnabled -and -not $card.IsVisible -and
         -not $visual.Content) 'The block tool is not available in the 3D view of the open template.'
     Assert ($button.ToolTip -ceq 'Параллелепипед' -and [Windows.Automation.AutomationProperties]::GetName($button) -ceq 'Параллелепипед') 'The block tool has the wrong label.'

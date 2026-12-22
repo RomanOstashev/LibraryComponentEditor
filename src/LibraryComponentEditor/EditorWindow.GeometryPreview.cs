@@ -61,8 +61,9 @@ namespace LibraryComponentEditor
                 preview = null;
                 error = "Проверьте связанные параметры построения.";
             }
-            bool hidden = draft?.TargetId is Guid target && (SourcesPane.TrialActive
-                || !draft.HasChanges && _shownConstructionModel?.GetRole(target) == ConstructionRole.Operand);
+            bool hidden = draft?.TargetId is Guid target && (SourcesPane.TrialActive || !IsDraftBodyVisible(target)
+                || !draft.HasChanges && _shownConstructionModel?.GetRole(target) == ConstructionRole.Operand)
+                || draft?.InputId is Guid input && !IsDraftBodyVisible(input);
             Scene.ShowDraft(hidden ? null : preview);
             Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);
             ModelingDraft.SetCanPickPoint(CanPickWorkPlanePoint(draft));
@@ -80,9 +81,11 @@ namespace LibraryComponentEditor
                 _shownPortNames = ports;
                 if (_pickedSolid.HasValue && !model.ResultSolids.Any(node => node.Id == _pickedSolid))
                     _pickedSolid = null;
+                bool wasMultiple = Constructions.HasMultipleSelection;
                 Constructions.ShowModel(model, SourcesPane.GetPortRows());
+                RefreshVisibilityRows();
                 RefreshAcceptedGeometry();
-                Scene.SelectBody(_pickedSolid ?? Constructions.SelectedEditorNodeId);
+                RefreshSceneSelection();
                 var draft = ModelingDraft.Draft;
                 if (draft?.TargetId is Guid target && !draft.HasChanges && draft.SourceText != SourcesPane.LuaText)
                 {
@@ -96,6 +99,7 @@ namespace LibraryComponentEditor
                     var block = draft.TargetId is Guid id ? SourcesPane.GetEditablePrimitive(id) : default;
                     ModelingDraft.RefreshReadOnlyValues(SourcesPane.ParameterValues, block.Values, block.BoundParameters, block.Formulas);
                 }
+                ReconcileSelectionAfterModelRefresh(wasMultiple);
             }
 
             RefreshPortMarker();
@@ -109,7 +113,7 @@ namespace LibraryComponentEditor
             var editingId = ModelingDraft.Draft?.TargetId;
             var draft = ModelingDraft.Draft;
             Guid? beingTransformed = draft?.TargetId == null ? draft?.InputId : null;
-            var bodies = SourcesPane.ResultBodies.Where(body => (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
+            var bodies = SourcesPane.ResultBodies.Where(body => IsBodyVisible(body.Id) && (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
                     && body.Id != beingTransformed).ToArray();
             _portSurfaceSolids = bodies.ToDictionary(body => body.Id, body => body.Shape);
             Scene.ShowAccepted(bodies.Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.FromRecipe(body.Shape))));

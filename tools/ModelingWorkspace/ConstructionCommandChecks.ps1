@@ -1,10 +1,11 @@
 ﻿function Test-ModelingActions($editor, [string]$json, [string]$lua) {
     $tree = $editor.FindName('Constructions')
-    $root = $tree.FindName('TemplateRoot')
+
     $status = $editor.FindName('ConstructionSourceStatus')
     $palette = $editor.FindName('ModelingTools')
     $tabs = $editor.FindName('ConstructionTabs')
-    $remove = $editor.FindName('RemoveConstructionButton')
+    $collapse = $editor.FindName('CollapseConstructionButton')
+    $expand = $editor.FindName('ExpandConstructionButton')
     $undo = $editor.FindName('UndoModelingButton')
     $redo = $editor.FindName('RedoModelingButton')
     $card = $editor.FindName('ModelingDraft')
@@ -24,7 +25,8 @@
     $code.Text = $neighbor
     Save-Source $view
     [void]$sync.Invoke($sources, $null)
-    Assert-ActionIcon $remove 'RemoveConstructionIcon'
+    Assert ($null -eq $editor.FindName('RemoveConstructionButton')) 'Delete construction is still in the tree toolbar.'
+    $canRemove = $editor.GetType().GetProperty('CanRemoveSelectedConstruction', $flags)
     Assert-ActionIcon $undo 'UndoModelingIcon'
     Assert-ActionIcon $redo 'RedoModelingIcon'
     $new = $editor.FindName('NewStyleButton')
@@ -35,25 +37,25 @@
     Move-PaneSplitter $editor 'ConstructionSplitter' -1000 0
     $tab = $tabs.Items[0]
     $tabRight = $tab.TranslatePoint([Windows.Point]::new($tab.ActualWidth, 0), $tabs).X
-    $removeLeft = $remove.TranslatePoint([Windows.Point]::new(0, 0), $tabs).X
-    $removeRight = $remove.TranslatePoint([Windows.Point]::new($remove.ActualWidth, 0), $tabs)
+    $collapseLeft = $collapse.TranslatePoint([Windows.Point]::new(0, 0), $tabs).X
+    $expandRight = $expand.TranslatePoint([Windows.Point]::new($expand.ActualWidth, 0), $tabs)
     $strip = $tabs.Template.FindName('TabStripBackground', $tabs)
-    Assert ($remove.IsVisible -and $tabs.Tag -eq $remove -and $removeLeft -ge $tabRight - 1 -and
-        [Math]::Abs($removeRight.X - $tabs.ActualWidth) -le 1 -and
-        $removeRight.Y + $remove.ActualHeight -le $strip.ActualHeight + 1) 'Delete is not aligned to the right of the tree tab at minimum width.'
+    Assert ($collapse.IsVisible -and $expand.IsVisible -and $collapse.Parent -eq $tabs.Tag -and $collapseLeft -ge $tabRight - 1 -and
+        [Math]::Abs($expandRight.X - $tabs.ActualWidth) -le 1 -and
+        $expandRight.Y + $expand.ActualHeight -le $strip.ActualHeight + 1) 'Expand and collapse are not aligned to the right of the tree tab at minimum width.'
     Move-PaneSplitter $editor 'ConstructionSplitter' ($treeWidth - $tabs.ActualWidth) 0
-    Assert (-not $remove.IsEnabled -and -not $undo.IsEnabled -and -not $redo.IsEnabled) 'An empty model exposes a history or deletion command.'
+    Assert (-not ($canRemove.GetValue($editor)) -and -not $undo.IsEnabled -and -not $redo.IsEnabled) 'An empty model exposes a history or deletion command.'
 
     Click-ModelingButton $palette.FindName('CreateBlockButton')
     Submit-ModelingBody $editor $card
     $created = $code.Text
     Assert ($created -notmatch 'Placement3D') 'Creating with default placement should omit the optional Placement3D.'
-    Assert ($undo.IsEnabled -and $remove.IsEnabled -and -not $code.Document.UndoStack.CanUndo) 'An accepted modeling change entered the local text undo stack.'
-    $root.IsSelected = $true
-    Select-ModelingNode $editor $root 'block_1'
+    Assert ($undo.IsEnabled -and ($canRemove.GetValue($editor)) -and -not $code.Document.UndoStack.CanUndo) 'An accepted modeling change entered the local text undo stack.'
+    Clear-ConstructionSelection $tree
+    Select-ModelingNode $editor $tree 'block_1'
     $width = Get-ModelingField $editor $card 0
     $width.Text = '260'
-    Assert (-not $undo.IsEnabled -and -not $remove.IsEnabled) 'A modeling action could discard an edited draft.'
+    Assert (-not $undo.IsEnabled -and -not ($canRemove.GetValue($editor))) 'A modeling action could discard an edited draft.'
     Invoke-ModelingKey $width Enter
     $edited = $code.Text
     Assert ($edited -cmatch 'CreateBlock\(260,' -and $undo.IsEnabled) 'The accepted edit did not become undoable.'
@@ -61,7 +63,7 @@
     $sources.SelectedIndex = 1
     Update-SourceLayout $sources
     Assert (-not $historyFrom.Invoke($editor, @($code.TextArea, $false)) -and
-        $historyFrom.Invoke($editor, @($root, $false))) 'Ctrl+Z did not distinguish Lua input from the modeling tree.'
+        $historyFrom.Invoke($editor, @($tree, $false))) 'Ctrl+Z did not distinguish Lua input from the modeling tree.'
     $code.Document.Insert($code.Document.TextLength, '-- локальный ввод')
     Assert (-not $undo.IsEnabled -and $code.Document.UndoStack.CanUndo) 'Modeling undo can overwrite manual Lua.'
     $code.Document.UndoStack.Undo()
@@ -83,7 +85,7 @@
     $parameters.Document.UndoStack.Undo()
     Assert ($parameters.Text -ceq $jsonText) 'Modeling undo corrupted the local JSON undo stack.'
 
-    Assert ($redo.IsEnabled -and $historyFrom.Invoke($editor, @($root, $true)) -and
+    Assert ($redo.IsEnabled -and $historyFrom.Invoke($editor, @($tree, $true)) -and
         -not $historyFrom.Invoke($editor, @($parameters.TextArea, $true))) 'Ctrl+Y did not distinguish the source editor from the modeling tree.'
     Click-ModelingButton $redo
     Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -ceq $edited -and
@@ -91,7 +93,7 @@
     Click-ModelingButton $undo
     Invoke-ModelingKey $tree Delete
     $deleted = $code.Text
-    Assert (-not $redo.IsEnabled -and -not $card.IsVisible -and -not $remove.IsEnabled -and $root.Items.Count -eq 0 -and
+    Assert (-not $redo.IsEnabled -and -not $card.IsVisible -and -not ($canRemove.GetValue($editor)) -and $tree.Items.Count -eq 0 -and
         $geometry.Content.Children.Count -eq 0 -and $code.Text.StartsWith($neighbor) -and
         $code.Text -cnotmatch 'block_1' -and [IO.File]::ReadAllText($lua) -ceq $code.Text) 'Deleting a lone body left geometry, references or changed nearby Lua.'
     Click-ModelingButton $undo
@@ -110,7 +112,7 @@
         $tree.SelectedItem.Node.Name -ceq 'block_1' -and $geometry.Content.Children.Count -eq 1) 'The first redo did not restore creation.'
     Click-ModelingButton $redo
     Assert ($code.Text -ceq $deleted -and [IO.File]::ReadAllText($lua) -ceq $deleted -and
-        $root.IsSelected -and $geometry.Content.Children.Count -eq 0 -and -not $redo.IsEnabled) 'The second redo did not replay deletion.'
+        $null -eq $tree.SelectedItem -and $geometry.Content.Children.Count -eq 0 -and -not $redo.IsEnabled) 'The second redo did not replay deletion.'
     Click-ModelingButton $undo
     Click-ModelingButton $undo
 
@@ -132,19 +134,19 @@
     [void]$sync.Invoke($sources, $null)
     Assert (-not $redo.IsEnabled) 'Saving manual Lua did not clear the redo branch.'
     foreach ($name in @('width', 'left')) {
-        Select-ModelingNode $editor $root $name
-        Assert $remove.IsEnabled 'The selected node cannot be removed.'
-        Invoke-ConfirmationDialog $editor { Click-ModelingButton $remove } 'Удаление построения' 'CancelButton' 'Удалить'
+        Select-ModelingNode $editor $tree $name
+        Assert ($canRemove.GetValue($editor)) 'The selected node cannot be removed.'
+        Invoke-ConfirmationDialog $editor { Invoke-ModelingKey $tree Delete } 'Удаление построения' 'CancelButton' 'Удалить'
         Assert ($code.Text -ceq $boolean -and [IO.File]::ReadAllText($lua) -ceq $boolean -and
             -not $undo.IsEnabled) 'Cancelling cascade deletion changed Lua or history.'
     }
-    Select-ModelingNode $editor $root 'note'
-    Click-ModelingButton $remove
+    Select-ModelingNode $editor $tree 'note'
+    Invoke-ModelingKey $tree Delete
     Assert ($status.Text.Contains('фрагменте Lua') -and $code.Text -ceq $boolean -and
         -not $undo.IsEnabled) 'Deletion did not protect an unrecognized Lua reference.'
 
-    Select-ModelingNode $editor $root 'width'
-    Invoke-ConfirmationDialog $editor { Click-ModelingButton $remove } 'Удаление построения' 'ConfirmButton' 'Удалить'
+    Select-ModelingNode $editor $tree 'width'
+    Invoke-ConfirmationDialog $editor { Invoke-ModelingKey $tree Delete } 'Удаление построения' 'ConfirmButton' 'Удалить'
     $cascade = $code.Text
     Assert ($cascade -cnotmatch 'local width|local left|local result|AddSolid\(left\)|AddSolid\(result\)' -and
         $cascade.Contains('g:AddSolid(right)') -and $cascade.Contains('local function keep() return note end') -and
@@ -157,17 +159,17 @@
     Assert ($code.Text -ceq $cascade -and $geometry.Content.Children.Count -eq 1) 'Redo did not replay the complete cascade.'
     Click-ModelingButton $undo
 
-    Select-ModelingNode $editor $root 'result'
-    Click-ModelingButton $remove
+    Select-ModelingNode $editor $tree 'result'
+    Invoke-ModelingKey $tree Delete
     $expected = $boolean.Replace("local result = Subtract(left, right)$newline", '')
     $expected = $expected.Replace('g:AddSolid(result) -- оставить комментарий', 'g:AddSolid(left) -- оставить комментарий')
     $expected = $expected.Replace("g:AddSolid(result)$newline", '')
     Assert ($code.Text -ceq $expected -and [IO.File]::ReadAllText($lua) -ceq $expected -and
-        $geometry.Content.Children.Count -eq 2 -and $root.Items.Node.Name -cnotcontains 'result') 'Deleting a result lost its operands or touched adjacent Lua.'
+        $geometry.Content.Children.Count -eq 2 -and $tree.Items.Node.Name -cnotcontains 'result') 'Deleting a result lost its operands or touched adjacent Lua.'
     Click-ModelingButton $undo
     Assert ($tree.SelectedItem.Node.Name -ceq 'result' -and $tree.SelectedItem.Inputs.Count -eq 2) 'Undo did not restore the operands and selection.'
     Click-ModelingButton $redo
-    Assert ($root.IsSelected -and $code.Text -ceq $expected -and [IO.File]::ReadAllText($lua) -ceq $expected -and
+    Assert ($null -eq $tree.SelectedItem -and $code.Text -ceq $expected -and [IO.File]::ReadAllText($lua) -ceq $expected -and
         $geometry.Content.Children.Count -eq 2) 'Redo did not restore the published operands after deleting their operation.'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $arguments = [object[]]@([IO.Path]::GetDirectoryName($json), '')

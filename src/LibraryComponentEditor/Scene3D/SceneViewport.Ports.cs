@@ -13,12 +13,12 @@ namespace LibraryComponentEditor.Scene3D
         private readonly Dictionary<string, PortGuide> _portGuides = new Dictionary<string, PortGuide>(StringComparer.Ordinal);
         private PortGuide _draftPortGuide;
         private PortGuide _portGhost;
-        private string _selectedPort;
+        private readonly HashSet<string> _selectedPorts = new HashSet<string>(StringComparer.Ordinal);
         private Brush _selectedPortBrush;
 
         internal event Action<string> PortSelectionRequested;
 
-        internal void ShowPortMarkers(IEnumerable<(string Name, double[] Values)> placements, string selected, Point3D? draftOrigin)
+        internal void ShowPortMarkers(IEnumerable<(string Name, double[] Values)> placements, IEnumerable<string> selected, Point3D? draftOrigin)
         {
             var valid = placements.Where(port => port.Values?.Length >= 6).ToArray();
             var names = new HashSet<string>(valid.Select(port => port.Name), StringComparer.Ordinal);
@@ -28,7 +28,10 @@ namespace LibraryComponentEditor.Scene3D
                 _portGuides.Remove(name);
             }
 
-            _selectedPort = selected;
+            if (Viewport.ToolTip is string hovered && !names.Contains(hovered))
+                Viewport.ToolTip = null;
+            _selectedPorts.Clear();
+            _selectedPorts.UnionWith(selected);
             foreach (var (name, values) in valid)
             {
                 if (!_portGuides.TryGetValue(name, out var guide))
@@ -36,7 +39,7 @@ namespace LibraryComponentEditor.Scene3D
                     guide = new PortGuide(PortMarkersOverlay);
                     _portGuides.Add(name, guide);
                 }
-                bool isSelected = name == selected;
+                bool isSelected = _selectedPorts.Contains(name);
                 guide.SetPlacement(new Point3D(values[0], values[1], values[2]),
                     new Vector3D(values[3], values[4], values[5]),
                     isSelected ? GetSelectedPortBrush() : Brushes.DeepSkyBlue, isSelected ? 1 : 0);
@@ -65,7 +68,7 @@ namespace LibraryComponentEditor.Scene3D
             foreach (var entry in _portGuides)
             {
                 double candidate = entry.Value.DistanceSquared(point);
-                if (candidate < distance || (candidate == distance && (nearest == null || entry.Key == _selectedPort)))
+                if (candidate < distance || (candidate == distance && (nearest == null || _selectedPorts.Contains(entry.Key))))
                 {
                     distance = candidate;
                     nearest = entry.Key;

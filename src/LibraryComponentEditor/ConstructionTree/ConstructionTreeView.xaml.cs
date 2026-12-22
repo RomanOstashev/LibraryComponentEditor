@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace LibraryComponentEditor.ConstructionTree
 {
@@ -11,14 +13,24 @@ namespace LibraryComponentEditor.ConstructionTree
     {
         private bool _restoringSelection;
 
-        private ConstructionRow SelectedRow => SelectedItem as ConstructionRow;
+        private ConstructionRow SelectedRow => _selectedRows.Count == 1 ? _selectedRows.First() : null;
         internal Guid? SelectedNodeId => SelectedRow?.EditorTargetId.HasValue == true ? null : SelectedRow?.Node?.Id;
         internal Guid? SelectedEditorNodeId => SelectedRow?.EditorTargetId ?? SelectedNodeId;
         internal string SelectedPortRootName => SelectedRow?.PortRootName;
         internal string SelectedPortName => SelectedRow?.PortName;
         internal bool SelectedPlacement => SelectedRow?.OpensPlacement == true;
-        internal bool IsTemplateSelected => ReferenceEquals(SelectedItem, TemplateRoot);
+        internal bool HasNoSelection => _selectedRows.Count == 0;
         internal event Action SelectionRequested;
+        internal event Action<ConstructionRow> VisibilityRequested;
+
+        private void ToggleRowVisibility(object sender, RoutedEventArgs args)
+        {
+            if (((FrameworkElement)sender).DataContext is ConstructionRow row)
+            {
+                args.Handled = true;
+                VisibilityRequested?.Invoke(row);
+            }
+        }
 
         public ConstructionTreeView()
         {
@@ -30,22 +42,32 @@ namespace LibraryComponentEditor.ConstructionTree
             if (model == null)
                 throw new ArgumentNullException(nameof(model));
 
-            var selected = SelectedRow;
+            var selected = SelectedItem as ConstructionRow;
             Guid? selection = SelectedEditorNodeId;
-            bool templateSelected = IsTemplateSelected;
             _restoringSelection = true;
             try
             {
                 // Show the source order; evaluation still uses the dependency order.
                 var rows = ConstructionRow.CreateRoots(model).Concat(ports).ToArray();
                 var selectedPath = new List<ConstructionRow>();
-                RestoreRows(TemplateRoot.Items.Cast<ConstructionRow>(), rows, selected, selectedPath);
-                TemplateRoot.ItemsSource = rows;
-                TemplateRoot.Visibility = Visibility.Visible;
+                AssignRowDepths(rows);
+                RestoreRows(Items.Cast<ConstructionRow>(), rows, selected, selectedPath);
+                ClearSelection();
+                ItemsSource = rows;
                 if (selectedPath.Count > 0)
                     SelectPath(selectedPath);
                 else
-                    SelectRow(selection, templateSelected || selected?.PortName != null);
+                    SelectRow(selection);
+                var restored = EnumerateRows(false).Where(row => row.IsSelectedInSet).ToArray();
+                if (restored.Length != 0)
+                {
+                    if (SelectedItem == null)
+                        SelectPath(FindPath(Items.Cast<ConstructionRow>(), restored[0]));
+                    SetSelectedRows(restored);
+                    _rangeAnchor = SelectedItem as ConstructionRow;
+                }
+                else
+                    SyncSingleSelection();
             }
             finally
             {
@@ -53,12 +75,16 @@ namespace LibraryComponentEditor.ConstructionTree
             }
         }
 
-        internal void RestoreSelection(Guid? id, bool templateSelected = false)
+        internal void RestoreSelection(Guid? id, bool clearSelection = false)
         {
             _restoringSelection = true;
             try
             {
-                SelectRow(id, templateSelected);
+                if (id.HasValue || clearSelection)
+                {
+                    SelectRow(id);
+                    SyncSingleSelection();
+                }
             }
             finally
             {
@@ -68,14 +94,15 @@ namespace LibraryComponentEditor.ConstructionTree
 
         internal void RestorePortSelection(string name)
         {
-            var row = name == null ? null : TemplateRoot.Items.Cast<ConstructionRow>().FirstOrDefault(candidate => candidate.PortRootName == name);
+            var row = name == null ? null : Items.Cast<ConstructionRow>().FirstOrDefault(candidate => candidate.PortRootName == name);
             _restoringSelection = true;
             try
             {
                 if (row != null)
                     SelectPath(new[] { row });
                 else
-                    SelectRow(null, templateSelected: true);
+                    ClearSelection();
+                SyncSingleSelection();
             }
             finally
             {
@@ -83,33 +110,86 @@ namespace LibraryComponentEditor.ConstructionTree
             }
         }
 
-        private void SelectRow(Guid? id, bool templateSelected)
+        private void SelectRow(Guid? id)
         {
-            if (id.HasValue)
+            if (id.HasValue && SelectedItem is ConstructionRow row && row.EditorTargetId == null && row.Node?.Id == id)
+                return;
+            var path = id.HasValue ? FindRowPath(Items.Cast<ConstructionRow>(), id.Value)
+                : Array.Empty<ConstructionRow>();
+            if (path.Length == 0)
+                ClearSelection();
+            else
+                SelectPath(path);
+        }
+
+        internal void ClearSelection()
+        {
+            if (SelectedItem != null)
+                FindNativeContainer(SelectedItem as ConstructionRow)?.SetCurrentValue(TreeViewItem.IsSelectedProperty, false);
+            else if (!_restoringSelection && !_changingSelection && _selectedRows.Count != 0)
             {
-                if (SelectedNodeId == id)
-                    return;
-                SelectPath(FindRowPath(TemplateRoot.Items.Cast<ConstructionRow>(), id.Value));
+                SyncSingleSelection();
+                SelectionRequested?.Invoke();
             }
-            else if (templateSelected && TemplateRoot.Visibility == Visibility.Visible)
+        }
+
+        private TreeViewItem FindNativeContainer(ConstructionRow target)
+        {
+            if (target == null)
+                return null;
+            ItemsControl container = this;
+            foreach (var row in FindPath(Items.Cast<ConstructionRow>(), target))
             {
-                TemplateRoot.IsSelected = true;
+                container = container.ItemContainerGenerator.ContainerFromItem(row) as TreeViewItem;
+                if (container == null)
+                    return null;
             }
+            return container as TreeViewItem;
         }
 
         private void SelectPath(IReadOnlyList<ConstructionRow> path)
         {
-            var parent = TemplateRoot;
+            ItemsControl parent = this;
+            TreeViewItem selected = null;
             foreach (var row in path)
             {
-                parent.SetCurrentValue(TreeViewItem.IsExpandedProperty, true);
+                if (parent is TreeViewItem item)
+                    item.SetCurrentValue(TreeViewItem.IsExpandedProperty, true);
                 UpdateLayout();
                 if (!(parent.ItemContainerGenerator.ContainerFromItem(row) is TreeViewItem child))
                     return;
-                parent = child;
+                parent = selected = child;
             }
-            if (path.Count > 0)
-                parent.IsSelected = true;
+            if (selected != null)
+                selected.IsSelected = true;
+        }
+
+        protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs args)
+        {
+            base.OnPreviewMouseLeftButtonDown(args);
+            var target = args.OriginalSource as DependencyObject;
+            foreach (var element in Ancestors(target))
+            {
+                if (element is TreeViewItem || element is ScrollBar)
+                    return;
+                if (ReferenceEquals(element, this))
+                {
+                    // Blank tree space clears selection; pinned headers still act as their actual rows.
+                    if (!IsStickyHeaderHit(target))
+                        ClearSelection();
+                    return;
+                }
+            }
+        }
+
+        private static IEnumerable<DependencyObject> Ancestors(DependencyObject target)
+        {
+            for (var element = target; element != null;)
+            {
+                yield return element;
+                element = element is FrameworkContentElement content ? content.Parent
+                    : element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+            }
         }
 
         private static void RestoreRows(IEnumerable<ConstructionRow> previous, IEnumerable<ConstructionRow> current,
@@ -123,15 +203,11 @@ namespace LibraryComponentEditor.ConstructionTree
                     continue;
                 var old = matches.Dequeue();
                 row.IsExpanded = old.IsExpanded;
+                row.IsSelectedInSet = old.IsSelectedInSet;
                 int count = selectedPath.Count;
-                if (ReferenceEquals(old, selected))
-                    selectedPath.Add(row);
-                else if (old.Inputs.Count > 0 && row.Inputs.Count > 0)
-                {
-                    RestoreRows(old.Inputs, row.Inputs, selected, selectedPath);
-                    if (selectedPath.Count > count)
-                        selectedPath.Insert(count, row);
-                }
+                RestoreRows(old.Inputs, row.Inputs, selected, selectedPath);
+                if (ReferenceEquals(old, selected) || selectedPath.Count > count)
+                    selectedPath.Insert(count, row);
             }
         }
 
@@ -153,17 +229,23 @@ namespace LibraryComponentEditor.ConstructionTree
             return Array.Empty<ConstructionRow>();
         }
 
+        private bool IsNativeCollapseSelection(object previous, object current)
+        {
+            if (!(previous is ConstructionRow old) || !(current is ConstructionRow ancestor)
+                || FindPath(ancestor.Inputs, old).Length == 0)
+                return false;
+            return FindNativeContainer(ancestor)?.IsExpanded == false;
+        }
+
         protected override void OnSelectedItemChanged(RoutedPropertyChangedEventArgs<object> args)
         {
             base.OnSelectedItemChanged(args);
-            if (!_restoringSelection)
+            if (!_restoringSelection && !_changingSelection && !IsNativeCollapseSelection(args.OldValue, args.NewValue))
+            {
+                SyncSingleSelection();
                 SelectionRequested?.Invoke();
+            }
         }
 
-        private void ActivateSelectedRow(object sender, MouseButtonEventArgs args)
-        {
-            if (((FrameworkElement)sender).DataContext is ConstructionRow row && ReferenceEquals(row, SelectedItem))
-                SelectionRequested?.Invoke();
-        }
     }
 }

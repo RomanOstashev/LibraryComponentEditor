@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ConstructionTree
 {
-    internal sealed class ConstructionRow
+    internal sealed class ConstructionRow : INotifyPropertyChanged
     {
         private ConstructionRow(ConstructionNode node, string caption, string icon, string hint,
             IReadOnlyList<ConstructionRow> inputs = null, Guid? editorTargetId = null, bool opensPlacement = false, string portName = null)
@@ -20,13 +21,35 @@ namespace LibraryComponentEditor.ConstructionTree
             Inputs = inputs ?? Array.Empty<ConstructionRow>();
         }
 
+        public int Depth { get; internal set; }
         public ConstructionNode Node { get; }
         public string Caption { get; }
         public string Icon { get; }
         public string Hint { get; }
         public IReadOnlyList<ConstructionRow> Inputs { get; }
-        public bool IsExpanded { get; set; }
+        private string _visibilityState = "Unavailable";
+        public string VisibilityState
+        {
+            get => _visibilityState;
+            internal set { if (_visibilityState != value) { _visibilityState = value; Notify(nameof(VisibilityState)); } }
+        }
+        internal bool IsConstruction { get; private set; }
+        private bool _isExpanded;
+        private bool _isSelectedInSet;
+        public bool IsExpanded
+        {
+            get => _isExpanded;
+            set { if (_isExpanded != value) { _isExpanded = value; Notify(nameof(IsExpanded)); } }
+        }
+        public bool IsSelectedInSet
+        {
+            get => _isSelectedInSet;
+            internal set { if (_isSelectedInSet != value) { _isSelectedInSet = value; Notify(nameof(IsSelectedInSet)); } }
+        }
+        public event PropertyChangedEventHandler PropertyChanged;
+        private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         internal Guid? EditorTargetId { get; }
+        internal Guid? SceneSelectionNodeId => EditorTargetId ?? Node?.Id;
         internal bool OpensPlacement { get; }
         internal string PortName { get; }
         internal string PortRootName { get; private set; }
@@ -66,7 +89,9 @@ namespace LibraryComponentEditor.ConstructionTree
             var actions = model.GetDependents(node.Id).Where(action =>
                 ConstructionModel.IsSolidAction(action) && action.Inputs[0].NodeId == node.Id)
                 .Select(action => CreateTree(model, action));
-            return CreateConstruction(node, RoleLabel(model.GetRole(node.Id)), CreateInputs(model, node).Concat(actions).ToArray());
+            var row = CreateConstruction(node, RoleLabel(model.GetRole(node.Id)), CreateInputs(model, node).Concat(actions).ToArray());
+            row.IsConstruction = true;
+            return row;
         }
 
         private static ConstructionRow CreateConstruction(ConstructionNode node, string role,

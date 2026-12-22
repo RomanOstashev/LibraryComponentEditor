@@ -71,13 +71,14 @@ namespace LibraryComponentEditor
         private void ShowTemplate(StyleTemplate template)
         {
             ShowModelingDraft(null);
+            ResetSceneVisibility();
             _parametersPath = template.ParametersPath;
             ShowInspector(template.Metadata);
             SizeTrials.Reset();
             SourcesPane.OpenTemplate(template);
             StyleMetadataEditor.LoadObjectContext(template.Script, SourcesPane.ReadObjectFeatures,
                 SourcesPane.ReadDraftPortFeatures, SaveObjectType);
-            RestoreConstructionSelection(null, templateSelected: true);
+            RestoreConstructionSelection(null, clearSelection: true);
             InspectorTabs.SelectedItem = MetadataTab;
             ModelingTools.Visibility = Visibility.Visible;
         }

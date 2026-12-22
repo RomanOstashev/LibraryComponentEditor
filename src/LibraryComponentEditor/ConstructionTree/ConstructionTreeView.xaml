@@ -1,19 +1,60 @@
 <TreeView x:Class="LibraryComponentEditor.ConstructionTree.ConstructionTreeView"
           xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-          Background="Transparent" BorderThickness="0" Padding="4"
-          AutomationProperties.Name="Дерево построений">
+          xmlns:local="clr-namespace:LibraryComponentEditor.ConstructionTree"
+          Background="Transparent" BorderThickness="0" Padding="4" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+          AutomationProperties.Name="Дерево построений"
+          ItemContainerStyle="{DynamicResource ConstructionRowContainer}" ItemTemplate="{DynamicResource ConstructionHeaderTemplate}">
     <TreeView.Resources>
+        <local:ConstructionIndentConverter x:Key="ConstructionIndentConverter" />
         <Style x:Key="ConstructionRowContainer" TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TreeViewItem">
+                        <StackPanel>
+                            <ContentPresenter x:Name="PART_Header" ContentSource="Header" />
+                            <!-- Child containers occupy the whole width; only their captions are indented. -->
+                            <ItemsPresenter x:Name="ItemsHost" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="False"><Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
-    </TreeView.Resources>
-    <TreeViewItem x:Name="TemplateRoot" Header="Шаблон стиля" IsExpanded="True" Visibility="Collapsed"
-                  ItemContainerStyle="{StaticResource ConstructionRowContainer}">
-        <TreeViewItem.ItemTemplate>
-            <HierarchicalDataTemplate ItemsSource="{Binding Inputs}" ItemContainerStyle="{StaticResource ConstructionRowContainer}">
-                <StackPanel x:Name="RowHeader" Orientation="Horizontal" ToolTip="{Binding Hint}" MouseLeftButtonDown="ActivateSelectedRow">
-                    <Image x:Name="ToolIcon" Width="16" Height="16" Margin="0,0,4,0">
+        <HierarchicalDataTemplate x:Key="ConstructionHeaderTemplate" ItemsSource="{Binding Inputs}" ItemContainerStyle="{StaticResource ConstructionRowContainer}">
+            <Grid x:Name="RowSurface" Height="{x:Static local:ConstructionTreeView.RowHeight}" Background="Transparent" PreviewMouseLeftButtonDown="SelectHeaderRow">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="22" />
+                </Grid.ColumnDefinitions>
+                <DockPanel x:Name="RowHeader" ToolTip="{Binding Hint}" ClipToBounds="True">
+                    <DockPanel.Margin>
+                        <MultiBinding Converter="{StaticResource ConstructionIndentConverter}">
+                            <Binding Path="Depth" />
+                            <Binding Path="ActualWidth" ElementName="RowSurface" />
+                        </MultiBinding>
+                    </DockPanel.Margin>
+                    <ToggleButton x:Name="Expander" DockPanel.Dock="Left" IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                  Focusable="False" Width="16" Height="{x:Static local:ConstructionTreeView.RowHeight}" AutomationProperties.Name="Развернуть или свернуть ветвь">
+                        <ToggleButton.Template>
+                            <ControlTemplate TargetType="ToggleButton">
+                                <Border Background="Transparent">
+                                    <Path x:Name="Chevron" Data="M 3,2 L 7,6 L 3,10" Stroke="{DynamicResource Renga.WPF.Styles.Brush.Glyph}"
+                                          StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter TargetName="Chevron" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90" /></Setter.Value></Setter>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </ToggleButton.Template>
+                    </ToggleButton>
+                    <Image x:Name="ToolIcon" DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,4,0">
                         <Image.Style>
                             <Style TargetType="Image">
                                 <Style.Triggers>
@@ -24,41 +65,103 @@
                             </Style>
                         </Image.Style>
                     </Image>
-                    <TextBlock Text="{Binding Caption}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <Button x:Name="VisibilityButton" Grid.Column="1" Width="22" Height="20" Padding="2" Focusable="False"
+                        Style="{DynamicResource {x:Static ToolBar.ButtonStyleKey}}" Visibility="Collapsed"
+                        AutomationProperties.Name="Управление видимостью" Click="ToggleRowVisibility">
+                    <Image x:Name="VisibilityIcon" Width="16" Height="16" />
+                </Button>
+            </Grid>
+            <HierarchicalDataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Inputs.Count}" Value="0">
+                    <Setter TargetName="Expander" Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding VisibilityState}" Value="Visible">
+                    <Setter TargetName="VisibilityButton" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="VisibilityButton" Property="ToolTip" Value="Скрыть" />
+                    <Setter TargetName="VisibilityIcon" Property="Source" Value="{DynamicResource VisibleObjectIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding VisibilityState}" Value="Hidden">
+                    <Setter TargetName="VisibilityButton" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="VisibilityButton" Property="ToolTip" Value="Показать" />
+                    <Setter TargetName="VisibilityIcon" Property="Source" Value="{DynamicResource HiddenObjectIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding VisibilityState}" Value="Mixed">
+                    <Setter TargetName="VisibilityButton" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="VisibilityButton" Property="ToolTip" Value="Частично скрыто · показать всё" />
+                    <Setter TargetName="VisibilityIcon" Property="Source" Value="{DynamicResource MixedObjectIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelectedInSet}" Value="True">
+                    <Setter TargetName="RowSurface" Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.SelectedItemBackground}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Port">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource PortPlacementIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Block">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource BlockActionIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Cylinder">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource CylinderActionIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Shift">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ShiftActionIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Rotate">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource RotateActionIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Clone">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource CopyActionIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Placement">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionPlacementIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Code">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionCodeIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="ParameterDeclaration">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionParameterDeclarationIcon}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="ParameterUse">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionParameterUseIcon}" />
+                </DataTrigger>
+            </HierarchicalDataTemplate.Triggers>
+        </HierarchicalDataTemplate>
+    </TreeView.Resources>
+    <TreeView.Template>
+        <ControlTemplate TargetType="TreeView">
+            <Grid Background="{TemplateBinding Background}" Margin="{TemplateBinding Padding}" ClipToBounds="True">
+                <ScrollViewer x:Name="TreeScrollViewer" Focusable="False" CanContentScroll="False"
+                              HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <ItemsPresenter Width="{Binding ViewportWidth, ElementName=TreeScrollViewer}" />
+                </ScrollViewer>
+                <StackPanel Panel.ZIndex="1" HorizontalAlignment="Left" VerticalAlignment="Top"
+                            Width="{Binding ViewportWidth, ElementName=TreeScrollViewer}">
+                    <ItemsControl x:Name="StickyAncestorRows"
+                                  ItemTemplate="{StaticResource ConstructionHeaderTemplate}"
+                                  Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" />
+                    <!-- Paint only below the pinned rows, without blocking scrolling or clicks. -->
+                    <Border x:Name="StickyAncestorShadow" Height="6" IsHitTestVisible="False">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#26000000" Offset="0" />
+                                <GradientStop Color="#10000000" Offset="0.45" />
+                                <GradientStop Color="#00000000" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasItems, ElementName=StickyAncestorRows}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                    </Border>
                 </StackPanel>
-                <HierarchicalDataTemplate.Triggers>
-                    <DataTrigger Binding="{Binding Icon}" Value="Port">
-                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource PortPlacementIcon}" />
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Icon}" Value="Block">
-                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource BlockActionIcon}" />
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Icon}" Value="Cylinder">
-                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource CylinderActionIcon}" />
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Icon}" Value="Shift">
-                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ShiftActionIcon}" />
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Icon}" Value="Rotate">
-                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource RotateActionIcon}" />
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Icon}" Value="Clone">
-                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource CopyActionIcon}" />
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Icon}" Value="Placement">
-                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionPlacementIcon}" />
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Icon}" Value="Code">
-                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionCodeIcon}" />
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Icon}" Value="ParameterDeclaration">
-                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionParameterDeclarationIcon}" />
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Icon}" Value="ParameterUse">
-                        <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ConstructionParameterUseIcon}" />
-                    </DataTrigger>
-                </HierarchicalDataTemplate.Triggers>
-            </HierarchicalDataTemplate>
-        </TreeViewItem.ItemTemplate>
-    </TreeViewItem>
+            </Grid>
+        </ControlTemplate>
+    </TreeView.Template>
 </TreeView>

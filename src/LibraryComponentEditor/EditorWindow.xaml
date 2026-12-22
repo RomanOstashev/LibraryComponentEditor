@@ -47,10 +47,16 @@
 
             <TabControl x:Name="ConstructionTabs" Style="{StaticResource PaneTabs}">
                 <TabControl.Tag>
-                    <Button x:Name="RemoveConstructionButton" Style="{StaticResource EntryActionButton}"
-                            ToolTip="Удалить построение" IsEnabled="False" Click="RequestConstructionRemoval">
-                        <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource RemoveConstructionIcon}" />
-                    </Button>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="CollapseConstructionButton" Style="{StaticResource EntryActionButton}" ToolTip="Свернуть (Ctrl+−)"
+                                AutomationProperties.Name="Свернуть" Click="CollapseConstructions">
+                            <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource CollapseTreeIcon}" />
+                        </Button>
+                        <Button x:Name="ExpandConstructionButton" Style="{StaticResource EntryActionButton}" ToolTip="Развернуть (Ctrl++)"
+                                AutomationProperties.Name="Развернуть" Click="ExpandConstructions">
+                            <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ExpandTreeIcon}" />
+                        </Button>
+                    </StackPanel>
                 </TabControl.Tag>
                 <TabItem Header="Дерево построений">
                     <Border x:Name="ConstructionPane" Style="{StaticResource PaneSurface}" BorderThickness="0">

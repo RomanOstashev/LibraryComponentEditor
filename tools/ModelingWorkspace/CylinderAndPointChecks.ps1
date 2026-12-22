@@ -28,7 +28,7 @@ Style.SetDetailedGeometry(detailedGeometry)
     $pointButton = $card.FindName('PickPointButton')
     $undo = $editor.FindName('UndoModelingButton')
     $redo = $editor.FindName('RedoModelingButton')
-    $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+    $root = $editor.FindName('Constructions')
     $base = [Windows.Media.Media3D.Point3D]::new(125, -70, 0)
 
     try {

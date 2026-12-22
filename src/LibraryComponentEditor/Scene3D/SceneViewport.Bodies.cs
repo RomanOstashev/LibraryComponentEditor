@@ -12,9 +12,11 @@ namespace LibraryComponentEditor.Scene3D
     public partial class SceneViewport
     {
         private readonly Dictionary<Model3D, (Guid Id, Point3DCollection Edges)> _bodyIds = new Dictionary<Model3D, (Guid, Point3DCollection)>();
-        private Guid? _selectedBody;
+        private readonly HashSet<Guid> _selectedBodies = new HashSet<Guid>();
+        internal bool AdditiveSelection { get; private set; }
 
         internal event Action<Guid?> SelectionRequested;
+        internal event Action DraftSelectionToggled;
 
         private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null;
 
@@ -50,11 +52,15 @@ namespace LibraryComponentEditor.Scene3D
             UpdateAcceptedEdges();
         }
 
-        internal void SelectBody(Guid? id)
+        internal void ClearBodySelection() => SelectBodies(Array.Empty<Guid>());
+
+        internal void SelectBodies(IEnumerable<Guid> ids)
         {
-            if (_selectedBody == id)
+            var next = new HashSet<Guid>(ids);
+            if (_selectedBodies.SetEquals(next))
                 return;
-            _selectedBody = id;
+            _selectedBodies.Clear();
+            _selectedBodies.UnionWith(next);
             UpdateAcceptedEdges();
         }
 
@@ -64,7 +70,7 @@ namespace LibraryComponentEditor.Scene3D
             var selectedEdges = new Point3DCollection();
             foreach (var body in _bodyIds.Values)
             {
-                var target = body.Id == _selectedBody ? selectedEdges : regularEdges;
+                var target = _selectedBodies.Contains(body.Id) ? selectedEdges : regularEdges;
                 foreach (var point in body.Edges)
                     target.Add(point);
             }
@@ -83,7 +89,15 @@ namespace LibraryComponentEditor.Scene3D
                 PickWorkPlaneAt(point);
             }
             else
-                SelectAt(point);
+            {
+                // The next Ctrl+A belongs to the scene, even when Ctrl+click consumes the mouse event.
+                Viewport.Focus();
+                AdditiveSelection = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+                if (AdditiveSelection)
+                    args.Handled = true;
+                try { SelectAt(point); }
+                finally { AdditiveSelection = false; }
+            }
         }
 
         internal void SelectAt(Point point)
@@ -99,6 +113,8 @@ namespace LibraryComponentEditor.Scene3D
                 // A preview remains owned by the active draft and never selects a body behind it.
                 if (hit.Id.HasValue)
                     SelectionRequested?.Invoke(hit.Id.Value);
+                else if (AdditiveSelection)
+                    DraftSelectionToggled?.Invoke();
                 return;
             }
             SelectionRequested?.Invoke(null);

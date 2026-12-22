@@ -32,6 +32,12 @@ namespace LibraryComponentEditor
             InitializeComponent();
         }
 
+        internal void ShowPlacementStatus(string text)
+        {
+            PlacementStatus.Text = text ?? "";
+            PlacementStatus.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         internal void SetTemplate(string path)
         {
             _path = path;

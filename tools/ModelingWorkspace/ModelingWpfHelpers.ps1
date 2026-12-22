@@ -1,4 +1,28 @@
-﻿function Click-ModelingButton($button) {
+﻿function Clear-ConstructionSelection($tree) {
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    [void]$tree.GetType().GetMethod('ClearSelection', $flags).Invoke($tree, $null)
+}
+
+function Select-ConstructionRow($tree, $row, [Windows.Input.ModifierKeys]$modifiers) {
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    [void]$tree.GetType().GetMethod('ChooseRows', $flags).Invoke($tree, @($row.PSObject.BaseObject, $modifiers))
+}
+
+function Select-AllConstructions($editor, $source) {
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    return $editor.GetType().GetMethod('TrySelectAllConstructions', $flags).Invoke($editor, @($source))
+}
+
+function Toggle-ConstructionVisibility($editor, $row) {
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    [void]$editor.GetType().GetMethod('ToggleVisibility', $flags).Invoke($editor, @($row.PSObject.BaseObject))
+}
+
+function Find-ConstructionEye($container) {
+    Find-ModelingVisual $container { param($element) $element -is [Windows.Controls.Button] -and $element.Name -eq 'VisibilityButton' }
+}
+
+function Click-ModelingButton($button) {
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
 

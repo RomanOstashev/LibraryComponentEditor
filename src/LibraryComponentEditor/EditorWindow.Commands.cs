@@ -19,9 +19,7 @@ namespace LibraryComponentEditor
             ModelingDraft.SetParameterChoices(choices);
             UpdateContextActions();
             UpdatePortTool();
-            var removal = Constructions.SelectedNodeId;
-            RemoveConstructionButton.IsEnabled = CanRunModelingAction && (removal.HasValue && SourcesPane.CanRemoveConstruction(removal.Value)
-                || SourcesPane.CanRemovePortPlacement(Constructions.SelectedPortRootName));
+
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);
         }
@@ -39,9 +37,16 @@ namespace LibraryComponentEditor
                 reverse: CanReverseSelectedPortAxis());
         }
 
+        private bool CanRemoveSelectedConstruction => CanRunModelingAction && !Constructions.HasMultipleSelection
+            && (Constructions.SelectedNodeId is Guid id && SourcesPane.CanRemoveConstruction(id)
+                || SourcesPane.CanRemovePortPlacement(Constructions.SelectedPortRootName));
+
+        private void CollapseConstructions(object sender, RoutedEventArgs args) => Constructions.SetExpansion(false);
+        private void ExpandConstructions(object sender, RoutedEventArgs args) => Constructions.SetExpansion(true);
+
         private void RequestConstructionRemoval(object sender, RoutedEventArgs args)
         {
-            if (!CanRunModelingAction)
+            if (!CanRemoveSelectedConstruction)
                 return;
             if (Constructions.SelectedPortRootName is string port)
             {
@@ -51,7 +56,7 @@ namespace LibraryComponentEditor
                     return;
                 }
                 ShowModelingDraft(null);
-                RestoreConstructionSelection(null, templateSelected: true);
+                RestoreConstructionSelection(null, clearSelection: true);
                 return;
             }
             var id = Constructions.SelectedNodeId;
@@ -70,7 +75,7 @@ namespace LibraryComponentEditor
             }
 
             ShowModelingDraft(null);
-            RestoreConstructionSelection(null, templateSelected: true);
+            RestoreConstructionSelection(null, clearSelection: true);
         }
 
         private void RequestModelingUndo(object sender, RoutedEventArgs args) => MoveHistory(false);
@@ -91,7 +96,7 @@ namespace LibraryComponentEditor
             {
                 ShowModelingDraft(null);
                 var id = selection?.Kind == TemplateSelectionKind.Construction ? SourcesPane.FindConstruction(selection.Value.Name) : null;
-                RestoreConstructionSelection(id, templateSelected: !id.HasValue);
+                RestoreConstructionSelection(id, clearSelection: !id.HasValue);
                 if (selection?.Kind == TemplateSelectionKind.Port)
                     RestorePortHistorySelection(selection.Value);
             }

@@ -74,8 +74,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     if (seen.Add((input, path)))
                         yield return new ConstructionArgument(name, input, path, inPlacement);
                 }
-                if (shift && seen.Count == 0)
-                    yield return new ConstructionArgument(name, null, null, false);
             }
         }
 

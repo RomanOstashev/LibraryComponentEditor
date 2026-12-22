@@ -21,7 +21,7 @@ Style.SetDetailedGeometry(geometry)
         $palette = $editor.FindName('ModelingTools')
         $button = $palette.FindName('PlacePortButton')
         $card = $editor.FindName('ModelingDraft')
-        $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+        $root = $editor.FindName('Constructions')
         $flags = [Reflection.BindingFlags]'Instance, NonPublic'
         $commit = $card.GetType().GetMethod('FinishInlineInput', $flags)
         Assert $button.IsEnabled 'An existing port cannot be placed from the 3D palette.'
@@ -159,15 +159,14 @@ Style.SetDetailedGeometry(geometry)
             $camera.LookDirection = $originalDirection
             $camera.UpDirection = $originalUp
         }
-        $remove = $editor.FindName('RemoveConstructionButton')
-        Assert $remove.IsEnabled 'Remove construction is disabled for a selected port.'
+        Assert ($editor.GetType().GetProperty('CanRemoveSelectedConstruction', $flags).GetValue($editor)) 'Delete is disabled for a selected port.'
         Invoke-ModelingKey ($editor.FindName('Constructions')) Delete
         Assert (-not ($root.Items | Where-Object Icon -eq 'Port') -and [IO.File]::ReadAllText($json) -ceq $parameters -and
             [IO.File]::ReadAllText($lua) -notmatch '\r?\n[ \t]*\r?\n\z') 'Delete did not remove the placement and its trailing blank lines.'
         Click-ModelingButton ($editor.FindName('UndoModelingButton'))
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Undo did not restore the placement exactly.'
-        Click-ModelingButton $remove
-        Assert (-not ($root.Items | Where-Object Icon -eq 'Port')) 'The toolbar did not remove the placement.'
+        Invoke-ModelingKey ($editor.FindName('Constructions')) Delete
+        Assert (-not ($root.Items | Where-Object Icon -eq 'Port')) 'Delete did not remove the restored placement.'
         Click-ModelingButton ($editor.FindName('UndoModelingButton'))
 
         $editor.FindName('InspectorTabs').SelectedIndex = 2

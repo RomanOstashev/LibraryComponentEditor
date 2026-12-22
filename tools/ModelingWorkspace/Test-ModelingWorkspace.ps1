@@ -3,6 +3,9 @@
 . (Join-Path $PSScriptRoot 'DraftCardChecks.ps1')
 . (Join-Path $PSScriptRoot 'ConstructionWorkflowChecks.ps1')
 . (Join-Path $PSScriptRoot 'ConstructionCommandChecks.ps1')
+. (Join-Path $PSScriptRoot 'TreeSelectionChecks.ps1')
+. (Join-Path $PSScriptRoot 'TreeVisibilityChecks.ps1')
+. (Join-Path $PSScriptRoot 'TreeLayoutChecks.ps1')
 . (Join-Path $PSScriptRoot 'TemplateHistoryChecks.ps1')
 . (Join-Path $PSScriptRoot 'ParameterChoiceChecks.ps1')
 . (Join-Path $PSScriptRoot 'FormulaTrialChecks.ps1')
@@ -16,6 +19,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
     if ($all -or $scenario -eq 'Modeling') {
         Test-ModelingWorkspace $editor $json $lua
         Test-ConstructionCommit $editor $json $lua
+        Test-TreeSelectionControls $editor $json $lua
         Test-ModelingActions $editor $json $lua
         Test-OpenEmptyStyleTemplate $editor $json $lua
         Test-TemplateUndo $editor $json $lua

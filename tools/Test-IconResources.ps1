@@ -14,8 +14,9 @@ $uri = [Uri]::new("$resourceRoot/ActionIcons.xaml", [UriKind]::Relative)
 $icons = [Windows.Application]::LoadComponent($uri)
 $actionIcons = 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Apply', 'Cancel' |
     ForEach-Object { "${_}ActionIcon" }
-$treeIcons = 'ConstructionPlacementIcon', 'ConstructionCodeIcon', 'ConstructionParameterDeclarationIcon', 'ConstructionParameterUseIcon'
-foreach ($key in ($actionIcons + $treeIcons + 'RemoveConstructionIcon' + 'UndoModelingIcon' + 'RedoModelingIcon' + 'SettingsIcon' + 'ExportActionIcon')) {
+$treeIcons = 'ConstructionPlacementIcon', 'ConstructionCodeIcon', 'ConstructionParameterDeclarationIcon', 'ConstructionParameterUseIcon',
+    'CollapseTreeIcon', 'ExpandTreeIcon', 'VisibleObjectIcon', 'HiddenObjectIcon', 'MixedObjectIcon'
+foreach ($key in ($actionIcons + $treeIcons + 'UndoModelingIcon' + 'RedoModelingIcon' + 'SettingsIcon' + 'ExportActionIcon')) {
     $icon = $icons[$key]
     if ($icon -isnot [Windows.Media.DrawingImage] -or $icon.Width -ne 24 -or $icon.Height -ne 24) {
         throw "Missing or incorrectly sized installed drawing: $key."

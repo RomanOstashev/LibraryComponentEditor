@@ -76,7 +76,7 @@ namespace LibraryComponentEditor
                     if (SourcesPane.PlacedPortNames.Contains(name, StringComparer.Ordinal))
                         ReloadPortDraft(name, keepPipeTab);
                     else
-                        RestoreConstructionSelection(null, templateSelected: true);
+                        RestoreConstructionSelection(null, clearSelection: true);
                     UpdateModelingActions();
                 }
                 ShowConstructionStatus(error);
@@ -126,7 +126,7 @@ namespace LibraryComponentEditor
             {
                 Constructions.RestorePortSelection(name);
                 _pickedSolid = null;
-                Scene.SelectBody(null);
+                Scene.ClearBodySelection();
                 OpenPortDraft(name);
             }
             if (ModelingDraft.Draft?.PortName == name)
@@ -234,23 +234,5 @@ namespace LibraryComponentEditor
             ReloadPortDraft(draft.PortName, keepPipeTab);
         }
 
-        private void SelectScenePort(string name)
-        {
-            Constructions.RestorePortSelection(name);
-            ActivateConstructionSelection();
-        }
-
-        private void RefreshPortMarker()
-        {
-            var draft = ModelingDraft.Draft;
-            Point3D? origin = null;
-            if (draft?.IsPort == true && !Scene.IsPickingWorkPlanePoint && !SourcesPane.TrialActive && draft.Fields.Take(3).Any(field => field.HasChanges)
-                && NumberInput.TryReadReal(draft.Fields[0].Text, out var x)
-                && NumberInput.TryReadReal(draft.Fields[1].Text, out var y)
-                && NumberInput.TryReadReal(draft.Fields[2].Text, out var z))
-                origin = new Point3D(x, y, z);
-            var placements = SourcesPane.PlacedPortNames.Select(name => (name, SourcesPane.GetPortPreview(name)));
-            Scene.ShowPortMarkers(placements, draft?.PortName ?? Constructions.SelectedPortName, origin);
-        }
     }
 }

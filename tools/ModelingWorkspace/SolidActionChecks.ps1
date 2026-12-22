@@ -19,7 +19,7 @@ Style.SetDetailedGeometry(geometry)
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
-    $root = $editor.FindName('Constructions').FindName('TemplateRoot')
+    $root = $editor.FindName('Constructions')
     $palette = $editor.FindName('ModelingTools')
     $shift = $palette.FindName('ShiftButton')
     $rotate = $palette.FindName('RotateButton')
@@ -61,7 +61,7 @@ Style.SetDetailedGeometry(geometry)
 
         $rootBlock = $root.Items | Where-Object { $_.Node.Name -ceq 'block' }
         $shiftRow = $rootBlock.Inputs | Where-Object Caption -ceq 'Перемещение'
-        Assert (($shiftRow.Inputs.Caption -join '|') -ceq 'dx|dy|dz' -and $root.Items.Caption -notcontains 'Перемещение' -and
+        Assert (($shiftRow.Inputs.Caption -join '|') -ceq 'dx' -and $root.Items.Caption -notcontains 'Перемещение' -and
             $card.Items.Count -eq 2 -and $card.Items[0].Header -ceq 'Параметры тела' -and
             $card.Items[1].Header -ceq 'Перемещение') 'Shift was not nested below the body or shown after the body tab.'
         $card.SelectedIndex = 0
@@ -137,6 +137,7 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $shift
         Set-ModelingInput (Get-ModelingField $editor $card 0) '75'
         Click-ModelingButton $apply
+        Assert ($tree.SelectedItem.Node.Operation -ceq 'Shift' -and @($tree.SelectedItem.Inputs).Count -eq 0 -and $card.FindName('Fields').Items.Count -eq 3) 'Literal shift showed unbound inputs or lost editable coordinates.'
         Click-ModelingButton $rotate
         $axes = $card.FindName('AxisPreset')
         $fields = $card.FindName('Fields')
