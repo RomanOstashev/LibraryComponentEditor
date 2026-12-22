@@ -149,6 +149,8 @@ function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
             $dialog.FindName('StyleNameInput').Text = $name
             Assert (-not $create.IsEnabled) 'Create enabled without a folder.'
             $folder = $dialog.FindName('FolderInput')
+            Assert ($folder.Style -eq $dialog.FindResource('PathPickerInput') -and
+                $browse.Style -eq $dialog.FindResource('PathBrowseButton')) 'The new-template dialog does not use the shared path picker styles.'
             $clickBrowse = { $browse.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)) }
             Invoke-FolderPicker $dialog 2 $clickBrowse # IDCANCEL
             Assert (-not $folder.Text -and -not $create.IsEnabled) 'Cancel selected a folder.'

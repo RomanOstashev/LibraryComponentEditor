@@ -1,7 +1,9 @@
 <TabControl x:Class="LibraryComponentEditor.SourceEditor.SourceEditorPane"
             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-            xmlns:local="clr-namespace:LibraryComponentEditor.SourceEditor">
+            xmlns:local="clr-namespace:LibraryComponentEditor.SourceEditor"
+            xmlns:stdl="clr-namespace:LibraryComponentEditor.Stdl"
+            ScrollViewer.HorizontalScrollBarVisibility="Auto">
     <TabControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -19,14 +21,21 @@
     <TabControl.Tag>
         <StackPanel Orientation="Horizontal"
                     DataContext="{Binding SelectedContent, RelativeSource={RelativeSource AncestorType=TabControl}}">
-            <Button x:Name="SourceDiscardButton" Style="{StaticResource DiscardSourceButton}"
-                    Command="{x:Static local:SourceTextEditor.DiscardChangesCommand}" CommandTarget="{Binding}"
-                    ToolTip="Удалить все изменения">
-                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />
-            </Button>
-            <Button x:Name="SourceSaveButton" Style="{StaticResource EntryActionButton}"
-                    Command="ApplicationCommands.Save" CommandTarget="{Binding}" ToolTip="Сохранить">
-                <Image Width="16" Height="16" Source="{StaticResource SaveActionIcon}" />
+            <StackPanel x:Name="SourceEditorCommands" Orientation="Horizontal">
+                <Button x:Name="SourceDiscardButton" Style="{StaticResource DiscardSourceButton}"
+                        Command="{x:Static local:SourceTextEditor.DiscardChangesCommand}" CommandTarget="{Binding}"
+                        ToolTip="Удалить все изменения">
+                    <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />
+                </Button>
+                <Button x:Name="SourceSaveButton" Style="{StaticResource EntryActionButton}"
+                        Command="ApplicationCommands.Save" CommandTarget="{Binding}" ToolTip="Сохранить">
+                    <Image Width="16" Height="16" Source="{StaticResource SaveActionIcon}" />
+                </Button>
+            </StackPanel>
+            <Button x:Name="CheckStdlButton" Style="{StaticResource EntryActionButton}"
+                    IsEnabled="False" Visibility="Collapsed"
+                    ToolTip="Проверить исходники STDL" Click="RequestStdlValidation">
+                <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ApplyActionIcon}" />
             </Button>
         </StackPanel>
     </TabControl.Tag>
@@ -35,5 +44,8 @@
     </TabItem>
     <TabItem Header="Скрипт">
         <local:SourceTextEditor x:Name="LuaSource" AutomationProperties.Name="Код скрипта Lua" />
+    </TabItem>
+    <TabItem x:Name="ValidationTab" Header="Проверка">
+        <stdl:StdlValidationView x:Name="Validation" />
     </TabItem>
 </TabControl>

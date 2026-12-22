@@ -14,13 +14,13 @@ namespace LibraryComponentEditor.LogicChecks
             internal LuaDiagnostics Parser { get; } = new LuaDiagnostics();
             internal StyleTemplate Template { get; private set; }
 
-            internal Fixture(string lua)
+            internal Fixture(string lua, string parameters = "parameters.json")
             {
                 Directory.CreateDirectory(_directory);
                 try
                 {
                     string fixtures = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Fixtures");
-                    File.Copy(Path.Combine(fixtures, "parameters.json"), Path.Combine(_directory, "parameters.json"));
+                    File.Copy(Path.Combine(fixtures, parameters), Path.Combine(_directory, "parameters.json"));
                     File.Copy(Path.Combine(fixtures, lua), Path.Combine(_directory, "script.lua"));
                 }
                 catch

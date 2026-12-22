@@ -40,6 +40,10 @@ $open = $pluginType.GetMethod('OpenEditor', [Reflection.BindingFlags]'Instance, 
 . "$PSScriptRoot/ModelingWorkspace/Test-ModelingWorkspace.ps1"
 
 . "$PSScriptRoot/EditorWindow/LayoutChecks.ps1"
+. "$PSScriptRoot/Stdl/Test-StdlValidation.ps1"
+. "$PSScriptRoot/Stdl/Test-RstBuilderCompatibility.ps1"
+. "$PSScriptRoot/Stdl/Test-StdlExport.ps1"
+. "$PSScriptRoot/Stdl/Test-OutdoorUnit.ps1"
 
 # Exercise the WPF lifecycle from a host window without loading Renga or creating a project.
 $hostWindow = New-Object Windows.Window
@@ -128,6 +132,7 @@ try {
     } finally {
         [IO.Directory]::Delete($shutdownFolder, $true)
     }
+    Test-StdlValidation $secondEditor
     $second.Stop()
     Assert (@(Get-Editors).Count -eq 0) 'An editor remained open after shutdown.'
     Write-Output 'Editor window checks passed.'

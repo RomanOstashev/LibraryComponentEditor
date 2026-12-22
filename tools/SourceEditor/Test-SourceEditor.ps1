@@ -27,7 +27,7 @@ function Test-SourceEditor($editor, [string]$json, [string]$lua) {
 }
 
 function Test-SourceToolbar($tabs, [string]$json) {
-    Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Параметры|Скрипт') 'Unexpected source tabs.'
+    Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Параметры|Скрипт|Проверка') 'Unexpected source tabs.'
     $tabs.SelectedIndex = 0
     Update-SourceLayout $tabs
     $jsonView = $tabs.FindName('ParametersSource')
@@ -50,7 +50,7 @@ function Test-SourceToolbar($tabs, [string]$json) {
     Update-SourceLayout $tabs
     Assert ($save.IsEnabled -and $discard.IsVisible -and
         $save.CommandTarget -eq $jsonView -and $discard.CommandTarget -eq $jsonView) 'Header commands did not follow JSON changes.'
-    $lastTab = $tabs.Items[1]
+    $lastTab = $tabs.Items[2]
     Assert ($tabs.Items[0].ActualHeight -eq $regularTabHeight -and
         $lastTab.ActualHeight -eq $regularTabHeight) 'The source toolbar stretched the tabs.'
     $lastTabRight = $lastTab.TranslatePoint([Windows.Point]::new($lastTab.ActualWidth, 0), $tabs).X
@@ -58,7 +58,7 @@ function Test-SourceToolbar($tabs, [string]$json) {
     $saveRight = $save.TranslatePoint([Windows.Point]::new($save.ActualWidth, 0), $tabs).X
     $saveTop = $save.TranslatePoint([Windows.Point]::new(0, 0), $tabs).Y
     Assert ($discardLeft -ge $lastTabRight -and [Math]::Abs($saveRight - $tabs.ActualWidth) -le 1 -and
-        $saveTop -lt $lastTab.ActualHeight) 'The source commands are not aligned to the right of the tabs.'
+        $saveTop -lt $lastTab.ActualHeight) ("The source commands are not aligned to the right of the tabs: last=$lastTabRight, discard=$discardLeft, saveRight=$saveRight, width=$($tabs.ActualWidth), saveTop=$saveTop, tabHeight=$($lastTab.ActualHeight).")
     $tabs.SelectedIndex = 1
     Update-SourceLayout $tabs
     Assert ($save.CommandTarget -eq $luaView -and $discard.CommandTarget -eq $luaView) 'The header still targets JSON after switching to Lua.'
@@ -77,7 +77,7 @@ function Test-JsonSource($editor, $tabs, [string]$json) {
     $discard = $tabs.FindName('SourceDiscardButton')
     $before = $jsonEditor.Text
     $jsonEditor.Text = '{'
-    $tabs.SelectedIndex = 1
+    $tabs.SelectedIndex = 2
     Update-SourceLayout $tabs
     Invoke-SourceCloseDialog $editor 'CancelButton'
     Assert ($editor.IsVisible -and $jsonEditor.Text -ceq '{') 'Canceling the close did not keep the editor and draft.'

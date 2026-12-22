@@ -22,6 +22,7 @@ namespace LibraryComponentEditor
             SourcesPane.ConstructionsChanged += ShowConstructionModel;
             SourcesPane.ModelingAvailabilityChanged += UpdateModelingActions;
             SourcesPane.ParametersSaved += ReloadInspector;
+            InitializeStdlCommands();
             SourcesPane.ObjectContextSourceChanged += StyleMetadataEditor.RefreshObjectContext;
             SourcesPane.ParametersDraftChanged += StyleMetadataEditor.ClearDraftCompatibilityWarning;
             StyleMetadataEditor.ChangeSaved += SourcesPane.RecordParametersChange;
@@ -47,27 +48,6 @@ namespace LibraryComponentEditor
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.SelectionRequested += ActivateConstructionSelection;
             Scene.SelectionRequested += SelectSceneBody;
-        }
-
-        private void InspectorTabsLoaded(object sender, RoutedEventArgs args)
-        {
-            InspectorTabs.ApplyTemplate();
-            if (!(InspectorTabs.Template.FindName("TabHeaders", InspectorTabs) is FrameworkElement headers))
-                return;
-
-            headers.SizeChanged -= InspectorHeadersSizeChanged;
-            headers.SizeChanged += InspectorHeadersSizeChanged;
-            FitInspectorColumn(headers.ActualWidth);
-        }
-
-        private void InspectorHeadersSizeChanged(object sender, SizeChangedEventArgs args) =>
-            FitInspectorColumn(args.NewSize.Width);
-
-        private void FitInspectorColumn(double headerWidth)
-        {
-            Thickness border = InspectorTabs.BorderThickness;
-            double contentWidth = Math.Max(Math.Ceiling(headerWidth), ParameterLists.MinWidth);
-            InspectorColumn.MinWidth = contentWidth + border.Left + border.Right;
         }
 
         protected override void OnActivated(EventArgs args)

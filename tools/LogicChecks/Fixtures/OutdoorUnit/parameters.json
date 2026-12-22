@@ -1,0 +1,24 @@
+{
+  "metadata": {
+    "defaultName": "Наружный блок — учебный образец",
+    "description": "Собственный контрольный образец LCE C09",
+    "version": "1.0.0",
+    "author": "LCE"
+  },
+  "styleParameters": [
+    {
+      "name": "Dimensions",
+      "text": "Габариты",
+      "params": [
+        { "name": "Width", "text": "Ширина", "type": "Length", "default": 800, "min": 600, "max": 1200 },
+        { "name": "Depth", "text": "Глубина", "type": "Length", "default": 300, "min": 200, "max": 500 },
+        { "name": "Height", "text": "Высота", "type": "Length", "default": 500, "min": 300, "max": 700 },
+        { "name": "Diameter", "text": "Диаметр патрубка", "type": "Length", "default": 40, "min": 20, "max": 80 }
+      ]
+    }
+  ],
+  "ports": [
+    { "name": "Control", "text": "Управление", "flowDirection": "InletAndOutlet", "systemCategories": ["OtherElectricalSystem"] },
+    { "name": "Pipe", "text": "Патрубок", "flowDirection": "InletAndOutlet", "systemCategories": ["OtherPipeSystem"] }
+  ]
+}
