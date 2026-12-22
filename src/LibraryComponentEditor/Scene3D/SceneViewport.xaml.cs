@@ -25,15 +25,10 @@ namespace LibraryComponentEditor.Scene3D
             GridLines.Refresh(Viewport.Camera);
             Viewport.CameraChanged += (sender, args) =>
             {
-                ClearPortHover();
                 GridLines.Refresh(Viewport.Camera);
                 RefreshGuides();
             };
-            SizeChanged += (sender, args) =>
-            {
-                ClearPortHover();
-                RefreshGuides();
-            };
+            SizeChanged += (sender, args) => RefreshGuides();
         }
 
         private void UpdateFitModelAvailability() => FitModelButton.IsEnabled = HasVisibleGeometry;

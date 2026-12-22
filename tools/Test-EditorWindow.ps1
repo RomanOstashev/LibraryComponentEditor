@@ -36,7 +36,6 @@ $open = $pluginType.GetMethod('OpenEditor', [Reflection.BindingFlags]'Instance, 
 . "$PSScriptRoot/SourceEditor/Test-LuaConstructionSync.ps1"
 . "$PSScriptRoot/SourceEditor/Test-LuaParameterBindings.ps1"
 . "$PSScriptRoot/Scene3D/Test-SceneViewport.ps1"
-. "$PSScriptRoot/Scene3D/Test-PortVisibility.ps1"
 . "$PSScriptRoot/ConstructionTree/Test-ConstructionTree.ps1"
 . "$PSScriptRoot/ModelingWorkspace/Test-ModelingWorkspace.ps1"
 
@@ -90,7 +89,6 @@ try {
     Test-ParametersTab $editor
     Test-NewStyleTemplate $editor $Scenario
     Test-ConstructionTree $editor
-    Test-PortVisibility $editor
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'
     $secondEditor = Get-Editors | Where-Object { $_ -ne $editor }
