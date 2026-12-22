@@ -10,20 +10,31 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal event Action<string> PrimitiveRequested;
         internal event Action<string> SolidActionRequested;
         internal event Action PortRequested;
+        internal event Action ReversePortAxisRequested;
 
         public ModelingPalette()
         {
             InitializeComponent();
         }
 
-        internal void SetSolidActions(bool shift, bool rotate, bool clone)
+        internal void SetContextActions(bool solid, bool port, bool shift, bool rotate, bool clone, bool reverse)
         {
-            ShiftButton.IsEnabled = shift;
-            RotateButton.IsEnabled = rotate;
-            CloneButton.IsEnabled = clone;
+            SetAction(ShiftButton, solid, shift);
+            SetAction(RotateButton, solid, rotate);
+            SetAction(CloneButton, solid, clone);
+            SetAction(ReversePortAxisButton, port, reverse);
+            ActionsFrame.Visibility = solid || port ? Visibility.Visible : Visibility.Collapsed;
         }
 
         internal void SetPortAction(bool enabled) => PlacePortButton.IsEnabled = enabled;
+
+        private static void SetAction(Button button, bool visible, bool enabled)
+        {
+            button.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            button.IsEnabled = visible && enabled;
+        }
+
+        private void RequestReversePortAxis(object sender, RoutedEventArgs args) => ReversePortAxisRequested?.Invoke();
 
         private void RequestPort(object sender, RoutedEventArgs args) => PortRequested?.Invoke();
 

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using LibraryComponentEditor.Files;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor
 {
@@ -16,13 +17,26 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             var choices = draft?.SourceText == SourcesPane.LuaText ? SourcesPane.ParameterValues : null;
             ModelingDraft.SetParameterChoices(choices);
-            UpdateSolidActions();
+            UpdateContextActions();
             UpdatePortTool();
             var removal = Constructions.SelectedNodeId;
             RemoveConstructionButton.IsEnabled = CanRunModelingAction && (removal.HasValue && SourcesPane.CanRemoveConstruction(removal.Value)
                 || SourcesPane.CanRemovePortPlacement(Constructions.SelectedPortRootName));
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);
+        }
+
+        private void UpdateContextActions()
+        {
+            var source = SolidActionSource();
+            var selected = SelectedSolidActionSource();
+            bool visible = selected.HasValue && _shownConstructionModel?.ResultSolids.Any(node => node.Id == selected.Value) == true;
+            ModelingTools.SetContextActions(
+                solid: visible, port: Constructions.SelectedPortName != null,
+                shift: CanRunSolidAction(source, LuaPrimitiveSignatures.ShiftOperation),
+                rotate: CanRunSolidAction(source, LuaPrimitiveSignatures.RotateOperation),
+                clone: CanRunSolidAction(source, LuaPrimitiveSignatures.CloneOperation),
+                reverse: CanReverseSelectedPortAxis());
         }
 
         private void RequestConstructionRemoval(object sender, RoutedEventArgs args)

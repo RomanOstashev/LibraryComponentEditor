@@ -9,6 +9,7 @@
 . (Join-Path $PSScriptRoot 'CylinderAndPointChecks.ps1')
 . (Join-Path $PSScriptRoot 'SolidActionChecks.ps1')
 . (Join-Path $PSScriptRoot 'PortPlacementChecks.ps1')
+. (Join-Path $PSScriptRoot 'PortAxisChecks.ps1')
 
 function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]$scenario = 'All') {
     $all = $scenario -eq 'All'
@@ -49,6 +50,7 @@ function Invoke-IsolatedModelingScenario($editor, [string]$scenario) {
         [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
         Invoke-ModelingScenarios $editor (Join-Path $scenarioFolder 'parameters.json') (Join-Path $scenarioFolder 'script.lua') $Scenario
         if ($Scenario -eq 'Placement') { Test-PortPlacement $editor }
+        if ($Scenario -eq 'Transforms') { Test-PortAxisReversal $editor }
         Write-Output "Editor window scenario passed: $Scenario."
     } finally {
         [IO.Directory]::Delete($scenarioFolder, $true)

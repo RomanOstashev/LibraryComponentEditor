@@ -37,8 +37,10 @@ namespace LibraryComponentEditor
             {
                 RefreshPortMarker();
                 UpdatePortTool();
+                UpdateContextActions();
             };
             ModelingTools.PortRequested += RequestPortPlacement;
+            ModelingTools.ReversePortAxisRequested += ReverseSelectedPortAxis;
             ModelingDraft.PortEditFinished += QueuePortEdit;
             ModelingDraft.InitialPortApplyRequested += ApplyModelingDraft;
             ModelingDraft.ReassignPort = ReassignPortPlacement;
@@ -53,6 +55,43 @@ namespace LibraryComponentEditor
 
         private void UpdatePortTool() =>
             ModelingTools.SetPortAction(CanRunModelingAction && !SourcesPane.TrialActive && Ports.SelectedPortName != null);
+
+        private bool CanReverseSelectedPortAxis() => CanRunModelingAction && !Scene.IsPickingWorkPlanePoint
+            && SourcesPane.CanReversePortAxis(Constructions.SelectedPortName);
+
+        private void ReverseSelectedPortAxis()
+        {
+            if (!CanReverseSelectedPortAxis())
+                return;
+            string name = Constructions.SelectedPortName;
+            var draft = ModelingDraft.Draft;
+            string expectedScript = draft?.PortName == name ? draft.SourceText : SourcesPane.LuaText;
+            bool keepPipeTab = ModelingDraft.IsPipeConnectionSelected;
+            string error = SourcesPane.ReversePortAxis(name, expectedScript, out bool sourcesChanged);
+            if (error != null)
+            {
+                if (sourcesChanged)
+                {
+                    ShowModelingDraft(null);
+                    if (SourcesPane.PlacedPortNames.Contains(name, StringComparer.Ordinal))
+                        ReloadPortDraft(name, keepPipeTab);
+                    else
+                        RestoreConstructionSelection(null, templateSelected: true);
+                    UpdateModelingActions();
+                }
+                ShowConstructionStatus(error);
+                return;
+            }
+            ReloadPortDraft(name, keepPipeTab);
+        }
+
+        private void ReloadPortDraft(string name, bool keepPipeTab)
+        {
+            Constructions.RestorePortSelection(name);
+            OpenPortDraft(name);
+            if (keepPipeTab)
+                ModelingDraft.SelectPipeConnectionTab();
+        }
 
         private bool ConfirmPortDraftDiscard() => ModelingDraft.Draft?.IsPort != true || !HasDraftChanges
             || ConfirmationWindow.Confirm(this, "Несохранённое размещение",
@@ -124,6 +163,8 @@ namespace LibraryComponentEditor
 
             Scene.SetPortPointPicking();
             ModelingDraft.ShowError(PortPointHint);
+            UpdatePortTool();
+            UpdateContextActions();
         }
 
         private (Point3D Origin, Vector3D Normal)? ResolvePortSurface(Guid body, Point3D point, bool snap) =>
@@ -190,10 +231,7 @@ namespace LibraryComponentEditor
                 ModelingDraft.ShowError(error);
                 return;
             }
-            Constructions.RestorePortSelection(draft.PortName);
-            OpenPortDraft(draft.PortName);
-            if (keepPipeTab)
-                ModelingDraft.SelectPipeConnectionTab();
+            ReloadPortDraft(draft.PortName, keepPipeTab);
         }
 
         private void SelectScenePort(string name)

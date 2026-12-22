@@ -31,18 +31,13 @@
     Assert ($palette.Content.Children[0].Child -eq $toolRows -and $palette.Content.Children[1].Child -eq $actions -and
         $toolRows.Children[0] -eq $tools -and $toolRows.Children[1] -eq $secondary -and
         $secondary.Children.Count -eq 1 -and $secondary.Children[0] -eq $palette.FindName('PlacePortButton') -and
-        $actions.Children.Count -eq 3 -and
+        $actions.Children.Count -eq 4 -and $actions.Children[3] -eq $palette.FindName('ReversePortAxisButton') -and
         $tools.Children.Count -eq 2 -and $tools.Children[0] -eq $button -and
         $tools.Children[1] -eq $palette.FindName('CreateCylinderButton') -and
         $tools.Columns -eq 5 -and $actions.Columns -eq 5) 'The port must be in the second row of the creation tools, not the action group.'
 
-    $editor.UpdateLayout()
-    $zero = [Windows.Point]::new(0, 0)
-    $origins = @($actions.Children | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
-    $primitiveOrigins = @($tools.Children | ForEach-Object { $_.TranslatePoint($zero, $palette).X })
-    Assert ([Math]::Abs(($origins[1] - $origins[0]) - ($origins[2] - $origins[1])) -le 1 -and
-        [Math]::Abs($origins[0] - $primitiveOrigins[0]) -le 1 -and
-        [Math]::Abs($origins[1] - $primitiveOrigins[1]) -le 1) ("Primitive and action buttons use different column spacing. Tools: " + ($primitiveOrigins -join ', ') + " Actions: " + ($origins -join ', '))
+    Assert ($palette.FindName('ActionsFrame').Visibility -eq 'Collapsed' -and
+        @($actions.Children | Where-Object Visibility -ne 'Collapsed').Count -eq 0) 'Actions are visible without an applicable selection.'
 
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $editor.UpdateLayout()

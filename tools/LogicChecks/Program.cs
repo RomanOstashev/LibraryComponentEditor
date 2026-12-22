@@ -17,6 +17,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("object type preserves script encoding", ObjectTypeHeaderPreservesEncoding),
                 ("static STDL presentation calls", StaticPresentationCalls),
                 ("port placement, trials and safe updates", PortPlacementRoundTrip),
+                ("port axis reversal and formula round-trip", ReversePortAxisRoundTrip),
                 ("copy, shift and rotate", CopyShiftRotate),
                 ("branch with multiple consumers", MultipleConsumers),
                 ("template history storage", HistoryStorage)

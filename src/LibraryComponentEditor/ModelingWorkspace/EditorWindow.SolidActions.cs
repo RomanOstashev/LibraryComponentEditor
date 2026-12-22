@@ -7,19 +7,14 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
+        private Guid? SelectedSolidActionSource() => Constructions.SelectedPortName == null &&
+            ModelingDraft.Draft?.IsPort != true ? _pickedSolid ?? Constructions.SelectedEditorNodeId : null;
+
         private Guid? SolidActionSource() => CanRunModelingAction && ModelingDraft.Draft?.TargetId.HasValue != false
-            ? _pickedSolid ?? Constructions.SelectedEditorNodeId : null;
+            ? SelectedSolidActionSource() : null;
 
         private bool CanRunSolidAction(Guid? source, string operation) =>
             source.HasValue && SourcesPane.CanDerive(source.Value, operation);
-
-        private void UpdateSolidActions()
-        {
-            var source = SolidActionSource();
-            ModelingTools.SetSolidActions(CanRunSolidAction(source, LuaPrimitiveSignatures.ShiftOperation),
-                CanRunSolidAction(source, LuaPrimitiveSignatures.RotateOperation),
-                CanRunSolidAction(source, LuaPrimitiveSignatures.CloneOperation));
-        }
 
         private void RequestSolidAction(string operation)
         {

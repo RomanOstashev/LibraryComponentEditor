@@ -45,7 +45,10 @@ Style.SetDetailedGeometry(geometry)
         Assert (-not $shift.IsEnabled -and -not $rotate.IsEnabled -and -not $clone.IsEnabled -and $snap.Visibility -eq 'Collapsed') 'Actions were enabled with no selection.'
 
         Select-ModelingNode $editor $root 'block'
-        Assert ($shift.IsEnabled -and $rotate.IsEnabled -and $clone.IsEnabled) 'Selected solid did not enable the actions.'
+        Assert ($shift.IsVisible -and $rotate.IsVisible -and $clone.IsVisible -and
+            $shift.IsEnabled -and $rotate.IsEnabled -and $clone.IsEnabled -and
+            $palette.FindName('ReversePortAxisButton').Visibility -eq 'Collapsed') 'Selected solid did not show only solid actions.'
+        Assert-ModelingActionColumns $editor $palette @($shift, $rotate, $clone)
         Click-ModelingButton $shift
         $field = Get-ModelingField $editor $card 0
         Set-ModelingInput $field '=Габариты.Ширина/2'

@@ -112,17 +112,27 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
 
             updated = locals.InsertDeclarations(updated);
-            var analysis = _parser.Analyze(updated);
-            var actual = analysis.PortPlacements.Where(p => p.Name == name).Take(2).ToArray();
+            var snapshot = AnalyzePortPlacementEdit(updated, name,
+                "LCE не смог распознать сохранённое размещение. Проверьте выражения и порядок объявления.",
+                out _, out error);
+            return snapshot == null ? null : new Change(updated, snapshot, name);
+        }
+
+        // All port placement edits must round-trip through the same parser and evaluated placement rules.
+        private LuaConstructionSnapshot AnalyzePortPlacementEdit(string text, string name, string invalidPlacement,
+            out double[] values, out string error)
+        {
+            values = null;
+            var analysis = _parser.Analyze(text);
+            var actual = analysis.PortPlacements.Where(port => port.Name == name).Take(2).ToArray();
             if (analysis.Diagnostic != null || actual.Length != 1 || HasOtherPortReference(analysis, name))
             {
-                error = analysis.Diagnostic ?? "LCE не смог распознать сохранённое размещение. Проверьте выражения и порядок объявления.";
+                error = analysis.Diagnostic ?? invalidPlacement;
                 return null;
             }
             var snapshot = CreateSnapshot(analysis);
-            if (snapshot.Values.GetPortPlacement(actual[0], out error) == null)
-                return null;
-            return new Change(updated, snapshot, name);
+            values = snapshot.Values.GetPortPlacement(actual[0], out error);
+            return values == null ? null : snapshot;
         }
     }
 }

@@ -40,6 +40,38 @@ namespace LibraryComponentEditor.SourceEditor
             return CommitPortValues(name, change, error);
         }
 
+        internal bool CanReversePortAxis(string name) =>
+            name != null && !HasUnsavedLua && !ParametersSource.HasChanges && !TrialActive
+            && _luaDocument?.CanReversePortAxis(LuaText, name) == true && HasUniquePortDefinition(name);
+
+        internal string ReversePortAxis(string name, string expectedScript, out bool sourcesChanged)
+        {
+            sourcesChanged = false;
+            if (TrialActive)
+                return "Завершите проверку типоразмера перед разворотом порта.";
+
+            // Refresh can load external edits. Never apply the action to a different placement
+            // from the one selected by the user, including parameter defaults used in its formulas.
+            string expectedParameters = ParametersSource.SavedText;
+            bool available = TryReadPortSources(name, out string error);
+            sourcesChanged = LuaText != expectedScript || ParametersSource.SavedText != expectedParameters;
+            if (sourcesChanged)
+                return "Исходники порта изменились. Проверьте обновлённое размещение и повторите разворот.";
+            if (!available)
+                return error;
+
+            var change = _luaDocument.PreparePortAxisReversal(LuaText, name, out error);
+            return CommitPortValues(name, change, error);
+        }
+
+        private bool HasUniquePortDefinition(string name)
+        {
+            if (!ParametersSource.IsEditing || ParametersSource.SavedText == null)
+                return false;
+            try { return ReadPortDefinition(name, out _) != null; }
+            catch (Exception exception) when (FileErrors.IsExpected(exception)) { return false; }
+        }
+
         private string CommitPortValues(string name, LuaConstructionDocument.Change change, string error)
         {
             if (change == null)
@@ -108,6 +140,12 @@ namespace LibraryComponentEditor.SourceEditor
             return entries?.Length == 1 ? entries[0] : null;
         }
 
+        private XElement ReadPortDefinition(string name, out XElement ports)
+        {
+            ports = ParametersDocument.ReadSource(ParametersSource.SavedText).Element("ports");
+            return FindUniquePort(ports, name);
+        }
+
         private bool TryReadPortSources(string name, out string error) =>
             TryReadPortSources(name, out _, out _, out error);
 
@@ -121,8 +159,7 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
             try
             {
-                ports = ParametersDocument.ReadSource(ParametersSource.SavedText).Element("ports");
-                port = FindUniquePort(ports, name);
+                port = ReadPortDefinition(name, out ports);
                 if (port == null)
                 {
                     error = MissingPortDefinition;
