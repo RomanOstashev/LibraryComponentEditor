@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LibraryComponentEditor.ConstructionTree;
+
+namespace LibraryComponentEditor
+{
+    public partial class EditorWindow
+    {
+        private readonly ConstructionVisibility _visibility = new ConstructionVisibility();
+
+        private bool IsBodyVisible(Guid id) => _visibility.IsBodyVisible(id);
+        private bool IsPortVisible(string name) => _visibility.IsPortVisible(name);
+        private bool IsDraftBodyVisible(Guid id) => _visibility.IsDraftBodyVisible(id);
+
+        private void InitializeSceneVisibility()
+        {
+            Constructions.VisibilityRequested += ToggleVisibility;
+            Scene.VisibilityAvailability = ContextVisibilityAvailability;
+            Scene.VisibilityRequested += ChangeContextVisibility;
+        }
+
+        private void ResetSceneVisibility() => _visibility.Reset();
+
+        private void RefreshVisibilityRows()
+        {
+            var placed = SourcesPane.PlacedPortNames;
+            _visibility.Refresh(Constructions.Items.Cast<ConstructionRow>(), SourcesPane.ResultBodies.Select(body => body.Id),
+                placed.Where(name => SourcesPane.GetPortPreview(name)?.Length >= 6),
+                _shownConstructionModel?.Nodes.Select(node => node.Id) ?? Enumerable.Empty<Guid>(), placed);
+        }
+
+        private void ToggleVisibility(ConstructionRow row)
+        {
+            var scope = _visibility.ScopeFor(row);
+            if (scope.Count == 0)
+                return;
+            bool show = scope.Any(_visibility.IsHidden);
+            // The clicked eye determines the direction; all selected rows share that action.
+            ApplyVisibility(Constructions.HasMultipleSelection && Constructions.SelectedRows.Contains(row)
+                ? SelectedVisibilityScope() : scope, show);
+        }
+
+        private HashSet<(Guid? Body, string Port)> SelectedVisibilityScope() =>
+            _visibility.SelectedScope(Constructions.SelectedRows, SelectedSceneBodies());
+
+        private HashSet<(Guid? Body, string Port)> ContextVisibilityScope(Guid? body, string port) =>
+            _visibility.ContextScope(SelectedVisibilityScope(), body, port);
+
+        private (bool CanShow, bool CanHide) ContextVisibilityAvailability(Guid? body, string port)
+        {
+            var scope = ContextVisibilityScope(body, port);
+            return (scope.Any(_visibility.IsHidden), scope.Any(item => !_visibility.IsHidden(item)));
+        }
+
+        private void ChangeContextVisibility(Guid? body, string port, bool show) =>
+            ApplyVisibility(ContextVisibilityScope(body, port), show);
+
+        private void ChangeSelectedVisibility(bool show)
+        {
+            var scope = SelectedVisibilityScope();
+            if (scope.Count == 0 && show)
+                scope.UnionWith(_visibility.Available);
+            ApplyVisibility(scope, show);
+        }
+
+        private void SelectAllVisibleSceneObjects()
+        {
+            var visible = _visibility.Visible.ToArray();
+            var model = _shownConstructionModel;
+            var ids = model == null ? Enumerable.Empty<Guid>() : visible.Where(item => item.Body.HasValue)
+                .Select(item => model.GetSceneSelectionRoot(model.GetNode(item.Body.Value)).Id);
+            Constructions.SelectSceneRows(ids, visible.Where(item => item.Port != null).Select(item => item.Port));
+        }
+
+        private void ApplyVisibility(IEnumerable<(Guid? Body, string Port)> scope, bool show)
+        {
+            if (_closing || _closed || !_visibility.Apply(scope, show))
+                return;
+            RefreshAcceptedGeometry();
+            UpdateDraftPreview();
+            RefreshSceneSelection();
+            RefreshPortMarker();
+        }
+    }
+}

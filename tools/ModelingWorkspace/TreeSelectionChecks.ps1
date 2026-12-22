@@ -20,7 +20,7 @@ Style.SetDetailedGeometry(geometry)
         $scene = $editor.FindName('Scene')
         $card = $editor.FindName('ModelingDraft')
         $selectedEdges = $scene.FindName('SelectedEdges')
-        $choose = $tree.GetType().GetMethod('ChooseRows', $flags)
+
         $selectedRows = $tree.GetType().GetProperty('SelectedRows', $flags)
         $left = $tree.Items | Where-Object { $_.Node.Name -ceq 'left' }
         $right = $tree.Items | Where-Object { $_.Node.Name -ceq 'right' }
@@ -32,7 +32,7 @@ Style.SetDetailedGeometry(geometry)
         $expand = $editor.FindName('ExpandConstructionButton')
         Click-ModelingButton $expand
         Assert ($left.IsExpanded -and $right.IsExpanded) 'Expand all did not expand both branches.'
-        [void]$choose.Invoke($tree, @($left.PSObject.BaseObject, $none))
+        Select-ConstructionRow $tree $left $none
         Click-ModelingButton $collapse
         Assert (-not $left.IsExpanded -and $right.IsExpanded) 'Collapse selected changed unrelated branch.'
         Click-ModelingButton $expand
@@ -41,15 +41,15 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $collapse
         Assert (-not $left.IsExpanded -and -not $right.IsExpanded) 'Collapse all left a branch expanded.'
 
-        [void]$choose.Invoke($tree, @($left.PSObject.BaseObject, $none))
-        [void]$choose.Invoke($tree, @($right.PSObject.BaseObject, $ctrl))
+        Select-ConstructionRow $tree $left $none
+        Select-ConstructionRow $tree $right $ctrl
         Assert ($selectedRows.GetValue($tree).Count -eq 2 -and $left.IsSelectedInSet -and $right.IsSelectedInSet -and
             -not $card.IsVisible -and $selectedEdges.Points.Count -eq 48) 'Ctrl-selection did not synchronize the two bodies and close the card.'
-        [void]$choose.Invoke($tree, @($left.PSObject.BaseObject, $ctrl))
+        Select-ConstructionRow $tree $left $ctrl
         Assert ($selectedRows.GetValue($tree).Count -eq 1 -and $right.IsSelectedInSet -and -not $left.IsSelectedInSet -and
             $card.IsVisible) 'Ctrl-selection did not toggle an existing selection.'
-        [void]$choose.Invoke($tree, @($left.PSObject.BaseObject, $none))
-        [void]$choose.Invoke($tree, @($third.PSObject.BaseObject, $shift))
+        Select-ConstructionRow $tree $left $none
+        Select-ConstructionRow $tree $third $shift
         Assert ($selectedRows.GetValue($tree).Count -eq 3 -and -not $card.IsVisible -and
             $selectedEdges.Points.Count -eq 72) 'Shift-selection did not select the visible range.'
 
@@ -65,12 +65,12 @@ Style.SetDetailedGeometry(geometry)
         Assert ($selectedRows.GetValue($tree).Count -eq 2 -and -not $right.IsSelectedInSet -and
             $selectedEdges.Points.Count -eq 48) 'Ctrl-pick in the scene did not toggle the associated tree row.'
         Clear-ConstructionSelection $tree
-        $selectAll = $editor.GetType().GetMethod('TrySelectAllConstructions', $flags)
-        Assert ($selectAll.Invoke($editor, @($tree))) 'Ctrl+A in tree was not handled.'
+
+        Assert (Select-AllConstructions $editor $tree) 'Ctrl+A in tree was not handled.'
         Assert ($selectedRows.GetValue($tree).Count -gt 3 -and $left.IsSelectedInSet -and $right.IsSelectedInSet -and
             $third.IsSelectedInSet -and $selectedEdges.Points.Count -eq 72 -and -not $card.IsVisible) 'Tree select all missed collapsed descendants or geometry.'
         Clear-ConstructionSelection $tree
-        Assert ($selectAll.Invoke($editor, @($scene))) 'Ctrl+A in scene was not handled.'
+        Assert (Select-AllConstructions $editor $scene) 'Ctrl+A in scene was not handled.'
         Assert ($selectedRows.GetValue($tree).Count -eq 3 -and $selectedEdges.Points.Count -eq 72 -and
             -not $card.IsVisible) 'Scene select all did not select the three visible bodies.'
         Clear-ConstructionSelection $tree

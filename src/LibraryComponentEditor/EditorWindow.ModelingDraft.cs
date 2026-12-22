@@ -49,10 +49,8 @@ namespace LibraryComponentEditor
 
         private void OpenModelingDraft(ConstructionDraft draft)
         {
-            _selectionBeforeDraft = Constructions.SelectedEditorNodeId;
-            _pickedSolidBeforeDraft = _pickedSolid;
-            _noSelectionBeforeDraft = Constructions.HasNoSelection;
-            _portBeforeDraft = Constructions.SelectedPortName;
+            _selectionBeforeDraft = (Constructions.SelectedEditorNodeId, _pickedSolid,
+                Constructions.HasNoSelection, Constructions.SelectedPortName);
             ShowModelingDraft(draft);
         }
 
@@ -109,7 +107,7 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             ShowModelingDraft(null);
             RestoreSelectionBeforeDraft();
-            if (draft.IsTransform && _selectionBeforeDraft is Guid id)
+            if (draft.IsTransform && _selectionBeforeDraft.Node is Guid id)
                 EditPrimitive(id);
         }
 

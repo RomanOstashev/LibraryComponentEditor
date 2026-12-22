@@ -37,17 +37,16 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(50,0,50),Vector3D(1,0,
         $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Control'
         Assert ($ports.FindName('PlacementStatus').Text -ceq 'Положение задано') 'The placed port status is missing.'
 
-        $toggle = $editor.GetType().GetMethod('ToggleVisibility', $flags)
         $branchItem = $tree.ItemContainerGenerator.ContainerFromItem($branch)
-        $eye = Find-ModelingVisual $branchItem { param($element) $element -is [Windows.Controls.Button] -and $element.Name -eq 'VisibilityButton' }
+        $eye = Find-ConstructionEye $branchItem
         Assert ($eye.IsVisible -and $eye.ToolTip -ceq 'Скрыть') 'The branch has no visible eye.'
         $branchItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
         $editor.UpdateLayout()
         $copyItem = $branchItem.ItemContainerGenerator.ContainerFromItem($copy)
-        $copyEye = Find-ModelingVisual $copyItem { param($element) $element -is [Windows.Controls.Button] -and $element.Name -eq 'VisibilityButton' }
+        $copyEye = Find-ConstructionEye $copyItem
         $zero = [Windows.Point]::new(0,0)
         Assert ($copyEye.IsVisible -and [Math]::Abs($copyEye.TranslatePoint($zero, $tree).X - $eye.TranslatePoint($zero, $tree).X) -lt 2) 'Eyes are not right-aligned across nested rows.'
-        [void]$toggle.Invoke($editor, @($copy.PSObject.BaseObject))
+        Toggle-ConstructionVisibility $editor $copy
         $editor.UpdateLayout()
         Assert ($geometry.Content.Children.Count -eq 1 -and $copy.VisibilityState -ceq 'Hidden' -and
             $branch.VisibilityState -ceq 'Mixed' -and $eye.ToolTip -match 'Частично') 'Hiding a child did not update the parent and scene.'
@@ -69,31 +68,30 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(50,0,50),Vector3D(1,0,
         $hover = $scene.GetType().GetMethod('UpdateVisibilityHover', $flags)
         [void]$hover.Invoke($scene, @($origin.PSObject.BaseObject, $false))
         Assert ($scene.FindName('Viewport').ToolTip -ceq 'Control' -and $hit.Invoke($scene, @($origin.PSObject.BaseObject)) -ceq 'Control') 'Hovering the visible marker did not expose its name.'
-        [void]$toggle.Invoke($editor, @($port.PSObject.BaseObject))
+        Toggle-ConstructionVisibility $editor $port
         Assert ($port.VisibilityState -ceq 'Hidden' -and $guides.Count -eq 0 -and $null -eq $hit.Invoke($scene, @($origin.PSObject.BaseObject))) 'A hidden port remained in the marker hit test.'
         [void]$hover.Invoke($scene, @($origin.PSObject.BaseObject, $false))
         Assert ($null -eq $scene.FindName('Viewport').ToolTip) 'Hidden marker still exposes its name.'
-        [void]$toggle.Invoke($editor, @($port.PSObject.BaseObject))
+        Toggle-ConstructionVisibility $editor $port
         Assert ($port.VisibilityState -ceq 'Visible' -and $guides.ContainsKey('Control')) 'Showing a port did not restore its marker.'
 
-        $choose = $tree.GetType().GetMethod('ChooseRows', $flags)
-        [void]$choose.Invoke($tree, @($branch.PSObject.BaseObject, [Windows.Input.ModifierKeys]::None))
-        [void]$choose.Invoke($tree, @($port.PSObject.BaseObject, [Windows.Input.ModifierKeys]::Control))
-        [void]$toggle.Invoke($editor, @($port.PSObject.BaseObject))
+        Select-ConstructionRow $tree $branch ([Windows.Input.ModifierKeys]::None)
+        Select-ConstructionRow $tree $port ([Windows.Input.ModifierKeys]::Control)
+        Toggle-ConstructionVisibility $editor $port
         Assert ($branch.VisibilityState -ceq 'Hidden' -and $port.VisibilityState -ceq 'Hidden' -and
             $geometry.Content.Children.Count -eq 0 -and $guides.Count -eq 0) 'Eye on a selected port did not hide all selected objects.'
-        [void]$toggle.Invoke($editor, @($branch.PSObject.BaseObject))
+        Toggle-ConstructionVisibility $editor $branch
         Assert ($branch.VisibilityState -ceq 'Visible' -and $port.VisibilityState -ceq 'Visible' -and
             $geometry.Content.Children.Count -eq 2 -and $guides.Count -eq 1) 'Eye on selected branch did not show all selected objects.'
         Clear-ConstructionSelection $tree
-        [void]$toggle.Invoke($editor, @($port.PSObject.BaseObject))
-        $selectAll = $editor.GetType().GetMethod('TrySelectAllConstructions', $flags)
-        Assert ($selectAll.Invoke($editor, @($scene))) 'Scene Ctrl+A not handled.'
+        Toggle-ConstructionVisibility $editor $port
+
+        Assert (Select-AllConstructions $editor $scene) 'Scene Ctrl+A not handled.'
         Assert (-not $port.IsSelectedInSet -and $branch.IsSelectedInSet -and $copy.IsSelectedInSet) 'Scene Ctrl+A included hidden port or missed visible bodies.'
         Clear-ConstructionSelection $tree
-        [void]$toggle.Invoke($editor, @($port.PSObject.BaseObject))
-        [void]$choose.Invoke($tree, @($branch.PSObject.BaseObject, [Windows.Input.ModifierKeys]::None))
-        [void]$choose.Invoke($tree, @($port.PSObject.BaseObject, [Windows.Input.ModifierKeys]::Control))
+        Toggle-ConstructionVisibility $editor $port
+        Select-ConstructionRow $tree $branch ([Windows.Input.ModifierKeys]::None)
+        Select-ConstructionRow $tree $port ([Windows.Input.ModifierKeys]::Control)
         $change = $editor.GetType().GetMethod('ChangeSelectedVisibility', $flags)
         [void]$change.Invoke($editor, @($false))
         Assert ($branch.VisibilityState -ceq 'Hidden' -and $port.VisibilityState -ceq 'Hidden' -and
@@ -126,7 +124,7 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(50,0,50),Vector3D(1,0,
         Assert ($port.VisibilityState -ceq 'Visible' -and $guides.Count -eq 1) 'Context show did not restore the picked port.'
         Assert ([IO.File]::ReadAllText($json) -ceq $parameters -and [IO.File]::ReadAllText($lua) -ceq $source -and
             -not $editor.FindName('UndoModelingButton').IsEnabled -and -not $editor.FindName('RedoModelingButton').IsEnabled) 'Visibility changed sources or template history.'
-        [void]$toggle.Invoke($editor, @($branch.PSObject.BaseObject))
+        Toggle-ConstructionVisibility $editor $branch
         Open-TestStyleTemplate $editor $folder
         Assert ($geometry.Content.Children.Count -eq 2 -and $guides.Count -eq 1) 'Reopening leaked presentation-only hidden state.'
     } finally {

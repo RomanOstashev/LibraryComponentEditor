@@ -7,11 +7,8 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
-        private Guid? _selectionBeforeDraft;
         private Guid? _pickedSolid;
-        private Guid? _pickedSolidBeforeDraft;
-        private bool _noSelectionBeforeDraft;
-        private string _portBeforeDraft;
+        private (Guid? Node, Guid? PickedSolid, bool NoSelection, string Port) _selectionBeforeDraft;
         private bool HasDraftChanges => ModelingDraft.Draft?.HasChanges == true || ModelingDraft.HasPendingPortInput;
 
         private void SelectModelingTab(Guid id, bool placement)
@@ -86,11 +83,11 @@ namespace LibraryComponentEditor
 
         private void RestoreSelectionBeforeDraft()
         {
-            if (_portBeforeDraft == null)
-                RestoreConstructionSelection(_selectionBeforeDraft, _noSelectionBeforeDraft, _pickedSolidBeforeDraft);
+            if (_selectionBeforeDraft.Port == null)
+                RestoreConstructionSelection(_selectionBeforeDraft.Node, _selectionBeforeDraft.NoSelection, _selectionBeforeDraft.PickedSolid);
             else
             {
-                Constructions.RestorePortSelection(_portBeforeDraft);
+                Constructions.RestorePortSelection(_selectionBeforeDraft.Port);
                 RefreshPortMarker();
                 UpdateModelingActions();
             }
@@ -112,20 +109,7 @@ namespace LibraryComponentEditor
                 return new[] { _pickedSolid.Value };
             var ids = new HashSet<Guid>(Constructions.SelectedRows.Select(row => row.EditorTargetId ?? row.Node?.Id)
                 .Where(id => id.HasValue).Select(id => id.Value));
-            return _shownConstructionModel.ResultSolids.Where(node => MatchesSelectedBody(node, ids)).Select(node => node.Id);
-        }
-
-        private bool MatchesSelectedBody(ConstructionNode node, HashSet<Guid> selected)
-        {
-            // A chain of transformations represents the same physical body. Clones remain distinct.
-            while (true)
-            {
-                if (selected.Contains(node.Id))
-                    return true;
-                if (!ConstructionTree.Lua.LuaPrimitiveSignatures.IsTransform(node.Operation))
-                    return false;
-                node = _shownConstructionModel.GetNode(node.Inputs[0].NodeId);
-            }
+            return _shownConstructionModel.ResultSolids.Where(node => _shownConstructionModel.MatchesSceneSelection(node, ids)).Select(node => node.Id);
         }
 
         private void RefreshSceneSelection() => Scene.SelectBodies(SelectedSceneBodies());

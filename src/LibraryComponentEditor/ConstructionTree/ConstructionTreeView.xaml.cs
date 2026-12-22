@@ -168,17 +168,29 @@ namespace LibraryComponentEditor.ConstructionTree
         protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs args)
         {
             base.OnPreviewMouseLeftButtonDown(args);
-            var element = args.OriginalSource as DependencyObject;
-            while (element != null && !ReferenceEquals(element, this))
+            var target = args.OriginalSource as DependencyObject;
+            foreach (var element in Ancestors(target))
             {
                 if (element is TreeViewItem || element is ScrollBar)
                     return;
+                if (ReferenceEquals(element, this))
+                {
+                    // Blank tree space clears selection; pinned headers still act as their actual rows.
+                    if (!IsStickyHeaderHit(target))
+                        ClearSelection();
+                    return;
+                }
+            }
+        }
+
+        private static IEnumerable<DependencyObject> Ancestors(DependencyObject target)
+        {
+            for (var element = target; element != null;)
+            {
+                yield return element;
                 element = element is FrameworkContentElement content ? content.Parent
                     : element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
             }
-            // Clicking the unused area is now the equivalent of selecting the old template root.
-            if (ReferenceEquals(element, this) && !IsStickyHeaderHit(args.OriginalSource as DependencyObject))
-                ClearSelection();
         }
 
         private static void RestoreRows(IEnumerable<ConstructionRow> previous, IEnumerable<ConstructionRow> current,

@@ -23,14 +23,14 @@ function Test-TreeLayout($editor) {
         $editor.UpdateLayout()
         $row = $tree.Items | Where-Object { $_.Node.Name -ceq 'original' }
         $container = $tree.ItemContainerGenerator.ContainerFromItem($row)
-        $firstEye = Find-ModelingVisual $container { param($element) $element -is [Windows.Controls.Button] -and $element.Name -eq 'VisibilityButton' }
+        $firstEye = Find-ConstructionEye $container
         $deep = $container
         for ($i = 0; $i -lt 12; $i++) {
             $next = $row.Inputs | Where-Object { $_.Icon -in @('Clone', 'Shift') } | Select-Object -First 1
             $deep = $deep.ItemContainerGenerator.ContainerFromItem($next)
             $row = $next
         }
-        $deepEye = Find-ModelingVisual $deep { param($element) $element -is [Windows.Controls.Button] -and $element.Name -eq 'VisibilityButton' }
+        $deepEye = Find-ConstructionEye $deep
         $zero = [Windows.Point]::new(0,0)
         $firstX = $firstEye.TranslatePoint($zero,$tree).X
         $deepX = $deepEye.TranslatePoint($zero,$tree).X

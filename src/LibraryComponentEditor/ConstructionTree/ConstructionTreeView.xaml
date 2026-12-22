@@ -26,7 +26,7 @@
             </Setter>
         </Style>
         <HierarchicalDataTemplate x:Key="ConstructionHeaderTemplate" ItemsSource="{Binding Inputs}" ItemContainerStyle="{StaticResource ConstructionRowContainer}">
-            <Grid x:Name="RowSurface" Height="20" Background="Transparent" PreviewMouseLeftButtonDown="SelectLayoutHeaderRow">
+            <Grid x:Name="RowSurface" Height="20" Background="Transparent" PreviewMouseLeftButtonDown="SelectHeaderRow">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="22" />

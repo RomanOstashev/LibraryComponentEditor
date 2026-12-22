@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -53,10 +52,7 @@ namespace LibraryComponentEditor.Scene3D
             UpdateAcceptedEdges();
         }
 
-        internal void SelectBody(Guid? id)
-        {
-            SelectBodies(id.HasValue ? new[] { id.Value } : Array.Empty<Guid>());
-        }
+        internal void ClearBodySelection() => SelectBodies(Array.Empty<Guid>());
 
         internal void SelectBodies(IEnumerable<Guid> ids)
         {

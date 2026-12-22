@@ -18,7 +18,7 @@ namespace LibraryComponentEditor.Scene3D
 
         internal event Action<string> PortSelectionRequested;
 
-        internal void ShowSelectedPortMarkers(IEnumerable<(string Name, double[] Values)> placements, IEnumerable<string> selected, Point3D? draftOrigin)
+        internal void ShowPortMarkers(IEnumerable<(string Name, double[] Values)> placements, IEnumerable<string> selected, Point3D? draftOrigin)
         {
             var valid = placements.Where(port => port.Values?.Length >= 6).ToArray();
             var names = new HashSet<string>(valid.Select(port => port.Name), StringComparer.Ordinal);

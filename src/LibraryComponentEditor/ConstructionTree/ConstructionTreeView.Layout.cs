@@ -4,10 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Media;
 
 namespace LibraryComponentEditor.ConstructionTree
 {
@@ -65,18 +63,6 @@ namespace LibraryComponentEditor.ConstructionTree
 
         private bool IsStickyHeaderHit(DependencyObject target) =>
             _stickyHeaders != null && target != null && _stickyHeaders.IsAncestorOf(target);
-
-        private void SelectLayoutHeaderRow(object sender, MouseButtonEventArgs args)
-        {
-            for (var element = args.OriginalSource as DependencyObject; element != null && !ReferenceEquals(element, sender);)
-            {
-                if (element is ToggleButton)
-                    return;
-                element = element is FrameworkContentElement content ? content.Parent
-                    : element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
-            }
-            SelectHeaderRow(sender, args);
-        }
 
         private void RefreshStickyAncestors(object sender, EventArgs args)
         {

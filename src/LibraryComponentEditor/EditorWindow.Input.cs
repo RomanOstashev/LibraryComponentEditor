@@ -133,11 +133,7 @@ namespace LibraryComponentEditor
             }
             if (!IsInPane(Scene, visual) || Scene.IsPickingWorkPlanePoint)
                 return false;
-            var visible = _availableObjects.Where(item => !_hiddenObjects.Contains(item)).ToArray();
-            var model = _shownConstructionModel;
-            var ids = model == null ? Enumerable.Empty<Guid>() : visible.Where(item => item.Body.HasValue)
-                .Select(item => model.GetSceneSelectionRoot(model.GetNode(item.Body.Value)).Id);
-            Constructions.SelectSceneRows(ids, visible.Where(item => item.Port != null).Select(item => item.Port));
+            SelectAllVisibleSceneObjects();
             return true;
         }
 

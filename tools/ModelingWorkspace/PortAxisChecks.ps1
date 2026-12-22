@@ -65,7 +65,7 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         Assert ($button.Visibility -eq 'Collapsed' -and
             @($solidActions | Where-Object IsVisible).Count -eq 3) 'Switching to a body must hide reversal and show body actions.'
         Clear-ConstructionSelection $root
-        Assert ($frame.Visibility -eq 'Collapsed') 'Selecting template root must hide the action panel.'
+        Assert ($frame.Visibility -eq 'Collapsed') 'Clearing the tree selection must hide the action panel.'
         Open-TestStyleTemplate $editor $folder
         Assert ([IO.File]::ReadAllText($json) -ceq $parameters) 'Port metadata or flowDirection changed.'
 

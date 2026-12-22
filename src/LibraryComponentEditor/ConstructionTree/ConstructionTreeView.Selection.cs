@@ -38,18 +38,16 @@ namespace LibraryComponentEditor.ConstructionTree
             SetSelectedRows(_rangeAnchor == null ? Array.Empty<ConstructionRow>() : new[] { _rangeAnchor });
         }
 
-        private IEnumerable<ConstructionRow> EnumerateRows(bool visibleOnly)
+        private IEnumerable<ConstructionRow> EnumerateRows(bool visibleOnly) => WalkRows(Items.Cast<ConstructionRow>(), visibleOnly);
+
+        private static IEnumerable<ConstructionRow> WalkRows(IEnumerable<ConstructionRow> rows, bool visibleOnly)
         {
-            return Walk(Items.Cast<ConstructionRow>());
-            IEnumerable<ConstructionRow> Walk(IEnumerable<ConstructionRow> rows)
+            foreach (var row in rows)
             {
-                foreach (var row in rows)
-                {
-                    yield return row;
-                    if (!visibleOnly || row.IsExpanded)
-                        foreach (var child in Walk(row.Inputs))
-                            yield return child;
-                }
+                yield return row;
+                if (!visibleOnly || row.IsExpanded)
+                    foreach (var child in WalkRows(row.Inputs, visibleOnly))
+                        yield return child;
             }
         }
 
@@ -143,23 +141,16 @@ namespace LibraryComponentEditor.ConstructionTree
                 ClearSelection();
         }
 
-        internal bool IsVisibilityControl(DependencyObject target)
-        {
-            for (var element = target; element != null && !ReferenceEquals(element, this);)
-            {
-                if (element is Button button && button.Name == "VisibilityButton" && IsAncestorOf(button))
-                    return true;
-                element = element is FrameworkContentElement content ? content.Parent
-                    : element is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(element)
-                    : LogicalTreeHelper.GetParent(element);
-            }
-            return false;
-        }
+        internal bool IsVisibilityControl(DependencyObject target) =>
+            Ancestors(target).TakeWhile(element => !ReferenceEquals(element, this)).OfType<Button>()
+                .Any(button => button.Name == "VisibilityButton" && IsAncestorOf(button));
 
         private void SelectHeaderRow(object sender, MouseButtonEventArgs args)
         {
-            // The eye is an independent presentation command, not a row selection.
-            if (IsVisibilityControl(args.OriginalSource as DependencyObject))
+            // Neither the eye nor the expander is a row-selection gesture.
+            var target = args.OriginalSource as DependencyObject;
+            if (IsVisibilityControl(target) || Ancestors(target).TakeWhile(element => !ReferenceEquals(element, sender))
+                .Any(element => element is System.Windows.Controls.Primitives.ToggleButton))
                 return;
             if (((FrameworkElement)sender).DataContext is ConstructionRow row)
             {
@@ -181,20 +172,7 @@ namespace LibraryComponentEditor.ConstructionTree
             finally { _changingSelection = false; }
         }
 
-        private IEnumerable<ConstructionRow> ExpansionScope()
-        {
-            if (_selectedRows.Count == 0)
-                return EnumerateRows(false);
-            return Walk(_selectedRows).Distinct();
-            IEnumerable<ConstructionRow> Walk(IEnumerable<ConstructionRow> rows)
-            {
-                foreach (var row in rows)
-                {
-                    yield return row;
-                    foreach (var child in Walk(row.Inputs))
-                        yield return child;
-                }
-            }
-        }
+        private IEnumerable<ConstructionRow> ExpansionScope() => _selectedRows.Count == 0
+            ? EnumerateRows(false) : WalkRows(_selectedRows, false).Distinct();
     }
 }
