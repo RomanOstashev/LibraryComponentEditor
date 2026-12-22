@@ -100,6 +100,10 @@
                                         Click="OpenExistingStyleDialog">
                                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource OpenActionIcon}" />
                                 </Button>
+                                <Button x:Name="ExportRstButton" Style="{StaticResource EntryActionButton}"
+                                        ToolTip="Экспорт" IsEnabled="False" Click="ExportRst">
+                                    <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ExportActionIcon}" />
+                                </Button>
                                 <Button x:Name="SettingsButton" Style="{StaticResource EntryActionButton}"
                                         ToolTip="Настройки" AutomationProperties.Name="Настройки" Click="OpenSettings">
                                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource SettingsIcon}" />

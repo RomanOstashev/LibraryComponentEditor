@@ -11,25 +11,27 @@ namespace LibraryComponentEditor.Stdl
 {
     internal sealed class RstBuilderResult
     {
-        internal RstBuilderResult(int exitCode, string output, string errors)
+        internal RstBuilderResult(int exitCode, string output, string errors, string exportedPath = null)
         {
             ExitCode = exitCode;
             Output = output;
             Errors = errors;
+            ExportedPath = exportedPath;
         }
 
         internal int ExitCode { get; }
         internal string Output { get; }
         internal string Errors { get; }
+        internal string ExportedPath { get; }
     }
 
-    internal static class RstBuilderValidator
+    internal static class RstBuilderRunner
     {
         internal const string StdlVersion = "4.4";
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
-        internal static RstBuilderResult Validate(string builder, string parametersPath, string scriptPath,
-            CancellationToken cancellation)
+        internal static RstBuilderResult Execute(string builder, string parametersPath, string scriptPath,
+            CancellationToken cancellation, string outputPath = null, bool replaceExisting = false)
         {
             if (!RstBuilderSettings.IsAvailable(builder))
                 throw new IOException("RstBuilder.exe недоступен. Укажите путь в настройках.");
@@ -47,20 +49,62 @@ namespace LibraryComponentEditor.Stdl
                 AtomicFile.CopySavedPair(parametersPath, scriptPath, json, lua);
                 cancellation.ThrowIfCancellationRequested();
 
-                return Run(builder, json, lua, cancellation);
+                return outputPath == null ? Run(builder, json, lua, cancellation) :
+                    Export(builder, json, lua, outputPath, replaceExisting, cancellation);
             }
             finally
             {
-                try { Directory.Delete(scratch, true); }
-                catch (Exception error) when (FileErrors.IsExpected(error)) { }
+                DeleteScratch(scratch);
             }
         }
 
-        private static RstBuilderResult Run(string builder, string json, string lua, CancellationToken cancellation)
+        private static RstBuilderResult Export(string builder, string json, string lua, string outputPath,
+            bool replaceExisting, CancellationToken cancellation)
+        {
+            // Stage on the destination volume; never let the builder overwrite an earlier export.
+            outputPath = Path.GetFullPath(outputPath);
+            if (!string.Equals(Path.GetExtension(outputPath), ".rst", StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Укажите файл с расширением .rst.");
+            string folder = Path.GetDirectoryName(outputPath);
+            string staging = Path.Combine(folder, ".lce-rst-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(staging);
+            try
+            {
+                string staged = Path.Combine(staging, Path.GetFileName(outputPath));
+                var result = Run(builder, json, lua, cancellation, staged);
+                if (result.ExitCode != 0)
+                    return result;
+                if (!File.Exists(staged) || new FileInfo(staged).Length == 0)
+                    throw new IOException("Сборщик не создал новый файл RST.");
+                cancellation.ThrowIfCancellationRequested();
+
+                // Move (rather than overwrite) if the selected path was new at confirmation.
+                // A competing file created since selection is not silently replaced.
+                if (replaceExisting && File.Exists(outputPath))
+                    File.Replace(staged, outputPath, null);
+                else
+                    File.Move(staged, outputPath);
+                return new RstBuilderResult(result.ExitCode, result.Output, result.Errors, outputPath);
+            }
+            finally
+            {
+                DeleteScratch(staging);
+            }
+        }
+
+        private static void DeleteScratch(string directory)
+        {
+            try { Directory.Delete(directory, true); }
+            catch (Exception error) when (FileErrors.IsExpected(error)) { }
+        }
+
+        private static RstBuilderResult Run(string builder, string json, string lua, CancellationToken cancellation,
+            string outputPath = null)
         {
             var start = new ProcessStartInfo(builder)
             {
-                Arguments = $"\"{json}\" \"{lua}\" -s {StdlVersion}",
+                Arguments = $"\"{json}\" \"{lua}\" -s {StdlVersion}" +
+                    (outputPath == null ? "" : $" -o \"{outputPath}\""),
                 WorkingDirectory = Path.GetDirectoryName(builder),
                 UseShellExecute = false,
                 CreateNoWindow = true,

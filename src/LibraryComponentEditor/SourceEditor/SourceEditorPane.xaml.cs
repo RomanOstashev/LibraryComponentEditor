@@ -32,7 +32,7 @@ namespace LibraryComponentEditor.SourceEditor
         public SourceEditorPane()
         {
             InitializeComponent();
-            Validation.ValidationAvailabilityChanged += available => CheckStdlButton.IsEnabled = available;
+            Validation.OperationAvailabilityChanged += available => CheckStdlButton.IsEnabled = available;
             ParametersSource.SourceSaved += () =>
             {
                 Validation.MarkSourcesChanged();

@@ -41,6 +41,7 @@ $open = $pluginType.GetMethod('OpenEditor', [Reflection.BindingFlags]'Instance, 
 
 . "$PSScriptRoot/EditorWindow/LayoutChecks.ps1"
 . "$PSScriptRoot/Stdl/Test-StdlValidation.ps1"
+. "$PSScriptRoot/Stdl/Test-StdlExport.ps1"
 
 # Exercise the WPF lifecycle from a host window without loading Renga or creating a project.
 $hostWindow = New-Object Windows.Window

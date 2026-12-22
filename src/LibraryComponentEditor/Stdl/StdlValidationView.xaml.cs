@@ -16,9 +16,11 @@ namespace LibraryComponentEditor.Stdl
         private bool _hasRun;
         private bool _sourcesChanged;
         private string _notice;
+        private bool _exporting;
+        internal bool CanRun => _hasTemplate && _run == null;
 
         internal event Action ValidationRequested;
-        internal event Action<bool> ValidationAvailabilityChanged;
+        internal event Action<bool> OperationAvailabilityChanged;
 
         public StdlValidationView()
         {
@@ -33,6 +35,7 @@ namespace LibraryComponentEditor.Stdl
             previous?.Cancel();
             _hasTemplate = hasTemplate;
             _hasRun = false;
+            _exporting = false;
             _sourcesChanged = false;
             ExitCodeText.Text = "—";
             StatusText.Text = hasTemplate ? "Проверка ещё не выполнялась" : "Откройте шаблон стиля";
@@ -44,10 +47,11 @@ namespace LibraryComponentEditor.Stdl
         }
 
         private static string ScopeNotice =>
-            $"STDL {RstBuilderValidator.StdlVersion}: проверяются сохранённые файлы с диска. RST не создаётся.";
+            $"STDL {RstBuilderRunner.StdlVersion}: проверяются сохранённые файлы с диска. RST не создаётся.";
 
         private void UpdateNotice() => SourceNotice.Text = _notice +
-            (_sourcesChanged ? " Сохранённые исходники изменились. Повторите проверку." : "");
+            (_sourcesChanged ? " Сохранённые исходники изменились. " +
+                (_exporting ? "Повторите экспорт." : "Повторите проверку.") : "");
 
         internal void MarkSourcesChanged()
         {
@@ -59,7 +63,7 @@ namespace LibraryComponentEditor.Stdl
 
         internal void RequestValidation()
         {
-            if (_hasTemplate && _run == null)
+            if (CanRun)
                 ValidationRequested?.Invoke();
         }
 
@@ -80,25 +84,29 @@ namespace LibraryComponentEditor.Stdl
             Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             CancelButton.IsEnabled = busy;
-            ValidationAvailabilityChanged?.Invoke(_hasTemplate && !busy);
+            OperationAvailabilityChanged?.Invoke(_hasTemplate && !busy);
         }
 
-        internal void StartValidation(string builder, string parameters, string script, bool hasDraft)
+        internal void StartOperation(string builder, string parameters, string script, bool hasDraft,
+            string outputPath = null, bool replaceExisting = false)
         {
-            if (!_hasTemplate || _run != null)
+            if (!CanRun)
                 return;
 
             var run = new CancellationTokenSource();
             _run = run;
             _hasRun = true;
+            _exporting = outputPath != null;
             _sourcesChanged = false;
-            _notice = ScopeNotice + $" Снимок на момент запуска ({DateTime.Now:HH:mm:ss})."
+            _notice = (_exporting
+                ? $"STDL {RstBuilderRunner.StdlVersion}: экспортируются сохранённые файлы с диска в {outputPath}."
+                : ScopeNotice) + $" Снимок на момент запуска ({DateTime.Now:HH:mm:ss})."
                 + (hasDraft ? " Несохранённые изменения не учитываются." : "")
                 + " Поведение стиля проверяется в Renga.";
             SourceNotice.ToolTip = builder;
             UpdateNotice();
             ExitCodeText.Text = "—";
-            StatusText.Text = "Выполняется…";
+            StatusText.Text = _exporting ? "Экспорт выполняется…" : "Выполняется…";
             ResultText.Text = "";
             SetBusy(true);
 
@@ -106,7 +114,7 @@ namespace LibraryComponentEditor.Stdl
             // context for the caller. Always dispatch completion to this view's owning STA.
             var dispatcher = Dispatcher;
             var token = run.Token;
-            Task.Run(() => RstBuilderValidator.Validate(builder, parameters, script, token), token)
+            Task.Run(() => RstBuilderRunner.Execute(builder, parameters, script, token, outputPath, replaceExisting), token)
                 .ContinueWith(task => PostCompletion(dispatcher, run, task), TaskScheduler.Default);
         }
 
@@ -141,21 +149,29 @@ namespace LibraryComponentEditor.Stdl
                         _ = task.Exception;
                     return;
                 }
-                if (run.IsCancellationRequested || task.IsCanceled)
+                // Publishing is the commit point: a completed export must not be reported
+                // as cancelled merely because the user clicked Cancel before UI completion.
+                bool published = task.Status == TaskStatus.RanToCompletion && task.Result.ExportedPath != null;
+                if (!published && (run.IsCancellationRequested || task.IsCanceled))
                 {
                     if (task.IsFaulted)
                         _ = task.Exception;
-                    StatusText.Text = "Проверка отменена";
+                    StatusText.Text = _exporting ? "Экспорт отменён" : "Проверка отменена";
                     return;
                 }
                 var result = task.GetAwaiter().GetResult();
                 ExitCodeText.Text = result.ExitCode.ToString();
-                StatusText.Text = result.ExitCode == 0 ? "Ошибок не обнаружено" : "Проверка не пройдена";
+                StatusText.Text = _exporting
+                    ? (published ? "RST создан" : "Экспорт не выполнен")
+                    : (result.ExitCode == 0 ? "Ошибок не обнаружено" : "Проверка не пройдена");
                 string output = result.Output.Trim();
                 string errors = result.Errors.Trim();
                 ResultText.Text = output + (output.Length > 0 && errors.Length > 0 ? Environment.NewLine : "") + errors;
                 if (ResultText.Text.Length == 0)
                     ResultText.Text = result.ExitCode == 0 ? "Сборщик не сообщил об ошибках." : "Сборщик не вернул сообщение.";
+                if (_exporting)
+                    ResultText.Text = (published ? $"Создан файл: {result.ExportedPath}" :
+                        "Новый RST не создан. Предыдущий файл не изменён.") + Environment.NewLine + ResultText.Text;
             }
             catch (Exception error) when (FileErrors.IsExpected(error) || error is Win32Exception ||
                 error is InvalidOperationException || error is TimeoutException || error is ArgumentException ||
@@ -163,8 +179,8 @@ namespace LibraryComponentEditor.Stdl
             {
                 if (ReferenceEquals(_run, run))
                 {
-                    StatusText.Text = "Проверку выполнить не удалось";
-                    ResultText.Text = error.GetBaseException().Message;
+                    StatusText.Text = _exporting ? "Экспорт не выполнен" : "Проверку выполнить не удалось";
+                    ResultText.Text = (_exporting ? "Новый RST не создан. " : "") + error.GetBaseException().Message;
                 }
             }
             finally

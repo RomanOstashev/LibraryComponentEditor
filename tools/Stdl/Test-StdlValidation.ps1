@@ -59,6 +59,9 @@ function Test-StdlValidation($editor) {
         $view = $sources.FindName('Validation')
         $check = $sources.FindName('CheckStdlButton')
         $settings = $editor.FindName('SettingsButton')
+        $export = $editor.FindName('ExportRstButton')
+        Assert ($export.IsVisible -and -not $export.IsEnabled) 'Export is not disabled without a template.'
+        Assert-ActionIcon $export 'ExportActionIcon'
         Assert ($null -eq $editor.FindName('CheckStdlButton') -and
             ($sources.Items.Header -join '|') -ceq 'Параметры|Скрипт|Проверка') 'Validation is not a dedicated source tab.'
         $sources.SelectedItem = $validationTab
@@ -176,6 +179,7 @@ function Test-StdlValidation($editor) {
         [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
         Assert ($view.FindName('ExitCodeText').Text -eq '—' -and $check.IsEnabled) 'Pending validation leaked into a reopened template.'
         Assert-StdlValidationResult $editor 0
+        Test-StdlExport $editor $root $json $lua $parameters $script
         Write-Output 'RstBuilder 4.4: validation tab, settings, valid and invalid saved files, drafts, cancellation and reset verified.'
     } finally {
         $field.SetValue($editor, $original)
