@@ -10,6 +10,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal event Action<string> PrimitiveRequested;
         internal event Action<string> SolidActionRequested;
         internal event Action PortRequested;
+        internal event Action ReversePortAxisRequested;
 
         public ModelingPalette()
         {
@@ -24,6 +25,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
         }
 
         internal void SetPortAction(bool enabled) => PlacePortButton.IsEnabled = enabled;
+
+        internal void SetPortAxisAction(bool enabled) => ReversePortAxisButton.IsEnabled = enabled;
+
+        private void RequestReversePortAxis(object sender, RoutedEventArgs args) => ReversePortAxisRequested?.Invoke();
 
         private void RequestPort(object sender, RoutedEventArgs args) => PortRequested?.Invoke();
 

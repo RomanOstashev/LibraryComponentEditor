@@ -40,6 +40,20 @@ namespace LibraryComponentEditor.SourceEditor
             return CommitPortValues(name, change, error);
         }
 
+        internal bool CanReversePortAxis(string name) =>
+            name != null && !HasUnsavedLua && !ParametersSource.HasChanges && !TrialActive
+            && _luaDocument?.CanReversePortAxis(LuaText, name) == true;
+
+        internal string ReversePortAxis(string name)
+        {
+            if (TrialActive)
+                return "Завершите проверку типоразмера перед разворотом порта.";
+            if (!TryReadPortSources(name, out string error))
+                return error;
+            var change = _luaDocument.PreparePortAxisReversal(LuaText, name, out error);
+            return CommitPortValues(name, change, error);
+        }
+
         private string CommitPortValues(string name, LuaConstructionDocument.Change change, string error)
         {
             if (change == null)

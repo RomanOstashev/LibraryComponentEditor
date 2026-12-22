@@ -68,6 +68,65 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 ? (_trialValues ?? _snapshot.Values).GetPortPlacement(PortPlacements.First(p => p.Name == name), out _)
                 : null;
 
+        internal bool CanReversePortAxis(string text, string name) =>
+            TryFindPortPlacement(text, name, out var port, out _) && port != null
+            && _snapshot.Values.GetPortPlacement(port, out _) != null;
+
+        internal Change PreparePortAxisReversal(string text, string name, out string error)
+        {
+            if (!TryFindPortPlacement(text, name, out var port, out error))
+                return null;
+            if (port == null)
+            {
+                error = "Сначала разместите порт.";
+                return null;
+            }
+            var before = _snapshot.Values.GetPortPlacement(port, out error);
+            if (before == null)
+                return null;
+
+            // X remains fixed. Reversing Z also reverses the derived Y = Z × X,
+            // preserving the right-handed basis without changing the origin or other Lua calls.
+            string updated = LuaTextEdits.Apply(text, port.Numbers.Skip(3).Take(3)
+                .Select(number => (number.Start, number.Length, NegatePortAxisExpression(text, number))));
+            var analysis = _parser.Analyze(updated);
+            var actual = analysis.PortPlacements.Where(entry => entry.Name == name).Take(2).ToArray();
+            if (analysis.Diagnostic != null || actual.Length != 1 || HasOtherPortReference(analysis, name))
+            {
+                error = analysis.Diagnostic ?? "Не удалось проверить разворот порта.";
+                return null;
+            }
+            var snapshot = CreateSnapshot(analysis);
+            var after = snapshot.Values.GetPortPlacement(actual[0], out error);
+            if (after == null)
+                return null;
+            if (before.Where((value, i) => after[i] != (i >= 3 && i < 6 ? -value : value)).Any())
+            {
+                error = "Разворот изменил остальные параметры размещения.";
+                return null;
+            }
+            return new Change(updated, snapshot, name);
+        }
+
+        private static string NegatePortAxisExpression(string source, LuaNumber number)
+        {
+            string original = source.Substring(number.Start, number.Length);
+            if (number.CanEditLiteral)
+                return number.Value == 0 ? original : original.StartsWith("-", StringComparison.Ordinal)
+                    ? original.Substring(1).TrimStart() : "-" + original;
+
+            // Unwrap a prior negation only when the parser confirms its complete operand.
+            // Retain parameter references and formula precedence instead of baking evaluated values into Lua.
+            if (number.Operation == "neg" && number.Operands?.Length == 1
+                && number.Operands[0].Operation == "()" && number.Operands[0].Operands?.Length == 1)
+            {
+                var inner = number.Operands[0].Operands[0];
+                if (inner.Length > 0 && original == "-(" + source.Substring(inner.Start, inner.Length) + ")")
+                    return source.Substring(inner.Start, inner.Length);
+            }
+            return "-(" + original + ")";
+        }
+
         internal Change PreparePortPlacement(string text, string name, string[] fields, out string error)
         {
             if (!TryFindPortPlacement(text, name, out var port, out error))

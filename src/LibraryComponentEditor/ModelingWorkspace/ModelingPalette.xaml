@@ -63,6 +63,11 @@
                         ToolTip="Копировать тело" AutomationProperties.Name="Копировать тело" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CopyActionIcon}" />
                 </Button>
+                <Button x:Name="ReversePortAxisButton" Style="{StaticResource SolidActionButton}"
+                        ToolTip="Развернуть ось порта" AutomationProperties.Name="Развернуть ось порта"
+                        Click="RequestReversePortAxis">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ReversePortAxisIcon}" />
+                </Button>
             </UniformGrid>
         </Border>
     </StackPanel>

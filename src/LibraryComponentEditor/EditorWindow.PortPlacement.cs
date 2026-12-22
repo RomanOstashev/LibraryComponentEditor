@@ -39,6 +39,7 @@ namespace LibraryComponentEditor
                 UpdatePortTool();
             };
             ModelingTools.PortRequested += RequestPortPlacement;
+            ModelingTools.ReversePortAxisRequested += ReverseSelectedPortAxis;
             ModelingDraft.PortEditFinished += QueuePortEdit;
             ModelingDraft.InitialPortApplyRequested += ApplyModelingDraft;
             ModelingDraft.ReassignPort = ReassignPortPlacement;
@@ -51,8 +52,32 @@ namespace LibraryComponentEditor
         private const string ManualPortHint = "Введите координаты и нажмите Enter, чтобы разместить порт.";
         private const string TrialPortHint = "Завершите проверку типоразмера, чтобы выбрать точку порта в 3D.";
 
-        private void UpdatePortTool() =>
+        private void UpdatePortTool()
+        {
             ModelingTools.SetPortAction(CanRunModelingAction && !SourcesPane.TrialActive && Ports.SelectedPortName != null);
+            ModelingTools.SetPortAxisAction(CanReverseSelectedPortAxis());
+        }
+
+        private bool CanReverseSelectedPortAxis() => CanRunModelingAction && !Scene.IsPickingWorkPlanePoint
+            && SourcesPane.CanReversePortAxis(Constructions.SelectedPortName);
+
+        private void ReverseSelectedPortAxis()
+        {
+            if (!CanReverseSelectedPortAxis())
+                return;
+            string name = Constructions.SelectedPortName;
+            bool keepPipeTab = ModelingDraft.IsPipeConnectionSelected;
+            string error = SourcesPane.ReversePortAxis(name);
+            if (error != null)
+            {
+                ShowConstructionStatus(error);
+                return;
+            }
+            Constructions.RestorePortSelection(name);
+            OpenPortDraft(name);
+            if (keepPipeTab)
+                ModelingDraft.SelectPipeConnectionTab();
+        }
 
         private bool ConfirmPortDraftDiscard() => ModelingDraft.Draft?.IsPort != true || !HasDraftChanges
             || ConfirmationWindow.Confirm(this, "Несохранённое размещение",
@@ -124,6 +149,7 @@ namespace LibraryComponentEditor
 
             Scene.SetPortPointPicking();
             ModelingDraft.ShowError(PortPointHint);
+            UpdatePortTool();
         }
 
         private (Point3D Origin, Vector3D Normal)? ResolvePortSurface(Guid body, Point3D point, bool snap) =>

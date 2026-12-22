@@ -27,6 +27,15 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
+    <DrawingImage x:Key="ReversePortAxisIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M7 17 V5 M3 9 L7 5 L11 9 M17 7 V19 M13 15 L17 19 L21 15" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="AddActionIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>
