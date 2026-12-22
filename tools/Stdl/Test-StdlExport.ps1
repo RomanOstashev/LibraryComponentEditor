@@ -71,7 +71,9 @@ function Test-StdlExport($editor, [string]$root, [string]$json, [string]$lua, [s
         $updateTarget = {
             $replacement = $target + '.competing'
             [IO.File]::WriteAllText($replacement, 'new competing version')
-            [IO.File]::Replace($replacement, $target, $null)
+            $backup = $target + '.before-competing'
+            [IO.File]::Replace($replacement, $target, $backup)
+            Remove-Item -LiteralPath $backup
         }.GetNewClosure()
         Invoke-StdlExportChoice $editor $choice -confirmReplacement -beforeConfirm $updateTarget
         Wait-StdlValidation $view
