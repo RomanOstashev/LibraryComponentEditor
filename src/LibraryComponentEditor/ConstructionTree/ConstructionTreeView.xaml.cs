@@ -125,7 +125,7 @@ namespace LibraryComponentEditor.ConstructionTree
         internal void ClearSelection()
         {
             if (SelectedItem != null)
-                FindSelectedContainer(this)?.SetCurrentValue(TreeViewItem.IsSelectedProperty, false);
+                FindNativeContainer(SelectedItem as ConstructionRow)?.SetCurrentValue(TreeViewItem.IsSelectedProperty, false);
             else if (!_restoringSelection && !_changingSelection && _selectedRows.Count != 0)
             {
                 SyncSingleSelection();
@@ -133,19 +133,18 @@ namespace LibraryComponentEditor.ConstructionTree
             }
         }
 
-        private static TreeViewItem FindSelectedContainer(ItemsControl parent)
+        private TreeViewItem FindNativeContainer(ConstructionRow target)
         {
-            foreach (var item in parent.Items)
+            if (target == null)
+                return null;
+            ItemsControl container = this;
+            foreach (var row in FindPath(Items.Cast<ConstructionRow>(), target))
             {
-                if (!(parent.ItemContainerGenerator.ContainerFromItem(item) is TreeViewItem child))
-                    continue;
-                if (child.IsSelected)
-                    return child;
-                var selected = FindSelectedContainer(child);
-                if (selected != null)
-                    return selected;
+                container = container.ItemContainerGenerator.ContainerFromItem(row) as TreeViewItem;
+                if (container == null)
+                    return null;
             }
-            return null;
+            return container as TreeViewItem;
         }
 
         private void SelectPath(IReadOnlyList<ConstructionRow> path)
@@ -230,10 +229,18 @@ namespace LibraryComponentEditor.ConstructionTree
             return Array.Empty<ConstructionRow>();
         }
 
+        private bool IsNativeCollapseSelection(object previous, object current)
+        {
+            if (!(previous is ConstructionRow old) || !(current is ConstructionRow ancestor)
+                || !_selectedRows.Contains(old) || FindPath(ancestor.Inputs, old).Length == 0)
+                return false;
+            return FindNativeContainer(ancestor)?.IsExpanded == false;
+        }
+
         protected override void OnSelectedItemChanged(RoutedPropertyChangedEventArgs<object> args)
         {
             base.OnSelectedItemChanged(args);
-            if (!_restoringSelection && !_changingSelection)
+            if (!_restoringSelection && !_changingSelection && !IsNativeCollapseSelection(args.OldValue, args.NewValue))
             {
                 SyncSingleSelection();
                 SelectionRequested?.Invoke();

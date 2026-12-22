@@ -5,17 +5,39 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
+        private bool _preserveDraftFocusForVisibility;
+
         protected override void OnPreviewMouseDown(MouseButtonEventArgs args)
         {
             base.OnPreviewMouseDown(args);
-            if (args.ChangedButton == MouseButton.Left && args.OriginalSource is DependencyObject target
-                && !Constructions.IsVisibilityControl(target))
+            if (args.ChangedButton != MouseButton.Left || !(args.OriginalSource is DependencyObject target))
+                return;
+            if (!Constructions.IsVisibilityControl(target))
+            {
+                _preserveDraftFocusForVisibility = false;
                 ModelingDraft.FinishInputOnOutsideClick(target);
+                return;
+            }
+
+            // TreeViewItem can focus its native selected container even after a non-focusable eye handles MouseDown.
+            // Cancel that focus transfer for this gesture so LostFocus cannot commit draft input as a side effect.
+            _preserveDraftFocusForVisibility = Keyboard.FocusedElement is Visual focus && IsInPane(ModelingDraft, focus);
+            if (_preserveDraftFocusForVisibility)
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => _preserveDraftFocusForVisibility = false));
+        }
+
+        protected override void OnPreviewGotKeyboardFocus(KeyboardFocusChangedEventArgs args)
+        {
+            base.OnPreviewGotKeyboardFocus(args);
+            if (_preserveDraftFocusForVisibility && args.OldFocus is Visual oldFocus && IsInPane(ModelingDraft, oldFocus)
+                && args.NewFocus is Visual newFocus && IsInPane(Constructions, newFocus))
+                args.Handled = true;
         }
 
         protected override void OnPreviewKeyDown(KeyEventArgs args)

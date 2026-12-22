@@ -12,7 +12,7 @@ local geometry = ModelGeometry()
 geometry:AddSolid(original)
 geometry:AddSolid(copy)
 Style.SetDetailedGeometry(geometry)
-Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(50,0,50),Vector3D(1,0,0),Vector3D(0,1,0)))
+Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(width/2,0,50),Vector3D(1,0,0),Vector3D(0,1,0)))
 '@
         [IO.File]::WriteAllText($json, $parameters)
         [IO.File]::WriteAllText($lua, $source)
@@ -75,6 +75,17 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(50,0,50),Vector3D(1,0,
         Toggle-ConstructionVisibility $editor $port
         Assert ($port.VisibilityState -ceq 'Visible' -and $guides.ContainsKey('Control')) 'Showing a port did not restore its marker.'
 
+        $portField = ($port.Inputs | Where-Object Caption -ceq 'Назначение параметров').Inputs | Select-Object -First 1
+        Assert ($null -ne $portField) 'Expected a port parameter row for the selection regression.'
+        Select-ConstructionRow $tree $branch ([Windows.Input.ModifierKeys]::None)
+        Select-ConstructionRow $tree $portField ([Windows.Input.ModifierKeys]::Control)
+        $sceneFlag = $scene.GetType().GetProperty('AdditiveSelection', $flags).GetSetMethod($true)
+        [void]$sceneFlag.Invoke($scene, @($true))
+        try { [void]$editor.GetType().GetMethod('SelectScenePort', $flags).Invoke($editor, @('Control')) }
+        finally { [void]$sceneFlag.Invoke($scene, @($false)) }
+        Assert ($branch.IsSelectedInSet -and -not $portField.IsSelectedInSet -and -not $port.IsSelectedInSet) 'Scene Ctrl-pick failed to deselect a port child row.'
+        Clear-ConstructionSelection $tree
+
         Select-ConstructionRow $tree $branch ([Windows.Input.ModifierKeys]::None)
         Select-ConstructionRow $tree $port ([Windows.Input.ModifierKeys]::Control)
         Toggle-ConstructionVisibility $editor $port
@@ -96,6 +107,13 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(50,0,50),Vector3D(1,0,
         [void]$change.Invoke($editor, @($false))
         Assert ($branch.VisibilityState -ceq 'Hidden' -and $port.VisibilityState -ceq 'Hidden' -and
             $geometry.Content.Children.Count -eq 0 -and $guides.Count -eq 0) 'Hide selected did not handle mixed body/port selection.'
+        Select-ConstructionRow $tree $declaration ([Windows.Input.ModifierKeys]::None)
+        [void]$change.Invoke($editor, @($true))
+        Assert ($geometry.Content.Children.Count -eq 0 -and $guides.Count -eq 0) 'Show selected on a nonvisual row restored unrelated hidden objects.'
+        $emptyContext = $editor.GetType().GetMethod('ChangeContextVisibility', $flags)
+        [void]$emptyContext.Invoke($editor, @($null,$null,$true))
+        Assert ($geometry.Content.Children.Count -eq 0 -and $guides.Count -eq 0) 'Empty scene menu showed all while a nonvisual row was selected.'
+
         Clear-ConstructionSelection $tree
         [void]$change.Invoke($editor, @($true))
         Assert ($geometry.Content.Children.Count -eq 2 -and $guides.Count -eq 1) 'Show with no selection did not restore hidden objects.'
@@ -122,6 +140,29 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(50,0,50),Vector3D(1,0,
         Assert ($port.VisibilityState -ceq 'Hidden' -and $geometry.Content.Children.Count -eq 2) 'Context hide affected an unrelated body.'
         [void]$context.Invoke($editor, @($null, 'Control', $true))
         Assert ($port.VisibilityState -ceq 'Visible' -and $guides.Count -eq 1) 'Context show did not restore the picked port.'
+        # Mouse-down on an eye must not let TreeViewItem move keyboard focus to itself and auto-save the draft.
+        Select-ConstructionRow $tree $branch ([Windows.Input.ModifierKeys]::None)
+        $card = $editor.FindName('ModelingDraft')
+        $field = Get-ModelingField $editor $card 1
+        [void]$editor.Activate()
+        [void][Windows.Input.Keyboard]::Focus($field)
+        Assert $field.IsKeyboardFocused 'Could not focus the draft field for the eye gesture regression.'
+        Set-ModelingInput $field '160'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'The draft was committed before the eye gesture.'
+        $editor.UpdateLayout()
+        $branchItem = $tree.ItemContainerGenerator.ContainerFromItem($branch)
+        $eye = Find-ConstructionEye $branchItem
+        $press = [Windows.Input.MouseButtonEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice, [Environment]::TickCount, [Windows.Input.MouseButton]::Left)
+        $press.RoutedEvent = [Windows.Input.Mouse]::PreviewMouseDownEvent
+        $eye.RaiseEvent($press)
+        # Emulate TreeViewItem's handled-events-too MouseDown focus attempt during the same input turn.
+        [void][Windows.Input.Keyboard]::Focus($branchItem)
+        Click-ModelingButton $eye
+        Assert ($field.IsKeyboardFocused -and $field.Text -ceq '160' -and $branch.VisibilityState -ceq 'Hidden' -and
+            [IO.File]::ReadAllText($lua) -ceq $source -and -not $editor.FindName('UndoModelingButton').IsEnabled) 'Eye stole focus or committed a pending Lua edit.'
+        Invoke-ModelingKey $field Escape
+        Clear-ConstructionSelection $tree
+        Toggle-ConstructionVisibility $editor $branch
         Assert ([IO.File]::ReadAllText($json) -ceq $parameters -and [IO.File]::ReadAllText($lua) -ceq $source -and
             -not $editor.FindName('UndoModelingButton').IsEnabled -and -not $editor.FindName('RedoModelingButton').IsEnabled) 'Visibility changed sources or template history.'
         Toggle-ConstructionVisibility $editor $branch

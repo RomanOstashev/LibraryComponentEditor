@@ -49,6 +49,7 @@ namespace LibraryComponentEditor.ConstructionTree
         public event PropertyChangedEventHandler PropertyChanged;
         private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         internal Guid? EditorTargetId { get; }
+        internal Guid? SceneSelectionNodeId => EditorTargetId ?? Node?.Id;
         internal bool OpensPlacement { get; }
         internal string PortName { get; }
         internal string PortRootName { get; private set; }

@@ -45,7 +45,7 @@ namespace LibraryComponentEditor
             _visibility.SelectedScope(Constructions.SelectedRows, SelectedSceneBodies());
 
         private HashSet<(Guid? Body, string Port)> ContextVisibilityScope(Guid? body, string port) =>
-            _visibility.ContextScope(SelectedVisibilityScope(), body, port);
+            _visibility.ContextScope(SelectedVisibilityScope(), body, port, !Constructions.HasNoSelection);
 
         private (bool CanShow, bool CanHide) ContextVisibilityAvailability(Guid? body, string port)
         {
@@ -59,7 +59,7 @@ namespace LibraryComponentEditor
         private void ChangeSelectedVisibility(bool show)
         {
             var scope = SelectedVisibilityScope();
-            if (scope.Count == 0 && show)
+            if (Constructions.HasNoSelection && show)
                 scope.UnionWith(_visibility.Available);
             ApplyVisibility(scope, show);
         }

@@ -9,7 +9,7 @@ namespace LibraryComponentEditor
         private void SelectScenePort(string name)
         {
             if (Scene.AdditiveSelection)
-                Constructions.ChooseSceneRow(null, name, additive: true);
+                Constructions.ToggleSceneRows(null, name, row => row.PortName == name);
             else
             {
                 Constructions.RestorePortSelection(name);

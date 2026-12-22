@@ -66,9 +66,33 @@ Style.SetDetailedGeometry(geometry)
             $selectedEdges.Points.Count -eq 48) 'Ctrl-pick in the scene did not toggle the associated tree row.'
         Clear-ConstructionSelection $tree
 
+        # Native IsExpanded changes can move WPF's primary container from a child to an ancestor.
+        $leftShift = $left.Inputs | Where-Object Icon -eq 'Shift'
+        Select-ConstructionRow $tree $right $none
+        Select-ConstructionRow $tree $leftShift $ctrl
+        $editor.UpdateLayout()
+        $leftContainer = $tree.ItemContainerGenerator.ContainerFromItem($left)
+        $leftContainer.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $false)
+        $editor.UpdateLayout()
+        Assert ($selectedRows.GetValue($tree).Count -eq 2 -and $right.IsSelectedInSet -and $leftShift.IsSelectedInSet -and
+            -not $card.IsVisible -and $selectedEdges.Points.Count -eq 48) 'Native collapse discarded the selected transformation or unrelated body.'
+        $leftResult = @($model.ResultSolids | Where-Object { $selectionRoot.Invoke($model, @($_.PSObject.BaseObject)).Id -eq $left.Node.Id })[0]
+        [void]$sceneFlag.Invoke($scene, @($true))
+        try { [void]$editor.GetType().GetMethod('SelectSceneBody', $flags).Invoke($editor, @($leftResult.Id)) }
+        finally { [void]$sceneFlag.Invoke($scene, @($false)) }
+        Assert ($selectedRows.GetValue($tree).Count -eq 1 -and $right.IsSelectedInSet -and -not $leftShift.IsSelectedInSet -and
+            -not $left.IsSelectedInSet -and $selectedEdges.Points.Count -eq 24) 'Scene Ctrl-pick added the root instead of removing the selected action.'
+        Clear-ConstructionSelection $tree
+
         Assert (Select-AllConstructions $editor $tree) 'Ctrl+A in tree was not handled.'
         Assert ($selectedRows.GetValue($tree).Count -gt 3 -and $left.IsSelectedInSet -and $right.IsSelectedInSet -and
             $third.IsSelectedInSet -and $selectedEdges.Points.Count -eq 72 -and -not $card.IsVisible) 'Tree select all missed collapsed descendants or geometry.'
+        [void]$sceneFlag.Invoke($scene, @($true))
+        try { [void]$editor.GetType().GetMethod('SelectSceneBody', $flags).Invoke($editor, @($leftResult.Id)) }
+        finally { [void]$sceneFlag.Invoke($scene, @($false)) }
+        Assert (-not $left.IsSelectedInSet -and -not $leftShift.IsSelectedInSet -and $right.IsSelectedInSet -and
+            $third.IsSelectedInSet -and $selectedEdges.Points.Count -eq 48) 'Scene Ctrl-pick did not clear multiple representations of the same selected body.'
+
         Clear-ConstructionSelection $tree
         Assert (Select-AllConstructions $editor $scene) 'Ctrl+A in scene was not handled.'
         Assert ($selectedRows.GetValue($tree).Count -eq 3 -and $selectedEdges.Points.Count -eq 72 -and

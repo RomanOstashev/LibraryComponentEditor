@@ -93,7 +93,7 @@ namespace LibraryComponentEditor.ConstructionTree
         internal bool MatchesSceneSelection(ConstructionNode node, ISet<Guid> selected) =>
             SceneSelectionChain(node).Any(part => selected.Contains(part.Id));
 
-        private IEnumerable<ConstructionNode> SceneSelectionChain(ConstructionNode node)
+        internal IEnumerable<ConstructionNode> SceneSelectionChain(ConstructionNode node)
         {
             while (true)
             {

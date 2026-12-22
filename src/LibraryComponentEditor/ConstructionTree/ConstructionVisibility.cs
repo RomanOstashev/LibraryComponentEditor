@@ -30,11 +30,11 @@ namespace LibraryComponentEditor.ConstructionTree
         }
 
         internal void Refresh(IEnumerable<ConstructionRow> roots, IEnumerable<Guid> resultBodies,
-            IEnumerable<string> visiblePlacements, IEnumerable<Guid> existingNodes, IEnumerable<string> existingPorts)
+            IEnumerable<string> resolvedPorts, IEnumerable<Guid> existingNodes, IEnumerable<string> existingPorts)
         {
             _available.Clear();
             _available.UnionWith(resultBodies.Select(id => ((Guid?)id, (string)null)));
-            _available.UnionWith(visiblePlacements.Select(name => ((Guid?)null, name)));
+            _available.UnionWith(resolvedPorts.Select(name => ((Guid?)null, name)));
             var nodes = new HashSet<Guid>(existingNodes);
             var ports = new HashSet<string>(existingPorts, StringComparer.Ordinal);
             _hidden.RemoveWhere(item => item.Body.HasValue ? !nodes.Contains(item.Body.Value) : !ports.Contains(item.Port));
@@ -104,10 +104,10 @@ namespace LibraryComponentEditor.ConstructionTree
         }
 
         internal HashSet<(Guid? Body, string Port)> ContextScope(HashSet<(Guid? Body, string Port)> selection,
-            Guid? body, string port)
+            Guid? body, string port, bool hasSelection)
         {
             if (!body.HasValue && port == null)
-                return selection.Count != 0 ? selection : new HashSet<(Guid?, string)>(_available);
+                return hasSelection ? selection : new HashSet<(Guid?, string)>(_available);
             var clicked = (body, port);
             return selection.Contains(clicked) ? selection
                 : _available.Contains(clicked) ? new HashSet<(Guid?, string)> { clicked }

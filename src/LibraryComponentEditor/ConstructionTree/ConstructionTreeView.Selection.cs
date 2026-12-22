@@ -130,15 +130,22 @@ namespace LibraryComponentEditor.ConstructionTree
             return Array.Empty<ConstructionRow>();
         }
 
-        internal void ChooseSceneRow(Guid? id, string port, bool additive)
+        internal void ToggleSceneRows(Guid? id, string port, Func<ConstructionRow, bool> represents)
         {
+            var matching = _selectedRows.Where(represents).ToArray();
+            if (matching.Length != 0)
+            {
+                // A body can be represented by its primitive, actions and linked fields; remove all matching rows.
+                var remaining = new HashSet<ConstructionRow>(_selectedRows);
+                remaining.ExceptWith(matching);
+                SelectRows(remaining);
+                return;
+            }
             var row = port != null
                 ? Items.Cast<ConstructionRow>().FirstOrDefault(candidate => candidate.PortRootName == port)
                 : id.HasValue ? FindRowPath(Items.Cast<ConstructionRow>(), id.Value).LastOrDefault() : null;
             if (row != null)
-                ChooseRows(row, additive ? ModifierKeys.Control : ModifierKeys.None);
-            else if (!additive)
-                ClearSelection();
+                ChooseRows(row, ModifierKeys.Control);
         }
 
         internal bool IsVisibilityControl(DependencyObject target) =>
@@ -156,7 +163,7 @@ namespace LibraryComponentEditor.ConstructionTree
             {
                 args.Handled = true;
                 ChooseRows(row, Keyboard.Modifiers);
-                FindSelectedContainer(this)?.Focus();
+                FindNativeContainer(SelectedItem as ConstructionRow)?.Focus();
             }
         }
 

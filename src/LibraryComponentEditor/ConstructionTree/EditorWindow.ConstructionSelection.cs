@@ -26,7 +26,11 @@ namespace LibraryComponentEditor
             var primitive = solid == null ? null : model.GetSceneSelectionRoot(solid);
             if (Scene.AdditiveSelection)
             {
-                Constructions.ChooseSceneRow(primitive?.Id, null, additive: true);
+                if (solid == null)
+                    return;
+                var chain = new HashSet<Guid>(model.SceneSelectionChain(solid).Select(node => node.Id));
+                Constructions.ToggleSceneRows(primitive.Id, null,
+                    row => row.SceneSelectionNodeId is Guid nodeId && chain.Contains(nodeId));
                 return;
             }
             Constructions.RestoreSelection(primitive?.Id, clearSelection: primitive == null);
@@ -107,7 +111,7 @@ namespace LibraryComponentEditor
                 return Array.Empty<Guid>();
             if (!Constructions.HasMultipleSelection && _pickedSolid.HasValue)
                 return new[] { _pickedSolid.Value };
-            var ids = new HashSet<Guid>(Constructions.SelectedRows.Select(row => row.EditorTargetId ?? row.Node?.Id)
+            var ids = new HashSet<Guid>(Constructions.SelectedRows.Select(row => row.SceneSelectionNodeId)
                 .Where(id => id.HasValue).Select(id => id.Value));
             return _shownConstructionModel.ResultSolids.Where(node => _shownConstructionModel.MatchesSceneSelection(node, ids)).Select(node => node.Id);
         }
