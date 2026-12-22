@@ -156,7 +156,9 @@ namespace LibraryComponentEditor.Stdl
                 // Publishing is the commit point: a completed export must not be reported
                 // as cancelled merely because the user clicked Cancel before UI completion.
                 bool published = task.Status == TaskStatus.RanToCompletion && task.Result.ExportedPath != null;
-                if (!published && (run.IsCancellationRequested || task.IsCanceled))
+                // A late Cancel must never hide a completed fault (in particular the
+                // recovery path of a displaced RST). Cooperative cancellation has its own task state.
+                if (task.IsCanceled || (!published && task.Status == TaskStatus.RanToCompletion && run.IsCancellationRequested))
                 {
                     StatusText.Text = _exporting ? "Экспорт отменён" : "Проверка отменена";
                     return;

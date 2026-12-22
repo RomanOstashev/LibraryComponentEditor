@@ -208,6 +208,33 @@ function Test-StdlSavedInputs($editor, [string]$root, [string]$folder, [string]$
         @(Get-ChildItem -LiteralPath $folder -File).Count -eq 2) 'Validation created an RST or changed the template directory.'
 }
 
+function Test-StdlLateCancellation($view) {
+    # Inject a completed fault with the displaced file's recovery location, then
+    # request Cancel before the owning dispatcher receives that completed task.
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $type = $view.GetType()
+    $runField = $type.GetField('_run', $flags)
+    $exportingField = $type.GetField('_exporting', $flags)
+    $run = [Activator]::CreateInstance($runField.FieldType, $true)
+    $resultType = $runField.FieldType.GetGenericArguments()[0]
+    $completionType = ([type]'System.Threading.Tasks.TaskCompletionSource`1').MakeGenericType([type[]]@($resultType))
+    $completion = [Activator]::CreateInstance($completionType)
+    $recovery = 'C:\Temp\.lce-recovery-test.rst'
+    $fault = [IO.IOException]::new("Previous RST saved at $recovery")
+    $completion.SetException([Exception]$fault)
+    $runField.SetValue($view, $run)
+    $exportingField.SetValue($view, $true)
+    try {
+        [void]$type.GetMethod('CancelRun', $flags).Invoke($view, @())
+        [void]$type.GetMethod('CompleteValidation', $flags).Invoke($view, [object[]]@($run, $completion.Task))
+        Assert ($view.FindName('StatusText').Text -ceq 'Экспорт не выполнен' -and
+            $view.FindName('ResultText').Text.Contains($recovery)) 'Late cancellation hid a fault with the RST recovery path.'
+    } finally {
+        $runField.SetValue($view, $null)
+        $run.GetType().GetField('_source', $flags).GetValue($run).Dispose()
+    }
+}
+
 function Test-StdlLifecycle($editor, [string]$folder, [string]$json, [string]$parameters) {
     $sources = $editor.FindName('SourcesPane')
     $validationTab = $sources.FindName('ValidationTab')
@@ -231,6 +258,7 @@ function Test-StdlLifecycle($editor, [string]$folder, [string]$json, [string]$pa
     [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     Assert ($view.FindName('ExitCodeText').Text -eq '—' -and $check.IsEnabled) 'Pending validation leaked into a reopened template.'
     Assert-StdlValidationResult $editor 0
+    Test-StdlLateCancellation $view
 }
 
 function Test-StdlValidation($editor) {
