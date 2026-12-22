@@ -104,8 +104,20 @@ namespace LibraryComponentEditor
                 return new[] { _pickedSolid.Value };
             var ids = new HashSet<Guid>(Constructions.SelectedRows.Select(row => row.EditorTargetId ?? row.Node?.Id)
                 .Where(id => id.HasValue).Select(id => id.Value));
-            return _shownConstructionModel.ResultSolids.Where(node => ids.Contains(node.Id)
-                || ids.Contains(_shownConstructionModel.GetSceneSelectionRoot(node).Id)).Select(node => node.Id);
+            return _shownConstructionModel.ResultSolids.Where(node => MatchesSelectedBody(node, ids)).Select(node => node.Id);
+        }
+
+        private bool MatchesSelectedBody(ConstructionNode node, HashSet<Guid> selected)
+        {
+            // A chain of transformations represents the same physical body. Clones remain distinct.
+            while (true)
+            {
+                if (selected.Contains(node.Id))
+                    return true;
+                if (!ConstructionTree.Lua.LuaPrimitiveSignatures.IsTransform(node.Operation))
+                    return false;
+                node = _shownConstructionModel.GetNode(node.Inputs[0].NodeId);
+            }
         }
 
         private void RefreshSceneSelection() => Scene.SelectBodies(SelectedSceneBodies());

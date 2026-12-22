@@ -111,7 +111,7 @@ namespace LibraryComponentEditor.ConstructionTree
 
         private void SelectRow(Guid? id)
         {
-            if (id.HasValue && SelectedNodeId == id)
+            if (id.HasValue && SelectedItem is ConstructionRow row && row.EditorTargetId == null && row.Node?.Id == id)
                 return;
             var path = id.HasValue ? FindRowPath(Items.Cast<ConstructionRow>(), id.Value)
                 : Array.Empty<ConstructionRow>();

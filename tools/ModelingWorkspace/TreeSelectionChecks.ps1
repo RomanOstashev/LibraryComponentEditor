@@ -32,7 +32,7 @@ Style.SetDetailedGeometry(geometry)
         $expand = $editor.FindName('ExpandConstructionButton')
         Click-ModelingButton $expand
         Assert ($left.IsExpanded -and $right.IsExpanded) 'Expand all did not expand both branches.'
-        [void]$choose.Invoke($tree, @($left, $none))
+        [void]$choose.Invoke($tree, @($left.PSObject.BaseObject, $none))
         Click-ModelingButton $collapse
         Assert (-not $left.IsExpanded -and $right.IsExpanded) 'Collapse selected changed unrelated branch.'
         Click-ModelingButton $expand
@@ -41,22 +41,22 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $collapse
         Assert (-not $left.IsExpanded -and -not $right.IsExpanded) 'Collapse all left a branch expanded.'
 
-        [void]$choose.Invoke($tree, @($left, $none))
-        [void]$choose.Invoke($tree, @($right, $ctrl))
+        [void]$choose.Invoke($tree, @($left.PSObject.BaseObject, $none))
+        [void]$choose.Invoke($tree, @($right.PSObject.BaseObject, $ctrl))
         Assert ($selectedRows.GetValue($tree).Count -eq 2 -and $left.IsSelectedInSet -and $right.IsSelectedInSet -and
             -not $card.IsVisible -and $selectedEdges.Points.Count -eq 48) 'Ctrl-selection did not synchronize the two bodies and close the card.'
-        [void]$choose.Invoke($tree, @($left, $ctrl))
+        [void]$choose.Invoke($tree, @($left.PSObject.BaseObject, $ctrl))
         Assert ($selectedRows.GetValue($tree).Count -eq 1 -and $right.IsSelectedInSet -and -not $left.IsSelectedInSet -and
             $card.IsVisible) 'Ctrl-selection did not toggle an existing selection.'
-        [void]$choose.Invoke($tree, @($left, $none))
-        [void]$choose.Invoke($tree, @($third, $shift))
+        [void]$choose.Invoke($tree, @($left.PSObject.BaseObject, $none))
+        [void]$choose.Invoke($tree, @($third.PSObject.BaseObject, $shift))
         Assert ($selectedRows.GetValue($tree).Count -eq 3 -and -not $card.IsVisible -and
             $selectedEdges.Points.Count -eq 72) 'Shift-selection did not select the visible range.'
 
         # Exercise the editor's scene-pick entry point with the same additive flag as Ctrl+click.
         $model = $editor.GetType().GetField('_shownConstructionModel', $flags).GetValue($editor)
         $selectionRoot = $model.GetType().GetMethod('GetSceneSelectionRoot', $flags)
-        $rightResult = @($model.ResultSolids | Where-Object { $selectionRoot.Invoke($model, @($_)).Id -eq $right.Node.Id })[0]
+        $rightResult = @($model.ResultSolids | Where-Object { $selectionRoot.Invoke($model, @($_.PSObject.BaseObject)).Id -eq $right.Node.Id })[0]
         Assert ($null -ne $rightResult) 'The right branch has no visible result.'
         $sceneFlag = $scene.GetType().GetProperty('AdditiveSelection', $flags).GetSetMethod($true)
         $sceneFlag.Invoke($scene, @($true))

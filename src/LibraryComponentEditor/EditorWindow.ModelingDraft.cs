@@ -26,6 +26,8 @@ namespace LibraryComponentEditor
                 "Отбросить изменения и выбрать другой инструмент?", "Отбросить"))
                 return;
 
+            if (Constructions.HasMultipleSelection)
+                RestoreConstructionSelection(null, clearSelection: true);
             OpenModelingDraft(ConstructionDraftFactory.Create(SourcesPane.LuaText, operation));
         }
 
