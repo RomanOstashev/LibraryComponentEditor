@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -15,7 +16,7 @@ namespace LibraryComponentEditor.SourceEditor
         private bool _closed;
         private StyleTemplate _template;
         private string _modelParameters;
-        private IEnumerable<SourceTextEditor> Editors => Items.Cast<TabItem>().Select(tab => (SourceTextEditor)tab.Content);
+        private IEnumerable<SourceTextEditor> Editors => Items.Cast<TabItem>().Select(tab => tab.Content).OfType<SourceTextEditor>();
         private bool HasChanges => Editors.Any(editor => editor.HasChanges);
 
         internal bool HasUnsavedSources => HasChanges;
@@ -33,11 +34,13 @@ namespace LibraryComponentEditor.SourceEditor
             InitializeComponent();
             ParametersSource.SourceSaved += () =>
             {
+                Validation.MarkSourcesChanged();
                 RefreshParameterValues();
                 ParametersSaved?.Invoke();
                 NotifyObjectContextSourceChanged();
                 ModelingAvailabilityChanged?.Invoke();
             };
+            ParametersSource.SourceReloaded += Validation.MarkSourcesChanged;
             ParametersSource.SourceReloaded += NotifyObjectContextSourceChanged;
             ParametersSource.TextChanged += () =>
             {
@@ -46,7 +49,9 @@ namespace LibraryComponentEditor.SourceEditor
             };
             ParametersSource.ManualSaveCompleted += DiscardRedo;
             LuaSource.ManualSaveCompleted += DiscardRedo;
+            LuaSource.SourceSaved += Validation.MarkSourcesChanged;
             LuaSource.SourceSaved += NotifyObjectContextSourceChanged;
+            LuaSource.SourceReloaded += Validation.MarkSourcesChanged;
             LuaSource.SourceReloaded += NotifyObjectContextSourceChanged;
             LuaSource.TextChanged += ScheduleLuaSync;
             _syncTimer.Tick += (sender, args) => SynchronizeLua();
@@ -57,6 +62,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal void OpenTemplate(StyleTemplate template)
         {
             _syncTimer.Stop();
+            Validation.Reset(true);
             _template = template;
             _modelParameters = null;
             _luaDocument = new LuaConstructionDocument(_luaDiagnostics);
@@ -98,7 +104,7 @@ namespace LibraryComponentEditor.SourceEditor
         {
             foreach (TabItem tab in Items)
             {
-                if (((SourceTextEditor)tab.Content).TrySave())
+                if (!(tab.Content is SourceTextEditor editor) || editor.TrySave())
                     continue;
 
                 SelectedItem = tab;
@@ -113,6 +119,7 @@ namespace LibraryComponentEditor.SourceEditor
             if (_closed)
                 return;
             _closed = true;
+            Validation.Reset(false);
             ParametersDocument.Saved -= ParametersFileSaved;
             _syncTimer.Stop();
             _luaDocument = null;
@@ -141,6 +148,8 @@ namespace LibraryComponentEditor.SourceEditor
             if (_closed || !ReferenceEquals(this, args.OriginalSource))
                 return;
 
+            if (SourceEditorCommands != null)
+                SourceEditorCommands.Visibility = SelectedContent is SourceTextEditor ? Visibility.Visible : Visibility.Collapsed;
             (SelectedContent as SourceTextEditor)?.Refresh();
             CommandManager.InvalidateRequerySuggested();
         }

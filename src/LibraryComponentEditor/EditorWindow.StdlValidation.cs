@@ -29,7 +29,7 @@ namespace LibraryComponentEditor
             return dialog.ShowDialog() == true ? dialog.BuilderPath : null;
         }
 
-        private void CheckStdlSources(object sender, RoutedEventArgs args)
+        private void CheckStdlSources()
         {
             var paths = SourcesPane.SavedSourcePaths;
             if (_closing || _closed || !paths.HasValue)
@@ -41,8 +41,8 @@ namespace LibraryComponentEditor
             if (builder == null || _closing || _closed)
                 return;
 
-            new StdlValidationWindow(builder, paths.Value.Parameters, paths.Value.Script,
-                SourcesPane.HasUnsavedSources || HasDraftChanges) { Owner = this }.ShowDialog();
+            SourcesPane.Validation.StartValidation(builder, paths.Value.Parameters, paths.Value.Script,
+                SourcesPane.HasUnsavedSources || HasDraftChanges);
         }
     }
 }

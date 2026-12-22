@@ -32,6 +32,13 @@ namespace LibraryComponentEditor
                 return;
             }
 
+            if (args.OriginalSource is Visual validationInput && IsInPane(SourcesPane.Validation, validationInput))
+            {
+                if (!args.Handled && args.Key == Key.Escape && modifiers == ModifierKeys.None)
+                    args.Handled = SourcesPane.Validation.CancelRun();
+                return;
+            }
+
             bool redo = args.Key == Key.Y;
             if (!args.Handled && (args.Key == Key.Z || redo) && Keyboard.Modifiers == ModifierKeys.Control
                 && CanMoveHistoryFrom(args.OriginalSource, redo))

@@ -36,15 +36,6 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
-    <DrawingImage x:Key="CheckStdlIcon">
-        <DrawingImage.Drawing>
-            <DrawingGroup>
-                <StaticResource ResourceKey="ActionIconCanvas" />
-                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
-                                 Geometry="M5 3 H13 L19 9 V21 H5 Z M13 3 V9 H19 M8 14 L11 17 L16 12" />
-            </DrawingGroup>
-        </DrawingImage.Drawing>
-    </DrawingImage>
     <DrawingImage x:Key="SettingsIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>

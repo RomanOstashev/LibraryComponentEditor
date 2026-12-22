@@ -22,6 +22,7 @@ namespace LibraryComponentEditor
             SourcesPane.ConstructionsChanged += ShowConstructionModel;
             SourcesPane.ModelingAvailabilityChanged += UpdateModelingActions;
             SourcesPane.ParametersSaved += ReloadInspector;
+            SourcesPane.Validation.ValidationRequested += CheckStdlSources;
             SourcesPane.ObjectContextSourceChanged += StyleMetadataEditor.RefreshObjectContext;
             SourcesPane.ParametersDraftChanged += StyleMetadataEditor.ClearDraftCompatibilityWarning;
             StyleMetadataEditor.ChangeSaved += SourcesPane.RecordParametersChange;

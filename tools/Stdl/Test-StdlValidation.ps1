@@ -17,25 +17,31 @@ function New-TestRstBuilderSettings($editor, [string]$path) {
     return $constructor.Invoke(@($path))
 }
 
-function Assert-StdlValidationResult($editor, [int]$exitCode, [switch]$draft) {
-    Invoke-EditorDialog $editor ($editor.FindName('CheckStdlButton')) 'LibraryComponentEditor.Stdl.StdlValidationWindow' {
-        param($dialog)
-        Assert-LceLogo $dialog
-        $notice = $dialog.FindName('SourceNotice').Text
-        Assert ($notice.Contains('4.4') -and $notice.Contains('с диска') -and
-            $notice.Contains('RST не создаётся')) 'The validation scope is not stated.'
-        if ($draft) { Assert ($notice.Contains('Несохранённые изменения не учитываются')) 'Unsaved source warning is missing.' }
-
-        $deadline = [DateTime]::UtcNow.AddSeconds(30)
-        while ($dialog.FindName('Progress').Visibility -eq 'Visible' -and [DateTime]::UtcNow -lt $deadline) {
-            Start-Sleep -Milliseconds 50
-            [void]$dialog.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
-        }
-        $code = $dialog.FindName('ExitCodeText').Text
-        $output = $dialog.FindName('ResultText')
-        Assert ($dialog.FindName('Progress').Visibility -eq 'Collapsed' -and
-            $code -eq [string]$exitCode -and $output.IsReadOnly -and $output.Text.Length -gt 0 -and -not $output.Text.Contains([char]0)) "Expected RstBuilder exit code $exitCode; actual: $code. $($output.Text)"
+function Wait-StdlValidation($view) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    while ($view.FindName('Progress').Visibility -eq 'Visible' -and [DateTime]::UtcNow -lt $deadline) {
+        Start-Sleep -Milliseconds 50
+        [void]$view.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     }
+    Assert ($view.FindName('Progress').Visibility -eq 'Collapsed') 'RstBuilder did not complete.'
+}
+
+function Assert-StdlValidationResult($editor, [int]$exitCode, [switch]$draft) {
+    $sources = $editor.FindName('SourcesPane')
+    $sources.SelectedItem = $sources.FindName('ValidationTab')
+    $editor.UpdateLayout()
+    $view = $sources.FindName('Validation')
+    Click-ModelingButton ($view.FindName('CheckStdlButton'))
+    $notice = $view.FindName('SourceNotice').Text
+    Assert ($notice.Contains('4.4') -and $notice.Contains('с диска') -and
+        $notice.Contains('RST не создаётся')) 'The validation scope is not stated.'
+    if ($draft) { Assert ($notice.Contains('Несохранённые изменения не учитываются')) 'Unsaved source warning is missing.' }
+
+    Wait-StdlValidation $view
+    $code = $view.FindName('ExitCodeText').Text
+    $output = $view.FindName('ResultText')
+    Assert ($code -eq [string]$exitCode -and $output.IsReadOnly -and $output.Text.Length -gt 0 -and
+        -not $output.Text.Contains([char]0)) "Expected RstBuilder exit code $exitCode; actual: $code. $($output.Text)"
 }
 
 function Test-StdlValidation($editor) {
@@ -47,10 +53,20 @@ function Test-StdlValidation($editor) {
         $builder = Get-TestRstBuilder $root
         $settingsPath = Join-Path $root 'preferences/rstbuilder.path'
         $field.SetValue($editor, (New-TestRstBuilderSettings $editor $settingsPath))
-        $check = $editor.FindName('CheckStdlButton')
+        $sources = $editor.FindName('SourcesPane')
+        $validationTab = $sources.FindName('ValidationTab')
+        $view = $sources.FindName('Validation')
+        $check = $view.FindName('CheckStdlButton')
         $settings = $editor.FindName('SettingsButton')
-        Assert (-not $check.IsEnabled -and $settings.IsEnabled) 'Validation is available before a template is open.'
-        Assert-ActionIcon $check 'CheckStdlIcon' 24
+        Assert ($null -eq $editor.FindName('CheckStdlButton') -and
+            ($sources.Items.Header -join '|') -ceq 'Параметры|Скрипт|Проверка') 'Validation is not a dedicated source tab.'
+        $sources.SelectedItem = $validationTab
+        $editor.UpdateLayout()
+        Assert ($check.IsVisible -and -not $check.IsEnabled -and $settings.IsEnabled -and
+            -not $sources.FindName('SourceSaveButton').IsVisible -and -not $sources.FindName('SourceDiscardButton').IsVisible) 'The empty validation tab exposes an unavailable command or source save buttons.'
+        $sources.SelectedIndex = 0
+        $editor.UpdateLayout()
+        Assert $sources.FindName('SourceSaveButton').IsVisible 'The source save button disappeared from the parameter tab.'
         Assert-ActionIcon $settings 'SettingsIcon' 24
 
         $folder = [IO.Directory]::CreateDirectory((Join-Path $root 'Template with spaces')).FullName
@@ -61,7 +77,9 @@ function Test-StdlValidation($editor) {
         [IO.File]::WriteAllText($json, $parameters)
         [IO.File]::WriteAllText($lua, $script)
         Open-TestStyleTemplate $editor $folder
-        Assert $check.IsEnabled 'Validation stays disabled after opening a template.'
+        $sources.SelectedItem = $validationTab
+        $editor.UpdateLayout()
+        Assert ($check.IsVisible -and $check.IsEnabled) 'Validation stays disabled after opening a template.'
 
         Invoke-EditorDialog $editor $check 'LibraryComponentEditor.Stdl.RstBuilderSettingsWindow' {
             param($dialog)
@@ -95,7 +113,6 @@ function Test-StdlValidation($editor) {
         }
         Assert ([IO.File]::ReadAllText($settingsPath) -ceq $updatedBuilder) 'Updated SDK path was not persisted.'
 
-        $sources = $editor.FindName('SourcesPane')
         $jsonBuffer = $sources.FindName('ParametersSource').FindName('Code')
         $luaBuffer = $sources.FindName('LuaSource').FindName('Code')
         $jsonBuffer.Text = '{ invalid unsaved JSON '
@@ -103,6 +120,13 @@ function Test-StdlValidation($editor) {
         Assert-StdlValidationResult $editor 0 -draft
         Assert ($jsonBuffer.Text -ceq '{ invalid unsaved JSON ' -and $luaBuffer.Text -ceq 'local =' -and
             [IO.File]::ReadAllText($json) -ceq $parameters -and [IO.File]::ReadAllText($lua) -ceq $script) 'Validation used or saved the draft.'
+        $sources.SelectedIndex = 1
+        $editor.UpdateLayout()
+        Assert ($sources.FindName('SourceSaveButton').IsVisible -and $luaBuffer.Text -ceq 'local =') 'Switching to script loses the draft or its commands.'
+        $sources.SelectedItem = $validationTab
+        $editor.UpdateLayout()
+        Assert ($view.FindName('ExitCodeText').Text -eq '0' -and -not $sources.FindName('SourceSaveButton').IsVisible) 'The result was lost or source save buttons appeared.'
+
 
         $jsonBuffer.Text = $parameters
         $luaBuffer.Text = $script
@@ -118,7 +142,22 @@ function Test-StdlValidation($editor) {
 
         [IO.File]::WriteAllText($json, $parameters)
         Open-TestStyleTemplate $editor $folder
-        Write-Output 'RstBuilder 4.4: settings, valid and invalid saved files, unsaved drafts, and no RST verified.'
+        $sources.SelectedItem = $validationTab
+        $editor.UpdateLayout()
+        Assert ($view.FindName('ExitCodeText').Text -eq '—' -and $view.FindName('ResultText').Text -eq '') 'Opening a template retained the previous result.'
+        Click-ModelingButton $check
+        Assert (-not $check.IsEnabled -and $view.FindName('CancelButton').IsVisible) 'While checking, duplicate launch is possible or cancellation is missing.'
+        Click-ModelingButton ($view.FindName('CancelButton'))
+        Wait-StdlValidation $view
+        Assert ($view.FindName('StatusText').Text -ceq 'Проверка отменена' -and $check.IsEnabled) 'Cancellation did not reset the tab.'
+
+        # Switching templates while a background check is pending must discard the result.
+        Click-ModelingButton $check
+        Open-TestStyleTemplate $editor $folder
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        Assert ($view.FindName('ExitCodeText').Text -eq '—' -and $check.IsEnabled) 'Pending validation leaked into a reopened template.'
+        Assert-StdlValidationResult $editor 0
+        Write-Output 'RstBuilder 4.4: validation tab, settings, valid and invalid saved files, drafts, cancellation and reset verified.'
     } finally {
         $field.SetValue($editor, $original)
         [IO.Directory]::Delete($root, $true)
