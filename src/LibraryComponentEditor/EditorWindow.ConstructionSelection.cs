@@ -36,6 +36,14 @@ namespace LibraryComponentEditor
             ActivateSelection(solid?.Id);
         }
 
+        private void ToggleSceneDraftSelection()
+        {
+            // A saved body being edited is rendered in the draft layer, not among accepted hits.
+            if (ModelingDraft.Draft?.TargetId is Guid target && Constructions.SelectedEditorNodeId == target
+                && Constructions.SelectedRows.Count == 1)
+                Constructions.ChooseRows(Constructions.SelectedRows.Single(), System.Windows.Input.ModifierKeys.Control);
+        }
+
         private void ActivateConstructionSelection() => ActivateSelection(null);
 
         private void ActivateSelection(Guid? pickedSolid)

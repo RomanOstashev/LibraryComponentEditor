@@ -204,6 +204,13 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
         $geometry.Content.Children.Count -eq 2 -and $draftEdges.Points.Count -eq 24 -and
         $draftEdges.Color -eq $editColor -and $outline.Points.Count -eq 0 -and
         ($selectedX -join '|') -ceq '2450|2550') 'Scene selection did not open the second body for editing directly.'
+    # Ctrl-click the currently edited saved body: the hit is on DraftGeometry, not AcceptedGeometry.
+    $additive = $scene.GetType().GetProperty('AdditiveSelection', [Reflection.BindingFlags]'Instance, NonPublic').GetSetMethod($true)
+    [void]$additive.Invoke($scene, @($true))
+    try { [void]$pick.Invoke($scene, @($pickPoint)) }
+    finally { [void]$additive.Invoke($scene, @($false)) }
+    Assert ($null -eq $tree.SelectedItem -and -not $card.IsVisible -and $geometry.Content.Children.Count -eq 3) 'Ctrl-click on the selected body preview did not toggle it off.'
+    [void]$pick.Invoke($scene, @($pickPoint))
 
     $field = Get-ModelingField $editor $card 0
     $field.Text = '120'

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -47,7 +48,7 @@ namespace LibraryComponentEditor.Scene3D
 
             // Open after Helix has handled the mouse release; dragging still rotates the camera.
             string port = HitPortMarker(point);
-            Guid? body = port == null ? HitBody(point)?.Id : null;
+            Guid? body = port == null ? SceneBodyHits(point).FirstOrDefault().Id : null;
             Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => ShowVisibilityMenu(body, port)));
         }
 

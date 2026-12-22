@@ -17,6 +17,7 @@ namespace LibraryComponentEditor.Scene3D
         internal bool AdditiveSelection { get; private set; }
 
         internal event Action<Guid?> SelectionRequested;
+        internal event Action DraftSelectionToggled;
 
         private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null;
 
@@ -114,6 +115,8 @@ namespace LibraryComponentEditor.Scene3D
                 // A preview remains owned by the active draft and never selects a body behind it.
                 if (hit.Id.HasValue)
                     SelectionRequested?.Invoke(hit.Id.Value);
+                else if (AdditiveSelection)
+                    DraftSelectionToggled?.Invoke();
                 return;
             }
             SelectionRequested?.Invoke(null);
