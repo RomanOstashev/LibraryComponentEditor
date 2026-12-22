@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using LibraryComponentEditor.ModelingWorkspace;
 
 namespace LibraryComponentEditor
 {
@@ -16,8 +17,16 @@ namespace LibraryComponentEditor
         protected override void OnPreviewMouseDown(MouseButtonEventArgs args)
         {
             base.OnPreviewMouseDown(args);
-            if (args.ChangedButton != MouseButton.Left || !(args.OriginalSource is DependencyObject target))
+            if (!(args.OriginalSource is DependencyObject target))
                 return;
+            if (args.ChangedButton == MouseButton.Right && Scene.IsVisibilityInputSurface(target))
+            {
+                BeginScenePresentationInput();
+                return;
+            }
+            if (args.ChangedButton != MouseButton.Left)
+                return;
+            FinishScenePresentationInput(restoreFocus: false);
             if (!Constructions.IsVisibilityControl(target))
             {
                 _preserveDraftFocusForVisibility = false;
@@ -43,6 +52,8 @@ namespace LibraryComponentEditor
         protected override void OnPreviewKeyDown(KeyEventArgs args)
         {
             base.OnPreviewKeyDown(args);
+            if (_scenePresentationInput != null && Mouse.RightButton == MouseButtonState.Released && !Scene.IsVisibilityMenuOpeningOrOpen)
+                FinishScenePresentationInput(restoreFocus: false);
             if (args.Key == Key.LeftShift || args.Key == Key.RightShift)
                 Scene.UpdateSnapModifier(true);
 
@@ -82,7 +93,11 @@ namespace LibraryComponentEditor
                 && IsModelingShortcutSource(args.OriginalSource))
             {
                 args.Handled = true;
-                ChangeSelectedVisibility(modifiers.HasFlag(ModifierKeys.Shift));
+                bool show = modifiers.HasFlag(ModifierKeys.Shift);
+                if (args.OriginalSource is Visual origin && IsInPane(Scene, origin))
+                    ChangeSceneSelectedVisibility(show);
+                else
+                    ChangeSelectedVisibility(show);
                 return;
             }
 

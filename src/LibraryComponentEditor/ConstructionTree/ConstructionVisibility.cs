@@ -93,12 +93,17 @@ namespace LibraryComponentEditor.ConstructionTree
             IEnumerable<Guid> selectedBodies)
         {
             var rows = selectedRows.ToArray();
-            var scope = new HashSet<(Guid?, string)>();
+            // Linked fields can select an object without themselves displaying an eye.
+            var scope = SceneScope(selectedBodies, rows.Where(row => row.PortName != null).Select(row => row.PortName));
             foreach (var row in rows)
                 scope.UnionWith(ScopeFor(row));
-            // Linked fields can select an object without themselves displaying an eye.
-            scope.UnionWith(selectedBodies.Select(id => ((Guid?)id, (string)null)));
-            scope.UnionWith(rows.Where(row => row.PortName != null).Select(row => ((Guid?)null, row.PortName)));
+            return scope;
+        }
+
+        internal HashSet<(Guid? Body, string Port)> SceneScope(IEnumerable<Guid> bodies, IEnumerable<string> ports)
+        {
+            var scope = new HashSet<(Guid?, string)>(bodies.Select(id => ((Guid?)id, (string)null)));
+            scope.UnionWith(ports.Select(name => ((Guid?)null, name)));
             scope.IntersectWith(_available);
             return scope;
         }

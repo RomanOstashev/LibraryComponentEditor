@@ -8,7 +8,6 @@ namespace LibraryComponentEditor
     public partial class EditorWindow
     {
         private readonly ConstructionVisibility _visibility = new ConstructionVisibility();
-
         private bool IsBodyVisible(Guid id) => _visibility.IsBodyVisible(id);
         private bool IsPortVisible(string name) => _visibility.IsPortVisible(name);
         private bool IsDraftBodyVisible(Guid id) => _visibility.IsDraftBodyVisible(id);
@@ -18,6 +17,7 @@ namespace LibraryComponentEditor
             Constructions.VisibilityRequested += ToggleVisibility;
             Scene.VisibilityAvailability = ContextVisibilityAvailability;
             Scene.VisibilityRequested += ChangeContextVisibility;
+            Scene.VisibilityGestureEnded += EndScenePresentationInput;
         }
 
         private void ResetSceneVisibility() => _visibility.Reset();
@@ -44,8 +44,11 @@ namespace LibraryComponentEditor
         private HashSet<(Guid? Body, string Port)> SelectedVisibilityScope() =>
             _visibility.SelectedScope(Constructions.SelectedRows, SelectedSceneBodies());
 
+        private HashSet<(Guid? Body, string Port)> SelectedSceneVisibilityScope() =>
+            _visibility.SceneScope(SelectedSceneBodies(), Constructions.SelectedRows.Where(row => row.PortName != null).Select(row => row.PortName));
+
         private HashSet<(Guid? Body, string Port)> ContextVisibilityScope(Guid? body, string port) =>
-            _visibility.ContextScope(SelectedVisibilityScope(), body, port, !Constructions.HasNoSelection);
+            _visibility.ContextScope(SelectedSceneVisibilityScope(), body, port, !Constructions.HasNoSelection);
 
         private (bool CanShow, bool CanHide) ContextVisibilityAvailability(Guid? body, string port)
         {
@@ -56,9 +59,12 @@ namespace LibraryComponentEditor
         private void ChangeContextVisibility(Guid? body, string port, bool show) =>
             ApplyVisibility(ContextVisibilityScope(body, port), show);
 
-        private void ChangeSelectedVisibility(bool show)
+        private void ChangeSelectedVisibility(bool show) => ChangeVisibilityScope(SelectedVisibilityScope(), show);
+
+        private void ChangeSceneSelectedVisibility(bool show) => ChangeVisibilityScope(SelectedSceneVisibilityScope(), show);
+
+        private void ChangeVisibilityScope(HashSet<(Guid? Body, string Port)> scope, bool show)
         {
-            var scope = SelectedVisibilityScope();
             if (Constructions.HasNoSelection && show)
                 scope.UnionWith(_visibility.Available);
             ApplyVisibility(scope, show);

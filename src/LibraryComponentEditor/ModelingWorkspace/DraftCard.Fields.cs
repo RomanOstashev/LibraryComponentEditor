@@ -85,7 +85,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private void NormalizeField(object sender, RoutedEventArgs args)
         {
             var input = (TextBox)sender;
-            if (!TryGetActiveField(input, out var field))
+            if (DraftInputGuard.IsActive(input) || !TryGetActiveField(input, out var field))
                 return;
 
             if (input == _completionInput)

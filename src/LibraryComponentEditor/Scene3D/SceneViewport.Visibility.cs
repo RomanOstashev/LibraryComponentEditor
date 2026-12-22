@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 
 namespace LibraryComponentEditor.Scene3D
@@ -15,6 +16,21 @@ namespace LibraryComponentEditor.Scene3D
         private bool _visibilityDragged;
         internal Func<Guid?, string, (bool CanShow, bool CanHide)> VisibilityAvailability { get; set; }
         internal event Action<Guid?, string, bool> VisibilityRequested;
+        internal event Action VisibilityGestureEnded;
+        private ContextMenu _visibilityMenu;
+        private bool _openingVisibilityMenu;
+        internal bool IsVisibilityMenuOpeningOrOpen => _openingVisibilityMenu || _visibilityMenu?.IsOpen == true;
+        internal bool IsVisibilityInputSurface(DependencyObject target) => ReferenceEquals(target, Viewport)
+            || (target is Visual || target is Visual3D) && Viewport.IsAncestorOf(target);
+
+        private void VisibilityCaptureLost(object sender, MouseEventArgs args)
+        {
+            if (_visibilityClickStart.HasValue && Mouse.RightButton == MouseButtonState.Released)
+            {
+                _visibilityClickStart = null;
+                VisibilityGestureEnded?.Invoke();
+            }
+        }
 
         private void BeginVisibilityClick(object sender, MouseButtonEventArgs args)
         {
@@ -45,19 +61,38 @@ namespace LibraryComponentEditor.Scene3D
             bool click = _visibilityClickStart.HasValue && !_visibilityDragged && !IsDrag(point);
             _visibilityClickStart = null;
             if (!click || IsPickingWorkPlanePoint || VisibilityAvailability == null)
+            {
+                VisibilityGestureEnded?.Invoke();
                 return;
+            }
 
             // Open after Helix has handled the mouse release; dragging still rotates the camera.
             string port = HitPortMarker(point);
             Guid? body = port == null ? SceneBodyHits(point).FirstOrDefault().Id : null;
+            _openingVisibilityMenu = true;
             Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => ShowVisibilityMenu(body, port)));
         }
 
-        private void ShowVisibilityMenu(Guid? body, string port)
+        private ContextMenu ShowVisibilityMenu(Guid? body, string port)
         {
+            _openingVisibilityMenu = false;
             if (!IsLoaded || VisibilityAvailability == null)
-                return;
-            CreateVisibilityMenu(body, port).IsOpen = true;
+            {
+                VisibilityGestureEnded?.Invoke();
+                return null;
+            }
+            var menu = CreateVisibilityMenu(body, port);
+            _visibilityMenu = menu;
+            menu.Closed += (sender, args) =>
+            {
+                if (ReferenceEquals(_visibilityMenu, menu))
+                {
+                    _visibilityMenu = null;
+                    VisibilityGestureEnded?.Invoke();
+                }
+            };
+            menu.IsOpen = true;
+            return menu;
         }
 
         private ContextMenu CreateVisibilityMenu(Guid? body, string port)

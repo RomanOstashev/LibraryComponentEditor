@@ -19,6 +19,8 @@ function Test-TreeLayout($editor) {
         $tree.Width = 150
         $tree.Height = 100
         $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+        $wheel = $tree.GetType().GetMethod('PinnedWheelDistance', [Reflection.BindingFlags]'Static, NonPublic')
+        Assert ($wheel.Invoke($null, @([int]120,[int]-1,[double]100)) -eq 100 -and $wheel.Invoke($null, @([int]-120,[int]-1,[double]100)) -eq -100 -and $wheel.Invoke($null, @([int]120,[int]3,[double]100)) -eq 60) 'Pinned wheel did not respect page scrolling or direction.'
         [void]$tree.GetType().GetMethod('SetExpansion', $flags).Invoke($tree, @($true))
         $editor.UpdateLayout()
         $row = $tree.Items | Where-Object { $_.Node.Name -ceq 'original' }

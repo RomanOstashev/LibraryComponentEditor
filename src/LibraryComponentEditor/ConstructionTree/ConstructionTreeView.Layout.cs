@@ -25,6 +25,7 @@ namespace LibraryComponentEditor.ConstructionTree
 
     public partial class ConstructionTreeView
     {
+        public const double RowHeight = 20;
         private ScrollViewer _treeScroll;
         private ItemsControl _stickyHeaders;
         private IReadOnlyList<ConstructionRow> _pinnedRows = Array.Empty<ConstructionRow>();
@@ -48,9 +49,13 @@ namespace LibraryComponentEditor.ConstructionTree
         private void ScrollPinnedRows(object sender, MouseWheelEventArgs args)
         {
             // Sticky rows overlay the scroll viewer, so forward the wheel to its content.
-            _treeScroll.ScrollToVerticalOffset(_treeScroll.VerticalOffset - args.Delta / 120.0 * 20 * SystemParameters.WheelScrollLines);
+            _treeScroll.ScrollToVerticalOffset(_treeScroll.VerticalOffset
+                - PinnedWheelDistance(args.Delta, SystemParameters.WheelScrollLines, _treeScroll.ViewportHeight));
             args.Handled = true;
         }
+
+        private static double PinnedWheelDistance(int delta, int lines, double viewportHeight) =>
+            delta / 120.0 * (lines < 0 ? viewportHeight : RowHeight * lines);
 
         private static void AssignRowDepths(IEnumerable<ConstructionRow> rows, int depth = 0)
         {
@@ -67,14 +72,14 @@ namespace LibraryComponentEditor.ConstructionTree
         private void RefreshStickyAncestors(object sender, EventArgs args)
         {
             var next = new List<ConstructionRow>();
-            if (_treeScroll.VerticalOffset > 0 && _treeScroll.ViewportHeight > 20)
+            if (_treeScroll.VerticalOffset > 0 && _treeScroll.ViewportHeight > RowHeight)
             {
                 var presenter = _treeScroll.Template?.FindName("PART_ScrollContentPresenter", _treeScroll) as FrameworkElement;
                 if (presenter != null)
                     CollectStickyPath(this, presenter, next);
 
                 // Keep at least one ordinary row visible even in a very short viewport.
-                int limit = Math.Max(0, (int)(_treeScroll.ViewportHeight / 20) - 1);
+                int limit = Math.Max(0, (int)(_treeScroll.ViewportHeight / RowHeight) - 1);
                 if (next.Count > limit)
                     next.RemoveRange(0, next.Count - limit);
             }
@@ -96,7 +101,7 @@ namespace LibraryComponentEditor.ConstructionTree
 
                 var top = container.TranslatePoint(new Point(), viewport).Y;
                 // A sticky row is a scrolled-away header whose expanded subtree still intersects the viewport.
-                if (top + 20 <= 0 && top + container.ActualHeight > 0)
+                if (top + RowHeight <= 0 && top + container.ActualHeight > 0)
                 {
                     result.Add(row);
                     CollectStickyPath(container, viewport, result);

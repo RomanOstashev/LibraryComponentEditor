@@ -232,7 +232,7 @@ namespace LibraryComponentEditor.ConstructionTree
         private bool IsNativeCollapseSelection(object previous, object current)
         {
             if (!(previous is ConstructionRow old) || !(current is ConstructionRow ancestor)
-                || !_selectedRows.Contains(old) || FindPath(ancestor.Inputs, old).Length == 0)
+                || FindPath(ancestor.Inputs, old).Length == 0)
                 return false;
             return FindNativeContainer(ancestor)?.IsExpanded == false;
         }

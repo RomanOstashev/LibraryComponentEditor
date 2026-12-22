@@ -44,6 +44,17 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(width/2,0,50),Vector3D
         $editor.UpdateLayout()
         $copyItem = $branchItem.ItemContainerGenerator.ContainerFromItem($copy)
         $copyEye = Find-ConstructionEye $copyItem
+        $copyShift = $copy.Inputs | Where-Object Icon -eq 'Shift'
+        Select-ConstructionRow $tree $port ([Windows.Input.ModifierKeys]::None)
+        Select-ConstructionRow $tree $copyShift ([Windows.Input.ModifierKeys]::Control)
+        $editor.UpdateLayout()
+        $copyItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $false)
+        $branchItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $false)
+        Assert ($port.IsSelectedInSet -and $copyShift.IsSelectedInSet -and -not $branch.IsSelectedInSet -and
+            -not $editor.FindName('ModelingDraft').IsVisible) 'Two nested native collapses lost the logical selection.'
+        Clear-ConstructionSelection $tree
+        $branchItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
+        $editor.UpdateLayout()
         $zero = [Windows.Point]::new(0,0)
         Assert ($copyEye.IsVisible -and [Math]::Abs($copyEye.TranslatePoint($zero, $tree).X - $eye.TranslatePoint($zero, $tree).X) -lt 2) 'Eyes are not right-aligned across nested rows.'
         Toggle-ConstructionVisibility $editor $copy
@@ -59,6 +70,25 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(width/2,0,50),Vector3D
         Assert ($modelIds.Count -eq 0) 'Hidden bodies are still registered for hit testing.'
         Click-ModelingButton $eye
         Assert ($geometry.Content.Children.Count -eq 2) 'Showing the branch did not restore both result bodies.'
+
+        # Clicking an unselected copy from the scene must not use the whole tree branch's eye scope.
+        Select-ConstructionRow $tree $branch ([Windows.Input.ModifierKeys]::None)
+        $model = $editor.GetType().GetField('_shownConstructionModel', $flags).GetValue($editor)
+        $rootMethod = $model.GetType().GetMethod('GetSceneSelectionRoot', $flags)
+        $copyResult = @($model.ResultSolids | Where-Object { $rootMethod.Invoke($model, @($_.PSObject.BaseObject)).Id -eq $copy.Node.Id })[0]
+        $context = $editor.GetType().GetMethod('ChangeContextVisibility', $flags)
+        [void]$context.Invoke($editor, @($copyResult.Id,$null,$false))
+        Assert ($branch.VisibilityState -ceq 'Mixed' -and $copy.VisibilityState -ceq 'Hidden') 'Scene context on unselected copy hid the selected original too.'
+        Clear-ConstructionSelection $tree
+        Assert ($geometry.Content.Children.Count -eq 1) 'The original did not remain visible after hiding its copy.'
+        Assert (Select-AllConstructions $editor $scene) 'Scene select all with hidden copy failed.'
+        $sceneVisibility = $editor.GetType().GetMethod('ChangeSceneSelectedVisibility', $flags)
+        [void]$sceneVisibility.Invoke($editor, @($true))
+        Assert ($copy.VisibilityState -ceq 'Hidden') 'Scene show selected unexpectedly restored an unselected hidden descendant.'
+        Clear-ConstructionSelection $tree
+        [void]$sceneVisibility.Invoke($editor, @($true))
+        Assert ($branch.VisibilityState -ceq 'Visible' -and $geometry.Content.Children.Count -eq 2) 'Scene show all without selection did not restore the copy.'
+
 
         $guides = $scene.GetType().GetField('_portGuides', $flags).GetValue($scene)
         $guide = $guides['Control']
@@ -163,6 +193,26 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(width/2,0,50),Vector3D
         Invoke-ModelingKey $field Escape
         Clear-ConstructionSelection $tree
         Toggle-ConstructionVisibility $editor $branch
+        # Actual menu popup lifetime: Helix focuses its camera controller on right-down before the menu opens.
+        $showMenu = $scene.GetType().GetMethod('ShowVisibilityMenu', $flags)
+        $viewport = $scene.FindName('Viewport')
+        Select-ConstructionRow $tree $branch ([Windows.Input.ModifierKeys]::None)
+        $field = Get-ModelingField $editor $card 1
+        [void][Windows.Input.Keyboard]::Focus($field)
+        Assert $field.IsKeyboardFocused 'Could not focus primitive field before right-click.'
+        Set-ModelingInput $field '170'
+        Invoke-VisibilityMenuDraftCheck $editor $scene $viewport $showMenu $field $branch.Node.Id $null $lua $source
+        Invoke-ModelingKey $field Escape
+        Clear-ConstructionSelection $tree
+        Select-ConstructionRow $tree $port ([Windows.Input.ModifierKeys]::None)
+        $field = Get-ModelingField $editor $card 2
+        [void][Windows.Input.Keyboard]::Focus($field)
+        Assert $field.IsKeyboardFocused 'Could not focus port field before right-click.'
+        Set-ModelingInput $field '60'
+        Invoke-VisibilityMenuDraftCheck $editor $scene $viewport $showMenu $field $null 'Control' $lua $source
+        Invoke-ModelingKey $field Escape
+        Clear-ConstructionSelection $tree
+        [void]$sceneVisibility.Invoke($editor, @($true))
         Assert ([IO.File]::ReadAllText($json) -ceq $parameters -and [IO.File]::ReadAllText($lua) -ceq $source -and
             -not $editor.FindName('UndoModelingButton').IsEnabled -and -not $editor.FindName('RedoModelingButton').IsEnabled) 'Visibility changed sources or template history.'
         Toggle-ConstructionVisibility $editor $branch
@@ -171,4 +221,21 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(width/2,0,50),Vector3D
     } finally {
         [IO.Directory]::Delete($folder, $true)
     }
+}
+
+function Invoke-VisibilityMenuDraftCheck($editor,$scene,$viewport,$showMenu,$field,$body,$port,$lua,$source) {
+    $pending = $field.Text
+    $press = [Windows.Input.MouseButtonEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice, [Environment]::TickCount, [Windows.Input.MouseButton]::Right)
+    $press.RoutedEvent = [Windows.Input.Mouse]::PreviewMouseDownEvent
+    $viewport.RaiseEvent($press)
+    # Helix takes focus on right-down; the same popup then receives the visibility command.
+    [void][Windows.Input.Keyboard]::Focus($viewport)
+    $menu = $showMenu.Invoke($scene, @($body,$port))
+    try {
+        Assert ($menu.IsOpen -and $menu.Items[1].IsEnabled) 'Visibility popup did not open with a valid target.'
+        $menu.Items[1].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source -and -not $editor.FindName('UndoModelingButton').IsEnabled) 'Right-click visibility committed pending input.'
+    } finally { $menu.IsOpen = $false }
+    [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    Assert ($field.IsKeyboardFocused -and $field.Text -ceq $pending -and [IO.File]::ReadAllText($lua) -ceq $source) 'Closing the visibility popup lost the pending field or its focus.'
 }

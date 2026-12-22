@@ -26,7 +26,7 @@
             </Setter>
         </Style>
         <HierarchicalDataTemplate x:Key="ConstructionHeaderTemplate" ItemsSource="{Binding Inputs}" ItemContainerStyle="{StaticResource ConstructionRowContainer}">
-            <Grid x:Name="RowSurface" Height="20" Background="Transparent" PreviewMouseLeftButtonDown="SelectHeaderRow">
+            <Grid x:Name="RowSurface" Height="{x:Static local:ConstructionTreeView.RowHeight}" Background="Transparent" PreviewMouseLeftButtonDown="SelectHeaderRow">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="22" />
@@ -39,7 +39,7 @@
                         </MultiBinding>
                     </DockPanel.Margin>
                     <ToggleButton x:Name="Expander" DockPanel.Dock="Left" IsChecked="{Binding IsExpanded, Mode=TwoWay}"
-                                  Focusable="False" Width="16" Height="20" AutomationProperties.Name="Развернуть или свернуть ветвь">
+                                  Focusable="False" Width="16" Height="{x:Static local:ConstructionTreeView.RowHeight}" AutomationProperties.Name="Развернуть или свернуть ветвь">
                         <ToggleButton.Template>
                             <ControlTemplate TargetType="ToggleButton">
                                 <Border Background="Transparent">
