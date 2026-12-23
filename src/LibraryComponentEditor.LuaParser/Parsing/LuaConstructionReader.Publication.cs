@@ -91,8 +91,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (receiver is IdentifierNameSyntax style)
                 return style.Identifier.ValueText == "Style" && _scope.Value.IsGlobalBinding(style);
             return LuaLexicalScope.StaticMemberName(receiver) == "Style" &&
-                LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(receiver)) is IdentifierNameSyntax environment &&
-                IsUnshadowedEnvironmentName(environment.Identifier.ValueText) && _scope.Value.IsGlobalBinding(environment);
+                IsGlobalEnvironmentReceiver(LuaLexicalScope.ReceiverOf(receiver));
         }
 
         private bool TryReadGeometryStatement(StatementSyntax statement)

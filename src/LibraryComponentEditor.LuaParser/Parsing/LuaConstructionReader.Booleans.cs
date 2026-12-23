@@ -12,8 +12,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         // signature even after otherwise independent bodies are declared.
         private readonly HashSet<string> _shadowedBooleanGlobals = new HashSet<string>(StringComparer.Ordinal);
 
-        private bool IsUnshadowedEnvironmentName(string name) =>
-            (name == "_G" || name == "_ENV") && !_locals.Contains(name);
+        private bool IsGlobalEnvironmentBinding(SyntaxNode binding, string name) =>
+            (name == "_G" || name == "_ENV") && !_locals.Contains(name) && _scope.Value.IsGlobalBinding(binding);
+
+        private bool IsGlobalEnvironmentReceiver(ExpressionSyntax receiver) =>
+            LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax environment &&
+                IsGlobalEnvironmentBinding(environment, environment.Identifier.ValueText);
 
         private void RecordGlobalBooleanWrite(SyntaxNode binding, string operation)
         {
@@ -23,8 +27,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private void RecordGlobalBooleanMemberWrite(SyntaxNode binding, string environment, string operation)
         {
-            if (IsUnshadowedEnvironmentName(environment))
-                RecordGlobalBooleanWrite(binding, operation);
+            if (LuaPrimitiveSignatures.IsBoolean(operation) && IsGlobalEnvironmentBinding(binding, environment))
+                _shadowedBooleanGlobals.Add(operation);
         }
 
         private void RecordBooleanAssignment(AssignmentStatementSyntax assignment)
@@ -52,9 +56,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         // may legitimately define a same-named arithmetic or utility method.
         private bool IsStdlBooleanReceiver(ExpressionSyntax receiver, IdentifierNameSyntax directCallee) =>
             receiver == null ? directCallee != null && _scope.Value.IsGlobalBinding(directCallee) :
-                LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax environment &&
-                IsUnshadowedEnvironmentName(environment.Identifier.ValueText) &&
-                _scope.Value.IsGlobalBinding(environment);
+                IsGlobalEnvironmentReceiver(receiver);
 
         private void WarnUnsupportedBooleanCall(ExpressionSyntax receiver, IdentifierNameSyntax directCallee, string operation)
         {
