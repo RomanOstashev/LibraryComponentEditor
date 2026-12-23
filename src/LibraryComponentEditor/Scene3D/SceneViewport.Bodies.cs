@@ -18,7 +18,7 @@ namespace LibraryComponentEditor.Scene3D
         internal event Action<Guid?> SelectionRequested;
         internal event Action DraftSelectionToggled;
 
-        private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null;
+        private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null || !_operandSelectionBounds.IsEmpty;
 
         internal void ShowDraft(PrimitivePreview preview)
         {
@@ -52,7 +52,11 @@ namespace LibraryComponentEditor.Scene3D
             UpdateAcceptedEdges();
         }
 
-        internal void ClearBodySelection() => SelectBodies(Array.Empty<Guid>());
+        internal void ClearBodySelection()
+        {
+            SelectBodies(Array.Empty<Guid>());
+            ShowOperandSelection(Array.Empty<PrimitivePreview>());
+        }
 
         internal void SelectBodies(IEnumerable<Guid> ids)
         {
@@ -148,6 +152,7 @@ namespace LibraryComponentEditor.Scene3D
             var bounds = AcceptedGeometry.Content?.Bounds ?? Rect3D.Empty;
             if (DraftGeometry.Content != null)
                 bounds.Union(DraftGeometry.Content.Bounds);
+            bounds.Union(_operandSelectionBounds);
             return bounds;
         }
 

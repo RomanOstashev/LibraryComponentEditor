@@ -137,7 +137,11 @@ namespace LibraryComponentEditor
             return _shownConstructionModel.ResultSolids.Where(node => _shownConstructionModel.MatchesSceneSelection(node, ids)).Select(node => node.Id);
         }
 
-        private void RefreshSceneSelection() => Scene.SelectBodies(SelectedSceneBodies());
+        private void RefreshSceneSelection()
+        {
+            Scene.SelectBodies(SelectedSceneBodies());
+            RefreshOperandSelection();
+        }
 
     }
 }

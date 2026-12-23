@@ -69,6 +69,7 @@ namespace LibraryComponentEditor
             if (draft?.IsPort == true)
             {
                 Scene.ShowDraft(null);
+                SetOperandDraftOutline(null);
                 Scene.ShowRotationAxis(null);
                 ModelingDraft.SetCanPickPoint(!SourcesPane.HasUnsavedLua && !SourcesPane.TrialActive);
                 ModelingDraft.ShowError(SourcesPane.TrialActive ? TrialPortHint
@@ -95,7 +96,11 @@ namespace LibraryComponentEditor
             }
             if (previousBooleanPreview || _booleanPreviewActive)
                 RefreshAcceptedGeometry();
+            if (draft?.TargetId is Guid operandTarget && IsBooleanOperandTarget(operandTarget, visibleOnly: false)
+                && !IsBooleanOperandTarget(operandTarget, visibleOnly: true))
+                hidden = true;
             Scene.ShowDraft(hidden ? null : preview);
+            SetOperandDraftOutline(hidden ? null : preview);
             Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);
             ModelingDraft.SetCanPickPoint(CanPickWorkPlanePoint(draft));
             ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
@@ -169,6 +174,7 @@ namespace LibraryComponentEditor
             }).ToArray();
             _booleanGeometryDiagnostic = string.Join(" ", diagnostics);
             Scene.ShowAccepted(rendered);
+            RefreshOperandSelection();
             ShowModelGeometryStatus();
 
         }

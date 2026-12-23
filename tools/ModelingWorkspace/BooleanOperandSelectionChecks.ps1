@@ -1,0 +1,112 @@
+function Find-OperandSelectionRow($rows, [string]$name) {
+    foreach ($row in $rows) {
+        if ($row.Node.Name -ceq $name -and $row.Icon) { return $row }
+        $nested = Find-OperandSelectionRow $row.Inputs $name
+        if ($nested) { return $nested }
+    }
+}
+
+function Assert-OperandSelectionBounds($bounds, [double[]]$expected, [string]$message) {
+    Assert (-not $bounds.IsEmpty -and
+        [Math]::Abs($bounds.X - $expected[0]) -lt 1e-6 -and
+        [Math]::Abs($bounds.Y - $expected[1]) -lt 1e-6 -and
+        [Math]::Abs($bounds.Z - $expected[2]) -lt 1e-6 -and
+        [Math]::Abs($bounds.SizeX - $expected[3]) -lt 1e-6 -and
+        [Math]::Abs($bounds.SizeY - $expected[4]) -lt 1e-6 -and
+        [Math]::Abs($bounds.SizeZ - $expected[5]) -lt 1e-6) $message
+}
+
+function Test-BooleanOperandSelection($editor, [string]$json, [string]$lua) {
+    $original = [IO.File]::ReadAllText($lua)
+    $originalJson = [IO.File]::ReadAllText($json)
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
+    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $tree = $editor.FindName('Constructions')
+    $scene = $editor.FindName('Scene')
+    $card = $editor.FindName('ModelingDraft')
+    $outline = $scene.FindName('OperandSelectionOutline')
+    $accepted = $scene.FindName('AcceptedGeometry')
+    $selectedEdges = $scene.FindName('SelectedEdges')
+    $camera = $scene.FindName('Viewport').Camera
+    $position = $camera.Position
+    $direction = $camera.LookDirection
+    $up = $camera.UpDirection
+    $bounds = $scene.GetType().GetField('_operandSelectionBounds', $flags)
+    $undo = $editor.FindName('UndoModelingButton')
+    $none = [Windows.Input.ModifierKeys]::None
+    $ctrl = [Windows.Input.ModifierKeys]::Control
+    # The owner's scenario: two transformed copies are distinct cutters, after
+    # three cuts an additional block is united with the result.
+    $source = @'
+-- LCE: RengaObjectType=Equipment
+local block_1 = CreateBlock(100, 100, 100)
+local cylinder_1 = CreateRightCircularCylinder(20, 100)
+local clone_1 = cylinder_1:Clone():Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 1, 0)), math.rad(90)):Shift(-50, 0, 50)
+local clone_2 = clone_1:Clone():Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 0, 1)), math.rad(90))
+local detailedGeometry = ModelGeometry()
+local subtract_1 = Subtract(block_1, cylinder_1)
+local subtract_2 = Subtract(subtract_1, clone_1)
+local subtract_3 = Subtract(subtract_2, clone_2)
+local block_2 = CreateBlock(100, 100, 100):Shift(50, 50, 50)
+local unite_1 = Unite(block_2, subtract_3)
+detailedGeometry:AddSolid(unite_1)
+Style.SetDetailedGeometry(detailedGeometry)
+'@
+    try {
+        [IO.File]::WriteAllText($lua, $source)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open the three-cut and union selection fixture.'
+        $camera.Position = [Windows.Media.Media3D.Point3D]::new(500, -700, 640)
+        $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-500, 700, -590)
+        $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
+        $editor.UpdateLayout()
+        $result = Find-OperandSelectionRow $tree.Items 'unite_1'
+        $clone1 = Find-OperandSelectionRow $tree.Items 'clone_1'
+        $clone2 = Find-OperandSelectionRow $tree.Items 'clone_2'
+        $cylinder = Find-OperandSelectionRow $tree.Items 'cylinder_1'
+        $cut = Find-OperandSelectionRow $tree.Items 'subtract_2'
+        Assert ($result -and $clone1 -and $clone2 -and $cylinder -and $cut -and $accepted.Content.Children.Count -eq 1) 'The selection fixture did not produce the nested tree and one result.'
+        Select-ConstructionRow $tree $clone1 $none
+        Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(-50,-20,30,100,40,40) 'Clone 1 selection did not highlight the consumed transformed cylinder.'
+        Assert (-not $outline.Data.IsEmpty() -and -not $outline.IsHitTestVisible -and $accepted.Content.Children.Count -eq 1) 'Consumed selection is invisible, interactive, or incorrectly published.'
+        $projectedBefore = $outline.Data.Bounds
+        $camera.Position = [Windows.Media.Media3D.Point3D]::new(800, -400, 640)
+        $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-800, 400, -590)
+        Assert ($outline.Data.Bounds -ne $projectedBefore) 'Operand outline did not follow camera rotation.'
+        Select-ConstructionRow $tree $clone2 $none
+        Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(-20,-50,30,40,100,40) 'Clone 2 highlighted its source rather than its own placement.'
+        Select-ConstructionRow $tree $cylinder $ctrl
+        Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(-20,-50,0,40,100,100) 'Multiple selections lost one of the nested bodies.'
+        Select-ConstructionRow $tree $cylinder $none
+        $radius = Get-ModelingField $editor $card 0
+        $radius.Text = '25'
+        Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(-25,-25,0,50,50,100) 'The old selection outline obscured the edited operand phantom.'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source -and -not $undo.IsEnabled) 'A draft preview persisted the changed radius.'
+        $radius.Text = '0'
+        Assert ($outline.Data.IsEmpty()) 'An invalid draft retained a stale operand outline.'
+        $radius.Text = '20'
+        Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(-20,-20,0,40,40,100) 'Restoring the original value did not restore the selection outline.'
+        Select-ConstructionRow $tree $cut $none
+        Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(-50,-50,0,100,100,100) 'Selecting an intermediate Boolean did not show its result.'
+        Toggle-ConstructionVisibility $editor $result
+        Assert ($bounds.GetValue($scene).IsEmpty -and $outline.Data.IsEmpty() -and $accepted.Content.Children.Count -eq 0) 'Operand outline resurrected a hidden result.'
+        Toggle-ConstructionVisibility $editor $result
+        Assert (-not $bounds.GetValue($scene).IsEmpty -and $accepted.Content.Children.Count -eq 1) 'Showing the result did not restore its selected operand outline.'
+        Select-ConstructionRow $tree $result $none
+        Assert ($bounds.GetValue($scene).IsEmpty -and $outline.Data.IsEmpty() -and $selectedEdges.Points.Count -gt 0) 'Published selection did not replace the transient operand outline.'
+        Clear-ConstructionSelection $tree
+        Assert ($outline.Data.IsEmpty() -and $accepted.Content.Children.Count -eq 1 -and -not $undo.IsEnabled -and
+            [IO.File]::ReadAllText($lua) -ceq $source -and [IO.File]::ReadAllText($json) -ceq $originalJson) 'Selection or visibility changed saved geometry or history.'
+        Select-ConstructionRow $tree $cylinder $none
+        Assert (-not $outline.Data.IsEmpty()) 'Cylinder selection failed before reopening.'
+        [IO.File]::WriteAllText($lua, 'local replacement = CreateBlock(30, 30, 30)')
+        Assert ($open.Invoke($editor, $folder)) 'Could not open replacement source.'
+        Assert ($outline.Data.IsEmpty() -and $bounds.GetValue($scene).IsEmpty) 'Old selection survived a source/template change.'
+    } finally {
+        $camera.Position = $position
+        $camera.LookDirection = $direction
+        $camera.UpDirection = $up
+        [IO.File]::WriteAllText($lua, $original)
+        [void]$open.Invoke($editor, $folder)
+    }
+}

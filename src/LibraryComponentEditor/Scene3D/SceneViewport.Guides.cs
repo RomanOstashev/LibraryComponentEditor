@@ -172,6 +172,7 @@ namespace LibraryComponentEditor.Scene3D
         private void RefreshGuides()
         {
             var projection = GetGuideProjection();
+            RefreshOperandOutline(projection);
             RefreshPortGuide(projection);
             if (projection != null && _snapPoint is Point3D snap && projection.TryProjectLine(snap, snap, out var point, out _))
             {
