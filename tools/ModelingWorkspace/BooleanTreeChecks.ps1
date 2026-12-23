@@ -163,6 +163,7 @@ Style.SetDetailedGeometry(geometry)
         $first = $tree.Items | Where-Object { $_.Node.Name -ceq 'first' }
         $second = $tree.Items | Where-Object { $_.Node.Name -ceq 'second' }
         Assert ($first.Inputs[1].Icon -ceq 'Cylinder' -and $second.Inputs[1].Inputs.Count -eq 0) 'Undo failed to restore canonical and linked shared operands.'
+        Test-MixedBooleanCancellation $editor $json $lua
     } finally {
         [IO.File]::WriteAllText($lua, $original)
         [void]$open.Invoke($editor, $folder)
@@ -200,4 +201,103 @@ function Click-BooleanOperationMenu($menu) {
 function Close-BooleanOperationMenu($editor, $menu) {
     $menu.IsOpen = $false
     [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+}
+
+
+function Test-MixedBooleanCancellation($editor, [string]$json, [string]$lua) {
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
+    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $tree = $editor.FindName('Constructions')
+    $pane = $editor.FindName('SourcesPane')
+    $luaView = $pane.FindName('LuaSource')
+    $code = $luaView.FindName('Code')
+    $sync = $pane.GetType().GetMethod('SynchronizeLua', $flags)
+    $geometry = $editor.FindName('Scene').FindName('AcceptedGeometry')
+    $undo = $editor.FindName('UndoModelingButton')
+    $source = @'
+local block_1 = CreateBlock(100, 100, 100)
+local cylinder_1 = CreateRightCircularCylinder(20, 120):Shift(0, 0, -10)
+local clone_1 = cylinder_1:Clone():Shift(300, 0, 0)
+local subtract_1 = Subtract(block_1, cylinder_1)
+local block_2 = CreateBlock(100, 100, 100):Shift(50, 50, 50)
+local unite_1 = Unite(block_2, subtract_1)
+local geometry = ModelGeometry()
+geometry:AddSolid(clone_1)
+geometry:AddSolid(unite_1)
+Style.SetDetailedGeometry(geometry)
+'@
+    [IO.File]::WriteAllText($lua, $source)
+    Assert ($open.Invoke($editor, $folder)) 'Could not open mixed Boolean fixture.'
+    Select-ModelingNode $editor $tree 'unite_1'
+    $union = $tree.Items | Where-Object { $_.Node.Name -ceq 'unite_1' }
+    $id = $union.Node.Id
+    Assert ($tree.Items.Count -eq 2 -and $geometry.Content.Children.Count -eq 2) 'Mixed fixture must include the union and the independent copy.'
+
+    # A same-source reparse may run while the user is reading the popup.
+    # It recreates rows but must not invalidate the command for the same operation.
+    $menu = Open-BooleanOperationMenu $editor $tree $union
+    try {
+        Assert $menu.Items[0].IsEnabled 'Union cancellation unavailable after reopening.'
+        [void]$sync.Invoke($pane, $null)
+        $current = $tree.Items | Where-Object { $_.Node.Name -ceq 'unite_1' }
+        Assert ($current.Node.Id -eq $id -and -not [object]::ReferenceEquals($current, $union)) 'Regression did not rebuild the union row with its original identity.'
+        Click-BooleanOperationMenu $menu
+    } finally { Close-BooleanOperationMenu $editor $menu }
+    $afterUnion = [IO.File]::ReadAllText($lua)
+    Assert ($afterUnion -cnotmatch 'local unite_1 =|AddSolid\(unite_1\)' -and
+        $afterUnion.Contains('geometry:AddSolid(subtract_1)') -and $afterUnion.Contains('geometry:AddSolid(block_2)') -and
+        $afterUnion.Contains('geometry:AddSolid(clone_1)') -and $tree.Items.Count -eq 3 -and
+        -not ($tree.Items | Where-Object { $_.Node.Name -ceq 'unite_1' }) -and
+        $geometry.Content.Children.Count -eq 3 -and $undo.IsEnabled) 'Cancelling union retained its root or failed to restore the released branches after reparse.'
+
+    # The next operation is immediately cancellable, without reopening the template.
+    $cut = $tree.Items | Where-Object { $_.Node.Name -ceq 'subtract_1' }
+    $menu = Open-BooleanOperationMenu $editor $tree $cut
+    try { Click-BooleanOperationMenu $menu }
+    finally { Close-BooleanOperationMenu $editor $menu }
+    $afterCut = [IO.File]::ReadAllText($lua)
+    Assert ($afterCut -cnotmatch 'local subtract_1 =|AddSolid\(subtract_1\)' -and
+        $afterCut.Contains('geometry:AddSolid(block_1)') -and $afterCut.Contains('geometry:AddSolid(cylinder_1)') -and
+        $afterCut.Contains('geometry:AddSolid(block_2)') -and $afterCut.Contains('geometry:AddSolid(clone_1)') -and
+        -not ($tree.Items | Where-Object { $_.Node.Name -in @('unite_1', 'subtract_1') }) -and
+        $geometry.Content.Children.Count -eq 4) 'Second cancellation lost a body or retained an obsolete Boolean row.'
+    Click-ModelingButton $undo
+    Assert ([IO.File]::ReadAllText($lua) -ceq $afterUnion) 'Undo of subtraction also restored the cancelled union.'
+    Click-ModelingButton $undo
+    Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Undo of union did not restore its original declaration.'
+
+    # A changed source, even with the same stable ID, must not execute a menu
+    # prepared for the old revision.
+    $union = $tree.Items | Where-Object { $_.Node.Name -ceq 'unite_1' }
+    $id = $union.Node.Id
+    $menu = Open-BooleanOperationMenu $editor $tree $union
+    $modified = $source + "`n-- external revision"
+    try {
+        $code.Text = $modified
+        Save-Source $luaView
+        [void]$sync.Invoke($pane, $null)
+        Assert (($tree.Items | Where-Object { $_.Node.Name -ceq 'unite_1' }).Node.Id -eq $id) 'The stale-menu fixture unexpectedly changed semantic identity.'
+        Click-BooleanOperationMenu $menu
+        Assert ([IO.File]::ReadAllText($lua) -ceq $modified -and
+            $editor.FindName('ConstructionSourceStatus').Text -match 'изменились') 'An old popup acted on an updated source revision.'
+    } finally { Close-BooleanOperationMenu $editor $menu }
+
+    # Even identical source bytes in a different template are a different target.
+    $union = $tree.Items | Where-Object { $_.Node.Name -ceq 'unite_1' }
+    $menu = Open-BooleanOperationMenu $editor $tree $union
+    $alternate = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
+    try {
+        [IO.File]::Copy($json, (Join-Path $alternate 'parameters.json'))
+        $otherLua = Join-Path $alternate 'script.lua'
+        [IO.File]::WriteAllText($otherLua, $modified)
+        Assert ($open.Invoke($editor, [object[]]@($alternate, ''))) 'Could not switch templates while testing stale popup.'
+        Click-BooleanOperationMenu $menu
+        Assert ([IO.File]::ReadAllText($otherLua) -ceq $modified -and [IO.File]::ReadAllText($lua) -ceq $modified -and
+            -not $undo.IsEnabled) 'An old popup cancelled a construction in a different template.'
+    } finally {
+        Close-BooleanOperationMenu $editor $menu
+        [void]$open.Invoke($editor, $folder)
+        [IO.Directory]::Delete($alternate, $true)
+    }
 }

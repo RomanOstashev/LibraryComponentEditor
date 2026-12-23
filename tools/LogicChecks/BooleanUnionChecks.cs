@@ -60,7 +60,39 @@ namespace LibraryComponentEditor.LogicChecks
                 Check(document.Model.ResultSolids.Select(item => item.LuaName).OrderBy(n => n).SequenceEqual(
                     new[] { "housing", "other", "support_a", "support_b" }),
                     "Deleting union did not restore the four original publications.");
+                CheckMixedBooleanRemoval(fixture, removed.Text);
             }
+        }
+
+        private static void CheckMixedBooleanRemoval(Fixture fixture, string prior)
+        {
+            const string text = @"local block_1 = CreateBlock(100, 100, 100)
+local cylinder_1 = CreateRightCircularCylinder(20, 120):Shift(0, 0, -10)
+local clone_1 = cylinder_1:Clone():Shift(300, 0, 0)
+local subtract_1 = Subtract(block_1, cylinder_1)
+local block_2 = CreateBlock(100, 100, 100):Shift(50, 50, 50)
+local unite_1 = Unite(block_2, subtract_1)
+local geometry = ModelGeometry()
+geometry:AddSolid(clone_1)
+geometry:AddSolid(unite_1)
+Style.SetDetailedGeometry(geometry)
+";
+            var document = fixture.SaveScriptAndReopen(prior, text);
+            var union = Id(document, "unite_1");
+            document.Refresh(text, fixture.Parser.Analyze(text));
+            Check(Id(document, "unite_1") == union, "Same-source reparse changed the Boolean identity.");
+            var removed = document.PrepareRemoval(text, union, out var diagnostic);
+            Check(removed != null, diagnostic ?? "Mixed union cancellation failed.");
+            document.Accept(removed);
+            Check(document.FindConstruction("unite_1") == null &&
+                document.Model.ResultSolids.Select(node => node.LuaName).OrderBy(n => n).SequenceEqual(
+                    new[] { "block_2", "clone_1", "subtract_1" }), "Mixed union did not release its operands or preserve the copy.");
+            var cut = document.PrepareRemoval(removed.Text, Id(document, "subtract_1"), out diagnostic);
+            Check(cut != null, diagnostic ?? "Nested subtraction cancellation failed.");
+            document.Accept(cut);
+            Check(document.FindConstruction("subtract_1") == null &&
+                document.Model.ResultSolids.Select(node => node.LuaName).OrderBy(n => n).SequenceEqual(
+                    new[] { "block_1", "block_2", "clone_1", "cylinder_1" }), "Sequential cancellation lost released bodies.");
         }
     }
 }

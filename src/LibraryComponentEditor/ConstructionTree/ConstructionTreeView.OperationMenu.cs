@@ -10,11 +10,11 @@ namespace LibraryComponentEditor.ConstructionTree
 {
     public partial class ConstructionTreeView
     {
-        private ConstructionRow _pressedOperation;
+        private Guid? _pressedOperation;
         private ContextMenu _operationMenu;
 
-        internal Func<Guid, bool> OperationCancellationAvailable { get; set; }
-        internal event Action<Guid> OperationCancellationRequested;
+        // The editor captures the semantic target and source revision, not this transient row.
+        internal Func<Guid, Action> PrepareOperationCancellation { get; set; }
         internal event Action OperationMenuGestureEnded;
         internal bool IsOperationMenuOpeningOrOpen => _pressedOperation != null || _operationMenu?.IsOpen == true;
 
@@ -37,7 +37,7 @@ namespace LibraryComponentEditor.ConstructionTree
         {
             base.OnPreviewMouseDown(args);
             if (args.ChangedButton != MouseButton.Right ||
-                (_pressedOperation = BooleanRowAt(args.OriginalSource as DependencyObject)) == null)
+                (_pressedOperation = BooleanRowAt(args.OriginalSource as DependencyObject)?.Node.Id) == null)
                 return;
             // Do not change the tree selection just because the user opens a menu.
             // Capture an actual right-click until release, even if the pointer leaves the tree.
@@ -52,16 +52,16 @@ namespace LibraryComponentEditor.ConstructionTree
             if (args.ChangedButton != MouseButton.Right || _pressedOperation == null)
                 return;
             args.Handled = true;
-            var row = _pressedOperation;
+            Guid id = _pressedOperation.Value;
             _pressedOperation = null;
             if (Mouse.Captured == this)
                 Mouse.Capture(null);
-            if (!ReferenceEquals(BooleanRowAt(args.OriginalSource as DependencyObject), row))
+            if (BooleanRowAt(args.OriginalSource as DependencyObject)?.Node.Id != id)
             {
                 OperationMenuGestureEnded?.Invoke();
                 return;
             }
-            ShowOperationMenu(row);
+            ShowOperationMenu(id);
         }
 
         protected override void OnLostMouseCapture(MouseEventArgs args)
@@ -73,22 +73,17 @@ namespace LibraryComponentEditor.ConstructionTree
             OperationMenuGestureEnded?.Invoke();
         }
 
-        private ContextMenu ShowOperationMenu(ConstructionRow row)
+        private ContextMenu ShowOperationMenu(Guid id)
         {
             var menu = ContextCommandMenu.AtMouse(this);
-            Guid id = row.Node.Id;
+            var cancel = PrepareOperationCancellation?.Invoke(id);
             var item = new MenuItem
             {
                 Header = "Отменить операцию",
                 Style = (Style)FindResource("LceContextCommand"),
-                IsEnabled = OperationCancellationAvailable?.Invoke(id) == true
+                IsEnabled = cancel != null
             };
-            item.Click += (sender, args) =>
-            {
-                // A stale menu must not act on a different revision or template.
-                if (EnumerateRows(false).Contains(row) && OperationCancellationAvailable?.Invoke(id) == true)
-                    OperationCancellationRequested?.Invoke(id);
-            };
+            item.Click += (sender, args) => cancel?.Invoke();
             menu.Items.Add(item);
             _operationMenu = menu;
             menu.Closed += (sender, args) =>

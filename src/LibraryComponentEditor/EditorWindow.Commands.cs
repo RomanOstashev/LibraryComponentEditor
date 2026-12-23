@@ -70,14 +70,29 @@ namespace LibraryComponentEditor
                 RemoveConstruction(id, cancelOperation: false);
         }
 
-        private bool CanCancelBoolean(Guid id) => CanRunModelingAction &&
+        private bool CanCancelBoolean(Guid id) => CanRunModelingAction && !SourcesPane.HasUnsavedLua &&
             _shownConstructionModel?.Nodes.Any(node => node.Id == id && LuaPrimitiveSignatures.IsBoolean(node.Operation)) == true &&
             SourcesPane.CanRemoveConstruction(id);
 
-        private void RequestBooleanCancellation(Guid id)
+        private Action CaptureBooleanCancellation(Guid id)
         {
-            if (CanCancelBoolean(id))
+            if (!CanCancelBoolean(id))
+                return null;
+
+            string source = SourcesPane.LuaText;
+            var paths = SourcesPane.SavedSourcePaths;
+            return () =>
+            {
+                // A harmless reparse recreates rows but retains the operation's ID.
+                // A different source, template or newly blocked action is not the same command.
+                if (SourcesPane.LuaText != source || !Nullable.Equals(SourcesPane.SavedSourcePaths, paths)
+                    || !CanCancelBoolean(id))
+                {
+                    ShowConstructionStatus("Исходники или состояние операции изменились. Откройте меню заново.");
+                    return;
+                }
                 RemoveConstruction(id, cancelOperation: true);
+            };
         }
 
         private void RemoveConstruction(Guid id, bool cancelOperation)
