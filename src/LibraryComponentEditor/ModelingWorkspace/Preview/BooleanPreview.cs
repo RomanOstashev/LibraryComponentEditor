@@ -47,6 +47,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         // ABI shared with D01: 0 subtraction, 1 union, 2 intersection.
         private static int NativeOperation(string operation) =>
             operation == LuaPrimitiveSignatures.SubtractOperation ? 0
+            : operation == LuaPrimitiveSignatures.UniteOperation ? 1
             : throw new ArgumentException("Неподдерживаемая булева операция.", nameof(operation));
 
         private static PrimitivePreview FromMesh(ProbeResult result)

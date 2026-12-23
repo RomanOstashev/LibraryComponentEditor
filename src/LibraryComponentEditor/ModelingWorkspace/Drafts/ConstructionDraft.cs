@@ -72,7 +72,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             operation == LuaPrimitiveSignatures.RotateOperation ? "Поворот"
             : operation == LuaPrimitiveSignatures.ShiftOperation ? "Перемещение"
             : operation == LuaPrimitiveSignatures.CloneOperation ? "Копия тела"
-            : operation == LuaPrimitiveSignatures.SubtractOperation ? "Вычитание" : "Параметры тела";
+            : operation == LuaPrimitiveSignatures.SubtractOperation ? "Вычитание"
+            : operation == LuaPrimitiveSignatures.UniteOperation ? "Объединение" : "Параметры тела";
         public IReadOnlyList<DraftField> Fields { get; }
         internal bool HasChanges => IsBoolean || Fields.Any(field => field.HasChanges);
         internal int OriginIndex => Fields.Count - 3;

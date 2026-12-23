@@ -107,6 +107,8 @@ namespace LibraryComponentEditor.ConstructionTree
                 return new ConstructionRow(node, "Поворот", "Rotate", node.LuaName, inputs);
             if (node.Operation == LuaPrimitiveSignatures.SubtractOperation)
                 return new ConstructionRow(node, "Вычитание", "Subtract", node.Name, inputs);
+            if (node.Operation == LuaPrimitiveSignatures.UniteOperation)
+                return new ConstructionRow(node, "Объединение", "Unite", node.Name, inputs);
             if (node.Operation == "Clone")
                 return new ConstructionRow(node, "Копия тела", "Clone", node.Name, inputs);
             if (node.Operation == null && node.Name == "Фрагмент Lua")

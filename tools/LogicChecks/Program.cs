@@ -23,6 +23,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("branch with multiple consumers", MultipleConsumers),
                 ("ordered subtraction, publication and shared operands", SubtractionRoundTrip),
                 ("parametric outdoor unit C09", OutdoorUnitRoundTrip),
+                ("group Boolean union and round-trip", UnionRoundTrip),
                 ("template history storage", HistoryStorage)
             };
             int failures = 0;

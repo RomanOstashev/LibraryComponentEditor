@@ -18,6 +18,7 @@
 | Открыть шаблон | `OpenActionIcon` | Obra `folder` |
 | Экспорт RST | `ExportActionIcon` | Obra `export` |
 | Настройки | `SettingsIcon` | Obra `settings` |
+| Объединение | `UniteActionIcon` | Obra [`boolean-union-square`](https://github.com/Obra-Studio/obra-icons-mr/blob/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs/boolean-union-square.svg) |
 | Вписать модель | `FitActionIcon` | Obra `box-3d` в угловой рамке LCE |
 | Применить построение | `ApplyActionIcon` | Obra `check` |
 | Отменить построение | `CancelActionIcon` | Obra `close` |

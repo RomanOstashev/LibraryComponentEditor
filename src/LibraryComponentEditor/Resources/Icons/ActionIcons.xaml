@@ -21,6 +21,17 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
+    <DrawingImage x:Key="UniteActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M9 20.25H20.25V9H15V3.75H3.75V15H9V20.25Z" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M3.75 3.75L20.25 20.25" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M9.75 3.75L20.25 14.25" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M3.75 9.75L14.25 20.25" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="PortPlacementIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>

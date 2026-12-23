@@ -113,6 +113,9 @@
                 <DataTrigger Binding="{Binding Icon}" Value="Rotate">
                     <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource RotateActionIcon}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Unite">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource UniteActionIcon}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Icon}" Value="Clone">
                     <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource CopyActionIcon}" />
                 </DataTrigger>

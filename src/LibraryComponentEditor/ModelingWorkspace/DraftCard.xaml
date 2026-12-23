@@ -87,6 +87,7 @@
                               AutomationProperties.Name="Исходное тело" />
                     <TextBlock x:Name="BooleanCutterLabel" Text="2. Режущее тело" Margin="0,6,0,3" />
                     <TextBlock x:Name="BooleanCutterName" TextWrapping="Wrap" AutomationProperties.Name="Режущее тело" />
+                    <TextBlock x:Name="BooleanGroupNames" TextWrapping="Wrap" AutomationProperties.Name="Операнды" Visibility="Collapsed" />
                 </StackPanel>
                 <DockPanel x:Name="RotationAxis" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
                     <TextBlock DockPanel.Dock="Left" Text="Ось" Margin="0,0,6,0" VerticalAlignment="Center" />

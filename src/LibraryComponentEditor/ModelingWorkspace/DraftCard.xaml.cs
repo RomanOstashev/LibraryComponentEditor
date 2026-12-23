@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
@@ -64,7 +65,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
             BooleanOperandsPanel.Visibility = draft?.IsBoolean == true ? Visibility.Visible : Visibility.Collapsed;
             BooleanSourceChoice.Items.Clear();
             BooleanCutterName.Text = "";
-            if (draft?.IsBoolean != true)
+            bool ordered = draft?.Operation == LuaPrimitiveSignatures.SubtractOperation;
+            BooleanSourceLabel.Visibility = BooleanSourceChoice.Visibility = BooleanCutterLabel.Visibility =
+                BooleanCutterName.Visibility = ordered ? Visibility.Visible : Visibility.Collapsed;
+            BooleanGroupNames.Visibility = draft?.IsBoolean == true && !ordered ? Visibility.Visible : Visibility.Collapsed;
+            BooleanGroupNames.Text = draft?.IsBoolean == true && !ordered
+                ? string.Join("\n", draft.BooleanChoices.Select(choice => choice.Name)) : "";
+            if (!ordered)
                 return;
             foreach (var choice in draft.BooleanChoices)
                 BooleanSourceChoice.Items.Add(new ComboBoxItem { Content = choice.Name, Tag = choice.Id });

@@ -175,16 +175,44 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
-            if ((operation == "Subtract" || operation == "Unite" || operation == "Intersect")
-                && arguments.Expressions.Count == 2
-                && TryReadBody(arguments.Expressions[0], out int left)
-                && TryReadBody(arguments.Expressions[1], out int right) && left != right)
+            if (TryReadBooleanArguments(operation, arguments, out var operands))
             {
                 Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local,
-                    new[] { left, right }, Array.Empty<LuaNumber>(), consumesInputs: true));
+                    operands, Array.Empty<LuaNumber>(), consumesInputs: true));
                 return true;
             }
             return false;
+        }
+
+        // Recognize an explicit list of distinct bodies. Keyed/dynamic tables are
+        // opaque Lua, never guessed or rewritten as if their members were known.
+        private bool TryReadBooleanArguments(string operation, ExpressionListFunctionArgumentSyntax arguments, out int[] inputs)
+        {
+            inputs = null;
+            if (!LuaPrimitiveSignatures.IsBoolean(operation) && operation != "Intersect")
+                return false;
+            IEnumerable<ExpressionSyntax> operands = arguments.Expressions;
+            if (operation == LuaPrimitiveSignatures.UniteOperation && arguments.Expressions.Count == 1 &&
+                arguments.Expressions[0] is TableConstructorExpressionSyntax list)
+            {
+                if (list.Fields.Any(field => !(field is UnkeyedTableFieldSyntax)))
+                    return false;
+                operands = list.Fields.Cast<UnkeyedTableFieldSyntax>().Select(field => field.Value);
+            }
+            else if (arguments.Expressions.Count != 2)
+                return false;
+
+            var bindings = new List<int>();
+            foreach (var operand in operands)
+            {
+                if (!TryReadBody(operand, out int input) || bindings.Contains(input))
+                    return false;
+                bindings.Add(input);
+            }
+            if (!(operation == "Intersect" ? bindings.Count == 2 : LuaPrimitiveSignatures.ValidBooleanCount(operation, bindings.Count)))
+                return false;
+            inputs = bindings.ToArray();
+            return true;
         }
 
         private bool TryReadPrimitiveArguments(string operation, ExpressionListFunctionArgumentSyntax arguments,

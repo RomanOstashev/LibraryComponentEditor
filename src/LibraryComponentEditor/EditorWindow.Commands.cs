@@ -37,7 +37,9 @@ namespace LibraryComponentEditor
                 clone: CanRunSolidAction(source, LuaPrimitiveSignatures.CloneOperation),
                 reverse: CanReverseSelectedPortAxis(),
                 subtraction: LuaPrimitiveSignatures.ValidBooleanCount(LuaPrimitiveSignatures.SubtractOperation, operands.Length),
-                canSubtract: CanRunBooleanAction(LuaPrimitiveSignatures.SubtractOperation, operands));
+                canSubtract: CanRunBooleanAction(LuaPrimitiveSignatures.SubtractOperation, operands),
+                union: LuaPrimitiveSignatures.ValidBooleanCount(LuaPrimitiveSignatures.UniteOperation, operands.Length),
+                canUnite: CanRunBooleanAction(LuaPrimitiveSignatures.UniteOperation, operands));
         }
 
         private bool CanRemoveSelectedConstruction => CanRunModelingAction && !Constructions.HasMultipleSelection
