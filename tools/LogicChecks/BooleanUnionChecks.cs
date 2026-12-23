@@ -51,8 +51,11 @@ namespace LibraryComponentEditor.LogicChecks
                 Number(200, result.Operands[0].Values[0], "Default support width");
                 Check(document.TrySetTrials(Trial(300), out diagnostic), diagnostic ?? "Union trial was rejected.");
                 Number(300, Shape(document, change.Name).Operands[0].Values[0], "Trial support width in the union");
+                Number(300, document.GetDisplayedBody(Id(document, "support_b")).Values[0], "Displayed operand uses trial width");
+                Number(200, document.GetWorkingBody(Id(document, "support_b")).Values[0], "Saved operand ignores trial width");
                 Check(document.TrySetTrials(null, out diagnostic), diagnostic ?? "Reset union trial failed.");
                 Number(200, Shape(document, change.Name).Operands[0].Values[0], "Default support width after reset");
+                Number(200, document.GetDisplayedBody(Id(document, "support_b")).Values[0], "Displayed operand resets to saved width");
 
                 var removed = document.PrepareCascadeRemoval(change.Text, node.Id, out diagnostic);
                 Check(removed != null, diagnostic ?? "Deleting group union failed.");

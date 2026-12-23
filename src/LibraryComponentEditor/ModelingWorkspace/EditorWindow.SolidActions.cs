@@ -26,6 +26,7 @@ namespace LibraryComponentEditor
                 return Array.Empty<Guid>();
             // Membership alone never establishes source/cutter order. Resolve each row to
             // exactly one physical body, with an explicit role choice in the next step.
+            var terminals = SceneBodyTerminals();
             var result = new HashSet<Guid>();
             foreach (var row in Constructions.SelectedRows)
             {
@@ -33,11 +34,13 @@ namespace LibraryComponentEditor
                 var node = id.HasValue ? model.Nodes.FirstOrDefault(candidate => candidate.Id == id.Value) : null;
                 if (node?.Output != ConstructionOutput.Solid || row.PortName != null)
                     return Array.Empty<Guid>();
-                var published = model.ResultSolids.Where(candidate =>
-                    model.SceneSelectionChain(candidate).Any(part => part.Id == node.Id)).ToArray();
-                if (published.Length > 1)
+                // Resolve the same terminal that the accepted mesh or operand outline
+                // represents. A root and its transformation row may select the same
+                // body; a root matching several terminal versions is ambiguous.
+                var matching = BodySelectionTargets(row, terminals).ToArray();
+                if (matching.Length > 1)
                     return Array.Empty<Guid>();
-                result.Add(published.Length == 1 ? published[0].Id : node.Id);
+                result.Add(matching.Length == 1 ? matching[0].Id : node.Id);
             }
             return result.OrderBy(id => model.GetNode(id).Name, StringComparer.Ordinal).ToArray();
         }

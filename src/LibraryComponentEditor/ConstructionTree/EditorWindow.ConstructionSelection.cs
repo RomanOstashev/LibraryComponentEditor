@@ -132,9 +132,8 @@ namespace LibraryComponentEditor
                 return Array.Empty<Guid>();
             if (!Constructions.HasMultipleSelection && _pickedSolid.HasValue)
                 return new[] { _pickedSolid.Value };
-            var ids = new HashSet<Guid>(Constructions.SelectedRows.Select(row => row.SceneSelectionNodeId)
-                .Where(id => id.HasValue).Select(id => id.Value));
-            return _shownConstructionModel.ResultSolids.Where(node => _shownConstructionModel.MatchesSceneSelection(node, ids)).Select(node => node.Id);
+            var selected = SelectedBodyTerminals(SceneBodyTerminals());
+            return _shownConstructionModel.ResultSolids.Where(node => selected.Contains(node.Id)).Select(node => node.Id);
         }
 
         private void RefreshSceneSelection()

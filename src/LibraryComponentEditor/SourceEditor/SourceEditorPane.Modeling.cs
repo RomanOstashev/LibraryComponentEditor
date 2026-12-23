@@ -30,6 +30,8 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal SolidRecipe GetWorkingBody(Guid id) => _luaDocument?.GetWorkingBody(id);
 
+        internal SolidRecipe GetDisplayedBody(Guid id) => _luaDocument?.GetDisplayedBody(id);
+
         internal bool CanBoolean(string operation, IReadOnlyList<Guid> operands, Guid? target = null) =>
             LuaSource.IsEditing && !HasUnsavedLua && !ParametersSource.HasChanges &&
             (target.HasValue ? _luaDocument?.CanEditSubtraction(LuaText, target.Value, operands) == true

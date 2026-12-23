@@ -68,8 +68,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
         }
 
-        internal SolidRecipe GetWorkingBody(Guid id) => Model.Nodes.Any(node => node.Id == id)
-            ? _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) : null;
+        internal SolidRecipe GetWorkingBody(Guid id) => GetBody(id, _snapshot.Values);
+
+        internal SolidRecipe GetDisplayedBody(Guid id) => GetBody(id, _trialValues ?? _snapshot.Values);
+
+        private SolidRecipe GetBody(Guid id, LuaConstructionValues values) => Model.Nodes.Any(node => node.Id == id)
+            ? values.GetSolid(_snapshot.IndexOf(id)) : null;
 
         internal EditableConstruction GetEditablePrimitive(string text, Guid id)
         {

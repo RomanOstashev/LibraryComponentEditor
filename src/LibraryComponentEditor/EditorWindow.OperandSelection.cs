@@ -42,6 +42,29 @@ namespace LibraryComponentEditor
             }
         }
 
+        private ConstructionNode[] SceneBodyTerminals() => _shownConstructionModel == null
+            ? Array.Empty<ConstructionNode>()
+            : _shownConstructionModel.ResultSolids.Concat(GetBooleanOperands(visibleOnly: false)).ToArray();
+
+        private IEnumerable<ConstructionNode> BodySelectionTargets(ConstructionRow row, ConstructionNode[] terminals)
+        {
+            if (row.PortName != null || !(row.SceneSelectionNodeId is Guid id))
+                return Array.Empty<ConstructionNode>();
+
+            // An explicit operand reference or terminal transformation specifies
+            // that version of a body. An ordinary branch root can represent
+            // several versions and must highlight all, not silently choose one.
+            var exact = terminals.FirstOrDefault(node => node.Id == id);
+            if (exact != null && (row.IsOperandLink || LuaPrimitiveSignatures.IsTransform(exact.Operation)))
+                return new[] { exact };
+
+            return terminals.Where(node => _shownConstructionModel.SceneSelectionChain(node).Any(part => part.Id == id));
+        }
+
+        private HashSet<Guid> SelectedBodyTerminals(ConstructionNode[] terminals) =>
+            new HashSet<Guid>(Constructions.SelectedRows.SelectMany(row => BodySelectionTargets(row, terminals))
+                .Select(node => node.Id));
+
         private bool IsBooleanOperandTarget(Guid id, bool visibleOnly) => GetBooleanOperands(visibleOnly)
             .Any(node => _shownConstructionModel.SceneSelectionChain(node).Any(part => part.Id == id));
 
@@ -64,9 +87,7 @@ namespace LibraryComponentEditor
                 _operandOutlineDraft = null;
                 _operandOutlinePreview = null;
             }
-            var selected = new HashSet<Guid>(Constructions.SelectedRows
-                .Where(row => row.PortName == null && row.SceneSelectionNodeId.HasValue)
-                .Select(row => row.SceneSelectionNodeId.Value));
+            var selected = SelectedBodyTerminals(SceneBodyTerminals());
             var previews = new List<PrimitivePreview>();
             var current = new HashSet<SolidRecipe>();
             if (model != null && selected.Count != 0)
@@ -77,7 +98,7 @@ namespace LibraryComponentEditor
                 bool dirtyAdded = false;
                 foreach (var node in GetBooleanOperands(visibleOnly: true))
                 {
-                    if (!IsBodyVisible(node.Id) || !model.MatchesSceneSelection(node, selected))
+                    if (!IsBodyVisible(node.Id) || !selected.Contains(node.Id))
                         continue;
                     if (dirtyTarget.HasValue && model.SceneSelectionChain(node).Any(part => part.Id == dirtyTarget.Value))
                     {
@@ -89,7 +110,7 @@ namespace LibraryComponentEditor
                     if (_booleanPreviewActive)
                         continue;
 
-                    var recipe = SourcesPane.GetWorkingBody(node.Id);
+                    var recipe = SourcesPane.GetDisplayedBody(node.Id);
                     if (recipe == null)
                         continue;
                     current.Add(recipe);

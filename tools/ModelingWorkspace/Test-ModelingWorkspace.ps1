@@ -35,6 +35,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
         Test-BooleanTree $editor $json $lua
         Test-BooleanVisualRegression $editor $json $lua
         Test-BooleanOperandSelection $editor $json $lua
+        Test-TransformedBooleanOperand $editor $json $lua
     }
     if ($all -or $scenario -eq 'Formulas') {
         Test-LuaParameterBindings $editor $json $lua

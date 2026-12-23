@@ -1,4 +1,4 @@
-function Find-OperandSelectionRow($rows, [string]$name) {
+﻿function Find-OperandSelectionRow($rows, [string]$name) {
     foreach ($row in $rows) {
         if ($row.Node.Name -ceq $name -and $row.Icon) { return $row }
         $nested = Find-OperandSelectionRow $row.Inputs $name
@@ -120,5 +120,127 @@ Style.SetDetailedGeometry(detailedGeometry)
         $viewport.Camera = $originalCamera
         [IO.File]::WriteAllText($lua, $original)
         [void]$open.Invoke($editor, $folder)
+    }
+}
+
+function Test-TransformedBooleanOperand($editor, [string]$json, [string]$lua) {
+    $original = [IO.File]::ReadAllText($lua)
+    $originalJson = [IO.File]::ReadAllText($json)
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
+    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $parameters = $originalJson | ConvertFrom-Json
+    $parameters | Add-Member NoteProperty styleParameters @(@{ name = 'Dimensions'; text = 'Dimensions'; params = @(
+        @{ name = 'Width'; text = 'Width'; type = 'Length'; default = 20; min = 10; max = 40 }
+    ) }) -Force
+    $source = @'
+local width = Style.GetParameterValues()["Dimensions"]["Width"]
+local a = CreateBlock(100, 100, 100)
+local c = CreateBlock(width, 20, 120)
+local moved = c:Clone():Shift(30, 0, -10)
+local cut = Subtract(a, moved)
+local b = CreateBlock(20, 20, 20):Shift(70, 0, 0)
+local geometry = ModelGeometry()
+geometry:AddSolid(cut)
+geometry:AddSolid(b)
+Style.SetDetailedGeometry(geometry)
+'@
+    $tree = $editor.FindName('Constructions')
+    $scene = $editor.FindName('Scene')
+    $bounds = $scene.GetType().GetField('_operandSelectionBounds', $flags)
+    $accepted = $scene.FindName('AcceptedGeometry')
+    $draft = $scene.FindName('DraftGeometry')
+    $card = $editor.FindName('ModelingDraft')
+    $palette = $editor.FindName('ModelingTools')
+    $union = $palette.FindName('UniteButton')
+    $undo = $editor.FindName('UndoModelingButton')
+    $trials = $editor.FindName('SizeTrials')
+    $enabled = $trials.FindName('TrialEnabled')
+    $inspector = $editor.FindName('InspectorTabs')
+    $originalTab = $inspector.SelectedItem
+    $none = [Windows.Input.ModifierKeys]::None
+    $ctrl = [Windows.Input.ModifierKeys]::Control
+    try {
+        [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
+        [IO.File]::WriteAllText($lua, $source)
+        $savedJson = [IO.File]::ReadAllText($json)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open transformed operand fixture.'
+        $moved = Find-OperandSelectionRow $tree.Items 'moved'
+        $shift = Find-OperandSelectionRow $tree.Items 'moved:Shift:1'
+        $b = Find-OperandSelectionRow $tree.Items 'b'
+        Assert ($moved -and $shift -and $b -and $accepted.Content.Children.Count -eq 2) 'Missing transformed operand or independently published body.'
+        Select-ConstructionRow $tree $moved $none
+        Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(20,-10,-10,20,20,120) 'Clone root did not highlight translated cutter.'
+        $inspector.SelectedItem = $editor.FindName('SizeTrialTab')
+        $editor.UpdateLayout()
+        $enabled.IsChecked = $true
+        $input = Get-TrialInput $editor $trials 'Dimensions / Width'
+        Set-ModelingInput $input '30'
+        Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(15,-10,-10,30,20,120) 'Trial width did not update the selected operand outline.'
+        $total = 0.0
+        foreach ($mesh in $accepted.Content.Children) { $total += Get-BooleanMeshVolume $mesh }
+        Assert ([Math]::Abs($total - 948000) -lt 0.01) 'Trial outline and Boolean result disagree.'
+        $enabled.IsChecked = $false
+        Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(20,-10,-10,20,20,120) 'Resetting the trial did not restore the selected operand outline.'
+        $total = 0.0
+        foreach ($mesh in $accepted.Content.Children) { $total += Get-BooleanMeshVolume $mesh }
+        Assert ([Math]::Abs($total - 968000) -lt 0.01 -and -not $undo.IsEnabled -and
+            [IO.File]::ReadAllText($lua) -ceq $source -and [IO.File]::ReadAllText($json) -ceq $savedJson) 'Trial reset did not restore geometry or changed saved source/history.'
+        # Selecting a clone and its Shift row refers to one physical terminal.
+        Select-ConstructionRow $tree $shift $ctrl
+        Assert (-not $union.IsEnabled) 'A clone and its transformation were treated as two independent operands.'
+        Select-ConstructionRow $tree $b $ctrl
+        Assert $union.IsEnabled 'A transformed nested operand and a distinct body did not enable union.'
+        Click-ModelingButton $union
+        Assert ($draft.Content -and [Math]::Abs($draft.Content.Bounds.X - 20) -lt 1e-6 -and
+            [Math]::Abs($draft.Content.Bounds.SizeX - 60) -lt 1e-6 -and
+            [Math]::Abs((Get-BooleanMeshVolume $draft.Content) - 56000) -lt 0.01) 'Union preview did not use the translated cutter highlighted by the tree.'
+        Invoke-ModelingKey $tree Enter
+        $saved = [IO.File]::ReadAllText($lua)
+        Assert ($saved.Contains('Unite(b, moved)') -and $saved.Contains('Subtract(a, moved)') -and
+            -not $saved.Contains('geometry:AddSolid(b)') -and $accepted.Content.Children.Count -eq 2) 'Union did not preserve the terminal operand or its existing consumer.'
+        Click-ModelingButton $undo
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source -and [IO.File]::ReadAllText($json) -ceq $savedJson) 'Undo did not restore the original transformed operand publication.'
+        Click-ModelingButton $editor.FindName('RedoModelingButton')
+        $result = $tree.Items | Where-Object { $_.Node.Operation -ceq 'Unite' }
+        $menu = Open-BooleanOperationMenu $editor $tree $result
+        try {
+            Assert $menu.Items[0].IsEnabled 'The new shared operation could not be cancelled.'
+            Click-BooleanOperationMenu $menu
+        } finally { Close-BooleanOperationMenu $editor $menu }
+        $released = [IO.File]::ReadAllText($lua)
+        Assert ($released.Contains('Subtract(a, moved)') -and $released.Contains('geometry:AddSolid(b)') -and
+            -not $released.Contains('geometry:AddSolid(moved)') -and $released -cnotmatch 'local unite_' -and
+            $accepted.Content.Children.Count -eq 2) 'Cancelling one operation republished the cutter still used by subtraction.'
+        # A branch with more than one consumed terminal is ambiguous from its
+        # root, but an explicit transformation row or operand link is not.
+        $ambiguous = $source.Replace('local b =', "local moved_again = moved:Shift(0, 20, 0)`nlocal cut_other = Subtract(a, moved_again)`nlocal b =")
+        $ambiguous = $ambiguous.Replace('geometry:AddSolid(b)', "geometry:AddSolid(b)`ngeometry:AddSolid(cut_other)")
+        [IO.File]::WriteAllText($lua, $ambiguous)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open multiple terminal fixture.'
+        $moved = Find-OperandSelectionRow $tree.Items 'moved'
+        $shift = Find-OperandSelectionRow $tree.Items 'moved:Shift:1'
+        $b = Find-OperandSelectionRow $tree.Items 'b'
+        $other = Find-OperandSelectionRow $tree.Items 'cut_other'
+        $link = $other.Inputs | Where-Object { $_.Node.Name -ceq 'moved_again' -and -not $_.Icon }
+        Assert ($moved -and $shift -and $b -and $link) 'Missing canonical branch or explicit terminal link.'
+        Select-ConstructionRow $tree $moved $none
+        Select-ConstructionRow $tree $b $ctrl
+        Assert (-not $union.IsEnabled) 'An ambiguous branch root silently selected one version of the body.'
+        Select-ConstructionRow $tree $shift $none
+        Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(20,-10,-10,20,20,120) 'Explicit terminal selection included a later version.'
+        Select-ConstructionRow $tree $b $ctrl
+        Assert $union.IsEnabled 'Explicit terminal transformation was treated as ambiguous.'
+        Select-ConstructionRow $tree $link $none
+        Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(20,10,-10,20,20,120) 'Explicit operand link highlighted the wrong version.'
+        Select-ConstructionRow $tree $b $ctrl
+        Assert ($union.IsEnabled -and [IO.File]::ReadAllText($lua) -ceq $ambiguous -and -not $undo.IsEnabled) 'Explicit operand link was ambiguous or saved changes.'
+    } finally {
+        if ($enabled.IsChecked) { $enabled.IsChecked = $false }
+        if ($card.IsVisible) { Invoke-ModelingKey $tree Escape }
+        [IO.File]::WriteAllText($lua, $original)
+        [IO.File]::WriteAllText($json, $originalJson)
+        [void]$open.Invoke($editor, $folder)
+        $inspector.SelectedItem = $originalTab
     }
 }
