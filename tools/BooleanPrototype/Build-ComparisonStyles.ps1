@@ -17,11 +17,36 @@ try {
         $stdout = Join-Path $case.FullName 'rstbuilder.stdout.txt'
         $stderr = Join-Path $case.FullName 'rstbuilder.stderr.txt'
         $arguments = '"{0}" "{1}" -s 4.4 -o "{2}"' -f $json, $lua, $rst
-        $process = Start-Process -FilePath $builder -ArgumentList $arguments -RedirectStandardOutput $stdout -RedirectStandardError $stderr -NoNewWindow -PassThru
+        # Keep a process handle and read raw output concurrently, like RstBuilderProcess.
+        # Start-Process -PassThru without -Wait loses the exit code for fast exits on PS 5.1.
+        $start = New-Object Diagnostics.ProcessStartInfo
+        $start.FileName = $builder
+        $start.Arguments = $arguments
+        $start.WorkingDirectory = $case.FullName
+        $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true
+        $start.RedirectStandardOutput = $true
+        $start.RedirectStandardError = $true
+        $process = [Diagnostics.Process]::Start($start)
+        $outFile = $null
+        $errFile = $null
         try {
-            if (-not $process.WaitForExit(30000)) { $process.Kill(); $process.WaitForExit(); throw "RstBuilder timed out: $($case.Name)" }
+            $outFile = [IO.File]::Create($stdout)
+            $errFile = [IO.File]::Create($stderr)
+            $outTask = $process.StandardOutput.BaseStream.CopyToAsync($outFile)
+            $errTask = $process.StandardError.BaseStream.CopyToAsync($errFile)
+            if (-not $process.WaitForExit(30000)) { throw "RstBuilder timed out: $($case.Name)" }
+            if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($outTask, $errTask), 2000)) {
+                throw "RstBuilder output did not complete: $($case.Name)"
+            }
             $code = $process.ExitCode
-        } finally { $process.Dispose() }
+            if ($null -eq $code) { throw 'RstBuilder exit code unavailable.' }
+        } finally {
+            if (-not $process.HasExited) { $process.Kill(); [void]$process.WaitForExit(2000) }
+            if ($outFile) { $outFile.Dispose() }
+            if ($errFile) { $errFile.Dispose() }
+            $process.Dispose()
+        }
         $created = (Test-Path -LiteralPath $rst -PathType Leaf) -and (Get-Item -LiteralPath $rst).Length -gt 0
         # Empty geometry is a separate observation; a rejection is not a valid RST.
         $emptyCase = $case.Name -in @('05-contact','06-separated')
