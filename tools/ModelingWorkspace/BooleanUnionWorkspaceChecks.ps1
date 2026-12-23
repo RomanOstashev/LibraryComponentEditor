@@ -55,7 +55,8 @@ Style.SetDetailedGeometry(geometry)
         Assert ($committed -match 'Unite\(\{a, b, c\}\)' -and $accepted.Content.Children.Count -eq 1 -and
             [Math]::Abs($accepted.Content.Bounds.SizeX - 180) -lt 0.0001) 'Group union did not publish one correct result.'
         $result = $tree.Items | Where-Object { $_.Node.Operation -ceq 'Unite' }
-        Assert ($result -and @($result.Inputs).Count -eq 3) 'Union tree lost an operand reference.'
+        Assert ($result -and ($result.Inputs.Node.Name -join '|') -ceq 'a|b|c' -and
+            -not ($tree.Items | Where-Object { $_.Node.Name -in @('a','b','c') })) 'Union tree did not nest all consumed operands.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $source -and $accepted.Content.Children.Count -eq 3) 'Undo did not restore group operands.'
         Click-ModelingButton $editor.FindName('RedoModelingButton')

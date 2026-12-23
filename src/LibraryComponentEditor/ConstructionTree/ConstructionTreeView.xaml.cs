@@ -51,7 +51,22 @@ namespace LibraryComponentEditor.ConstructionTree
                 var rows = ConstructionRow.CreateRoots(model).Concat(ports).ToArray();
                 var selectedPath = new List<ConstructionRow>();
                 AssignRowDepths(rows);
-                RestoreRows(Items.Cast<ConstructionRow>(), rows, selected, selectedPath);
+                var previous = Items.Cast<ConstructionRow>().ToArray();
+                var canonical = WalkRows(previous, false).Where(row => row.IsConstruction)
+                    .ToDictionary(row => row.Node.Id);
+                var matched = new HashSet<ConstructionRow>();
+                RestoreRows(previous, rows, selected, selectedPath, canonical, matched);
+                // A reference can become the canonical branch after a consumer is removed.
+                // Preserve the model selection, not the old WPF row, when its path disappears.
+                foreach (var old in _selectedRows.Where(row => row.IsOperandLink && !matched.Contains(row)))
+                {
+                    var path = FindRowPath(rows, old.Node.Id);
+                    if (path.Length == 0)
+                        continue;
+                    path.Last().IsSelectedInSet = true;
+                    if (ReferenceEquals(old, selected) && selectedPath.Count == 0)
+                        selectedPath.AddRange(path);
+                }
                 ClearSelection();
                 ItemsSource = rows;
                 if (selectedPath.Count > 0)
@@ -193,35 +208,47 @@ namespace LibraryComponentEditor.ConstructionTree
         }
 
         private static void RestoreRows(IEnumerable<ConstructionRow> previous, IEnumerable<ConstructionRow> current,
-            ConstructionRow selected, List<ConstructionRow> selectedPath)
+            ConstructionRow selected, List<ConstructionRow> selectedPath,
+            IReadOnlyDictionary<Guid, ConstructionRow> canonical, ISet<ConstructionRow> matched)
         {
             var byKey = previous.GroupBy(row => row.StateKey)
                 .ToDictionary(group => group.Key, group => new Queue<ConstructionRow>(group));
             foreach (var row in current)
             {
-                if (!byKey.TryGetValue(row.StateKey, out var matches) || matches.Count == 0)
-                    continue;
-                var old = matches.Dequeue();
-                row.IsExpanded = old.IsExpanded;
-                row.IsSelectedInSet = old.IsSelectedInSet;
+                ConstructionRow old = null;
+                if (byKey.TryGetValue(row.StateKey, out var matches) && matches.Count != 0)
+                    old = matches.Dequeue();
+                else if (row.IsConstruction)
+                    canonical.TryGetValue(row.Node.Id, out old);
+                if (old != null)
+                {
+                    matched.Add(old);
+                    row.IsExpanded = old.IsExpanded;
+                    row.IsSelectedInSet = old.IsSelectedInSet;
+                }
                 int count = selectedPath.Count;
-                RestoreRows(old.Inputs, row.Inputs, selected, selectedPath);
-                if (ReferenceEquals(old, selected) || selectedPath.Count > count)
+                RestoreRows(old?.Inputs ?? Array.Empty<ConstructionRow>(), row.Inputs,
+                    selected, selectedPath, canonical, matched);
+                if ((old != null && ReferenceEquals(old, selected)) || selectedPath.Count > count)
                     selectedPath.Insert(count, row);
             }
         }
 
         private static ConstructionRow[] FindRowPath(IEnumerable<ConstructionRow> rows, Guid id)
         {
-            var direct = rows.FirstOrDefault(row => row.EditorTargetId == null && row.Node?.Id == id);
+            var direct = rows.FirstOrDefault(row => row.EditorTargetId == null && row.Node?.Id == id
+                && (row.IsConstruction || row.Node.DeclaredParameter != null));
             if (direct != null)
                 return new[] { direct };
 
             foreach (var row in rows)
             {
-                // Traverse actual construction rows, skipping operand and parameter reference links.
+                // Canonical Boolean operands and transformations are real construction rows.
+                // Do not descend into parameter or shared operand references.
+                if (!row.IsConstruction && !(row.Icon == "ParameterDeclaration" && row.Node == null))
+                    continue;
                 var children = row.Icon == "ParameterDeclaration" && row.Node == null ? row.Inputs
-                    : row.Inputs.Where(child => child.Node != null && ConstructionModel.IsSolidAction(child.Node));
+                    : row.Inputs.Where(child => child.IsConstruction);
                 var path = FindRowPath(children, id);
                 if (path.Length > 0)
                     return new[] { row }.Concat(path).ToArray();

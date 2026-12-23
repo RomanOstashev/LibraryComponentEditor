@@ -82,11 +82,15 @@ Style.SetDetailedGeometry(geometry)
             -not $saved.Contains('AddSolid(a)') -and -not $saved.Contains('AddSolid(b)') -and $saved.Contains('-- keep publication comment') -and
             $accepted.Content.Children.Count -eq 1 -and [Math]::Abs($accepted.Content.Bounds.SizeX - 65) -lt 1e-6) 'Apply failed to publish just the Boolean result.'
         $row = $tree.Items | Where-Object { $_.Node.Name -ceq 'subtract_1' }
-        Assert (($row.Inputs.Caption -join '|') -ceq '1. Исходное тело: a|2. Режущее тело: b') 'Operand roles lost in the tree.'
+        Assert (($row.Inputs.Caption -join '|') -ceq 'Параллелепипед · Исходное тело|Параллелепипед · Режущее тело' -and
+            ($row.Inputs.Node.Name -join '|') -ceq 'a|b' -and
+            -not ($tree.Items | Where-Object { $_.Node.Name -in @('a','b') })) 'Consumed operands are not nested with explicit roles.'
         Click-ModelingButton $undo
-        Assert ([IO.File]::ReadAllText($lua) -ceq $source -and $accepted.Content.Children.Count -eq 2) 'Undo did not restore both inputs.'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source -and $accepted.Content.Children.Count -eq 2 -and
+            @($tree.Items | Where-Object { $_.Node.Name -in @('a','b') }).Count -eq 2) 'Undo did not restore both inputs as roots.'
         Click-ModelingButton $redo
-        Assert ([IO.File]::ReadAllText($lua) -ceq $saved -and $accepted.Content.Children.Count -eq 1) 'Redo did not restore the result.'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved -and $accepted.Content.Children.Count -eq 1 -and
+            (($tree.Items | Where-Object { $_.Node.Name -ceq 'subtract_1' }).Inputs.Node.Name -join '|') -ceq 'a|b') 'Redo did not restore the nested result.'
         Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1 -and
             [Math]::Abs($accepted.Content.Bounds.SizeX - 65) -lt 1e-6) 'Reopen did not rebuild the mesh.'
         Select-ModelingNode $editor $tree 'subtract_1'

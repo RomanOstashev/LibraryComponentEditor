@@ -75,7 +75,8 @@ Style.SetDetailedGeometry(geometry)
         Assert ($accepted.Content.Children.Count -eq 0 -and [IO.File]::ReadAllText($lua).Contains('Intersect(a, b)')) 'Empty result could not be saved.'
         Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 0) 'Reopening empty intersection restored false volume.'
         $result = $tree.Items | Where-Object { $_.Node.Operation -ceq 'Intersect' }
-        Assert ($result -and @($result.Inputs).Count -eq 2) 'Empty result lost editable operands.'
+        Assert ($result -and ($result.Inputs.Node.Name -join '|') -ceq 'a|b' -and
+            -not ($tree.Items | Where-Object { $_.Node.Name -in @('a','b') })) 'Empty result lost nested editable operands.'
         Select-ModelingNode $editor $tree $result.Node.Name
         Invoke-ModelingKey $tree Delete
         Assert ($accepted.Content.Children.Count -eq 2) 'Deleting empty result did not restore both inputs.'
