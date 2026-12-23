@@ -104,6 +104,9 @@
                 <DataTrigger Binding="{Binding Icon}" Value="Cylinder">
                     <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource CylinderActionIcon}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Subtract">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource SubtractActionIcon}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Icon}" Value="Shift">
                     <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ShiftActionIcon}" />
                 </DataTrigger>

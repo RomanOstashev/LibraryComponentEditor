@@ -28,6 +28,28 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return draft;
         }
 
+        internal IReadOnlyList<(Guid Id, string Name)> BooleanChoices { get; private set; } =
+            Array.Empty<(Guid, string)>();
+        internal string BooleanParameterSnapshot { get; private set; }
+        internal Guid[] BooleanOperands { get; private set; } = Array.Empty<Guid>();
+        internal bool IsBoolean => LuaPrimitiveSignatures.IsBoolean(Operation);
+
+        internal static ConstructionDraft ForBoolean(string source, string operation, IReadOnlyList<(Guid Id, string Name)> choices, string parameterSnapshot)
+        {
+            return new ConstructionDraft(source, operation, null, null)
+            {
+                BooleanChoices = choices,
+                BooleanParameterSnapshot = parameterSnapshot,
+                BooleanOperands = operation == LuaPrimitiveSignatures.SubtractOperation ? Array.Empty<Guid>() : choices.Select(choice => choice.Id).ToArray()
+            };
+        }
+
+        internal void ChooseBooleanSource(Guid source)
+        {
+            if (BooleanChoices.Count == 2 && BooleanChoices.Any(choice => choice.Id == source))
+                BooleanOperands = new[] { source, BooleanChoices.Single(choice => choice.Id != source).Id };
+        }
+
         internal string PortName { get; private set; }
         internal bool IsPlacedPort { get; private set; }
         internal bool IsPort => PortName != null;
@@ -49,9 +71,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal static string ActionHeader(string operation) =>
             operation == LuaPrimitiveSignatures.RotateOperation ? "Поворот"
             : operation == LuaPrimitiveSignatures.ShiftOperation ? "Перемещение"
-            : operation == LuaPrimitiveSignatures.CloneOperation ? "Копия тела" : "Параметры тела";
+            : operation == LuaPrimitiveSignatures.CloneOperation ? "Копия тела"
+            : operation == LuaPrimitiveSignatures.SubtractOperation ? "Вычитание" : "Параметры тела";
         public IReadOnlyList<DraftField> Fields { get; }
-        internal bool HasChanges => Fields.Any(field => field.HasChanges);
+        internal bool HasChanges => IsBoolean || Fields.Any(field => field.HasChanges);
         internal int OriginIndex => Fields.Count - 3;
 
         internal void KeepLiteralEdits(ConstructionDraft previous, int editedIndex, int editedCount)
@@ -68,7 +91,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal ConstructionEditRequest CreateEdit(double[] values, bool forcePlacement = false) =>
             new ConstructionEditRequest(SourceText, Operation, TargetId, values, ParameterBindings, Formulas,
-                InputId, forcePlacement);
+                InputId, forcePlacement, BooleanOperands, BooleanParameterSnapshot);
 
         internal bool TryReadValues(StyleParameterValues parameters, out double[] values, out string error, int omit = -1, Point3D? origin = null)
         {

@@ -12,6 +12,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly StyleParameterValues _parameters;
         private readonly IReadOnlyDictionary<(string Group, string Name), double> _trials;
         private readonly Argument[][] _values;
+        private readonly SolidRecipe[] _recipes;
+        private int _evaluatedRecipes;
 
         internal LuaConstructionValues(LuaAnalysis analysis, StyleParameterValues parameters,
             IReadOnlyDictionary<(string Group, string Name), double> trials = null)
@@ -20,6 +22,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _parameters = parameters;
             _trials = trials;
             _values = new Argument[analysis.Constructions.Length][];
+            _recipes = new SolidRecipe[_values.Length];
             for (int i = 0; i < _values.Length; i++)
             {
                 var entry = analysis.Constructions[i];
@@ -83,27 +86,40 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal SolidRecipe GetSolid(int index)
         {
-            var steps = new List<(string Operation, double[] Values)>();
-            while (true)
+            while (_evaluatedRecipes <= index)
             {
-                var entry = _analysis.Constructions[index];
-                if (LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation))
-                {
-                    var values = GetPrimitive(index);
-                    steps.Reverse();
-                    return values == null ? null : new SolidRecipe(entry.Operation, values, steps);
-                }
-                if (LuaPrimitiveSignatures.IsTransform(entry.Operation))
-                {
-                    var values = GetTransform(index);
-                    if (values == null)
-                        return null;
-                    steps.Add((entry.Operation, values));
-                }
-                else if (entry.Operation != LuaPrimitiveSignatures.CloneOperation)
-                    return null;
-                index = entry.Inputs[0];
+                _recipes[_evaluatedRecipes] = BuildSolid(_evaluatedRecipes);
+                _evaluatedRecipes++;
             }
+            return _recipes[index];
+        }
+
+        private SolidRecipe BuildSolid(int index)
+        {
+            var entry = _analysis.Constructions[index];
+            SolidRecipe recipe = null;
+            if (LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation))
+            {
+                var values = GetPrimitive(index);
+                if (values != null)
+                    recipe = new SolidRecipe(entry.Operation, values, Array.Empty<(string, double[])>());
+            }
+            else if (LuaPrimitiveSignatures.IsBoolean(entry.Operation))
+            {
+                var inputs = entry.Inputs.Select(input => _recipes[input]).ToArray();
+                if (LuaPrimitiveSignatures.ValidBooleanCount(entry.Operation, inputs.Length) && inputs.All(input => input != null))
+                    recipe = new SolidRecipe(entry.Operation, Array.Empty<double>(), Array.Empty<(string, double[])>(), inputs);
+            }
+            else if (LuaPrimitiveSignatures.IsTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation)
+            {
+                var input = _recipes[entry.Inputs[0]];
+                var values = entry.Operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>() : GetTransform(index);
+                if (input != null && values != null)
+                    recipe = entry.Operation == LuaPrimitiveSignatures.CloneOperation ? input :
+                        new SolidRecipe(input.Operation, input.Values,
+                            input.Steps.Append((entry.Operation, values)).ToArray(), input.Operands);
+            }
+            return recipe;
         }
 
         internal string CheckPrimitive(int index)

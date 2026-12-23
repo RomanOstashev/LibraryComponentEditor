@@ -1,4 +1,7 @@
 using System;
+using System.Linq;
+using System.Collections.Generic;
+using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
@@ -16,8 +19,48 @@ namespace LibraryComponentEditor
         private bool CanRunSolidAction(Guid? source, string operation) =>
             source.HasValue && SourcesPane.CanDerive(source.Value, operation);
 
+        private Guid[] SelectedBooleanOperands()
+        {
+            var model = _shownConstructionModel;
+            if (model == null || !Constructions.HasMultipleSelection)
+                return Array.Empty<Guid>();
+            // Membership alone never establishes source/cutter order. Resolve each row to
+            // exactly one physical body, with an explicit role choice in the next step.
+            var result = new HashSet<Guid>();
+            foreach (var row in Constructions.SelectedRows)
+            {
+                var id = row.SceneSelectionNodeId;
+                var node = id.HasValue ? model.Nodes.FirstOrDefault(candidate => candidate.Id == id.Value) : null;
+                if (node?.Output != ConstructionOutput.Solid || row.PortName != null)
+                    return Array.Empty<Guid>();
+                var published = model.ResultSolids.Where(candidate =>
+                    model.SceneSelectionChain(candidate).Any(part => part.Id == node.Id)).ToArray();
+                if (published.Length > 1)
+                    return Array.Empty<Guid>();
+                result.Add(published.Length == 1 ? published[0].Id : node.Id);
+            }
+            return result.OrderBy(id => model.GetNode(id).Name, StringComparer.Ordinal).ToArray();
+        }
+
+        private bool CanRunBooleanAction(string operation, Guid[] operands) =>
+            CanRunModelingAction && ModelingDraft.Draft == null && SourcesPane.CanBoolean(operation, operands);
+
+        private void RequestBooleanAction(string operation)
+        {
+            var operands = SelectedBooleanOperands();
+            if (!CanRunBooleanAction(operation, operands))
+                return;
+            OpenModelingDraft(ConstructionDraft.ForBoolean(SourcesPane.LuaText, operation,
+                operands.Select(id => (id, _shownConstructionModel.GetNode(id).Name)).ToArray(), SourcesPane.SavedParameterSnapshot));
+        }
+
         private void RequestSolidAction(string operation)
         {
+            if (LuaPrimitiveSignatures.IsBoolean(operation))
+            {
+                RequestBooleanAction(operation);
+                return;
+            }
             var selected = SolidActionSource();
             if (!CanRunSolidAction(selected, operation))
                 return;

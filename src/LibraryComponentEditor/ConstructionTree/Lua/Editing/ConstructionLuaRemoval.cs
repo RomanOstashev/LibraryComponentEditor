@@ -39,7 +39,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return LuaTextEdits.Apply(text, edits);
         }
 
-        private static (int Start, int Length, string Text) ReplaceStatement(string text, int start, int length,
+        internal static (int Start, int Length, string Text) ReplaceStatement(string text, int start, int length,
             string[] comments, string[] commands, string newline)
         {
             int end = start + length;

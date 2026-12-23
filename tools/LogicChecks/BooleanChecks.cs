@@ -1,0 +1,73 @@
+using System;
+using System.Linq;
+using LibraryComponentEditor.ConstructionTree.Lua;
+using LibraryComponentEditor.ParametersJson;
+
+namespace LibraryComponentEditor.LogicChecks
+{
+    internal static partial class Program
+    {
+        private static void SubtractionRoundTrip()
+        {
+            using (var fixture = new Fixture("transforms.lua"))
+            {
+                const string source = @"local a = CreateBlock(100, 100, 100)
+local b = CreateBlock(60, 100, 100, Placement3D(Point3D(45, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))
+local c = CreateBlock(20, 20, 200):Shift(0, 0, -50)
+local note = 7
+local function keep() return note end
+local geometry = ModelGeometry()
+geometry:AddSolid(a) -- keep publication comment
+geometry:AddSolid(b)
+geometry:AddSolid(c)
+Style.SetDetailedGeometry(geometry)
+";
+                var document = fixture.Open();
+                document = fixture.SaveScriptAndReopen(fixture.Template.Script, source);
+                var a = Id(document, "a");
+                var b = Id(document, "b");
+                var c = Id(document, "c:Shift:1");
+                var operation = LuaPrimitiveSignatures.SubtractOperation;
+                Check(!document.CanBoolean(source, operation, new[] { a, a }), "Same body accepted twice.");
+                Check(!document.CanBoolean(source + "-- stale", operation, new[] { a, b }), "Stale edit accepted.");
+                var forward = Subtract(document, source, a, b);
+                var reverse = Subtract(document, source, b, a);
+                Check(forward.Text.Contains("Subtract(a, b)") && reverse.Text.Contains("Subtract(b, a)"), "Operand order lost.");
+                Check(forward.Text.Contains("-- keep publication comment") && forward.Text.Contains("local function keep() return note end") &&
+                    !forward.Text.Contains("AddSolid(a)") && !forward.Text.Contains("AddSolid(b)") && forward.Text.Contains("AddSolid(c)"),
+                    "Unrelated Lua or publication lost.");
+                document = fixture.SaveScriptAndReopen(source, forward.Text);
+                var shape = Shape(document, forward.Name);
+                Check(shape.Operation == operation && shape.Operands.Count == 2, "Subtraction DAG missing.");
+                Number(100, shape.Operands[0].Values[0], "Source width");
+                Number(60, shape.Operands[1].Values[0], "Cutter width");
+                Number(45, shape.Operands[1].Values[3], "Cutter X");
+                var remaining = document.Model.ResultSolids.Select(node => node.Name).OrderBy(n => n).ToArray();
+                Check(remaining.SequenceEqual(new[] { "c:Shift:1", forward.Name }.OrderBy(n => n)), "Consumed inputs are published twice.");
+
+                // A shared cutter remains an operand until all consumers release it.
+                var second = Subtract(document, forward.Text, Id(document, "c:Shift:1"), Id(document, "b"));
+                document.Accept(second);
+                var removal = document.PrepareRemoval(second.Text, Id(document, forward.Name), out var error);
+                Check(removal != null && removal.Text.Contains("AddSolid(a)") && !removal.Text.Contains("AddSolid(b)"), error ?? "Shared cutter restored too early.");
+                document.Accept(removal);
+                var release = document.PrepareRemoval(removal.Text, Id(document, second.Name), out error);
+                Check(release != null && release.Text.Contains("AddSolid(b)") && release.Text.Contains("AddSolid(c)"), error ?? "Last consumer did not release operands.");
+
+                document = fixture.SaveScriptAndReopen(forward.Text, forward.Text);
+                var transform = Derive(document, forward.Text, forward.Name, LuaPrimitiveSignatures.ShiftOperation, 100, 0, 0);
+                var shifted = Shape(document, transform.Name);
+                Check(shifted.Operation == operation && shifted.Operands.Count == 2 && shifted.Steps.Last().Operation == "Shift",
+                    "Transform of a Boolean body lost its operands.");
+            }
+        }
+
+        private static LuaConstructionDocument.Change Subtract(LuaConstructionDocument document, string source, Guid a, Guid b)
+        {
+            var change = document.PrepareEdit(new ConstructionEditRequest(source, LuaPrimitiveSignatures.SubtractOperation,
+                null, Array.Empty<double>(), Array.Empty<StyleParameterOption>(), operands: new[] { a, b }), out var error);
+            Check(change != null, error ?? "Subtraction preparation failed.");
+            return change;
+        }
+    }
+}

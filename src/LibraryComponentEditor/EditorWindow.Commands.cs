@@ -28,13 +28,16 @@ namespace LibraryComponentEditor
         {
             var source = SolidActionSource();
             var selected = SelectedSolidActionSource();
+            var operands = SelectedBooleanOperands();
             bool visible = selected.HasValue && _shownConstructionModel?.ResultSolids.Any(node => node.Id == selected.Value) == true;
             ModelingTools.SetContextActions(
                 solid: visible, port: Constructions.SelectedPortName != null,
                 shift: CanRunSolidAction(source, LuaPrimitiveSignatures.ShiftOperation),
                 rotate: CanRunSolidAction(source, LuaPrimitiveSignatures.RotateOperation),
                 clone: CanRunSolidAction(source, LuaPrimitiveSignatures.CloneOperation),
-                reverse: CanReverseSelectedPortAxis());
+                reverse: CanReverseSelectedPortAxis(),
+                subtraction: LuaPrimitiveSignatures.ValidBooleanCount(LuaPrimitiveSignatures.SubtractOperation, operands.Length),
+                canSubtract: CanRunBooleanAction(LuaPrimitiveSignatures.SubtractOperation, operands));
         }
 
         private bool CanRemoveSelectedConstruction => CanRunModelingAction && !Constructions.HasMultipleSelection

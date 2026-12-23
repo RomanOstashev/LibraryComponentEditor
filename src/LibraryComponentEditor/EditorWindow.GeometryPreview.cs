@@ -18,8 +18,29 @@ namespace LibraryComponentEditor
             draft.InputId is Guid input ? PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(input), draft.Operation, values)
                 : PrimitivePreview.Build(draft.Operation, values);
 
+        private bool _booleanPreviewActive;
+        private string _booleanGeometryDiagnostic;
+
         private PrimitivePreview BuildDraftPreview(ConstructionDraft draft, out double[] values, out string error, Point3D? origin = null)
         {
+            if (draft.IsBoolean)
+            {
+                values = Array.Empty<double>();
+                if (!LuaPrimitiveSignatures.ValidBooleanCount(draft.Operation, draft.BooleanOperands.Length))
+                {
+                    error = "Укажите исходное тело; второе станет режущим.";
+                    return null;
+                }
+                if (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot || !SourcesPane.CanBoolean(draft.Operation, draft.BooleanOperands))
+                {
+                    error = "Операнды или исходники изменились. Откройте построение заново.";
+                    return null;
+                }
+                var result = BooleanPreview.Calculate(draft.Operation,
+                    draft.BooleanOperands.Select(id => PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(id))).ToArray());
+                error = result.Error;
+                return result.Preview;
+            }
             if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error, origin: origin))
                 return null;
 
@@ -42,6 +63,8 @@ namespace LibraryComponentEditor
         {
             string error = "";
             var draft = ModelingDraft.Draft;
+            bool previousBooleanPreview = _booleanPreviewActive;
+            _booleanPreviewActive = false;
             if (draft?.IsPort == true)
             {
                 Scene.ShowDraft(null);
@@ -64,6 +87,13 @@ namespace LibraryComponentEditor
             bool hidden = draft?.TargetId is Guid target && (SourcesPane.TrialActive || !IsDraftBodyVisible(target)
                 || !draft.HasChanges && _shownConstructionModel?.GetRole(target) == ConstructionRole.Operand)
                 || draft?.InputId is Guid input && !IsDraftBodyVisible(input);
+            if (draft?.IsBoolean == true)
+            {
+                hidden = false;
+                _booleanPreviewActive = preview != null;
+            }
+            if (previousBooleanPreview || _booleanPreviewActive)
+                RefreshAcceptedGeometry();
             Scene.ShowDraft(hidden ? null : preview);
             Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);
             ModelingDraft.SetCanPickPoint(CanPickWorkPlanePoint(draft));
@@ -104,7 +134,9 @@ namespace LibraryComponentEditor
 
             RefreshPortMarker();
             RefreshTrialOptions();
-            ShowConstructionStatus(status);
+            if (ModelingDraft.Draft?.IsBoolean == true)
+                UpdateDraftPreview();
+            ShowConstructionStatus(string.Join(" ", new[] { status, _booleanGeometryDiagnostic }.Where(message => !string.IsNullOrEmpty(message))));
             UpdateModelingActions();
         }
 
@@ -114,9 +146,19 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             Guid? beingTransformed = draft?.TargetId == null ? draft?.InputId : null;
             var bodies = SourcesPane.ResultBodies.Where(body => IsBodyVisible(body.Id) && (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
-                    && body.Id != beingTransformed).ToArray();
+                    && body.Id != beingTransformed && !(_booleanPreviewActive && draft?.IsBoolean == true && draft.BooleanOperands.Contains(body.Id))).ToArray();
             _portSurfaceSolids = bodies.ToDictionary(body => body.Id, body => body.Shape);
-            Scene.ShowAccepted(bodies.Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.FromRecipe(body.Shape))));
+            string diagnostic = null;
+            var rendered = bodies.Select(body =>
+            {
+                var preview = PrimitivePreview.FromRecipe(body.Shape);
+                if (preview == null && LuaPrimitiveSignatures.IsBoolean(body.Shape.Operation))
+                    diagnostic = $"Булев результат «{_shownConstructionModel.GetNode(body.Id).Name}» не имеет доступного объёма или не удалось вычислить его сетку.";
+                return new KeyValuePair<Guid, PrimitivePreview>(body.Id, preview);
+            }).ToArray();
+            _booleanGeometryDiagnostic = diagnostic;
+            Scene.ShowAccepted(rendered);
+
         }
     }
 }

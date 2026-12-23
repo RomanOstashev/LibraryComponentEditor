@@ -81,6 +81,13 @@
                     <ComboBox x:Name="PortChoice" DisplayMemberPath="Text" SelectedValuePath="Name"
                               SelectionChanged="ChoosePort" AutomationProperties.Name="Порт для размещения" />
                 </DockPanel>
+                <StackPanel x:Name="BooleanOperandsPanel" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
+                    <TextBlock x:Name="BooleanSourceLabel" Text="1. Исходное тело" Margin="0,0,0,3" />
+                    <ComboBox x:Name="BooleanSourceChoice" SelectionChanged="ChooseBooleanSource"
+                              AutomationProperties.Name="Исходное тело" />
+                    <TextBlock x:Name="BooleanCutterLabel" Text="2. Режущее тело" Margin="0,6,0,3" />
+                    <TextBlock x:Name="BooleanCutterName" TextWrapping="Wrap" AutomationProperties.Name="Режущее тело" />
+                </StackPanel>
                 <DockPanel x:Name="RotationAxis" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
                     <TextBlock DockPanel.Dock="Left" Text="Ось" Margin="0,0,6,0" VerticalAlignment="Center" />
                     <ComboBox x:Name="AxisPreset" SelectionChanged="ChooseAxis" AutomationProperties.Name="Направление оси поворота">

@@ -6,3 +6,6 @@ repo/LICENSE
 repo/third-party/Renga.WPF.Styles.LICENSE.txt
 repo/third-party/Obra.Icons.LICENSE.txt
 repo/third-party/HelixToolkit.Wpf.LICENSE.txt
+output/LceBooleanNative.dll
+repo/third-party/Manifold.LICENSE.txt
+repo/third-party/Manifold.THIRD-PARTY-NOTICES.txt

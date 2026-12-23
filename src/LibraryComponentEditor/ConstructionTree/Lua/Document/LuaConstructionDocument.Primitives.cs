@@ -8,6 +8,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal Change PrepareEdit(ConstructionEditRequest request, out string error)
         {
             string operation = request.Operation;
+            if (LuaPrimitiveSignatures.IsBoolean(operation))
+                return PrepareBoolean(request, out error);
             if (LuaPrimitiveSignatures.IsTransform(operation) || operation == LuaPrimitiveSignatures.CloneOperation)
                 return PrepareDerived(request, out error);
 

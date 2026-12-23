@@ -64,6 +64,10 @@
                         ToolTip="Копировать тело" AutomationProperties.Name="Копировать тело" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CopyActionIcon}" />
                 </Button>
+                <Button x:Name="SubtractButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Subtract"
+                        ToolTip="Вычитание" AutomationProperties.Name="Вычитание" Click="RequestSolidAction">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource SubtractActionIcon}" />
+                </Button>
                 <Button x:Name="ReversePortAxisButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}"
                         ToolTip="Развернуть ось порта" AutomationProperties.Name="Развернуть ось порта"
                         Click="RequestReversePortAxis">

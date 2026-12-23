@@ -11,6 +11,7 @@
 . (Join-Path $PSScriptRoot 'FormulaTrialChecks.ps1')
 . (Join-Path $PSScriptRoot 'CylinderAndPointChecks.ps1')
 . (Join-Path $PSScriptRoot 'SolidActionChecks.ps1')
+. (Join-Path $PSScriptRoot 'BooleanActionChecks.ps1')
 . (Join-Path $PSScriptRoot 'PortPlacementChecks.ps1')
 . (Join-Path $PSScriptRoot 'PortAxisChecks.ps1')
 
@@ -23,6 +24,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
         Test-ModelingActions $editor $json $lua
         Test-OpenEmptyStyleTemplate $editor $json $lua
         Test-TemplateUndo $editor $json $lua
+        Test-BooleanSubtraction $editor $json $lua
     }
     if ($all -or $scenario -eq 'Formulas') {
         Test-LuaParameterBindings $editor $json $lua

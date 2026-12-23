@@ -5,7 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Media.Media3D;
 
-namespace LceBooleanPrototype
+namespace LibraryComponentEditor.ModelingWorkspace
 {
     [StructLayout(LayoutKind.Sequential)]
     internal struct ProbeInfo

@@ -8,6 +8,7 @@ namespace LibraryComponentEditor
     public partial class EditorWindow
     {
         private Guid? _pickedSolid;
+        private bool _restoringBooleanSelection;
         private (Guid? Node, Guid? PickedSolid, bool NoSelection, string Port) _selectionBeforeDraft;
         private bool HasDraftChanges => ModelingDraft.Draft?.HasChanges == true || ModelingDraft.HasPendingPortInput;
 
@@ -57,7 +58,7 @@ namespace LibraryComponentEditor
 
         private void ActivateSelection(Guid? pickedSolid)
         {
-            if (_closing || _closed)
+            if (_closing || _closed || _restoringBooleanSelection)
                 return;
 
             var id = Constructions.SelectedEditorNodeId;
@@ -95,6 +96,18 @@ namespace LibraryComponentEditor
 
         private void RestoreSelectionBeforeDraft()
         {
+            if (ModelingDraft.Draft?.IsBoolean == true)
+            {
+                _restoringBooleanSelection = true;
+                try
+                {
+                    Constructions.SelectSceneRows(ModelingDraft.Draft.BooleanChoices.Select(choice => choice.Id), Array.Empty<string>());
+                    RefreshSceneSelection();
+                    UpdateModelingActions();
+                }
+                finally { _restoringBooleanSelection = false; }
+                return;
+            }
             if (_selectionBeforeDraft.Port == null)
                 RestoreConstructionSelection(_selectionBeforeDraft.Node, _selectionBeforeDraft.NoSelection, _selectionBeforeDraft.PickedSolid);
             else

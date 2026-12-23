@@ -9,10 +9,18 @@ $expectedLicense = Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "../third-
 $installedLicense = Get-FileHash -LiteralPath (Join-Path $PluginDirectory $notice)
 if ($expectedLicense.Hash -ne $installedLicense.Hash) { throw "Installed license differs from $notice." }
 
+foreach ($notice in @('Manifold.LICENSE.txt','Manifold.THIRD-PARTY-NOTICES.txt')) {
+    if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "../third-party/$notice")).Hash -ne
+        (Get-FileHash -LiteralPath (Join-Path $PluginDirectory $notice)).Hash) { throw "Installed license differs from $notice." }
+}
+if (-not (Test-Path -LiteralPath (Join-Path $PluginDirectory 'LceBooleanNative.dll') -PathType Leaf)) {
+    throw 'Missing Manifold native DLL.'
+}
+
 $resourceRoot = '/LibraryComponentEditor;component/Resources/Icons'
 $uri = [Uri]::new("$resourceRoot/ActionIcons.xaml", [UriKind]::Relative)
 $icons = [Windows.Application]::LoadComponent($uri)
-$actionIcons = 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Apply', 'Cancel' |
+$actionIcons = 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Subtract', 'Apply', 'Cancel' |
     ForEach-Object { "${_}ActionIcon" }
 $treeIcons = 'ConstructionPlacementIcon', 'ConstructionCodeIcon', 'ConstructionParameterDeclarationIcon', 'ConstructionParameterUseIcon',
     'CollapseTreeIcon', 'ExpandTreeIcon', 'VisibleObjectIcon', 'HiddenObjectIcon', 'MixedObjectIcon'

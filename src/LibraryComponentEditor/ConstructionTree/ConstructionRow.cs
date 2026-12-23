@@ -105,6 +105,8 @@ namespace LibraryComponentEditor.ConstructionTree
                 return new ConstructionRow(node, "Перемещение", "Shift", node.LuaName, inputs);
             if (node.Operation == "Rotate")
                 return new ConstructionRow(node, "Поворот", "Rotate", node.LuaName, inputs);
+            if (node.Operation == LuaPrimitiveSignatures.SubtractOperation)
+                return new ConstructionRow(node, "Вычитание", "Subtract", node.Name, inputs);
             if (node.Operation == "Clone")
                 return new ConstructionRow(node, "Копия тела", "Clone", node.Name, inputs);
             if (node.Operation == null && node.Name == "Фрагмент Lua")
@@ -124,6 +126,14 @@ namespace LibraryComponentEditor.ConstructionTree
                 if (action)
                     return Array.Empty<ConstructionRow>();
                 // Operand rows link to existing nodes without repeating the entire subgraph.
+                if (LuaPrimitiveSignatures.IsBoolean(node.Operation))
+                    return node.Inputs.Select((input, index) =>
+                    {
+                        var target = model.GetNode(input.NodeId);
+                        string label = node.Operation == LuaPrimitiveSignatures.SubtractOperation
+                            ? (index == 0 ? "1. Исходное тело" : "2. Режущее тело") : $"Операнд {index + 1}";
+                        return new ConstructionRow(target, label + ": " + target.Name, null, target.Name);
+                    }).ToArray();
                 return node.Inputs.Select(input => CreateConstruction(model.GetNode(input.NodeId),
                     input.ConsumesSolid ? "Операнд" : "Значение")).ToArray();
             }

@@ -22,12 +22,16 @@ namespace LibraryComponentEditor.SourceEditor
         internal event Action<ConstructionModel, string> ConstructionsChanged;
         internal string LuaText => LuaSource.Text;
 
+        internal string SavedParameterSnapshot => ParametersSource.SavedText;
         internal bool HasUnsavedLua => LuaSource.HasChanges;
         internal StyleParameterValues ParameterValues => _luaDocument?.ParameterValues;
         internal IEnumerable<(Guid Id, SolidRecipe Shape)> ResultBodies =>
             _luaDocument?.ResultBodies ?? Enumerable.Empty<(Guid, SolidRecipe)>();
 
         internal SolidRecipe GetWorkingBody(Guid id) => _luaDocument?.GetWorkingBody(id);
+
+        internal bool CanBoolean(string operation, IReadOnlyList<Guid> operands) =>
+            LuaSource.IsEditing && !HasUnsavedLua && !ParametersSource.HasChanges && _luaDocument?.CanBoolean(LuaText, operation, operands) == true;
 
         internal bool CanDerive(Guid id, string operation) =>
             !HasUnsavedLua && _luaDocument?.CanDerive(LuaText, id, operation) == true;

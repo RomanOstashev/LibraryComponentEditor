@@ -10,6 +10,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal const string ShiftOperation = "Shift";
         internal const string RotateOperation = "Rotate";
         internal const string CloneOperation = "Clone";
+        internal const string SubtractOperation = "Subtract";
+
+        internal static bool IsBoolean(string operation) => operation == SubtractOperation;
+        internal static bool ValidBooleanCount(string operation, int count) => IsBoolean(operation) && count == 2;
 
         internal static string InlineActionName(string owner, string operation, int ordinal) => $"{owner}:{operation}:{ordinal}";
 

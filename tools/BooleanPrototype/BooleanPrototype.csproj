@@ -11,6 +11,8 @@
   <ItemGroup>
     <!-- Link the real LCE primitive mesh and transform implementation, not a second approximation. -->
     <Compile Include="$(EditorSource)/ModelingWorkspace/Preview/PrimitivePreview.cs;
+                      $(EditorSource)/ModelingWorkspace/Preview/BooleanPreview.cs;
+                      $(EditorSource)/ModelingWorkspace/Preview/NativeBoolean.cs;
                       $(EditorSource)/ConstructionTree/Lua/Parsing/LuaPrimitiveSignatures.cs;
                       $(EditorSource)/ConstructionTree/Lua/Evaluation/SolidRecipe.cs;
                       $(EditorSource)/Numerics/NumericValue.cs" LinkBase="EditorPreview" />

@@ -82,4 +82,6 @@
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1
 ```
 
+Сборка нативного модуля Manifold требует Visual Studio 2022 C++ tools, CMake и Git; pin 3.3.2 проверяется при подготовке исходников. DLL и лицензионные уведомления Manifold включаются в пакет LCE.
+
 Готовые файлы для проверки находятся в `artifacts\LibraryComponentEditor`. Для установки выполните шаги 2–5. После подготовки зависимостей проект `src\LibraryComponentEditor\LibraryComponentEditor.csproj` также открывается в Visual Studio 2022.

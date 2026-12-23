@@ -23,8 +23,8 @@ try {
     Invoke-Checked git @('-C', $manifold, 'checkout', '--quiet', '--detach', 'FETCH_HEAD')
     $actual = & git -C $manifold rev-parse HEAD
     if ($LASTEXITCODE -ne 0 -or $actual -ne $pin) { throw 'Manifold source pin mismatch.' }
-    Invoke-Checked cmake @('-S', "$PSScriptRoot/Native", '-B', $nativeBuild, '-G', 'Visual Studio 17 2022', '-A', 'x64', "-DMANIFOLD_SOURCE_DIR=$manifold")
-    Invoke-Checked cmake @('--build', $nativeBuild, '--config', 'Release', '--parallel', '2', '--target', 'LceBooleanProbeNative')
+    Invoke-Checked cmake @('-S', "$repo/src/LibraryComponentEditor.Native", '-B', $nativeBuild, '-G', 'Visual Studio 17 2022', '-A', 'x64', "-DMANIFOLD_SOURCE_DIR=$manifold")
+    Invoke-Checked cmake @('--build', $nativeBuild, '--config', 'Release', '--parallel', '2', '--target', 'LceBooleanNative')
     & "$repo/tools/Prepare-RengaRuntime.ps1" -Destination $deps -SdkDirectory $SdkDirectory
     Invoke-Checked dotnet @('build', "$PSScriptRoot/BooleanPrototype.csproj", '-c', 'Release')
     if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
@@ -33,9 +33,12 @@ try {
     foreach ($name in @('LceBooleanPrototype.dll','LceBooleanPrototype.rndesc','HelixToolkit.Wpf.dll')) {
         Copy-Item -LiteralPath (Join-Path $output $name) -Destination $package
     }
-    Copy-Item -LiteralPath "$nativeBuild/Release/LceBooleanProbeNative.dll" -Destination $package
-    Copy-Item -LiteralPath "$manifold/LICENSE" -Destination "$package/Manifold.LICENSE.txt"
-    Copy-Item -LiteralPath "$PSScriptRoot/Manifold.THIRD-PARTY-NOTICES.txt" -Destination $package
+    Copy-Item -LiteralPath "$nativeBuild/Release/LceBooleanNative.dll" -Destination "$package/LceBooleanProbeNative.dll"
+    if (((Get-Content -LiteralPath "$manifold/LICENSE" -Raw) -replace "`r`n", "`n") -cne ((Get-Content -LiteralPath "$repo/third-party/Manifold.LICENSE.txt" -Raw) -replace "`r`n", "`n")) {
+        throw 'Manifold license differs from the upstream pinned notice.'
+    }
+    Copy-Item -LiteralPath "$repo/third-party/Manifold.LICENSE.txt" -Destination $package
+    Copy-Item -LiteralPath "$repo/third-party/Manifold.THIRD-PARTY-NOTICES.txt" -Destination $package
     Copy-Item -LiteralPath "$repo/third-party/HelixToolkit.Wpf.LICENSE.txt" -Destination $package
     Copy-Item -LiteralPath "$repo/LICENSE" -Destination $package
     Copy-Item -LiteralPath "$repo/tools/Build/RengaSdkPins.txt" -Destination $package

@@ -106,7 +106,8 @@ namespace LibraryComponentEditor
                 return;
             var draft = ModelingDraft.Draft;
             ShowModelingDraft(null);
-            RestoreSelectionBeforeDraft();
+            if (!draft.IsBoolean)
+                RestoreSelectionBeforeDraft();
             if (draft.IsTransform && _selectionBeforeDraft.Node is Guid id)
                 EditPrimitive(id);
         }

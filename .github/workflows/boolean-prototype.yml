@@ -4,10 +4,14 @@ on:
     branches: [main]
     paths:
       - 'tools/BooleanPrototype/**'
+      - 'src/LibraryComponentEditor.Native/**'
       - 'tools/Stdl/Test-StdlValidation.ps1'
       - 'tools/Prepare-RengaRuntime.ps1'
       - 'tools/Build/**'
       - 'third-party/HelixToolkit.Wpf.LICENSE.txt'
+      - 'third-party/Manifold.*txt'
+      - 'src/LibraryComponentEditor/ModelingWorkspace/Preview/NativeBoolean.cs'
+      - 'src/LibraryComponentEditor/ModelingWorkspace/Preview/BooleanPreview.cs'
       - 'LICENSE'
       - '.github/workflows/boolean-prototype.yml'
       - 'src/LibraryComponentEditor/ModelingWorkspace/Preview/PrimitivePreview.cs'

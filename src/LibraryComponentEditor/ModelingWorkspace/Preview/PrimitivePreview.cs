@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Windows.Media.Media3D;
 using HelixToolkit.Wpf;
 using LibraryComponentEditor.ConstructionTree.Lua;
@@ -8,7 +9,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     internal sealed partial class PrimitivePreview
     {
-        private PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges)
+        internal PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges)
         {
             Mesh = mesh;
             edges.Freeze();
@@ -20,9 +21,28 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal static PrimitivePreview FromRecipe(SolidRecipe shape, string extraOperation = null, double[] extraValues = null)
         {
+            return Evaluate(shape, new Dictionary<SolidRecipe, PrimitivePreview>(), extraOperation, extraValues);
+        }
+
+        private static PrimitivePreview Evaluate(SolidRecipe shape, Dictionary<SolidRecipe, PrimitivePreview> cache,
+            string extraOperation = null, double[] extraValues = null)
+        {
             if (shape == null)
                 return null;
-            var preview = Build(shape.Operation, shape.Values);
+            if (extraOperation == null && cache.TryGetValue(shape, out var cached))
+                return cached;
+            var preview = LuaPrimitiveSignatures.IsBoolean(shape.Operation)
+                ? BooleanPreview.Calculate(shape.Operation, shape.Operands.Select(operand => Evaluate(operand, cache)).ToArray()).Preview
+                : Build(shape.Operation, shape.Values);
+            preview = TransformPreview(preview, shape, extraOperation, extraValues);
+            if (extraOperation == null)
+                cache[shape] = preview;
+            return preview;
+        }
+
+        private static PrimitivePreview TransformPreview(PrimitivePreview preview, SolidRecipe shape,
+            string extraOperation, double[] extraValues)
+        {
             if (preview == null || shape.Steps.Count == 0 && extraOperation == null)
                 return preview;
 

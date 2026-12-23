@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.Serialization;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
@@ -5,13 +6,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     [DataContract]
     internal sealed class LuaPublication
     {
-        internal LuaPublication(int offset, int solidOffset, string geometryName, string[] availableSolids, int geometryOffset = -1)
+        internal LuaPublication(int offset, int solidOffset, string geometryName, string[] availableSolids, int geometryOffset = -1, string[] shadowedGlobals = null)
         {
             Offset = offset;
             SolidOffset = solidOffset;
             GeometryName = geometryName;
             AvailableSolids = availableSolids;
             GeometryOffset = geometryOffset;
+            ShadowedGlobals = shadowedGlobals ?? Array.Empty<string>();
         }
 
         [DataMember]
@@ -22,6 +24,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public string GeometryName { get; private set; }
         [DataMember]
         public string[] AvailableSolids { get; private set; }
+
+        [DataMember]
+        public string[] ShadowedGlobals { get; private set; }
 
         [DataMember]
         public int GeometryOffset { get; private set; }
