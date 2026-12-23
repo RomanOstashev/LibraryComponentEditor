@@ -54,23 +54,19 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 inputs = Dependencies(numbers);
             }
 
-            int previous = _nodes.Count;
-            _nodes.Add(new LuaConstruction(name, operation, ConstructionOutput.Solid, local.Span.Start,
+            int previous = AppendConstruction(new LuaConstruction(name, operation, ConstructionOutput.Solid, local.Span.Start,
                 expression.Span.End - local.Span.Start, inputs, numbers, placementOffset: placementOffset,
                 comments: GetInternalComments(expression), parameterScopeOffset: _parameterScopeOffset));
-            RegisterSolid(previous);
             int ordinal = 0;
             foreach (var step in steps)
             {
                 int start = step.Call.Expression.Span.End;
-                int index = _nodes.Count;
-                _nodes.Add(new LuaConstruction(LuaPrimitiveSignatures.InlineActionName(name, step.Operation, ++ordinal),
+                int index = AppendConstruction(new LuaConstruction(LuaPrimitiveSignatures.InlineActionName(name, step.Operation, ++ordinal),
                     step.Operation, ConstructionOutput.Solid, start, step.Call.Span.End - start,
                     new[] { previous }.Concat(Dependencies(step.Numbers)).ToArray(), step.Numbers, consumesInputs: true,
                     comments: GetInternalComments(step.Call, start),
                     parameterScopeOffset: _parameterScopeOffset, solidName: name, inlineOrdinal: ordinal,
                     declarationStart: local.Span.Start));
-                RegisterSolid(index);
                 previous = index;
             }
             Bind(name, previous);

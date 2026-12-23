@@ -253,13 +253,20 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private int AddNode(string name, string operation, ConstructionOutput output, StatementSyntax statement,
             int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1, ExpressionListFunctionArgumentSyntax booleanArguments = null)
         {
-            int index = _nodes.Count;
-            _nodes.Add(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
+            return AppendConstruction(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
                 inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset,
                 visibleBodies: booleanArguments == null ? null : _bindings.Values.Where(IsCurrentPhysicalBody).Distinct().ToArray(),
                 operandOffsets: booleanArguments?.Expressions.Select(operand => operand.Span.Start).ToArray(),
                 operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray()));
-            if (output == ConstructionOutput.Solid)
+        }
+
+        // Every recognized solid, including synthetic inline transform nodes,
+        // participates in the same mutable-body identity tracking.
+        private int AppendConstruction(LuaConstruction node)
+        {
+            int index = _nodes.Count;
+            _nodes.Add(node);
+            if (node.Output == ConstructionOutput.Solid)
                 RegisterSolid(index);
             return index;
         }
