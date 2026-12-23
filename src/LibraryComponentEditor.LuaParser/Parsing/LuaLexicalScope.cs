@@ -14,7 +14,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal LuaLexicalScope(CompilationUnitSyntax root) =>
             _script = new Script(ImmutableArray.Create(root.SyntaxTree));
 
-        internal IVariable FindVariable(IdentifierNameSyntax identifier) => _script.GetVariable(identifier);
+        internal IVariable FindVariable(SyntaxNode identifier) => _script.GetVariable(identifier);
 
         internal bool TryGlobalCall(ExpressionSyntax expression, string owner, string method, int count,
             out ExpressionListFunctionArgumentSyntax args)

@@ -89,6 +89,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             else if (statement is FunctionDeclarationStatementSyntax global && global.Name is SimpleFunctionNameSyntax simple)
             {
+                InspectUnsupportedFragment(statement);
                 Bind(simple.Name.ValueText);
             }
             else if (TryReadPipeConnection(statement) || TryReadPortPlacement(statement) || TryReadGeometryStatement(statement) || statement.Kind() == SyntaxKind.EmptyStatement)
@@ -101,16 +102,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 InspectUnsupportedFragment(statement);
                 ForgetValues();
                 if (statement is AssignmentStatementSyntax assignment)
-                    foreach (var variable in assignment.Variables)
-                    {
-                        if (variable is IdentifierNameSyntax name)
-                            Bind(name.Identifier.ValueText);
-                        else if (LuaLexicalScope.ReceiverOf(variable) is IdentifierNameSyntax table)
-                            BindGlobalBooleanMember(table.Identifier.ValueText, LuaLexicalScope.StaticMemberName(variable));
-                    }
-                else if (statement is FunctionDeclarationStatementSyntax declaration &&
-                    declaration.Name is MemberFunctionNameSyntax member && member.BaseName is SimpleFunctionNameSyntax tableName)
-                    BindGlobalBooleanMember(tableName.Name.ValueText, member.Name.ValueText);
+                    foreach (var variable in assignment.Variables.OfType<IdentifierNameSyntax>())
+                        Bind(variable.Identifier.ValueText);
             }
 
             AddNode("Фрагмент Lua", null, ConstructionOutput.Auxiliary, statement,

@@ -10,11 +10,22 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         // before forgetting bindings in the opaque statement.
         private void InspectUnsupportedFragment(StatementSyntax statement)
         {
-            if (statement is LocalFunctionDeclarationStatementSyntax || statement is FunctionDeclarationStatementSyntax)
-                return;
-            foreach (var node in statement.DescendantNodes(node => !(node is AnonymousFunctionExpressionSyntax) &&
+            // Function declaration headers themselves are writes; their
+            // bodies (and anonymous/local function bodies) remain deferred.
+            foreach (var node in statement.DescendantNodesAndSelf(node => !(node is AnonymousFunctionExpressionSyntax) &&
                 !(node is LocalFunctionDeclarationStatementSyntax) && !(node is FunctionDeclarationStatementSyntax)))
             {
+                if (node is AssignmentStatementSyntax assignment)
+                {
+                    RecordBooleanAssignment(assignment);
+                    continue;
+                }
+                if (node is FunctionDeclarationStatementSyntax declaration)
+                {
+                    RecordBooleanFunctionDeclaration(declaration);
+                    continue;
+                }
+
                 ExpressionSyntax receiver;
                 string member;
                 if (node is MethodCallExpressionSyntax method)

@@ -139,8 +139,44 @@ Style.SetDetailedGeometry(geometry)
                     "A user-defined utility member hid the recognized published Boolean: " + unrelated);
             }
 
-            // Explicit bodies still work, and replacing the source warning re-enables editing.
+            // A nested executable assignment can change the global function
+            // before entirely new, otherwise recognizable operand declarations.
             string supported = prefix + "local u = Unite({a, b})" + publication;
+            foreach (string shadow in new[] {
+                "do _G.Unite = function(x, y) return x end end",
+                "do Unite = function(x, y) return x end end",
+                "if true then _G['Unite'] = function(x, y) return x end end",
+                "for i = 1, 1 do Unite = function(x, y) return x end end",
+                "do function Unite(x, y) return x end end",
+                "do function _G.Unite(x, y) return x end end"
+            })
+            {
+                string source = shadow + "\n" + supported.Replace("Unite({a, b})", "Unite(a, b)");
+                var analysis = fixture.Parser.Analyze(source);
+                document.Refresh(source, analysis);
+                Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic?.Contains("Вызов Unite") == true &&
+                    !analysis.Constructions.Any(item => item.Operation == LuaPrimitiveSignatures.UniteOperation) &&
+                    document.IsVisualizationBlocked(source) && !document.ResultBodies.Any(),
+                    "A nested global write was mistaken for a built-in Boolean: " + shadow);
+            }
+            foreach (string harmless in new[] {
+                "do local Unite = function(x, y) return x end; Unite = function(x, y) return y end end",
+                "do local Unite; function Unite(x, y) return x end end",
+                "do local _G = {}; _G.Unite = function(x, y) return x end end",
+                "local function unused() _G.Unite = function(x, y) return x end end",
+                "function unused() Unite = function(x, y) return x end end",
+                "local unused = function() _G.Unite = function(x, y) return x end end"
+            })
+            {
+                string source = harmless + "\n" + supported;
+                var analysis = fixture.Parser.Analyze(source);
+                document.Refresh(source, analysis);
+                Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic == null && document.IsCurrent(source) &&
+                    document.ResultBodies.Count() == 1 && Shape(document, "u").Operation == LuaPrimitiveSignatures.UniteOperation,
+                    "A local or deferred global write hid genuine STDL geometry: " + harmless);
+            }
+
+            // Explicit bodies still work, and replacing the source warning re-enables editing.
             document.Refresh(supported, fixture.Parser.Analyze(supported));
             Check(document.IsCurrent(supported) && !document.IsVisualizationBlocked(supported) &&
                 document.ResultBodies.Count() == 1, "The explicit table form did not recover the visual model.");
