@@ -97,7 +97,7 @@ Style.SetDetailedGeometry(geometry)
             Check(change != null, error ?? "Saved subtraction could not be edited.");
             document.Accept(change);
             Check(Id(document, "cut") == target && Id(document, "final") == final &&
-                change.Text.Contains("local cut = Subtract(a, -- retain this comment\n    c)") &&
+                change.Text.Replace("\r\n", "\n").Contains("local cut = Subtract(a, -- retain this comment\n    c)") &&
                 change.Text.Contains("local final = Unite(cut, later)") &&
                 !change.Text.Contains("AddSolid(c)") && change.Text.Contains("AddSolid(b)") &&
                 document.Model.ResultSolids.Select(node => node.Name).OrderBy(n => n).SequenceEqual(new[] { "b", "final" }),
