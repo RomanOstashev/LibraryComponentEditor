@@ -29,6 +29,8 @@ jobs:
           $package = Resolve-Path artifacts/BooleanPrototype
           & "$PSHOME/powershell.exe" -NoProfile -STA -File "$package/Run-Probe.ps1" -RuntimeDirectory .deps -ReportDirectory "$package/WindowsReport"
           if ($LASTEXITCODE -ne 0) { throw 'Boolean prototype failed' }
+      - name: Compile matching STDL fixtures with official RstBuilder 4.4
+        run: .\tools\BooleanPrototype\Build-ComparisonStyles.ps1 -ReportDirectory artifacts/BooleanPrototype/WindowsReport
       - name: Upload experiment and diagnostic report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

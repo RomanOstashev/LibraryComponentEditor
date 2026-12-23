@@ -20,7 +20,7 @@ powershell.exe -NoProfile -File .\tools\BooleanPrototype\Build-Probe.ps1
 powershell.exe -NoProfile -STA -File .\artifacts\BooleanPrototype\Run-Probe.ps1 -RuntimeDirectory .deps -ReportDirectory .\artifacts\BooleanPrototype\WindowsReport
 ```
 
-Сценарий GitHub Actions **Boolean prototype (D01)** публикует отдельный артефакт `BooleanPrototype-D01`; `WindowsReport/report.html` содержит численные результаты, проекции и файлы OBJ, исходники STDL для ручного сравнения. WPF/нативный DLL прогон в PowerShell не подтверждает работу Renga.
+Сценарий GitHub Actions **Boolean prototype (D01)** публикует отдельный артефакт `BooleanPrototype-D01`; `WindowsReport/report.html` содержит численные результаты, проекции и файлы OBJ, исходники STDL для ручного сравнения. В CI RstBuilder 4.4 собирает готовые RST, результат и диагностика хранятся в `WindowsReport/rstbuilder-results.txt`; контакт и разнесение фиксируются отдельно. WPF/нативный DLL прогон в PowerShell не подтверждает работу Renga.
 
 ## Проверка в установленной Renga
 
@@ -30,9 +30,9 @@ powershell.exe -NoProfile -STA -File .\artifacts\BooleanPrototype\Run-Probe.ps1 
    powershell.exe -NoProfile -File .\Install-Probe.ps1 -RengaDirectory 'C:\Program Files\Renga'
    ```
 
-   Укажите фактическую папку с `Renga.exe`. Скрипт копирует только эксперимент в `Plugins/LceBooleanPrototype`, переиспользуя локально установленные SDK-файлы LCE. Обычный LCE не меняется.
+   Укажите фактическую папку с `Renga.exe`. Скрипт копирует только эксперимент в `Plugins/LceBooleanPrototype`, переиспользуя локально установленные SDK-файлы LCE. Обычный LCE не меняется. Если политика организации не позволяет запустить PowerShell-скрипт, не обходите её: при закрытой Renga попросите администратора создать отдельную папку `Plugins/LceBooleanPrototype` и скопировать в неё DLL и `.rndesc` эксперимента, обе лицензии и LICENSE из артефакта, а также `Renga.NET.PluginUtility.dll` и `Interop.Renga.dll` из установленного LCE для API 2.51.
 2. Запустите Renga. В фоне отдельный диагностический плагин выполняет фиксированные тесты без изменения проекта и без кнопок моделирования. Откройте свежий `report.html` в `%LOCALAPPDATA%\LibraryComponentEditor\BooleanPrototype\<папка запуска>\`. Заголовок должен содержать `Host: Renga`, x64 и PID. Если появился только `started.txt`, вычисление не завершилось; проверьте `error.txt` и состояние Renga. Это **не** доказательство совместимости при наличии только отчёта PowerShell.
-3. Сравните с Renga: из подпапок отчёта `02-overlap`, `03-union`, `04-subtract`, `05-contact`, `06-separated`, `08-cylinder-*`, `09-rotated-prism-*` возьмите пару исходников `parameters.json` и `script.lua`. Соберите RST официальным RstBuilder 4.4 и импортируйте вручную в контрольный проект Renga (оборудование). Сравните форму, габариты, типоразмеры, наличие отверстия и поведение пустой геометрии. Если сборщик или Renga отвергает пустое тело, запишите это как наблюдение, не выдавайте за неверный ответ MeshGL. Renga не использует OBJ при импорте RST.
+3. Сравните с Renga: из подпапок отчёта `02-overlap`, `03-union`, `04-subtract`, `05-contact`, `06-separated`, `08-cylinder-*`, `09-rotated-prism-*` возьмите пару исходников `parameters.json` и `script.lua`. Используйте готовые RST из соответствующих подпапок `WindowsReport` артефакта (либо соберите пары официальным RstBuilder 4.4) и импортируйте вручную в контрольный проект Renga (оборудование). Сравните форму, габариты, типоразмеры, наличие отверстия и поведение пустой геометрии. Если сборщик или Renga отвергает пустое тело, запишите это как наблюдение, не выдавайте за неверный ответ MeshGL. Renga не использует OBJ при импорте RST.
 4. Закройте Renga, убедитесь в отсутствии процесса и удалите **только** папку `Plugins/LceBooleanPrototype`. Не удаляйте обычный LCE. Отчёт сохраняется в LocalAppData.
 
 Выбор Manifold или альтернативы фиксируем после сравнения. Если потребуется точная топология поверхностей или упадёт устойчивость, это основание пересмотреть библиотеку, а не заменить результат недостоверным предпросмотром.
