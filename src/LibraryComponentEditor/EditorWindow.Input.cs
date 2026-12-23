@@ -19,12 +19,17 @@ namespace LibraryComponentEditor
             base.OnPreviewMouseDown(args);
             if (!(args.OriginalSource is DependencyObject target))
                 return;
+            if (args.ChangedButton == MouseButton.Right && Constructions.IsOperationMenuInputSurface(target))
+            {
+                BeginScenePresentationInput(tree: true);
+                return;
+            }
             if (args.ChangedButton == MouseButton.Right && Scene.IsVisibilityInputSurface(target))
             {
                 BeginScenePresentationInput();
                 return;
             }
-            if (args.ChangedButton != MouseButton.Left)
+            if (args.ChangedButton != MouseButton.Left || Constructions.IsOperationMenuHit(target))
                 return;
             FinishScenePresentationInput(restoreFocus: false);
             if (!Constructions.IsVisibilityControl(target))
@@ -52,7 +57,8 @@ namespace LibraryComponentEditor
         protected override void OnPreviewKeyDown(KeyEventArgs args)
         {
             base.OnPreviewKeyDown(args);
-            if (_scenePresentationInput != null && Mouse.RightButton == MouseButtonState.Released && !Scene.IsVisibilityMenuOpeningOrOpen)
+            if (_scenePresentationInput != null && Mouse.RightButton == MouseButtonState.Released
+                && !Scene.IsVisibilityMenuOpeningOrOpen && !Constructions.IsOperationMenuOpeningOrOpen)
                 FinishScenePresentationInput(restoreFocus: false);
             if (args.Key == Key.LeftShift || args.Key == Key.RightShift)
                 Scene.UpdateSnapModifier(true);

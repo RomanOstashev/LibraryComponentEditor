@@ -2,11 +2,11 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using System.Windows.Threading;
+using LibraryComponentEditor.UI;
 
 namespace LibraryComponentEditor.Scene3D
 {
@@ -98,19 +98,7 @@ namespace LibraryComponentEditor.Scene3D
         private ContextMenu CreateVisibilityMenu(Guid? body, string port)
         {
             var (canShow, canHide) = VisibilityAvailability(body, port);
-            var menu = new ContextMenu
-            {
-                PlacementTarget = Viewport,
-                Placement = PlacementMode.MousePoint,
-                Style = (Style)FindResource("LceContextMenu")
-            };
-            // A popup lives in its own visual tree. Carry the host palette across its boundary.
-            foreach (string key in new[] { "WindowBackground", "ControlBorder", "Glyph", "SelectedItemBackground", "DisabledForeground" })
-            {
-                string resource = "Renga.WPF.Styles.Brush." + key;
-                menu.Resources[resource] = FindResource(resource);
-            }
-
+            var menu = ContextCommandMenu.AtMouse(Viewport);
             menu.Items.Add(CreateVisibilityCommand("Показать", "Ctrl+Shift+H", "VisibleObjectIcon", canShow, body, port, true));
             menu.Items.Add(CreateVisibilityCommand("Скрыть", "Ctrl+H", "HiddenObjectIcon", canHide, body, port, false));
             return menu;

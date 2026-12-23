@@ -63,10 +63,44 @@ Style.SetDetailedGeometry(geometry)
         Assert ($tree.SelectedItem.Node.Name -ceq 'block' -and $card.IsVisible -and $third.IsExpanded -and
             $second.IsExpanded -and $first.IsExpanded -and $accepted.Content.Children.Count -eq 1) 'A nested primitive is not editable.'
         $width = Get-ModelingField $editor $card 0
+        [void]$editor.Activate()
+        [void][Windows.Input.Keyboard]::Focus($width)
+        Set-ModelingInput $width '115'
+        $menu = Open-BooleanOperationMenu $editor $tree $third
+        try {
+            Assert (-not $menu.Items[0].IsEnabled -and $tree.SelectedItem.Node.Name -ceq 'block' -and
+                [IO.File]::ReadAllText($lua) -ceq $source -and -not $undo.IsEnabled) 'Right-click committed a draft or changed the selected operand.'
+        } finally { Close-BooleanOperationMenu $editor $menu }
+        Assert ($width.IsKeyboardFocused -and $width.Text -ceq '115' -and
+            [IO.File]::ReadAllText($lua) -ceq $source) 'Closing the operation menu lost pending input or focus.'
         $width.Text = '120'
         Invoke-ModelingKey $width Enter
         Assert ([IO.File]::ReadAllText($lua).Contains('CreateBlock(120,') -and
             [Math]::Abs($accepted.Content.Bounds.SizeX - 120) -lt 1e-6) 'Editing a nested primitive did not recalculate its Boolean result.'
+        # Cancelling an intermediate Boolean explicitly lists the dependent result.
+        # Declining leaves both operations and the history untouched; accepting
+        # releases both sets of operands as one undoable change.
+        $beforeCascade = [IO.File]::ReadAllText($lua)
+        Select-ModelingNode $editor $tree 'cut_2'
+        $second = $tree.Items[0].Inputs[0]
+        foreach ($choice in @('CancelButton', 'ConfirmButton')) {
+            $menu = Open-BooleanOperationMenu $editor $tree $second
+            try {
+                Assert ($menu.Items[0].IsEnabled) 'The saved intermediate Boolean cannot be cancelled.'
+                Invoke-ConfirmationDialog $editor { Click-BooleanOperationMenu $menu } 'Отмена операции' $choice 'Отменить' `
+                    'При отмене выбранной операции будут также удалены зависимые построения (1): «cut_3». Продолжить?'
+            } finally { Close-BooleanOperationMenu $editor $menu }
+            if ($choice -eq 'CancelButton') {
+                Assert ([IO.File]::ReadAllText($lua) -ceq $beforeCascade -and $tree.Items[0].Node.Name -ceq 'cut_3') 'Declining operation cancellation changed the chain.'
+            }
+        }
+        $afterCascade = [IO.File]::ReadAllText($lua)
+        Assert ($afterCascade -cnotmatch 'local cut_[23]' -and $afterCascade.Contains('geometry:AddSolid(cut_1)') -and
+            $afterCascade.Contains('geometry:AddSolid(cutter_2)') -and $afterCascade.Contains('geometry:AddSolid(cutter_3)') -and
+            $accepted.Content.Children.Count -eq 3) 'Cancelling an intermediate operation did not release its operands.'
+        Click-ModelingButton $undo
+        Assert ([IO.File]::ReadAllText($lua) -ceq $beforeCascade -and $tree.Items[0].Node.Name -ceq 'cut_3') 'Undo did not restore the complete cancelled cascade.'
+
         Select-ModelingNode $editor $tree 'cut_3'
         Invoke-ModelingKey $tree Delete
         Assert (($tree.Items.Node.Name -join '|') -ceq 'cut_2|cutter_3' -and
@@ -109,8 +143,18 @@ Style.SetDetailedGeometry(geometry)
         Toggle-ConstructionVisibility $editor $first
         Select-ConstructionRow $tree $link $none
         Assert ($tree.SelectedItem.Node.Id -eq $link.Node.Id -and $card.IsVisible) 'Shared operand reference does not open the same editable action.'
-        Select-ModelingNode $editor $tree 'first'
-        Invoke-ModelingKey $tree Delete
+        # The model was reopened from disk, with no session Undo available.
+        # Right-click another operation without changing the existing row selection.
+        Assert (-not $undo.IsEnabled) 'A reopened template unexpectedly has an undo entry.'
+        $menu = Open-BooleanOperationMenu $editor $tree $first
+        try {
+            Assert ($menu.Items[0].IsEnabled -and $tree.SelectedItem.Node.Id -eq $link.Node.Id) 'Right-click selected a different body or hid cancellation after reopen.'
+            Click-BooleanOperationMenu $menu
+        } finally { Close-BooleanOperationMenu $editor $menu }
+        $restored = [IO.File]::ReadAllText($lua)
+        Assert ($restored -cnotmatch 'local first =|AddSolid\(first\)|AddSolid\(b\)' -and
+            $restored.Contains('geometry:AddSolid(a)') -and $restored.Contains('geometry:AddSolid(copy)') -and
+            $restored.Contains('geometry:AddSolid(second)')) 'Cancellation republished a shared cutter or removed independent geometry.'
         $second = $tree.Items | Where-Object { $_.Node.Name -ceq 'second' }
         Assert ($second.Inputs[1].Node.Name -ceq 'b' -and $second.Inputs[1].Icon -ceq 'Cylinder' -and
             -not ($tree.Items | Where-Object { $_.Node.Name -ceq 'b' }) -and
@@ -123,4 +167,37 @@ Style.SetDetailedGeometry(geometry)
         [IO.File]::WriteAllText($lua, $original)
         [void]$open.Invoke($editor, $folder)
     }
+}
+
+
+function Open-BooleanOperationMenu($editor, $tree, $row) {
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $editor.UpdateLayout()
+    $container = $tree.GetType().GetMethod('FindNativeContainer', $flags).Invoke($tree, @($row.PSObject.BaseObject))
+    Assert ($null -ne $container) 'The operation row is not visible for right-click.'
+    $surface = Find-ModelingVisual $container {
+        param($element)
+        $element -is [Windows.FrameworkElement] -and $element.Name -eq 'RowSurface' -and $element.DataContext -eq $row
+    }
+    Assert ($null -ne $surface) 'The operation has no clickable header.'
+    foreach ($event in @([Windows.Input.Mouse]::PreviewMouseDownEvent, [Windows.Input.Mouse]::PreviewMouseUpEvent)) {
+        $click = [Windows.Input.MouseButtonEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice,
+            [Environment]::TickCount, [Windows.Input.MouseButton]::Right)
+        $click.RoutedEvent = $event
+        $surface.RaiseEvent($click)
+        Assert $click.Handled 'The Boolean row did not handle right-click.'
+    }
+    $menu = $tree.GetType().GetField('_operationMenu', $flags).GetValue($tree)
+    Assert ($null -ne $menu -and $menu.IsOpen -and $menu.Style -eq $tree.FindResource('LceContextMenu') -and
+        $menu.Items.Count -eq 1 -and $menu.Items[0].Header -ceq 'Отменить операцию') 'The Boolean operation menu did not open.'
+    return ,$menu
+}
+
+function Click-BooleanOperationMenu($menu) {
+    $menu.Items[0].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
+}
+
+function Close-BooleanOperationMenu($editor, $menu) {
+    $menu.IsOpen = $false
+    [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
 }

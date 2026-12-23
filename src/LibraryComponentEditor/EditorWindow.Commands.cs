@@ -66,16 +66,39 @@ namespace LibraryComponentEditor
                 RestoreConstructionSelection(null, clearSelection: true);
                 return;
             }
-            var id = Constructions.SelectedNodeId;
-            if (!id.HasValue)
-                return;
-            var dependents = SourcesPane.GetRemovalDependents(id.Value);
+            if (Constructions.SelectedNodeId is Guid id)
+                RemoveConstruction(id, cancelOperation: false);
+        }
+
+        private bool CanCancelBoolean(Guid id) => CanRunModelingAction &&
+            _shownConstructionModel?.Nodes.Any(node => node.Id == id && LuaPrimitiveSignatures.IsBoolean(node.Operation)) == true &&
+            SourcesPane.CanRemoveConstruction(id);
+
+        private void RequestBooleanCancellation(Guid id)
+        {
+            if (CanCancelBoolean(id))
+                RemoveConstruction(id, cancelOperation: true);
+        }
+
+        private void RemoveConstruction(Guid id, bool cancelOperation)
+        {
+            string source = SourcesPane.LuaText;
+            var dependents = SourcesPane.GetRemovalDependents(id);
             bool cascade = dependents.Length > 0;
-            if (cascade && !ConfirmationWindow.Confirm(this, "Удаление построения",
-                $"При удалении выбранного построения будут также удалены зависимые построения ({dependents.Length}): "
-                + string.Join(", ", dependents.Select(name => $"«{name}»")) + ". Продолжить?", "Удалить"))
+            string title = cancelOperation ? "Отмена операции" : "Удаление построения";
+            string action = cancelOperation ? "Отменить" : "Удалить";
+            string target = cancelOperation ? "отмене выбранной операции" : "удалении выбранного построения";
+            if (cascade && !ConfirmationWindow.Confirm(this, title,
+                $"При {target} будут также удалены зависимые построения ({dependents.Length}): "
+                + string.Join(", ", dependents.Select(name => $"«{name}»")) + ". Продолжить?", action))
                 return;
-            if (!SourcesPane.TryRemoveConstruction(id.Value, out string error, cascade))
+            // Do not extend the confirmed cascade if the model changed while the dialog was open.
+            if (source != SourcesPane.LuaText || !CanRunModelingAction || !SourcesPane.CanRemoveConstruction(id))
+            {
+                ShowConstructionStatus("Исходники изменились. Проверьте построение и повторите команду.");
+                return;
+            }
+            if (!SourcesPane.TryRemoveConstruction(id, out string error, cascade))
             {
                 ShowConstructionStatus(error);
                 return;
