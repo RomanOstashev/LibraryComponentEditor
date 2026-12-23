@@ -65,6 +65,15 @@ Style.SetDetailedGeometry(geometry)
         Assert ($accepted.Content.Children.Count -eq 2 -and $null -eq $phantom.Content -and
             [IO.File]::ReadAllText($lua) -ceq $source -and -not $undo.IsEnabled -and $button.IsEnabled) 'Cancel changed source, selection or publication.'
 
+        # Select the same pair from 3D, again in reverse declaration order.
+        Clear-ConstructionSelection $tree
+        $selectScene = $editor.GetType().GetMethod('SelectSceneBody', $flags)
+        $additive = $scene.GetType().GetProperty('AdditiveSelection', $flags).GetSetMethod($true)
+        [void]$selectScene.Invoke($editor, @($b.Node.Id))
+        [void]$additive.Invoke($scene, @($true))
+        try { [void]$selectScene.Invoke($editor, @($a.Node.Id)) }
+        finally { [void]$additive.Invoke($scene, @($false)) }
+        Assert ($button.IsEnabled) 'Additive 3D selection did not enable the Boolean action.'
         Click-ModelingButton $button
         $roles.SelectedItem = @($roles.Items | Where-Object Content -ceq 'a')[0]
         Click-ModelingButton $apply
