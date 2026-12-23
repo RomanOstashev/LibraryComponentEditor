@@ -120,15 +120,15 @@ namespace LibraryComponentEditor.Scene3D
             SelectionRequested?.Invoke(null);
         }
 
-        private (Guid Id, Point3D Point)? HitBody(Point point)
+        private (Guid Id, RayMeshGeometry3DHitTestResult Hit)? HitBody(Point point)
         {
             foreach (var hit in SceneBodyHits(point))
                 if (hit.Id.HasValue)
-                    return (hit.Id.Value, hit.Point);
+                    return (hit.Id.Value, hit.Hit);
             return null;
         }
 
-        private IEnumerable<(Guid? Id, Point3D Point)> SceneBodyHits(Point point)
+        private IEnumerable<(Guid? Id, RayMeshGeometry3DHitTestResult Hit)> SceneBodyHits(Point point)
         {
             var hits = Viewport.Viewport.FindHits(point);
             if (hits == null)
@@ -137,9 +137,9 @@ namespace LibraryComponentEditor.Scene3D
             {
                 var model = hit.RayHit.ModelHit;
                 if (ReferenceEquals(model, DraftGeometry.Content))
-                    yield return (null, hit.RayHit.PointHit);
+                    yield return (null, hit.RayHit);
                 else if (_bodyIds.TryGetValue(model, out var body))
-                    yield return (body.Id, hit.RayHit.PointHit);
+                    yield return (body.Id, hit.RayHit);
             }
         }
 
