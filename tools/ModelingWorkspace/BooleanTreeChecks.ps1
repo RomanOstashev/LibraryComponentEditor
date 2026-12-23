@@ -1,4 +1,4 @@
-function Test-BooleanTree($editor, [string]$json, [string]$lua) {
+﻿function Test-BooleanTree($editor, [string]$json, [string]$lua) {
     $original = [IO.File]::ReadAllText($lua)
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)

@@ -102,7 +102,7 @@ Style.SetDetailedGeometry(geometry)
                 !change.Text.Contains("AddSolid(c)") && change.Text.Contains("AddSolid(b)") &&
                 document.Model.ResultSolids.Select(node => node.Name).OrderBy(n => n).SequenceEqual(new[] { "b", "final" }),
                 "Changing a nested subtraction lost identity, comments, dependencies or released geometry.");
-            Number(10, Shape(document, "cut").Operands[1].Values[0], "Edited cutter width");
+            Number(10, document.GetWorkingBody(target).Operands[1].Values[0], "Edited cutter width");
         }
 
         private static LuaConstructionDocument.Change Subtract(LuaConstructionDocument document, string source, Guid a, Guid b)
