@@ -126,20 +126,21 @@ namespace LibraryComponentEditor
             RefreshPortMarker();
             UpdateModelingActions();
         }
-        private IEnumerable<Guid> SelectedSceneBodies()
+        private IEnumerable<Guid> SelectedSceneBodies(ISet<Guid> selected = null)
         {
             if (_shownConstructionModel == null)
                 return Array.Empty<Guid>();
             if (!Constructions.HasMultipleSelection && _pickedSolid.HasValue)
                 return new[] { _pickedSolid.Value };
-            var selected = SelectedBodyTerminals(SceneBodyTerminals());
+            selected = selected ?? SelectedBodyTerminals();
             return _shownConstructionModel.ResultSolids.Where(node => selected.Contains(node.Id)).Select(node => node.Id);
         }
 
         private void RefreshSceneSelection()
         {
-            Scene.SelectBodies(SelectedSceneBodies());
-            RefreshOperandSelection();
+            var selected = SelectedBodyTerminals();
+            Scene.SelectBodies(SelectedSceneBodies(selected));
+            RefreshOperandSelection(selected);
         }
 
     }

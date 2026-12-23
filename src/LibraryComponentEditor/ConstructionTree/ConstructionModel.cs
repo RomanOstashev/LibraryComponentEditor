@@ -90,9 +90,6 @@ namespace LibraryComponentEditor.ConstructionTree
         // A copy is a distinct physical body, even if subsequent transforms are chained.
         internal ConstructionNode GetSceneSelectionRoot(ConstructionNode node) => SceneSelectionChain(node).Last();
 
-        internal bool MatchesSceneSelection(ConstructionNode node, ISet<Guid> selected) =>
-            SceneSelectionChain(node).Any(part => selected.Contains(part.Id));
-
         internal IEnumerable<ConstructionNode> SceneSelectionChain(ConstructionNode node)
         {
             while (true)
