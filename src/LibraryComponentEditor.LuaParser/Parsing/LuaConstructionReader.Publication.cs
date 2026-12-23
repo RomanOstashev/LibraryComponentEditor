@@ -13,6 +13,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly HashSet<int> _additionArguments = new HashSet<int>();
         private readonly Dictionary<string, (int Offset, List<int> Solids)> _geometry =
             new Dictionary<string, (int, List<int>)>(StringComparer.Ordinal);
+        // A known geometry name can survive an opaque effect even when the
+        // bucket's contents cannot. A subsequent unresolved AddSolid is not
+        // evidence that every previously recognized primitive is published.
+        private readonly HashSet<string> _knownGeometryNames = new HashSet<string>(StringComparer.Ordinal);
+        private string _unresolvedPublication;
         private int[] _publishedSolids;
         private int _publicationOffset;
         private int _geometryOffset;
@@ -21,6 +26,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private LuaPublication ReadPublication()
         {
+            if (_unresolvedPublication != null)
+                WarnUnsupportedSolid(_unresolvedPublication);
             if (!_hasUnknownEffects && _publicationCount <= 1 && !_locals.Overlaps(new[] { "CreateBlock", "ModelGeometry", "Style" }))
             {
                 var availableSolids = _bindings.Where(pair => IsCurrentPhysicalBody(pair.Value))
@@ -33,6 +40,49 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return new LuaPublication(publishAt, declareAt, _publicationName, availableSolids, _geometryOffset, _locals.ToArray());
             }
             return null;
+        }
+
+        // Only called for statements the static reader could not represent.
+        // Do not infer publication from unrelated functions or from bare
+        // primitive declarations. An independent, later recognized publication
+        // can replace an earlier unknown geometry.
+        private void NoteUnresolvedGeometryCalls(StatementSyntax statement)
+        {
+            if (statement is LocalFunctionDeclarationStatementSyntax || statement is FunctionDeclarationStatementSyntax)
+                return;
+            foreach (var node in statement.DescendantNodes(node => !(node is AnonymousFunctionExpressionSyntax) &&
+                !(node is LocalFunctionDeclarationStatementSyntax) && !(node is FunctionDeclarationStatementSyntax)))
+            {
+                if (node is MethodCallExpressionSyntax method)
+                    NoteUnresolvedGeometryCall(method.Expression, method.Identifier.ValueText);
+                else if (node is FunctionCallExpressionSyntax call)
+                {
+                    var callee = LuaLexicalScope.WithoutParentheses(call.Expression);
+                    NoteUnresolvedGeometryCall(LuaLexicalScope.ReceiverOf(callee), LuaLexicalScope.StaticMemberName(callee));
+                }
+            }
+        }
+
+        private void NoteUnresolvedGeometryCall(ExpressionSyntax receiver, string member)
+        {
+            receiver = LuaLexicalScope.WithoutParentheses(receiver);
+            if (member == "AddSolid" && receiver is IdentifierNameSyntax model &&
+                _knownGeometryNames.Contains(model.Identifier.ValueText))
+                _unresolvedPublication = $"Не удалось распознать AddSolid для геометрии «{model.Identifier.ValueText}». Состав опубликованных тел неизвестен.";
+            else if (member == "AddSolid" && TryReadSimpleCall(receiver, out string constructor, out var args) &&
+                constructor == "ModelGeometry" && args.Expressions.Count == 0)
+                _unresolvedPublication = "Не удалось распознать AddSolid для ModelGeometry. Состав опубликованных тел неизвестен.";
+            else if (member == "SetDetailedGeometry" && IsStyleReceiver(receiver))
+                _unresolvedPublication = "Не удалось распознать состав геометрии в Style.SetDetailedGeometry. Состав опубликованных тел неизвестен.";
+        }
+
+        private static bool IsStyleReceiver(ExpressionSyntax receiver)
+        {
+            if (receiver is IdentifierNameSyntax style)
+                return style.Identifier.ValueText == "Style";
+            return LuaLexicalScope.StaticMemberName(receiver) == "Style" &&
+                LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(receiver)) is IdentifierNameSyntax environment &&
+                (environment.Identifier.ValueText == "_G" || environment.Identifier.ValueText == "_ENV");
         }
 
         private bool TryReadGeometryStatement(StatementSyntax statement)
@@ -65,6 +115,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && _geometry.TryGetValue(argument.Identifier.ValueText, out var published))
             {
                 _publicationCount++;
+                _unresolvedPublication = null;
                 _publishedSolids = published.Solids.Distinct().ToArray();
                 _geometryOffset = published.Offset;
                 _publicationName = argument.Identifier.ValueText;

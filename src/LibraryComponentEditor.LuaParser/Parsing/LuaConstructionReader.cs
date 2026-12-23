@@ -77,6 +77,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (TryReadDeclaration(local))
                     return;
 
+                NoteUnresolvedGeometryCalls(statement);
                 if (local.EqualsValues != null && local.EqualsValues.Values.Any(HasEffects))
                     ForgetValues();
                 foreach (var name in local.Names)
@@ -97,6 +98,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else
             {
                 // Unknown executable statements can change previously read locals and tables.
+                NoteUnresolvedGeometryCalls(statement);
                 ForgetValues();
                 if (statement is AssignmentStatementSyntax assignment)
                     foreach (var variable in assignment.Variables)
@@ -132,10 +134,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _locals.Add(name);
             _bindings.Remove(name);
             _geometry.Remove(name);
+            _knownGeometryNames.Remove(name);
             if (node >= 0)
                 _bindings.Add(name, node);
             if (geometryOffset >= 0)
+            {
                 _geometry.Add(name, (geometryOffset, new List<int>()));
+                _knownGeometryNames.Add(name);
+            }
         }
 
         private bool TryReadDeclaration(LocalVariableDeclarationStatementSyntax local)

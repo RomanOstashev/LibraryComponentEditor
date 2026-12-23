@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ParametersJson;
 
@@ -39,8 +40,11 @@ Style.GetPort(""my_port_asd""):SetPipeParameters(Style.GetParameterValues()[""pr
                     "Empty detailed geometry was not diagnosed.");
                 Check(LuaGeometryPublicationCheck.Warning(parser.Analyze(body + "-- Style.SetDetailedGeometry(geometry)")) != null,
                     "A commented-out publication hid the warning.");
-                Check(LuaGeometryPublicationCheck.Warning(parser.Analyze(body + "Style.SetDetailedGeometry(ModelGeometry():AddSolid(body))")) == null,
-                    "The documented chained publication was flagged.");
+                var chained = parser.Analyze(body + "Style.SetDetailedGeometry(ModelGeometry():AddSolid(body))");
+                Check(chained.Diagnostic == null && chained.VisualizationDiagnostic != null &&
+                    LuaGeometryPublicationCheck.Warning(chained)?.Contains("Состав опубликованных тел неизвестен") == true &&
+                    LuaGeometryPublicationCheck.Warning(chained)?.Contains("не ошибка RstBuilder") == true,
+                    "The documented chained publication was not distinguished from a missing publication or a syntax error.");
                 Check(LuaGeometryPublicationCheck.Warning(parser.Analyze(body + bucket + "geometry:AddSolid(body)\nlocal publish = Style.SetDetailedGeometry\npublish(geometry)")) == null,
                     "Opaque publication through an alias was flagged as absent.");
                 Check(LuaGeometryPublicationCheck.Warning(parser.Analyze("-- empty template")) == null,
@@ -52,6 +56,7 @@ Style.GetPort(""my_port_asd""):SetPipeParameters(Style.GetParameterValues()[""pr
             {
                 var document = fixture.Open();
                 string original = fixture.Template.Script;
+                CheckUnresolvedPublication(fixture, document, original);
                 var cylinder = document.PrepareEdit(new ConstructionEditRequest(original,
                     LuaPrimitiveSignatures.CylinderOperation, null, new double[] { 50, 200, 0, 0, 0 },
                     new StyleParameterOption[5]), out var error);
@@ -67,6 +72,92 @@ Style.GetPort(""my_port_asd""):SetPipeParameters(Style.GetParameterValues()[""pr
                 Check(removed != null && fixture.Parser.Analyze(removed.Text).PublishedSolids?.Length > 0,
                     error ?? "Removal lost published geometry.");
             }
+        }
+        private static void CheckUnresolvedPublication(Fixture fixture, LuaConstructionDocument document, string original)
+        {
+            const string bodies = @"local a = CreateBlock(100, 100, 100)
+local b = CreateBlock(100, 100, 100):Shift(50, 0, 0)
+";
+            const string publish = @"
+local g = ModelGeometry()
+g:AddSolid(u)
+Style.SetDetailedGeometry(g)
+";
+            foreach (string operation in new[] { "Unite", "Subtract", "Intersect" })
+                foreach (string declaration in new[] {
+                    $"local merge = {operation}\nlocal u = merge(a, b)",
+                    $"local merge = _G.{operation}\nlocal u = merge(a, b)",
+                    $"local functions = {{merge = {operation}}}\nlocal u = functions.merge(a, b)",
+                    $"local function merge(x, y) return {operation}(x, y) end\nlocal u = merge(a, b)"
+                })
+                    CheckBlockedPublication(fixture, document, original, bodies + declaration + publish);
+
+            foreach (string unresolved in new[] {
+                "Style.SetDetailedGeometry(unknown)",
+                "_G.Style.SetDetailedGeometry(unknown)",
+                "Style['SetDetailedGeometry'](unknown)",
+                "local g = ModelGeometry()\ng:AddSolid(unknown)",
+                "local g = ModelGeometry()\nopaqueFunction()\ng:AddSolid(a)",
+                "local g = ModelGeometry()\ng:AddSolid(a)\nStyle.SetDetailedGeometry(g)\nStyle.SetDetailedGeometry(unknown)",
+                "local g = ModelGeometry()\ng:AddSolid(a)\nStyle.SetDetailedGeometry(g)\ng:AddSolid(unknown)",
+                "local g = ModelGeometry()\nlocal g = g:AddSolid(unknown)"
+            })
+                CheckBlockedPublication(fixture, document, original, bodies + unresolved);
+
+            // The last explicitly resolved independent publication can recover
+            // after unrelated opaque code or an abandoned unknown geometry.
+            const string known = @"local c = CreateBlock(20, 20, 20)
+local valid = ModelGeometry()
+valid:AddSolid(c)
+Style.SetDetailedGeometry(valid)
+";
+            foreach (string prefix in new[] {
+                bodies + "opaqueFunction()\n",
+                bodies + "local g = ModelGeometry()\ng:AddSolid(unknown)\n",
+                bodies + "Style.SetDetailedGeometry(unknown)\n"
+            })
+            {
+                string source = prefix + known;
+                var analysis = fixture.Parser.Analyze(source);
+                document.Refresh(source, analysis);
+                Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic == null &&
+                    document.IsCurrent(source) && document.ResultBodies.Count() == 1 &&
+                    document.Model.ResultSolids.Single().Name == "c", "An independent known publication was hidden.");
+            }
+
+            // Bare primitives and a known AddSolid without a publication are
+            // legitimate partial visual previews; warn of missing RST geometry
+            // separately instead of mistaking them for an unresolved attempt.
+            foreach (string source in new[] {
+                bodies,
+                bodies + "local g = ModelGeometry()\ng:AddSolid(a)",
+                bodies + "local function unused() Style.SetDetailedGeometry(unknown) end"
+            })
+            {
+                var analysis = fixture.Parser.Analyze(source);
+                document.Refresh(source, analysis);
+                Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic == null &&
+                    document.IsCurrent(source) && document.ResultBodies.Count() == 2 &&
+                    LuaGeometryPublicationCheck.Warning(analysis)?.Contains("нет вызова Style.SetDetailedGeometry") == true,
+                    "A partial preview without a publication attempt was incorrectly disabled.");
+            }
+
+            document.Refresh(original, fixture.Parser.Analyze(original));
+            Check(document.IsCurrent(original), "The original supported publication did not recover.");
+        }
+
+        private static void CheckBlockedPublication(Fixture fixture, LuaConstructionDocument document, string original, string source)
+        {
+            document.Refresh(original, fixture.Parser.Analyze(original));
+            var previous = document.Model.ResultSolids.First().Id;
+            var analysis = fixture.Parser.Analyze(source);
+            Check(analysis.Diagnostic == null && fixture.Parser.Check(source) == null &&
+                analysis.VisualizationDiagnostic?.Contains("Состав опубликованных тел неизвестен") == true,
+                "A valid but unresolved publication did not produce a visual-only diagnostic: " + source);
+            document.Refresh(source, analysis);
+            Check(document.IsVisualizationBlocked(source) && !document.IsCurrent(source) &&
+                !document.ResultBodies.Any() && !document.CanRemove(source, previous),
+                "Unresolved publication left stale editable geometry.");
         }
     }
 }
