@@ -90,6 +90,18 @@ namespace LibraryComponentEditor.ConstructionTree
         // A copy is a distinct physical body, even if subsequent transforms are chained.
         internal ConstructionNode GetSceneSelectionRoot(ConstructionNode node) => SceneSelectionChain(node).Last();
 
+        // Distinct Lua bindings and terminal transformations can still refer to
+        // the same mutable STDL solid. A Clone starts a new physical body.
+        internal bool AreDistinctPhysicalBodies(IEnumerable<Guid> operands)
+        {
+            var roots = new HashSet<Guid>();
+            foreach (var id in operands)
+                if (!_nodesById.TryGetValue(id, out var node) || node.Output != ConstructionOutput.Solid ||
+                    !roots.Add(GetSceneSelectionRoot(node).Id))
+                    return false;
+            return true;
+        }
+
         internal IEnumerable<ConstructionNode> SceneSelectionChain(ConstructionNode node)
         {
             while (true)

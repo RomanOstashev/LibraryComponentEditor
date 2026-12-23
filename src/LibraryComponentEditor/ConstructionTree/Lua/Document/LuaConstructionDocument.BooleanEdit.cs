@@ -26,7 +26,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal bool CanEditSubtraction(string source, Guid target, IReadOnlyList<Guid> operands)
         {
-            if (TrialActive || operands == null || operands.Count != 2 || operands[0] == operands[1])
+            if (TrialActive || operands == null || operands.Count != 2 || !Model.AreDistinctPhysicalBodies(operands))
                 return false;
             var choices = new HashSet<Guid>(SubtractionChoices(source, target));
             return operands.All(choices.Contains);

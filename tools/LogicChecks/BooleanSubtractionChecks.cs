@@ -60,6 +60,7 @@ Style.SetDetailedGeometry(geometry)
                 Check(shifted.Operation == operation && shifted.Operands.Count == 2 && shifted.Steps.Last().Operation == "Shift",
                     "Transform of a Boolean body lost its operands.");
                 CheckSubtractionEdit(fixture, forward.Text);
+                CheckDistinctPhysicalOperands(fixture);
 
             }
         }
@@ -103,6 +104,56 @@ Style.SetDetailedGeometry(geometry)
                 document.Model.ResultSolids.Select(node => node.Name).OrderBy(n => n).SequenceEqual(new[] { "b", "final" }),
                 "Changing a nested subtraction lost identity, comments, dependencies or released geometry.");
             Number(10, document.GetWorkingBody(target).Operands[1].Values[0], "Edited cutter width");
+        }
+
+        private static void CheckDistinctPhysicalOperands(Fixture fixture)
+        {
+            const string text = @"local a = CreateBlock(100, 100, 100)
+local c = CreateBlock(20, 20, 120)
+local moved = c:Clone():Shift(30, 0, -10)
+local moved_again = moved:Shift(0, 20, 0)
+local independent = moved:Clone():Shift(200, 0, 0)
+local cut = Subtract(a, moved)
+local cut_other = Subtract(a, moved_again)
+local geometry = ModelGeometry()
+geometry:AddSolid(cut)
+geometry:AddSolid(cut_other)
+geometry:AddSolid(independent)
+Style.SetDetailedGeometry(geometry)
+";
+            var document = fixture.SaveScriptAndReopen(fixture.Template.Script, text);
+            var first = Id(document, "moved:Shift:1");
+            var second = Id(document, "moved_again");
+            var clone = Id(document, "independent:Shift:1");
+            var a = Id(document, "a");
+            var cut = Id(document, "cut");
+            var sameBody = new[] { first, second };
+            var separateBodies = new[] { first, clone };
+            var published = document.Model.ResultSolids.Select(node => node.Id).ToArray();
+            foreach (var operation in new[] { LuaPrimitiveSignatures.SubtractOperation, LuaPrimitiveSignatures.UniteOperation,
+                LuaPrimitiveSignatures.IntersectOperation })
+            {
+                Check(!document.CanBoolean(text, operation, sameBody) &&
+                    document.PrepareEdit(new ConstructionEditRequest(text, operation, null,
+                        Array.Empty<double>(), Array.Empty<StyleParameterOption>(), operands: sameBody), out _) == null,
+                    "Boolean operation accepted two versions of the same physical body: " + operation);
+                Check(document.CanBoolean(text, operation, separateBodies), "Independent clone was blocked: " + operation);
+            }
+            Check(document.SubtractionChoices(text, cut).Contains(first) &&
+                document.SubtractionChoices(text, cut).Contains(second) &&
+                document.SubtractionChoices(text, cut).Contains(clone), "A legitimate role choice disappeared.");
+            Check(!document.CanEditSubtraction(text, cut, sameBody) &&
+                document.PrepareEdit(new ConstructionEditRequest(text, LuaPrimitiveSignatures.SubtractOperation, cut,
+                    Array.Empty<double>(), Array.Empty<StyleParameterOption>(), operands: sameBody), out _) == null,
+                "Saved subtraction accepted two versions of the same physical body.");
+            Check(document.CanEditSubtraction(text, cut, new[] { first, a }) &&
+                document.CanEditSubtraction(text, cut, separateBodies), "Swapping valid roles or selecting an independent clone was blocked.");
+            var changed = document.PrepareEdit(new ConstructionEditRequest(text, LuaPrimitiveSignatures.SubtractOperation, cut,
+                Array.Empty<double>(), Array.Empty<StyleParameterOption>(), operands: separateBodies), out var error);
+            Check(changed != null && changed.Text.Contains("Subtract(moved, independent)") &&
+                changed.Text.Contains("Subtract(a, moved_again)"), error ?? "Valid clone replacement changed a separate operation.");
+            Check(document.IsCurrent(text) && document.Model.ResultSolids.Select(node => node.Id).SequenceEqual(published),
+                "Rejected or prepared edits changed the active source/model.");
         }
 
         private static LuaConstructionDocument.Change Subtract(LuaConstructionDocument document, string source, Guid a, Guid b)

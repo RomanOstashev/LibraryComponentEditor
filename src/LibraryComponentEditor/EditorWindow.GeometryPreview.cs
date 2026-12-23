@@ -32,9 +32,14 @@ namespace LibraryComponentEditor
                     error = "Укажите исходное тело; второе станет режущим.";
                     return null;
                 }
-                if (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot || !SourcesPane.CanBoolean(draft.Operation, draft.BooleanOperands, draft.TargetId))
+                if (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot)
                 {
                     error = "Операнды или исходники изменились. Откройте построение заново.";
+                    return null;
+                }
+                if (!SourcesPane.CanBoolean(draft.Operation, draft.BooleanOperands, draft.TargetId))
+                {
+                    error = "Выберите разные доступные тела в актуальной геометрии.";
                     return null;
                 }
                 var result = SourcesPane.PreviewBoolean(draft.Operation, draft.BooleanOperands);

@@ -217,8 +217,9 @@ Style.SetDetailedGeometry(geometry)
             $accepted.Content.Children.Count -eq 2) 'Cancelling one operation republished the cutter still used by subtraction.'
         # A branch with more than one consumed terminal is ambiguous from its
         # root, but an explicit transformation row or operand link is not.
-        $ambiguous = $source.Replace('local b =', "local moved_again = moved:Shift(0, 20, 0)`nlocal cut_other = Subtract(a, moved_again)`nlocal b =")
-        $ambiguous = $ambiguous.Replace('geometry:AddSolid(b)', "geometry:AddSolid(b)`ngeometry:AddSolid(cut_other)")
+        $ambiguous = $source.Replace('local cut =', "local moved_again = moved:Shift(0, 20, 0)`nlocal independent = moved:Clone():Shift(200, 0, 0)`nlocal cut =")
+        $ambiguous = $ambiguous.Replace('local b =', "local cut_other = Subtract(a, moved_again)`nlocal b =")
+        $ambiguous = $ambiguous.Replace('geometry:AddSolid(b)', "geometry:AddSolid(b)`ngeometry:AddSolid(cut_other)`ngeometry:AddSolid(independent)")
         [IO.File]::WriteAllText($lua, $ambiguous)
         Assert ($open.Invoke($editor, $folder)) 'Could not open multiple terminal fixture.'
         $moved = Find-OperandSelectionRow $tree.Items 'moved'
@@ -238,6 +239,47 @@ Style.SetDetailedGeometry(geometry)
         Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(20,10,-10,20,20,120) 'Explicit operand link highlighted the wrong version.'
         Select-ConstructionRow $tree $b $ctrl
         Assert ($union.IsEnabled -and [IO.File]::ReadAllText($lua) -ceq $ambiguous -and -not $undo.IsEnabled) 'Explicit operand link was ambiguous or saved changes.'
+        $subtract = $palette.FindName('SubtractButton')
+        $intersect = $palette.FindName('IntersectButton')
+        $independent = Find-OperandSelectionRow $tree.Items 'independent'
+        Assert ($independent -and $accepted.Content.Children.Count -eq 4) 'Missing independent clone or saved results.'
+        Select-ConstructionRow $tree $shift $none
+        Select-ConstructionRow $tree $link $ctrl
+        Assert (-not $union.IsEnabled -and -not $subtract.IsEnabled -and -not $intersect.IsEnabled -and
+            $accepted.Content.Children.Count -eq 4 -and -not $undo.IsEnabled -and
+            [IO.File]::ReadAllText($lua) -ceq $ambiguous) 'Two terminal versions of one physical body enabled a Boolean or changed source.'
+        Select-ConstructionRow $tree $shift $none
+        Select-ConstructionRow $tree $independent $ctrl
+        Assert ($union.IsEnabled -and $subtract.IsEnabled -and $intersect.IsEnabled) 'An explicitly selected independent clone was blocked.'
+
+        # A saved subtraction retains all in-scope role options, but cannot apply
+        # two different bindings of the same physical body. Valid replacements
+        # and a swap of the original roles remain available.
+        $cut = Find-OperandSelectionRow $tree.Items 'cut'
+        Select-ConstructionRow $tree $cut $none
+        $roles = Get-BooleanOperandChoice $editor $card 0
+        Assert ('moved_again' -in $roles.Items.Name -and 'moved:Shift:1' -in $roles.Items.Name -and
+            'independent:Shift:1' -in $roles.Items.Name) 'An eligible saved role option was removed.'
+        $beforeInvalidBounds = $accepted.Content.Bounds
+        $beforeInvalidVolume = 0.0
+        foreach ($mesh in $accepted.Content.Children) { $beforeInvalidVolume += Get-BooleanMeshVolume $mesh }
+        $choice = Choose-BooleanOperand $editor $card 0 'moved_again'
+        $apply = $card.FindName('ApplyButton')
+        Assert (-not $apply.IsEnabled -and -not $draft.Content) 'Saved subtraction preview accepted aliases of the same body.'
+        Invoke-ModelingKey $choice Enter
+        $afterInvalidVolume = 0.0
+        foreach ($mesh in $accepted.Content.Children) { $afterInvalidVolume += Get-BooleanMeshVolume $mesh }
+        Assert (-not $apply.IsEnabled -and $accepted.Content.Children.Count -eq 4 -and -not $undo.IsEnabled -and
+            $accepted.Content.Bounds -eq $beforeInvalidBounds -and [Math]::Abs($afterInvalidVolume - $beforeInvalidVolume) -lt 0.01 -and
+            [IO.File]::ReadAllText($lua) -ceq $ambiguous -and [IO.File]::ReadAllText($json) -ceq $savedJson) 'Confirming invalid saved roles changed geometry or history.'
+        $null = Choose-BooleanOperand $editor $card 0 'independent:Shift:1'
+        Assert $apply.IsEnabled 'A distinct clone could not replace the source of a saved subtraction.'
+        $null = Choose-BooleanOperand $editor $card 0 'a'
+        $choice = Choose-BooleanOperand $editor $card 0 'moved:Shift:1'
+        Assert ($apply.IsEnabled -and (Get-BooleanOperandChoice $editor $card 1).SelectedItem.Name -ceq 'a') 'Swapping the original legitimate roles was blocked.'
+        Invoke-ModelingKey $choice Escape
+        Assert ([IO.File]::ReadAllText($lua) -ceq $ambiguous -and [IO.File]::ReadAllText($json) -ceq $savedJson -and
+            -not $undo.IsEnabled -and $accepted.Content.Children.Count -eq 4) 'Discarding saved role changes changed source or history.'
     } finally {
         if ($enabled.IsChecked) { $enabled.IsChecked = $false }
         if ($card.IsVisible) { Invoke-ModelingKey $tree Escape }

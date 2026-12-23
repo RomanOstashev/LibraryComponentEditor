@@ -10,7 +10,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (!IsCurrent(source) || TrialActive || operands == null ||
                 !LuaPrimitiveSignatures.ValidBooleanCount(operation, operands.Count) ||
-                operands.Distinct().Count() != operands.Count || _snapshot.Analysis.Publication == null)
+                !Model.AreDistinctPhysicalBodies(operands) || _snapshot.Analysis.Publication == null)
                 return false;
             var publication = _snapshot.Analysis.Publication;
             if (publication.ShadowedGlobals?.Contains(operation) == true)
