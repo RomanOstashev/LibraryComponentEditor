@@ -117,7 +117,7 @@ namespace LibraryComponentEditor.ConstructionTree
         }
 
         private static ConstructionRow CreateOperandLink(ConstructionNode target, string role) =>
-            new ConstructionRow(target, role + ": " + target.Name, null, target.Name) { IsOperandLink = true };
+            new ConstructionRow(target, role + ": " + target.Name, "OperandLink", target.Name) { IsOperandLink = true };
 
         private static ConstructionRow CreateConstruction(ConstructionNode node, string role,
             IReadOnlyList<ConstructionRow> inputs = null)

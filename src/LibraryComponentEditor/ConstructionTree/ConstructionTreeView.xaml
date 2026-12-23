@@ -123,6 +123,9 @@
                 <DataTrigger Binding="{Binding Icon}" Value="Intersect">
                     <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource IntersectActionIcon}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="OperandLink">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource OperandLinkIcon}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Icon}" Value="Clone">
                     <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource CopyActionIcon}" />
                 </DataTrigger>

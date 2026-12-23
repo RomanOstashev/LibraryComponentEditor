@@ -134,7 +134,7 @@ Style.SetDetailedGeometry(geometry)
         $cutter = $first.Inputs[1]
         $link = $second.Inputs[1]
         Assert ($cutter.Node.Name -ceq 'b' -and $cutter.Icon -ceq 'Cylinder' -and
-            $link.Node.Id -eq ($cutter.Inputs | Where-Object Icon -ceq 'Shift').Node.Id -and $null -eq $link.Icon -and
+            $link.Node.Id -eq ($cutter.Inputs | Where-Object Icon -ceq 'Shift').Node.Id -and $link.Icon -ceq 'OperandLink' -and
             $link.Inputs.Count -eq 0 -and $copy.Inputs[0].Node.Name -ceq 'a') 'Shared physical bodies were duplicated or their reference lost.'
         Toggle-ConstructionVisibility $editor $first
         Assert ($accepted.Content.Children.Count -eq 2 -and $copy.VisibilityState -ceq 'Visible' -and
@@ -143,6 +143,16 @@ Style.SetDetailedGeometry(geometry)
         Toggle-ConstructionVisibility $editor $first
         Select-ConstructionRow $tree $link $none
         Assert ($tree.SelectedItem.Node.Id -eq $link.Node.Id -and $card.IsVisible) 'Shared operand reference does not open the same editable action.'
+        $editor.UpdateLayout()
+        $container = $tree.GetType().GetMethod('FindNativeContainer', $flags).Invoke($tree, @($link.PSObject.BaseObject))
+        Assert ($null -ne $container) 'Shared operand link has no visible tree container.'
+        $linkIcon = Find-ModelingVisual $container {
+            param($element)
+            $element -is [Windows.Controls.Image] -and $element.Name -eq 'ToolIcon'
+        }
+        Assert ($linkIcon.IsVisible -and $linkIcon.Width -eq 16 -and $linkIcon.Height -eq 16 -and
+            [object]::ReferenceEquals($linkIcon.Source, $linkIcon.TryFindResource('OperandLinkIcon'))) 'Shared operand link does not display the chain drawing.'
+
         # The model was reopened from disk, with no session Undo available.
         # Right-click another operation without changing the existing row selection.
         Assert (-not $undo.IsEnabled) 'A reopened template unexpectedly has an undo entry.'
@@ -162,7 +172,7 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $undo
         $first = $tree.Items | Where-Object { $_.Node.Name -ceq 'first' }
         $second = $tree.Items | Where-Object { $_.Node.Name -ceq 'second' }
-        Assert ($first.Inputs[1].Icon -ceq 'Cylinder' -and $second.Inputs[1].Inputs.Count -eq 0) 'Undo failed to restore canonical and linked shared operands.'
+        Assert ($first.Inputs[1].Icon -ceq 'Cylinder' -and $second.Inputs[1].Icon -ceq 'OperandLink' -and $second.Inputs[1].Inputs.Count -eq 0) 'Undo failed to restore canonical and linked shared operands.'
         Test-MixedBooleanCancellation $editor $json $lua
     } finally {
         [IO.File]::WriteAllText($lua, $original)

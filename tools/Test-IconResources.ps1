@@ -22,7 +22,7 @@ $uri = [Uri]::new("$resourceRoot/ActionIcons.xaml", [UriKind]::Relative)
 $icons = [Windows.Application]::LoadComponent($uri)
 $actionIcons = 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Subtract', 'Unite', 'Intersect', 'Apply', 'Cancel' |
     ForEach-Object { "${_}ActionIcon" }
-$treeIcons = 'ConstructionPlacementIcon', 'ConstructionCodeIcon', 'ConstructionParameterDeclarationIcon', 'ConstructionParameterUseIcon',
+$treeIcons = 'ConstructionPlacementIcon', 'ConstructionCodeIcon', 'ConstructionParameterDeclarationIcon', 'ConstructionParameterUseIcon', 'OperandLinkIcon',
     'CollapseTreeIcon', 'ExpandTreeIcon', 'VisibleObjectIcon', 'HiddenObjectIcon', 'MixedObjectIcon'
 foreach ($key in ($actionIcons + $treeIcons + 'UndoModelingIcon' + 'RedoModelingIcon' + 'SettingsIcon' + 'ExportActionIcon')) {
     $icon = $icons[$key]

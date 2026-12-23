@@ -42,6 +42,15 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
+    <DrawingImage x:Key="OperandLinkIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M14 7H16C18.8 7 21 9.2 21 12C21 14.8 18.8 17 16 17H14 M10 17H8C5.2 17 3 14.8 3 12C3 9.2 5.2 7 8 7H10 M8 12H16" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="PortPlacementIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>

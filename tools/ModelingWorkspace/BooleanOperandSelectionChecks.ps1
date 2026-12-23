@@ -1,6 +1,9 @@
 ﻿function Find-OperandSelectionRow($rows, [string]$name) {
     foreach ($row in $rows) {
-        if ($row.Node.Name -ceq $name -and $row.Icon) { return $row }
+        # Canonical construction identity is semantic, not determined by whether
+        # the row happens to have a drawing (references also have a chain icon).
+        $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+        if ($row.Node.Name -ceq $name -and $row.GetType().GetProperty('IsConstruction', $flags).GetValue($row.PSObject.BaseObject)) { return $row }
         $nested = Find-OperandSelectionRow $row.Inputs $name
         if ($nested) { return $nested }
     }
@@ -222,7 +225,7 @@ Style.SetDetailedGeometry(geometry)
         $shift = Find-OperandSelectionRow $tree.Items 'moved:Shift:1'
         $b = Find-OperandSelectionRow $tree.Items 'b'
         $other = Find-OperandSelectionRow $tree.Items 'cut_other'
-        $link = $other.Inputs | Where-Object { $_.Node.Name -ceq 'moved_again' -and -not $_.Icon }
+        $link = $other.Inputs | Where-Object { $_.Node.Name -ceq 'moved_again' -and $_.Icon -ceq 'OperandLink' }
         Assert ($moved -and $shift -and $b -and $link) 'Missing canonical branch or explicit terminal link.'
         Select-ConstructionRow $tree $moved $none
         Select-ConstructionRow $tree $b $ctrl
