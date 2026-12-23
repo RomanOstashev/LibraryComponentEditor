@@ -16,6 +16,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Edges = edges;
         }
 
+        // A valid empty volume is not a failure (null). Freeze so it is safe across WPF dispatchers.
+        internal static PrimitivePreview Empty { get; } = CreateEmpty();
+        internal bool IsEmpty => Mesh.Positions.Count == 0;
+        private static PrimitivePreview CreateEmpty()
+        {
+            var mesh = new MeshGeometry3D();
+            mesh.Freeze();
+            return new PrimitivePreview(mesh, new Point3DCollection());
+        }
+
         internal MeshGeometry3D Mesh { get; }
         internal Point3DCollection Edges { get; }
 
@@ -43,7 +53,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private static PrimitivePreview TransformPreview(PrimitivePreview preview, SolidRecipe shape,
             string extraOperation, double[] extraValues)
         {
-            if (preview == null || shape.Steps.Count == 0 && extraOperation == null)
+            if (preview == null || preview.IsEmpty || shape.Steps.Count == 0 && extraOperation == null)
                 return preview;
 
             if (!TryRecipeMatrix(shape, out var matrix, extraOperation, extraValues))

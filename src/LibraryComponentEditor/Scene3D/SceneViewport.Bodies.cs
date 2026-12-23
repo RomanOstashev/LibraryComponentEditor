@@ -23,7 +23,7 @@ namespace LibraryComponentEditor.Scene3D
         internal void ShowDraft(PrimitivePreview preview)
         {
             GeometryModel3D model = null;
-            if (preview != null)
+            if (preview != null && !preview.IsEmpty)
             {
                 model = new GeometryModel3D(preview.Mesh, _draftMaterial);
                 model.Freeze();
@@ -39,7 +39,7 @@ namespace LibraryComponentEditor.Scene3D
             _bodyIds.Clear();
             foreach (var solid in solids)
             {
-                if (solid.Value == null)
+                if (solid.Value == null || solid.Value.IsEmpty)
                     continue;
                 var model = new GeometryModel3D(solid.Value.Mesh, _solidMaterial);
                 group.Children.Add(model);

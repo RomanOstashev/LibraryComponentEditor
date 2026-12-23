@@ -24,6 +24,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("ordered subtraction, publication and shared operands", SubtractionRoundTrip),
                 ("parametric outdoor unit C09", OutdoorUnitRoundTrip),
                 ("group Boolean union and round-trip", UnionRoundTrip),
+                ("Boolean intersection and round-trip", IntersectionRoundTrip),
                 ("template history storage", HistoryStorage)
             };
             int failures = 0;

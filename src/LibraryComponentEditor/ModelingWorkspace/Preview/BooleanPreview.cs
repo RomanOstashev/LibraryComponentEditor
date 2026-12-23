@@ -20,20 +20,26 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 string directory = Path.GetDirectoryName(typeof(BooleanPreview).Assembly.Location);
                 using (var native = new NativeProbe(Path.Combine(directory, "LceBooleanNative.dll")))
                 {
-                    var current = new ProbeMesh(operands[0].Mesh);
+                    var current = operands[0];
                     for (int i = 1; i < operands.Count; i++)
                     {
-                        var result = native.Calculate(current, new ProbeMesh(operands[i].Mesh),
+                        var next = operands[i];
+                        if (current.IsEmpty || next.IsEmpty)
+                        {
+                            current = operation == LuaPrimitiveSignatures.IntersectOperation ? PrimitivePreview.Empty
+                                : operation == LuaPrimitiveSignatures.UniteOperation && current.IsEmpty ? next : current;
+                            continue;
+                        }
+                        var result = native.Calculate(new ProbeMesh(current.Mesh), new ProbeMesh(next.Mesh),
                             NativeOperation(operation), repair: true);
                         if (result.Info.Status == 1)
-                            return (null, "Булева операция не оставила объёма.");
-                        if (result.Info.Status != 0)
+                            current = PrimitivePreview.Empty;
+                        else if (result.Info.Status != 0)
                             return (null, "Не удалось вычислить булеву операцию: проверьте геометрию операндов.");
-                        var preview = FromMesh(result);
-                        if (i == operands.Count - 1)
-                            return (preview, null);
-                        current = new ProbeMesh(preview.Mesh);
+                        else
+                            current = FromMesh(result);
                     }
+                    return (current, current.IsEmpty ? "Булева операция не оставила объёма." : null);
                 }
             }
             catch (Exception exception) when (exception is Win32Exception || exception is InvalidOperationException ||
@@ -41,13 +47,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
             {
                 return (null, "Не удалось вычислить булеву операцию. " + exception.Message);
             }
-            return (null, "Не удалось вычислить булеву операцию.");
         }
 
         // ABI shared with D01: 0 subtraction, 1 union, 2 intersection.
         private static int NativeOperation(string operation) =>
             operation == LuaPrimitiveSignatures.SubtractOperation ? 0
             : operation == LuaPrimitiveSignatures.UniteOperation ? 1
+            : operation == LuaPrimitiveSignatures.IntersectOperation ? 2
             : throw new ArgumentException("Неподдерживаемая булева операция.", nameof(operation));
 
         private static PrimitivePreview FromMesh(ProbeResult result)

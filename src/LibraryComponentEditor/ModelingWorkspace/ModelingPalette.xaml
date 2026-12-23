@@ -72,6 +72,10 @@
                         ToolTip="Объединение" AutomationProperties.Name="Объединение" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource UniteActionIcon}" />
                 </Button>
+                <Button x:Name="IntersectButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Intersect"
+                        ToolTip="Пересечение" AutomationProperties.Name="Пересечение" Click="RequestSolidAction">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource IntersectActionIcon}" />
+                </Button>
                 <Button x:Name="ReversePortAxisButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}"
                         ToolTip="Развернуть ось порта" AutomationProperties.Name="Развернуть ось порта"
                         Click="RequestReversePortAxis">

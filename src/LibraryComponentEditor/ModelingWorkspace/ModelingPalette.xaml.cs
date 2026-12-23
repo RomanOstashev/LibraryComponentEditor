@@ -17,7 +17,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             InitializeComponent();
         }
 
-        internal void SetContextActions(bool solid, bool port, bool shift, bool rotate, bool clone, bool reverse, bool subtraction, bool canSubtract, bool union, bool canUnite)
+        internal void SetContextActions(bool solid, bool port, bool shift, bool rotate, bool clone, bool reverse, bool subtraction, bool canSubtract, bool union, bool canUnite, bool intersection, bool canIntersect)
         {
             SetAction(ShiftButton, solid, shift);
             SetAction(RotateButton, solid, rotate);
@@ -25,7 +25,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             SetAction(ReversePortAxisButton, port, reverse);
             SetAction(SubtractButton, subtraction, canSubtract);
             SetAction(UniteButton, union, canUnite);
-            ActionsFrame.Visibility = solid || port || subtraction || union ? Visibility.Visible : Visibility.Collapsed;
+            SetAction(IntersectButton, intersection, canIntersect);
+            ActionsFrame.Visibility = solid || port || subtraction || union || intersection ? Visibility.Visible : Visibility.Collapsed;
         }
 
         internal void SetPortAction(bool enabled) => PlacePortButton.IsEnabled = enabled;

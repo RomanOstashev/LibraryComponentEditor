@@ -189,7 +189,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private bool TryReadBooleanArguments(string operation, ExpressionListFunctionArgumentSyntax arguments, out int[] inputs)
         {
             inputs = null;
-            if (!LuaPrimitiveSignatures.IsBoolean(operation) && operation != "Intersect")
+            if (!LuaPrimitiveSignatures.IsBoolean(operation))
                 return false;
             IEnumerable<ExpressionSyntax> operands = arguments.Expressions;
             if (operation == LuaPrimitiveSignatures.UniteOperation && arguments.Expressions.Count == 1 &&
@@ -209,7 +209,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return false;
                 bindings.Add(input);
             }
-            if (!(operation == "Intersect" ? bindings.Count == 2 : LuaPrimitiveSignatures.ValidBooleanCount(operation, bindings.Count)))
+            if (!LuaPrimitiveSignatures.ValidBooleanCount(operation, bindings.Count))
                 return false;
             inputs = bindings.ToArray();
             return true;

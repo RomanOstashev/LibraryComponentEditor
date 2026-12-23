@@ -32,6 +32,16 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
+    <DrawingImage x:Key="IntersectActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M15 3.75H3.75V15H15V3.75Z" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}" Geometry="M9 9H20.25V20.25H9V9Z" />
+                <GeometryDrawing Brush="{StaticResource ActionIconBrush}" Geometry="M9 9H15V15H9Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="PortPlacementIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>

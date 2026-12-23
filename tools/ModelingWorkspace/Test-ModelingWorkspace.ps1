@@ -5,6 +5,7 @@
 . (Join-Path $PSScriptRoot 'ConstructionCommandChecks.ps1')
 . (Join-Path $PSScriptRoot 'TreeSelectionChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanUnionWorkspaceChecks.ps1')
+. (Join-Path $PSScriptRoot 'BooleanIntersectionWorkspaceChecks.ps1')
 . (Join-Path $PSScriptRoot 'TreeVisibilityChecks.ps1')
 . (Join-Path $PSScriptRoot 'TreeLayoutChecks.ps1')
 . (Join-Path $PSScriptRoot 'TemplateHistoryChecks.ps1')
@@ -23,6 +24,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
         Test-ConstructionCommit $editor $json $lua
         Test-TreeSelectionControls $editor $json $lua
         Test-BooleanUnionWorkspace $editor $json $lua
+        Test-BooleanIntersectionWorkspace $editor $json $lua
         Test-ModelingActions $editor $json $lua
         Test-OpenEmptyStyleTemplate $editor $json $lua
         Test-TemplateUndo $editor $json $lua

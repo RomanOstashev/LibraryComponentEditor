@@ -39,7 +39,9 @@ namespace LibraryComponentEditor
                 subtraction: LuaPrimitiveSignatures.ValidBooleanCount(LuaPrimitiveSignatures.SubtractOperation, operands.Length),
                 canSubtract: CanRunBooleanAction(LuaPrimitiveSignatures.SubtractOperation, operands),
                 union: LuaPrimitiveSignatures.ValidBooleanCount(LuaPrimitiveSignatures.UniteOperation, operands.Length),
-                canUnite: CanRunBooleanAction(LuaPrimitiveSignatures.UniteOperation, operands));
+                canUnite: CanRunBooleanAction(LuaPrimitiveSignatures.UniteOperation, operands),
+                intersection: LuaPrimitiveSignatures.ValidBooleanCount(LuaPrimitiveSignatures.IntersectOperation, operands.Length),
+                canIntersect: CanRunBooleanAction(LuaPrimitiveSignatures.IntersectOperation, operands));
         }
 
         private bool CanRemoveSelectedConstruction => CanRunModelingAction && !Constructions.HasMultipleSelection
