@@ -98,7 +98,7 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <ComboBox x:Name="BooleanOperandChoice" ItemsSource="{Binding Choices}" DisplayMemberPath="Name"
-                                              SelectedValuePath="Id" SelectedValue="{Binding Selected, Mode=OneWay}"
+                                              IsSynchronizedWithCurrentItem="False" SelectedValuePath="Id" SelectedValue="{Binding Selected, Mode=OneWay}"
                                               IsEnabled="{Binding CanChoose}" SelectionChanged="ChooseBooleanOperand"
                                               AutomationProperties.Name="{Binding Label}" />
                                 </DataTemplate>

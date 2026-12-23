@@ -67,11 +67,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             if (_changingDraft || Draft?.IsBoolean != true || !(sender is ComboBox choice)
                 || !(choice.DataContext is OperandRow row) || !row.CanChoose || !_operandRows.Contains(row)
-                || !(choice.SelectedValue is Guid id) || row.Selected == id)
+                || !(choice.SelectedItem is OperandChoice selected) || row.Selected == selected.Id)
                 return;
             UpdateDraftAndNotify(() =>
             {
-                Draft.ChooseBooleanOperand(row.Index, id);
+                Draft.ChooseBooleanOperand(row.Index, selected.Id);
                 UpdateBooleanRowValues();
             });
         }
