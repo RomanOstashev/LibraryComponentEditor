@@ -3,58 +3,78 @@
 param([Parameter(Mandatory)][string]$ReportDirectory)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/../Stdl/Test-StdlValidation.ps1"
-$report = (Resolve-Path -LiteralPath $ReportDirectory).Path
-$work = Join-Path ([IO.Path]::GetTempPath()) ('LCE-D01-STDL-' + [guid]::NewGuid().ToString('N'))
-[IO.Directory]::CreateDirectory($work) | Out-Null
-try {
-    $builder = Get-TestRstBuilder $work
-    foreach ($case in Get-ChildItem -LiteralPath $report -Directory) {
-        $json = Join-Path $case.FullName 'parameters.json'
-        $lua = Join-Path $case.FullName 'script.lua'
-        if (-not (Test-Path -LiteralPath $json) -or -not (Test-Path -LiteralPath $lua)) { continue }
-        $rst = Join-Path $case.FullName "$($case.Name).rst"
-        if (Test-Path -LiteralPath $rst) { throw "Unexpected existing RST: $rst" }
-        $stdout = Join-Path $case.FullName 'rstbuilder.stdout.txt'
-        $stderr = Join-Path $case.FullName 'rstbuilder.stderr.txt'
-        $arguments = '"{0}" "{1}" -s 4.4 -o "{2}"' -f $json, $lua, $rst
-        # Keep a process handle and read raw output concurrently, like RstBuilderProcess.
-        # Start-Process -PassThru without -Wait loses the exit code for fast exits on PS 5.1.
-        $start = New-Object Diagnostics.ProcessStartInfo
-        $start.FileName = $builder
-        $start.Arguments = $arguments
-        $start.WorkingDirectory = $case.FullName
-        $start.UseShellExecute = $false
-        $start.CreateNoWindow = $true
-        $start.RedirectStandardOutput = $true
-        $start.RedirectStandardError = $true
-        $process = [Diagnostics.Process]::Start($start)
-        $outFile = $null
-        $errFile = $null
+
+function Invoke-ComparisonBuilder([string]$Builder, [string]$CaseDirectory, [string]$RstPath) {
+    $json = Join-Path $CaseDirectory 'parameters.json'
+    $lua = Join-Path $CaseDirectory 'script.lua'
+    # Keep a process handle and read raw output concurrently, like RstBuilderProcess.
+    # Start-Process -PassThru without -Wait loses the exit code for fast exits on PS 5.1.
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = $Builder
+    $start.Arguments = '"{0}" "{1}" -s 4.4 -o "{2}"' -f $json, $lua, $RstPath
+    $start.WorkingDirectory = $CaseDirectory
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::Start($start)
+    $outFile = $null
+    $errFile = $null
+    try {
+        $outFile = [IO.File]::Create((Join-Path $CaseDirectory 'rstbuilder.stdout.txt'))
+        $errFile = [IO.File]::Create((Join-Path $CaseDirectory 'rstbuilder.stderr.txt'))
+        $outTask = $process.StandardOutput.BaseStream.CopyToAsync($outFile)
+        $errTask = $process.StandardError.BaseStream.CopyToAsync($errFile)
+        if (-not $process.WaitForExit(30000)) { throw "RstBuilder timed out: $CaseDirectory" }
+        if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($outTask, $errTask), 2000)) {
+            throw "RstBuilder output did not complete: $CaseDirectory"
+        }
+        $code = $process.ExitCode
+        if ($null -eq $code) { throw 'RstBuilder exit code unavailable.' }
+        return $code
+    } finally {
         try {
-            $outFile = [IO.File]::Create($stdout)
-            $errFile = [IO.File]::Create($stderr)
-            $outTask = $process.StandardOutput.BaseStream.CopyToAsync($outFile)
-            $errTask = $process.StandardError.BaseStream.CopyToAsync($errFile)
-            if (-not $process.WaitForExit(30000)) { throw "RstBuilder timed out: $($case.Name)" }
-            if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($outTask, $errTask), 2000)) {
-                throw "RstBuilder output did not complete: $($case.Name)"
-            }
-            $code = $process.ExitCode
-            if ($null -eq $code) { throw 'RstBuilder exit code unavailable.' }
-        } finally {
             if (-not $process.HasExited) { $process.Kill(); [void]$process.WaitForExit(2000) }
+        } finally {
             if ($outFile) { $outFile.Dispose() }
             if ($errFile) { $errFile.Dispose() }
             $process.Dispose()
         }
-        $created = (Test-Path -LiteralPath $rst -PathType Leaf) -and (Get-Item -LiteralPath $rst).Length -gt 0
-        # Empty geometry is a separate observation; a rejection is not a valid RST.
-        $emptyCase = $case.Name -in @('05-contact','06-separated')
-        if ($code -ne 0 -or -not $created) {
-            if (Test-Path -LiteralPath $rst) { Remove-Item -LiteralPath $rst -Force }
-            if (-not $emptyCase) { throw "RstBuilder did not compile $($case.Name) (exit $code). See diagnostics." }
+    }
+}
+
+$report = (Resolve-Path -LiteralPath $ReportDirectory).Path
+# Independent fixture inventory: omitting a pair must fail CI, not silently reduce coverage.
+$cases = @('02-overlap','03-union','04-subtract','05-contact','06-separated',
+    '08-cylinder-100','09-rotated-prism-100','08-cylinder-120','09-rotated-prism-120')
+$resultsPath = Join-Path $report 'rstbuilder-results.txt'
+if (Test-Path -LiteralPath $resultsPath) { throw "Choose a fresh report: $resultsPath" }
+foreach ($name in $cases) {
+    $path = Join-Path $report $name
+    foreach ($source in @('parameters.json','script.lua')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $path $source) -PathType Leaf)) {
+            throw "Missing comparison fixture: $name/$source"
         }
-        "RstBuilder 4.4: case=$($case.Name); exit=$code; RST=$($code -eq 0 -and $created)" | Add-Content -LiteralPath (Join-Path $report 'rstbuilder-results.txt') -Encoding UTF8
-        Write-Output "RstBuilder: $($case.Name), exit $code; RST=$($code -eq 0 -and $created)"
+    }
+    if (Test-Path -LiteralPath (Join-Path $path "$name.rst")) { throw "Unexpected existing RST: $name" }
+}
+
+$work = Join-Path ([IO.Path]::GetTempPath()) ('LCE-D01-STDL-' + [guid]::NewGuid().ToString('N'))
+[IO.Directory]::CreateDirectory($work) | Out-Null
+try {
+    $builder = Get-TestRstBuilder $work
+    foreach ($name in $cases) {
+        $path = Join-Path $report $name
+        $rst = Join-Path $path "$name.rst"
+        $code = Invoke-ComparisonBuilder $builder $path $rst
+        $created = (Test-Path -LiteralPath $rst -PathType Leaf) -and (Get-Item -LiteralPath $rst).Length -gt 0
+        $success = $code -eq 0 -and $created
+        "RstBuilder 4.4: case=$name; exit=$code; RST=$success" | Add-Content -LiteralPath $resultsPath -Encoding UTF8
+        Write-Output "RstBuilder: $name, exit $code; RST=$success"
+        # Empty geometry must compile too; a rejected RST is not an empty solid.
+        if (-not $success) {
+            if (Test-Path -LiteralPath $rst) { Remove-Item -LiteralPath $rst -Force }
+            throw "RstBuilder did not compile $name (exit $code). See diagnostics."
+        }
     }
 } finally { Remove-Item -LiteralPath $work -Recurse -Force }

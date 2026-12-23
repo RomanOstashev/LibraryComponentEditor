@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths:
       - 'tools/BooleanPrototype/**'
+      - 'tools/Stdl/Test-StdlValidation.ps1'
+      - 'tools/Prepare-RengaRuntime.ps1'
+      - 'tools/Build/**'
+      - 'third-party/HelixToolkit.Wpf.LICENSE.txt'
+      - 'LICENSE'
       - '.github/workflows/boolean-prototype.yml'
       - 'src/LibraryComponentEditor/ModelingWorkspace/Preview/PrimitivePreview.cs'
       - 'src/LibraryComponentEditor/ConstructionTree/Lua/Parsing/LuaPrimitiveSignatures.cs'
