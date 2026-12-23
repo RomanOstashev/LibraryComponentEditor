@@ -15,13 +15,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 entry.OperandOffsets?.Length != 2 || entry.OperandLengths?.Length != 2 || _snapshot.Analysis.Publication == null)
                 return Array.Empty<Guid>();
 
-            return entry.VisibleBodies.OrderBy(index => index).Select(index => Model.Nodes[index])
-                .Where(node => _snapshot.EditableEntryFor(node.Id) != null &&
-                    _snapshot.Values.GetSolid(_snapshot.IndexOf(node.Id)) != null &&
-                    _snapshot.Analysis.Publication.AvailableSolids.Contains(node.LuaName) &&
-                    !Model.Nodes.Any(later => later.Id != node.Id && later.LuaName == node.LuaName &&
-                        later.Source.Start >= node.Source.Start + node.Source.Length))
-                .Select(node => node.Id).ToArray();
+            return entry.VisibleBodies.OrderBy(index => index).Select(index => Model.Nodes[index].Id)
+                .Where(HasAvailableBooleanBinding).ToArray();
         }
 
         internal bool CanEditSubtraction(string source, Guid target, IReadOnlyList<Guid> operands)

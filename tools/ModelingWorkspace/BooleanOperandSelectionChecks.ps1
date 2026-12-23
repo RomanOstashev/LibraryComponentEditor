@@ -126,6 +126,12 @@ Style.SetDetailedGeometry(detailedGeometry)
     }
 }
 
+function Get-BooleanSceneVolume($accepted) {
+    $total = 0.0
+    foreach ($mesh in $accepted.Content.Children) { $total += Get-BooleanMeshVolume $mesh }
+    return $total
+}
+
 function Test-TransformedBooleanOperand($editor, [string]$json, [string]$lua) {
     $original = [IO.File]::ReadAllText($lua)
     $originalJson = [IO.File]::ReadAllText($json)
@@ -180,13 +186,11 @@ Style.SetDetailedGeometry(geometry)
         $input = Get-TrialInput $editor $trials 'Dimensions / Width'
         Set-ModelingInput $input '30'
         Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(15,-10,-10,30,20,120) 'Trial width did not update the selected operand outline.'
-        $total = 0.0
-        foreach ($mesh in $accepted.Content.Children) { $total += Get-BooleanMeshVolume $mesh }
+        $total = Get-BooleanSceneVolume $accepted
         Assert ([Math]::Abs($total - 948000) -lt 0.01) 'Trial outline and Boolean result disagree.'
         $enabled.IsChecked = $false
         Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(20,-10,-10,20,20,120) 'Resetting the trial did not restore the selected operand outline.'
-        $total = 0.0
-        foreach ($mesh in $accepted.Content.Children) { $total += Get-BooleanMeshVolume $mesh }
+        $total = Get-BooleanSceneVolume $accepted
         Assert ([Math]::Abs($total - 968000) -lt 0.01 -and -not $undo.IsEnabled -and
             [IO.File]::ReadAllText($lua) -ceq $source -and [IO.File]::ReadAllText($json) -ceq $savedJson) 'Trial reset did not restore geometry or changed saved source/history.'
         # Selecting a clone and its Shift row refers to one physical terminal.
@@ -261,14 +265,12 @@ Style.SetDetailedGeometry(geometry)
         Assert ('moved_again' -in $roles.Items.Name -and 'moved:Shift:1' -in $roles.Items.Name -and
             'independent:Shift:1' -in $roles.Items.Name) 'An eligible saved role option was removed.'
         $beforeInvalidBounds = $accepted.Content.Bounds
-        $beforeInvalidVolume = 0.0
-        foreach ($mesh in $accepted.Content.Children) { $beforeInvalidVolume += Get-BooleanMeshVolume $mesh }
+        $beforeInvalidVolume = Get-BooleanSceneVolume $accepted
         $choice = Choose-BooleanOperand $editor $card 0 'moved_again'
         $apply = $card.FindName('ApplyButton')
         Assert (-not $apply.IsEnabled -and -not $draft.Content) 'Saved subtraction preview accepted aliases of the same body.'
         Invoke-ModelingKey $choice Enter
-        $afterInvalidVolume = 0.0
-        foreach ($mesh in $accepted.Content.Children) { $afterInvalidVolume += Get-BooleanMeshVolume $mesh }
+        $afterInvalidVolume = Get-BooleanSceneVolume $accepted
         Assert (-not $apply.IsEnabled -and $accepted.Content.Children.Count -eq 4 -and -not $undo.IsEnabled -and
             $accepted.Content.Bounds -eq $beforeInvalidBounds -and [Math]::Abs($afterInvalidVolume - $beforeInvalidVolume) -lt 0.01 -and
             [IO.File]::ReadAllText($lua) -ceq $ambiguous -and [IO.File]::ReadAllText($json) -ceq $savedJson) 'Confirming invalid saved roles changed geometry or history.'

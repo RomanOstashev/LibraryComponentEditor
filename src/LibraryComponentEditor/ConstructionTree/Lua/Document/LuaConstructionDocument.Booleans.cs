@@ -15,16 +15,20 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var publication = _snapshot.Analysis.Publication;
             if (publication.ShadowedGlobals?.Contains(operation) == true)
                 return false;
-            return operands.All(id =>
-            {
-                var entry = _snapshot.EditableEntryFor(id);
-                return entry?.Output == ConstructionOutput.Solid &&
-                    Model.GetRole(id) != ConstructionRole.Unpublished &&
-                    publication.AvailableSolids.Contains(entry.SolidName) &&
-                    _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) != null &&
-                    !Model.Nodes.Any(node => node.Id != id && node.LuaName == entry.SolidName &&
-                        node.Source.Start >= entry.Start + entry.Length);
-            });
+            return operands.All(id => Model.GetRole(id) != ConstructionRole.Unpublished && HasAvailableBooleanBinding(id));
+        }
+
+        // New operations and replacement of saved operands both require an
+        // evaluated, editable solid whose Lua binding is still valid at publication.
+        // The operation-specific scope/role restrictions are checked separately.
+        private bool HasAvailableBooleanBinding(Guid id)
+        {
+            var entry = _snapshot.EditableEntryFor(id);
+            return entry?.Output == ConstructionOutput.Solid &&
+                _snapshot.Analysis.Publication.AvailableSolids.Contains(entry.SolidName) &&
+                _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) != null &&
+                !Model.Nodes.Any(node => node.Id != id && node.LuaName == entry.SolidName &&
+                    node.Source.Start >= entry.Start + entry.Length);
         }
 
         private IEnumerable<(int Start, int Length, string Text)> RemoveBooleanOperandPublications(
