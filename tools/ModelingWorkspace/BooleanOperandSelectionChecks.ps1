@@ -28,10 +28,9 @@ function Test-BooleanOperandSelection($editor, [string]$json, [string]$lua) {
     $outline = $scene.FindName('OperandSelectionOutline')
     $accepted = $scene.FindName('AcceptedGeometry')
     $selectedEdges = $scene.FindName('SelectedEdges')
-    $camera = $scene.FindName('Viewport').Camera
-    $position = $camera.Position
-    $direction = $camera.LookDirection
-    $up = $camera.UpDirection
+    $viewport = $scene.FindName('Viewport')
+    $originalCamera = $viewport.Camera
+    $originalOrthographic = $viewport.Orthographic
     $bounds = $scene.GetType().GetField('_operandSelectionBounds', $flags)
     $undo = $editor.FindName('UndoModelingButton')
     $none = [Windows.Input.ModifierKeys]::None
@@ -56,9 +55,17 @@ Style.SetDetailedGeometry(detailedGeometry)
     try {
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not open the three-cut and union selection fixture.'
+        # Use a fresh camera after opening; previous scenarios can switch projections
+        # and leave a different camera/frustum active.
+        $viewport.Orthographic = $false
+        $camera = [Windows.Media.Media3D.PerspectiveCamera]::new()
         $camera.Position = [Windows.Media.Media3D.Point3D]::new(500, -700, 640)
         $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-500, 700, -590)
         $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
+        $camera.NearPlaneDistance = 10
+        $camera.FarPlaneDistance = 1000000
+        $camera.FieldOfView = 45
+        $viewport.Camera = $camera
         $editor.UpdateLayout()
         $result = Find-OperandSelectionRow $tree.Items 'unite_1'
         $clone1 = Find-OperandSelectionRow $tree.Items 'clone_1'
@@ -68,10 +75,16 @@ Style.SetDetailedGeometry(detailedGeometry)
         Assert ($result -and $clone1 -and $clone2 -and $cylinder -and $cut -and $accepted.Content.Children.Count -eq 1) 'The selection fixture did not produce the nested tree and one result.'
         Select-ConstructionRow $tree $clone1 $none
         Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(-50,-20,30,100,40,40) 'Clone 1 selection did not highlight the consumed transformed cylinder.'
-        Assert (-not $outline.Data.IsEmpty() -and -not $outline.IsHitTestVisible -and $accepted.Content.Children.Count -eq 1) 'Consumed selection is invisible, interactive, or incorrectly published.'
+        $editor.UpdateLayout()
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        Assert (-not $outline.Data.IsEmpty()) "Consumed selection outline is empty (viewport $($viewport.Viewport.RenderSize), camera $($viewport.Camera.Position), direction $($viewport.Camera.LookDirection), near $($viewport.Camera.NearPlaneDistance), far $($viewport.Camera.FarPlaneDistance))."
+        Assert (-not $outline.IsHitTestVisible) 'The consumed selection outline intercepts scene input.'
+        Assert ($accepted.Content.Children.Count -eq 1) "Consumed selection changed publication: $($accepted.Content.Children.Count) bodies."
         $projectedBefore = $outline.Data.Bounds
         $camera.Position = [Windows.Media.Media3D.Point3D]::new(800, -400, 640)
         $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-800, 400, -590)
+        $editor.UpdateLayout()
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
         Assert ($outline.Data.Bounds -ne $projectedBefore) 'Operand outline did not follow camera rotation.'
         Select-ConstructionRow $tree $clone2 $none
         Assert-OperandSelectionBounds ($bounds.GetValue($scene)) @(-20,-50,30,40,100,40) 'Clone 2 highlighted its source rather than its own placement.'
@@ -103,9 +116,8 @@ Style.SetDetailedGeometry(detailedGeometry)
         Assert ($open.Invoke($editor, $folder)) 'Could not open replacement source.'
         Assert ($outline.Data.IsEmpty() -and $bounds.GetValue($scene).IsEmpty) 'Old selection survived a source/template change.'
     } finally {
-        $camera.Position = $position
-        $camera.LookDirection = $direction
-        $camera.UpDirection = $up
+        $viewport.Orthographic = $originalOrthographic
+        $viewport.Camera = $originalCamera
         [IO.File]::WriteAllText($lua, $original)
         [void]$open.Invoke($editor, $folder)
     }

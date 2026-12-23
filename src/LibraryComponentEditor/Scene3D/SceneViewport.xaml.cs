@@ -36,7 +36,13 @@ namespace LibraryComponentEditor.Scene3D
                 RefreshEdgeDepthOffset();
             };
             SizeChanged += (sender, args) => RefreshGuides();
-            Viewport.Viewport.SizeChanged += (sender, args) => RefreshEdgeDepthOffset();
+            Viewport.Viewport.SizeChanged += (sender, args) =>
+            {
+                // A splitter or opening a card can arrange the inner viewport after the control.
+                // Project the outlines using the final viewport size, not the previous layout.
+                RefreshGuides();
+                RefreshEdgeDepthOffset();
+            };
         }
 
         private void RefreshEdgeDepthOffset()
