@@ -18,7 +18,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             try
             {
                 string directory = Path.GetDirectoryName(typeof(BooleanPreview).Assembly.Location);
-                using (var native = new NativeProbe(Path.Combine(directory, "LceBooleanNative.dll")))
+                using (var native = new NativeBoolean(Path.Combine(directory, "LceBooleanNative.dll")))
                 {
                     var current = operands[0];
                     for (int i = 1; i < operands.Count; i++)
@@ -30,7 +30,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                                 : operation == LuaPrimitiveSignatures.UniteOperation && current.IsEmpty ? next : current;
                             continue;
                         }
-                        var result = native.Calculate(new ProbeMesh(current.Topology), new ProbeMesh(next.Topology),
+                        var result = native.Calculate(new NativeBooleanMesh(current.Topology), new NativeBooleanMesh(next.Topology),
                             NativeOperation(operation), repair: true);
                         if (result.Info.Status == 1)
                             current = PrimitivePreview.Empty;
@@ -56,7 +56,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             : operation == LuaPrimitiveSignatures.IntersectOperation ? 2
             : throw new ArgumentException("Неподдерживаемая булева операция.", nameof(operation));
 
-        private static PrimitivePreview FromMesh(ProbeResult result)
+        private static PrimitivePreview FromMesh(NativeBooleanResult result)
         {
             var points = Enumerable.Range(0, result.Info.Vertices).Select(index =>
                 new Point3D(result.Points[index * 3], result.Points[index * 3 + 1], result.Points[index * 3 + 2])).ToArray();

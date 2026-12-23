@@ -28,8 +28,7 @@ namespace LibraryComponentEditor.SourceEditor
                 if (!CanBoolean(request.Operation, request.Operands, request.TargetId))
                     return false;
                 // Recheck the preview on the same saved parameter values before publishing.
-                var operands = request.Operands.Select(id => ModelingWorkspace.PrimitivePreview.FromRecipe(GetWorkingBody(id))).ToArray();
-                var result = ModelingWorkspace.BooleanPreview.Calculate(request.Operation, operands);
+                var result = PreviewBoolean(request.Operation, request.Operands);
                 if (result.Preview == null)
                 {
                     error = result.Error;

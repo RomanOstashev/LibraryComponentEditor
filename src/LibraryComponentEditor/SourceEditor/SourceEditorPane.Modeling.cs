@@ -35,6 +35,11 @@ namespace LibraryComponentEditor.SourceEditor
             (target.HasValue ? _luaDocument?.CanEditSubtraction(LuaText, target.Value, operands) == true
                 : _luaDocument?.CanBoolean(LuaText, operation, operands) == true);
 
+        internal (ModelingWorkspace.PrimitivePreview Preview, string Error) PreviewBoolean(
+            string operation, IReadOnlyList<Guid> operands) =>
+            ModelingWorkspace.BooleanPreview.Calculate(operation,
+                operands.Select(id => ModelingWorkspace.PrimitivePreview.FromRecipe(GetWorkingBody(id))).ToArray());
+
         internal Guid[] SubtractionChoices(Guid target) =>
             _luaDocument?.SubtractionChoices(LuaText, target) ?? Array.Empty<Guid>();
 

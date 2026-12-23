@@ -15,6 +15,7 @@ on:
       - 'LICENSE'
       - '.github/workflows/boolean-prototype.yml'
       - 'src/LibraryComponentEditor/ModelingWorkspace/Preview/PrimitivePreview.cs'
+      - 'src/LibraryComponentEditor/ModelingWorkspace/Preview/PrimitivePreview.Transforms.cs'
       - 'src/LibraryComponentEditor/ConstructionTree/Lua/Parsing/LuaPrimitiveSignatures.cs'
       - 'src/LibraryComponentEditor/ConstructionTree/Lua/Evaluation/SolidRecipe.cs'
       - 'src/LibraryComponentEditor/Numerics/NumericValue.cs'

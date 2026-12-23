@@ -8,7 +8,7 @@ namespace LceBooleanPrototype
 {
     internal static class ProbeMeshValidation
     {
-        internal static bool Matches(ProbeResult result)
+        internal static bool Matches(NativeBooleanResult result)
         {
             var info = result.Info;
             if (info.Status != 0)
@@ -53,7 +53,7 @@ namespace LceBooleanPrototype
         private static Point3D Point(double[] points, int index) =>
             new Point3D(points[3 * index], points[3 * index + 1], points[3 * index + 2]);
 
-        internal static bool RejectsCorruptCopies(ProbeResult reference)
+        internal static bool RejectsCorruptCopies(NativeBooleanResult reference)
         {
             if (reference.Info.Status != 0 || !Matches(reference)) return false;
             var flattened = (double[])reference.Points.Clone();
@@ -65,8 +65,8 @@ namespace LceBooleanPrototype
                 reversed[i] = reversed[i + 1];
                 reversed[i + 1] = first;
             }
-            return !Matches(new ProbeResult(reference.Info, flattened, reference.Indices)) &&
-                !Matches(new ProbeResult(reference.Info, reference.Points, reversed));
+            return !Matches(new NativeBooleanResult(reference.Info, flattened, reference.Indices)) &&
+                !Matches(new NativeBooleanResult(reference.Info, reference.Points, reversed));
         }
     }
 }

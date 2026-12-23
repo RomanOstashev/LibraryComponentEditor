@@ -27,6 +27,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             });
         }
 
+        private IEnumerable<(int Start, int Length, string Text)> RemoveBooleanOperandPublications(
+            string source, IEnumerable<Guid> operands)
+        {
+            var publication = _snapshot.Analysis.Publication;
+            var indexes = new HashSet<int>(operands.Select(_snapshot.IndexOf));
+            string newline = LuaTextEdits.NewlineFor(source);
+            return _snapshot.Analysis.Additions.Where(add => add.GeometryOffset == publication.GeometryOffset &&
+                add.Start < publication.Offset && indexes.Contains(add.Body)).Select(add =>
+                ConstructionLuaRemoval.ReplaceStatement(source, add.Start, add.Length, add.Comments,
+                    Array.Empty<string>(), newline));
+        }
+
         // The entire edit round-trips before committing. Only publication calls for the selected
         // operands are removed; declarations and unrelated source are retained.
         private Change PrepareBoolean(ConstructionEditRequest request, out string error)
@@ -51,14 +63,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 updated = PrimitiveLuaEdit.Publish(source, publication, remaining.Select(node => node.LuaName), occupied, declaration, name);
             else
             {
-                var indexes = new HashSet<int>(operands.Select(_snapshot.IndexOf));
-                var additions = analysis.Additions.Where(add => add.GeometryOffset == publication.GeometryOffset &&
-                    add.Start < publication.Offset && indexes.Contains(add.Body)).ToArray();
                 updated = LuaTextEdits.InsertLines(source, publication.Offset,
                     new[] { declaration, LuaTextEdits.AddSolid(publication.GeometryName, name) });
-                updated = LuaTextEdits.Apply(updated, additions.Select(add =>
-                    ConstructionLuaRemoval.ReplaceStatement(source, add.Start, add.Length, add.Comments,
-                        Array.Empty<string>(), LuaTextEdits.NewlineFor(source))));
+                updated = LuaTextEdits.Apply(updated, RemoveBooleanOperandPublications(source, operands));
             }
             var snapshot = AnalyzeEditedConstruction(updated, name, request.Operation, out int index, ref error);
             if (snapshot == null || snapshot.Values.GetSolid(index) == null)

@@ -8,15 +8,15 @@ using System.Windows.Media.Media3D;
 namespace LibraryComponentEditor.ModelingWorkspace
 {
     [StructLayout(LayoutKind.Sequential)]
-    internal struct ProbeInfo
+    internal struct NativeBooleanInfo
     {
         internal int Status, RawA, RawB, InputA, InputB, Result, MergesA, MergesB, Vertices, Triangles;
         internal double Volume, SizeX, SizeY, SizeZ;
     }
 
-    internal sealed class ProbeMesh
+    internal sealed class NativeBooleanMesh
     {
-        internal ProbeMesh(MeshGeometry3D mesh, bool missingTriangle = false)
+        internal NativeBooleanMesh(MeshGeometry3D mesh, bool missingTriangle = false)
         {
             Points = mesh.Positions.SelectMany(p => new[] { p.X, p.Y, p.Z }).ToArray();
             Indices = mesh.TriangleIndices.Skip(missingTriangle ? 3 : 0).ToArray();
@@ -25,18 +25,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal int[] Indices { get; }
     }
 
-    internal sealed class ProbeResult
+    internal sealed class NativeBooleanResult
     {
-        internal ProbeResult(ProbeInfo info, double[] points, int[] indices)
+        internal NativeBooleanResult(NativeBooleanInfo info, double[] points, int[] indices)
         {
             Info = info; Points = points; Indices = indices;
         }
-        internal ProbeInfo Info { get; }
+        internal NativeBooleanInfo Info { get; }
         internal double[] Points { get; }
         internal int[] Indices { get; }
     }
 
-    internal sealed class NativeProbe : IDisposable
+    internal sealed class NativeBoolean : IDisposable
     {
         private const uint SearchDllLoadDir = 0x100, SearchSystem32 = 0x800;
         private IntPtr _module;
@@ -49,7 +49,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private delegate IntPtr Run([In] double[] a, int va, [In] int[] ia, int ta,
             [In] double[] b, int vb, [In] int[] ib, int tb, int operation, int repair);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int Info(IntPtr result, out ProbeInfo info);
+        private delegate int Info(IntPtr result, out NativeBooleanInfo info);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int Copy(IntPtr result, [Out] double[] points, int pointCount, [Out] int[] indices, int indexCount);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -63,7 +63,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool FreeLibrary(IntPtr module);
 
-        internal NativeProbe(string path)
+        internal NativeBoolean(string path)
         {
             _module = LoadLibraryEx(Path.GetFullPath(path), IntPtr.Zero, SearchDllLoadDir | SearchSystem32);
             if (_module == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -80,21 +80,21 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (entry == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
             return (T)(object)Marshal.GetDelegateForFunctionPointer(entry, typeof(T));
         }
-        internal ProbeResult Calculate(ProbeMesh a, ProbeMesh b, int operation, bool repair)
+        internal NativeBooleanResult Calculate(NativeBooleanMesh a, NativeBooleanMesh b, int operation, bool repair)
         {
-            if (_module == IntPtr.Zero) throw new ObjectDisposedException(nameof(NativeProbe));
+            if (_module == IntPtr.Zero) throw new ObjectDisposedException(nameof(NativeBoolean));
             var result = _run(a.Points, a.Points.Length / 3, a.Indices, a.Indices.Length / 3,
                 b.Points, b.Points.Length / 3, b.Indices, b.Indices.Length / 3, operation, repair ? 1 : 0);
             if (result == IntPtr.Zero) throw new InvalidOperationException("Native calculation failed.");
             try
             {
-                if (_info(result, out ProbeInfo info) == 0) throw new InvalidOperationException("Missing result information.");
-                if (info.Status != 0) return new ProbeResult(info, Array.Empty<double>(), Array.Empty<int>());
+                if (_info(result, out NativeBooleanInfo info) == 0) throw new InvalidOperationException("Missing result information.");
+                if (info.Status != 0) return new NativeBooleanResult(info, Array.Empty<double>(), Array.Empty<int>());
                 var points = new double[checked(info.Vertices * 3)];
                 var indices = new int[checked(info.Triangles * 3)];
                 if (_copy(result, points, points.Length, indices, indices.Length) == 0)
                     throw new InvalidOperationException("Could not copy the resulting mesh.");
-                return new ProbeResult(info, points, indices);
+                return new NativeBooleanResult(info, points, indices);
             }
             finally { _free(result); }
         }

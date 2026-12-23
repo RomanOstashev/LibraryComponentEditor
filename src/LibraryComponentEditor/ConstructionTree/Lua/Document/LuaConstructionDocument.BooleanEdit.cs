@@ -54,10 +54,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var released = prior.Except(next).Where(id => !Model.HasOtherSolidConsumer(id, target)
                 && Model.GetRole(id) != ConstructionRole.Result).ToArray();
             var consumed = new HashSet<Guid>(next.Except(prior));
-            var additions = analysis.Additions.Where(add => add.GeometryOffset == publication.GeometryOffset
-                && add.Start < publication.Offset && consumed.Contains(Model.Nodes[add.Body].Id)).ToArray();
-            edits.AddRange(additions.Select(add => ConstructionLuaRemoval.ReplaceStatement(request.Source, add.Start, add.Length,
-                add.Comments, Array.Empty<string>(), LuaTextEdits.NewlineFor(request.Source))));
+            edits.AddRange(RemoveBooleanOperandPublications(request.Source, consumed));
             // Released inputs still used in another operation stay consumed; otherwise publish them once.
             string updated = request.Source;
             if (released.Length != 0)

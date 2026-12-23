@@ -36,13 +36,13 @@ namespace LibraryComponentEditor
                 rotate: CanRunSolidAction(source, LuaPrimitiveSignatures.RotateOperation),
                 clone: CanRunSolidAction(source, LuaPrimitiveSignatures.CloneOperation),
                 reverse: CanReverseSelectedPortAxis(),
-                subtraction: LuaPrimitiveSignatures.ValidBooleanCount(LuaPrimitiveSignatures.SubtractOperation, operands.Length),
-                canSubtract: CanRunBooleanAction(LuaPrimitiveSignatures.SubtractOperation, operands),
-                union: LuaPrimitiveSignatures.ValidBooleanCount(LuaPrimitiveSignatures.UniteOperation, operands.Length),
-                canUnite: CanRunBooleanAction(LuaPrimitiveSignatures.UniteOperation, operands),
-                intersection: LuaPrimitiveSignatures.ValidBooleanCount(LuaPrimitiveSignatures.IntersectOperation, operands.Length),
-                canIntersect: CanRunBooleanAction(LuaPrimitiveSignatures.IntersectOperation, operands));
+                subtraction: BooleanActionState(LuaPrimitiveSignatures.SubtractOperation, operands),
+                union: BooleanActionState(LuaPrimitiveSignatures.UniteOperation, operands),
+                intersection: BooleanActionState(LuaPrimitiveSignatures.IntersectOperation, operands));
         }
+
+        private (bool Visible, bool Enabled) BooleanActionState(string operation, Guid[] operands) =>
+            (LuaPrimitiveSignatures.ValidBooleanCount(operation, operands.Length), CanRunBooleanAction(operation, operands));
 
         private bool CanRemoveSelectedConstruction => CanRunModelingAction && !Constructions.HasMultipleSelection
             && (Constructions.SelectedNodeId is Guid id && SourcesPane.CanRemoveConstruction(id)

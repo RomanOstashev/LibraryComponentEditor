@@ -4,7 +4,7 @@ param([Parameter(Mandatory)][string]$Output)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $deps = Join-Path $repo '.deps'
-$pin = '798d83c8d7fabcddd23c1617097b95ba40f2597c'
+$pin = (Get-Content -LiteralPath "$PSScriptRoot/ManifoldPin.txt" -Raw).Trim() # Manifold v3.3.2
 $source = Join-Path $deps "manifold-$pin"
 $build = Join-Path $deps 'manifold-native-build'
 function Invoke-Checked([string]$Exe, [string[]]$Arguments) {

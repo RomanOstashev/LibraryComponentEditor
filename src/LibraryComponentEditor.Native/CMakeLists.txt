@@ -6,7 +6,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
-# Isolated experiment: no dependency discovery/download, 2D library, parallel runtime or tests.
+# Native Boolean kernel: no dependency discovery/download, 2D library, parallel runtime or tests.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(MANIFOLD_CROSS_SECTION OFF CACHE BOOL "" FORCE)
 set(MANIFOLD_CBIND OFF CACHE BOOL "" FORCE)

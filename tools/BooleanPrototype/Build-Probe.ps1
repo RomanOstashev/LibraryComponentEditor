@@ -9,7 +9,7 @@ $package = Join-Path $repo 'artifacts/BooleanPrototype'
 $work = Join-Path $deps ('boolean-probe-' + [guid]::NewGuid().ToString('N'))
 $manifold = Join-Path $work 'manifold'
 $nativeBuild = Join-Path $work 'build'
-$pin = '798d83c8d7fabcddd23c1617097b95ba40f2597c' # Manifold v3.3.2
+$pin = (Get-Content -LiteralPath "$repo/tools/Build/ManifoldPin.txt" -Raw).Trim() # Manifold v3.3.2
 function Invoke-Checked([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Exe failed ($LASTEXITCODE)." }

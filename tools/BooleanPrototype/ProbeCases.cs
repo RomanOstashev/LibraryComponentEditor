@@ -9,8 +9,8 @@ namespace LceBooleanPrototype
     internal sealed class ProbeCase
     {
         internal string Name { get; set; }
-        internal ProbeMesh A { get; set; }
-        internal ProbeMesh B { get; set; }
+        internal NativeBooleanMesh A { get; set; }
+        internal NativeBooleanMesh B { get; set; }
         internal int Operation { get; set; }
         internal bool Repair { get; set; } = true;
         internal int ExpectedStatus { get; set; }
@@ -20,7 +20,7 @@ namespace LceBooleanPrototype
         internal string Lua { get; set; }
         internal string Notes { get; set; }
 
-        internal bool Matches(ProbeInfo info)
+        internal bool Matches(NativeBooleanInfo info)
         {
             if (info.Status != ExpectedStatus) return false;
             if (info.Status == 1) return info.InputA == 0 && info.InputB == 0 && info.Result == 0 && info.Volume == 0;
@@ -37,14 +37,14 @@ namespace LceBooleanPrototype
     {
         private const int Subtract = 0, Unite = 1, Intersect = 2;
         private static string N(double value) => value.ToString("R", CultureInfo.InvariantCulture);
-        private static ProbeMesh Body(double x, double y, double z, double dx = 0, double dz = 0, double angle = 0, bool invalid = false)
+        private static NativeBooleanMesh Body(double x, double y, double z, double dx = 0, double dz = 0, double angle = 0, bool invalid = false)
         {
             var recipe = new SolidRecipe(LuaPrimitiveSignatures.BlockOperation, new[] { x, y, z, dx, 0, dz },
                 angle == 0 ? Array.Empty<(string, double[])>() : new[] { (LuaPrimitiveSignatures.RotateOperation, new[] { 0d, 0, 0, 0, 0, 1, angle }) });
-            return new ProbeMesh(PrimitivePreview.FromRecipe(recipe).Mesh, invalid);
+            return new NativeBooleanMesh(PrimitivePreview.FromRecipe(recipe).Mesh, invalid);
         }
-        private static ProbeMesh Cylinder(double radius, double height, double z) =>
-            new ProbeMesh(PrimitivePreview.Build(LuaPrimitiveSignatures.CylinderOperation, new[] { radius, height, 0d, 0, z }).Mesh);
+        private static NativeBooleanMesh Cylinder(double radius, double height, double z) =>
+            new NativeBooleanMesh(PrimitivePreview.Build(LuaPrimitiveSignatures.CylinderOperation, new[] { radius, height, 0d, 0, z }).Mesh);
         private static string LuaBlock(double x, double y, double z, double dx = 0, double dz = 0, double angle = 0)
         {
             string value = $"CreateBlock({N(x)}, {N(y)}, {N(z)}, Placement3D(Point3D({N(dx)}, 0, {N(dz)}), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))";

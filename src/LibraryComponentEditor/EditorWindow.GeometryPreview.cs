@@ -37,8 +37,7 @@ namespace LibraryComponentEditor
                     error = "Операнды или исходники изменились. Откройте построение заново.";
                     return null;
                 }
-                var result = BooleanPreview.Calculate(draft.Operation,
-                    draft.BooleanOperands.Select(id => PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(id))).ToArray());
+                var result = SourcesPane.PreviewBoolean(draft.Operation, draft.BooleanOperands);
                 error = result.Error;
                 return result.Preview;
             }
