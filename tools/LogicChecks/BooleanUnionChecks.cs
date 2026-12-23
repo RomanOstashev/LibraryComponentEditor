@@ -13,15 +13,8 @@ namespace LibraryComponentEditor.LogicChecks
             {
                 var document = fixture.Open();
                 string original = fixture.Template.Script;
+                CheckUnsupportedBooleanForms(fixture, document, original);
                 var group = new[] { Id(document, "support_b"), Id(document, "housing"), Id(document, "support_a") };
-                foreach (string unsupported in new[] { "Unite(housing, support_a, support_b)", "Unite({housing, housing})",
-                    "Unite({first=housing, second=support_a})", "Unite({housing, unknown})" })
-                {
-                    var analysis = fixture.Parser.Analyze(original.Replace("local geometry = ModelGeometry()",
-                        "local invalid_union = " + unsupported + "\nlocal geometry = ModelGeometry()"));
-                    Check(!analysis.Constructions.Any(item => item.Operation == LuaPrimitiveSignatures.UniteOperation),
-                        "An unsupported table or call was guessed as an editable union: " + unsupported);
-                }
                 Check(!document.CanBoolean(original, LuaPrimitiveSignatures.UniteOperation, new[] { group[0] }) &&
                     !document.CanBoolean(original, LuaPrimitiveSignatures.UniteOperation, new[] { group[0], group[0] }) &&
                     !document.CanBoolean(original + "\n-- external", LuaPrimitiveSignatures.UniteOperation, group),
@@ -65,6 +58,74 @@ namespace LibraryComponentEditor.LogicChecks
                     "Deleting union did not restore the four original publications.");
                 CheckMixedBooleanRemoval(fixture, removed.Text);
             }
+        }
+
+        private static void CheckUnsupportedBooleanForms(Fixture fixture, LuaConstructionDocument document, string original)
+        {
+            const string prefix = @"local a = CreateBlock(100, 100, 100)
+local b = CreateBlock(100, 100, 100):Shift(40, 0, 0)
+";
+            const string publication = @"
+local geometry = ModelGeometry()
+geometry:AddSolid(u)
+Style.SetDetailedGeometry(geometry)
+";
+            foreach (string declaration in new[] {
+                "local operands = {a, b}\nlocal u = Unite(operands)",
+                "local u = Unite({[1] = a, [2] = b})",
+                "local u = Unite({first = a, second = b})",
+                "local u = Unite({a, a})",
+                "local u = Unite({a, unknown})",
+                "local u = Unite(a, b, a)",
+                "local u = Unite{a, b}",
+                "local u = Subtract(a, b:Clone())",
+                "local u = Intersect(a, unknown)",
+                "local Unite = function(x, y) return x end\nlocal u = Unite(a, b)",
+                "local u = (_G.Unite)(a, b)",
+                "local u = _G['Unite'](a, b)",
+                "local u; u = Unite(a, b)",
+                // The operands are declared after this unresolved assignment, so
+                // their names alone cannot prove that the target is still STDL.
+                "_G.Unite = function(x, y) return x end\n" + prefix + "local u = Unite(a, b)",
+                "function _G.Unite(x, y) return x end\n" + prefix + "local u = Unite(a, b)"
+            })
+            {
+                string source = prefix + declaration + publication;
+                var analysis = fixture.Parser.Analyze(source);
+                Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic != null &&
+                    fixture.Parser.Check(source) == null, "Unsupported Boolean form was not a visual-only warning: " + declaration);
+                Check(!analysis.Constructions.Any(item => LuaPrimitiveSignatures.IsBoolean(item.Operation)),
+                    "An unsupported call was guessed as an editable Boolean: " + declaration);
+                document.Refresh(original, fixture.Parser.Analyze(original));
+                var oldId = document.Model.ResultSolids.First().Id;
+                document.Refresh(source, analysis);
+                Check(document.IsVisualizationBlocked(source) && !document.IsCurrent(source) &&
+                    !document.ResultBodies.Any() && !document.CanRemove(source, oldId),
+                    "Unsupported Boolean source left an editable or visible stale model: " + declaration);
+                var empty = document.Model;
+                document.Refresh(source, fixture.Parser.Analyze(source));
+                Check(ReferenceEquals(empty, document.Model), "An unchanged visual warning recreated the empty model.");
+            }
+
+            // Explicit bodies still work, and replacing the source warning re-enables editing.
+            string supported = prefix + "local u = Unite({a, b})" + publication;
+            document.Refresh(supported, fixture.Parser.Analyze(supported));
+            Check(document.IsCurrent(supported) && !document.IsVisualizationBlocked(supported) &&
+                document.ResultBodies.Count() == 1, "The explicit table form did not recover the visual model.");
+            foreach (string harmless in new[] {
+                "local function unused() return Unite(a, b) end\n",
+                "local unused = function() return Unite(a, b) end\n",
+                "local note = opaqueFunction()\n"
+            })
+            {
+                string independent = harmless + supported;
+                var analysis = fixture.Parser.Analyze(independent);
+                document.Refresh(independent, analysis);
+                Check(analysis.VisualizationDiagnostic == null && document.IsCurrent(independent) &&
+                    document.ResultBodies.Count() == 1, "An unrelated fragment hid independently recognized Boolean geometry.");
+            }
+            document.Refresh(original, fixture.Parser.Analyze(original));
+            Check(document.IsCurrent(original), "The original supported model did not recover.");
         }
 
         private static void CheckMixedBooleanRemoval(Fixture fixture, string prior)

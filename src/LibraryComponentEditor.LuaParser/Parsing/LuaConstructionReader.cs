@@ -99,12 +99,27 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 // Unknown executable statements can change previously read locals and tables.
                 ForgetValues();
                 if (statement is AssignmentStatementSyntax assignment)
-                    foreach (var name in assignment.Variables.OfType<IdentifierNameSyntax>())
-                        Bind(name.Identifier.ValueText);
+                    foreach (var variable in assignment.Variables)
+                    {
+                        if (variable is IdentifierNameSyntax name)
+                            Bind(name.Identifier.ValueText);
+                        else if (LuaLexicalScope.ReceiverOf(variable) is IdentifierNameSyntax table)
+                            BindGlobalBooleanMember(table.Identifier.ValueText, LuaLexicalScope.StaticMemberName(variable));
+                    }
+                else if (statement is FunctionDeclarationStatementSyntax declaration &&
+                    declaration.Name is MemberFunctionNameSyntax member && member.BaseName is SimpleFunctionNameSyntax tableName)
+                    BindGlobalBooleanMember(tableName.Name.ValueText, member.Name.ValueText);
             }
 
+            WarnUnsupportedBooleanCalls(statement);
             AddNode("Фрагмент Lua", null, ConstructionOutput.Auxiliary, statement,
                 Array.Empty<int>(), Array.Empty<LuaNumber>());
+        }
+
+        private void BindGlobalBooleanMember(string table, string member)
+        {
+            if ((table == "_G" || table == "_ENV") && !_locals.Contains(table) && LuaPrimitiveSignatures.IsBoolean(member))
+                Bind(member);
         }
 
         private void ForgetValues()
@@ -185,12 +200,43 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return false;
         }
 
+        // A syntactically valid Boolean can be outside the visual subset (e.g.
+        // variable/keyed operand tables, nested expressions or shadowed callees).
+        // Unknown-effect fragments must not make previously read inputs look like
+        // the actual published result. Do not execute or reinterpret the fragment.
+        private void WarnUnsupportedBooleanCalls(StatementSyntax statement)
+        {
+            // Defining a function is not executing its body. Only inspect the
+            // executable fragment outside deferred function bodies.
+            if (statement is LocalFunctionDeclarationStatementSyntax || statement is FunctionDeclarationStatementSyntax)
+                return;
+            foreach (var node in statement.DescendantNodes(node => !(node is AnonymousFunctionExpressionSyntax) &&
+                !(node is LocalFunctionDeclarationStatementSyntax) && !(node is FunctionDeclarationStatementSyntax)))
+            {
+                string operation = null;
+                if (node is FunctionCallExpressionSyntax call)
+                {
+                    var callee = LuaLexicalScope.WithoutParentheses(call.Expression);
+                    operation = callee is IdentifierNameSyntax name ? name.Identifier.ValueText
+                        : LuaLexicalScope.StaticMemberName(callee);
+                }
+                else if (node is MethodCallExpressionSyntax method)
+                    operation = method.Identifier.ValueText;
+
+                if (!LuaPrimitiveSignatures.IsBoolean(operation))
+                    continue;
+
+                WarnUnsupportedSolid($"Вызов {operation} находится вне поддерживаемого визуального подмножества Lua. Используйте явно указанные доступные тела и незатенённую функцию STDL.");
+                return;
+            }
+        }
+
         // Recognize an explicit list of distinct bodies. Keyed/dynamic tables are
         // opaque Lua, never guessed or rewritten as if their members were known.
         private bool TryReadBooleanArguments(string operation, ExpressionListFunctionArgumentSyntax arguments, out int[] inputs)
         {
             inputs = null;
-            if (!LuaPrimitiveSignatures.IsBoolean(operation))
+            if (!LuaPrimitiveSignatures.IsBoolean(operation) || _locals.Contains("_ENV"))
                 return false;
             IEnumerable<ExpressionSyntax> operands = arguments.Expressions;
             if (operation == LuaPrimitiveSignatures.UniteOperation && arguments.Expressions.Count == 1 &&

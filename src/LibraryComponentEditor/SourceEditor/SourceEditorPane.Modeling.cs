@@ -108,7 +108,7 @@ namespace LibraryComponentEditor.SourceEditor
 
         private void SynchronizeLuaIfChanged(string source)
         {
-            if (!_luaDocument.IsCurrent(source))
+            if (!_luaDocument.IsCurrent(source) && !_luaDocument.IsVisualizationBlocked(source))
                 SynchronizeLua();
         }
 

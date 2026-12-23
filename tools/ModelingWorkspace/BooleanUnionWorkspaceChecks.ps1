@@ -71,6 +71,26 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $committed -and $accepted.Content.Children.Count -eq 1) 'Redo did not restore union.'
         Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Reopening duplicated union bodies.'
+        # A dynamically supplied operand table is valid Lua but outside the
+        # visual subset. The old operands must not appear as published bodies.
+        $pane = $editor.FindName('SourcesPane')
+        $luaView = $pane.FindName('LuaSource')
+        $code = $luaView.FindName('Code')
+        $sync = $pane.GetType().GetMethod('SynchronizeLua', $flags)
+        $status = $editor.FindName('ConstructionSourceStatus')
+        $unsupported = $committed.Replace('local unite_1 = Unite({a, b, c})', "local operands = {a, b, c}`nlocal unite_1 = Unite(operands)")
+        Assert ($unsupported -cne $committed) 'Could not construct dynamic operand table fixture.'
+        $code.Text = $unsupported
+        [void]$sync.Invoke($pane, $null)
+        Assert ($accepted.Content.Children.Count -eq 0 -and $tree.Items.Count -eq 0 -and
+            $status.Text.Contains('Unite') -and -not $union.IsEnabled) 'Dynamic Boolean table showed stale operands.'
+        Save-Source $luaView
+        Assert ([IO.File]::ReadAllText($lua) -ceq $unsupported -and -not $editor.FindName('UndoModelingButton').IsEnabled) 'Valid manual dynamic Boolean source could not be saved.'
+        $code.Text = $committed
+        Save-Source $luaView
+        [void]$sync.Invoke($pane, $null)
+        Assert ($accepted.Content.Children.Count -eq 1 -and $status.Visibility -eq 'Collapsed' -and
+            [IO.File]::ReadAllText($lua) -ceq $committed) 'Restoring an explicit operand table did not recover the visual result.'
     } finally {
         if ($card.IsVisible) { Invoke-ModelingKey $tree Escape }
         [IO.File]::WriteAllText($lua, $original)

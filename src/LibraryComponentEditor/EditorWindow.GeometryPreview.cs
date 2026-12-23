@@ -147,7 +147,16 @@ namespace LibraryComponentEditor
                 RefreshVisibilityRows();
                 RefreshAcceptedGeometry();
                 RefreshSceneSelection();
+                // Unsupported source has no editable model. Close a clean editor
+                // and keep dirty input isolated; never request another parse to
+                // reload an old construction ID from inside this notification.
                 var draft = ModelingDraft.Draft;
+                if (SourcesPane.VisualizationDiagnostic != null)
+                {
+                    if (draft != null && !HasDraftChanges)
+                        ShowModelingDraft(null);
+                    draft = null;
+                }
                 if (draft?.IsBoolean == true && draft.TargetId is Guid subtraction && !draft.HasChanges &&
                     (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot))
                 {

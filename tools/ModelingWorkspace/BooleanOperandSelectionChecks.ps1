@@ -237,7 +237,7 @@ Style.SetDetailedGeometry(geometry)
         $code.Text = $ambiguous
         [void]$sync.Invoke($pane, $null)
         Assert ($tree.Items.Count -eq 0 -and $accepted.Content.Children.Count -eq 0 -and
-            $bounds.GetValue($scene).IsEmpty -and -not $union.IsEnabled -and -not $draft.Content -and
+            $bounds.GetValue($scene).IsEmpty -and -not $union.IsEnabled -and -not $draft.Content -and -not $card.IsVisible -and
             $status.Text.Contains('Shift/Rotate')) 'Unsupported mutable aliases were displayed as a current editable model.'
         Save-Source $luaView
         Assert ([IO.File]::ReadAllText($lua) -ceq $ambiguous -and [IO.File]::ReadAllText($json) -ceq $savedJson -and

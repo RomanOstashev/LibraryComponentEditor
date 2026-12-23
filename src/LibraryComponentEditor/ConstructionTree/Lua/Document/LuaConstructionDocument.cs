@@ -10,6 +10,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         private readonly LuaDiagnostics _parser;
         private string _parsedText;
+        private string _visualizationSource;
         private StyleParameterValues _parameters;
         private LuaConstructionSnapshot _snapshot =
             new LuaConstructionSnapshot(new LuaAnalysis(null, Array.Empty<LuaConstruction>()));
@@ -23,14 +24,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal void Refresh(string text, LuaAnalysis analysis)
         {
+            bool sameUnsupportedSource = IsVisualizationBlocked(text);
             VisualizationDiagnostic = analysis.VisualizationDiagnostic;
-            if (analysis.VisualizationDiagnostic != null)
+            _visualizationSource = VisualizationDiagnostic == null ? null : text;
+            if (VisualizationDiagnostic != null)
             {
                 // A valid Lua script can lie outside the visual editor's supported
                 // subset. Keep manual saving and history available, but never offer
                 // a stale tree or mesh as an editable model for these source bytes.
-                Accept(null, CreateSnapshot(new LuaAnalysis(null, Array.Empty<LuaConstruction>())));
-                Status = "Предпросмотр недоступен. " + analysis.VisualizationDiagnostic;
+                if (!sameUnsupportedSource)
+                    Accept(null, CreateSnapshot(new LuaAnalysis(null, Array.Empty<LuaConstruction>())));
+                Status = "Предпросмотр недоступен. " + VisualizationDiagnostic;
                 return;
             }
 
@@ -68,6 +72,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         internal bool IsCurrent(string text) => _parsedText != null && text == _parsedText;
+
+        internal bool IsVisualizationBlocked(string text) =>
+            _visualizationSource != null && text == _visualizationSource;
 
         internal IEnumerable<(Guid Id, SolidRecipe Shape)> ResultBodies
         {
