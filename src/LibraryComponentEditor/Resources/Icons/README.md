@@ -10,7 +10,7 @@
 | Удалить / сбросить правки | `DeleteActionIcon` | Obra `add`, поворот на 45° |
 | Видимость объектов (видно / скрыто / частично) | `VisibleObjectIcon` / `HiddenObjectIcon` / `MixedObjectIcon` | Obra [`eye`](https://github.com/Obra-Studio/obra-icons-mr/blob/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs/eye.svg), [`eye-close`](https://github.com/Obra-Studio/obra-icons-mr/blob/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs/eye-close.svg); частичный — полуприкрытый глаз LCE на основе пропорций `eye` и `eye-close` |
 | Свернуть / развернуть ветви дерева | `CollapseTreeIcon` / `ExpandTreeIcon` | Значки LCE с пропорциями и обводкой Obra |
-| Отменить последнее изменение | `UndoModelingIcon` | Значок LCE с пропорциями и обводкой Obra |
+| Отменить последнее изменение / отменить булеву операцию (через контекстное меню) | `UndoModelingIcon` | Значок LCE с пропорциями и обводкой Obra |
 | Повторить изменение | `RedoModelingIcon` | Зеркальное отражение значка отмены LCE |
 | Вычитание | `SubtractActionIcon` | Obra [`boolean-subtract-square`](https://github.com/Obra-Studio/obra-icons-mr/blob/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs/boolean-subtract-square.svg) |
 | Параллелепипед | `BlockActionIcon` | Obra `box-3d` |

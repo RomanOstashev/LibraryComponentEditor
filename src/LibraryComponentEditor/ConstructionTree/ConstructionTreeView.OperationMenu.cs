@@ -77,14 +77,7 @@ namespace LibraryComponentEditor.ConstructionTree
         {
             var menu = ContextCommandMenu.AtMouse(this);
             var cancel = PrepareOperationCancellation?.Invoke(id);
-            var item = new MenuItem
-            {
-                Header = "Отменить операцию",
-                Style = (Style)FindResource("LceContextCommand"),
-                IsEnabled = cancel != null
-            };
-            item.Click += (sender, args) => cancel?.Invoke();
-            menu.Items.Add(item);
+            ContextCommandMenu.AddCommand(menu, "Отменить операцию", "UndoModelingIcon", cancel != null, cancel);
             _operationMenu = menu;
             menu.Closed += (sender, args) =>
             {

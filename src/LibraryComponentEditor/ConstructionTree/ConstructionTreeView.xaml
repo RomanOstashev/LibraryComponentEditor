@@ -7,9 +7,6 @@
           ItemContainerStyle="{DynamicResource ConstructionRowContainer}" ItemTemplate="{DynamicResource ConstructionHeaderTemplate}">
     <TreeView.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ContextMenu.xaml" />
-            </ResourceDictionary.MergedDictionaries>
         <local:ConstructionIndentConverter x:Key="ConstructionIndentConverter" />
         <Style x:Key="ConstructionRowContainer" TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />

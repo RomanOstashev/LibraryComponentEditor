@@ -99,24 +99,11 @@ namespace LibraryComponentEditor.Scene3D
         {
             var (canShow, canHide) = VisibilityAvailability(body, port);
             var menu = ContextCommandMenu.AtMouse(Viewport);
-            menu.Items.Add(CreateVisibilityCommand("Показать", "Ctrl+Shift+H", "VisibleObjectIcon", canShow, body, port, true));
-            menu.Items.Add(CreateVisibilityCommand("Скрыть", "Ctrl+H", "HiddenObjectIcon", canHide, body, port, false));
+            ContextCommandMenu.AddCommand(menu, "Показать", "VisibleObjectIcon", canShow,
+                () => VisibilityRequested?.Invoke(body, port, true), "Ctrl+Shift+H");
+            ContextCommandMenu.AddCommand(menu, "Скрыть", "HiddenObjectIcon", canHide,
+                () => VisibilityRequested?.Invoke(body, port, false), "Ctrl+H");
             return menu;
-        }
-
-        private MenuItem CreateVisibilityCommand(string header, string shortcut, string icon, bool enabled,
-            Guid? body, string port, bool show)
-        {
-            var item = new MenuItem
-            {
-                Header = header,
-                InputGestureText = shortcut,
-                IsEnabled = enabled,
-                Style = (Style)FindResource("LceContextCommand"),
-                Icon = new Image { Source = (ImageSource)FindResource(icon), Width = 16, Height = 16 }
-            };
-            item.Click += (sender, args) => VisibilityRequested?.Invoke(body, port, show);
-            return item;
         }
     }
 }

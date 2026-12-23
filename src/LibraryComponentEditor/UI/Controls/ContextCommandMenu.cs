@@ -1,6 +1,8 @@
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 
 namespace LibraryComponentEditor.UI
 {
@@ -22,6 +24,28 @@ namespace LibraryComponentEditor.UI
             }
 
             return menu;
+        }
+
+        // All command rows use the same presentation regardless of the owner or
+        // action. The caller supplies only the command contents and behaviour.
+        internal static void AddCommand(ContextMenu menu, string header, string iconKey,
+            bool enabled, Action execute, string shortcut = "")
+        {
+            var owner = (FrameworkElement)menu.PlacementTarget;
+            var item = new MenuItem
+            {
+                Header = header,
+                InputGestureText = shortcut,
+                IsEnabled = enabled,
+                Style = (Style)owner.FindResource("LceContextCommand"),
+                Icon = new Image
+                {
+                    Source = (ImageSource)owner.FindResource(iconKey),
+                    Style = (Style)owner.FindResource("LceContextCommandIcon")
+                }
+            };
+            item.Click += (sender, args) => execute?.Invoke();
+            menu.Items.Add(item);
         }
     }
 }

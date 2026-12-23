@@ -201,6 +201,15 @@ function Open-BooleanOperationMenu($editor, $tree, $row) {
     $menu = $tree.GetType().GetField('_operationMenu', $flags).GetValue($tree)
     Assert ($null -ne $menu -and $menu.IsOpen -and $menu.Style -eq $tree.FindResource('LceContextMenu') -and
         $menu.Items.Count -eq 1 -and $menu.Items[0].Header -ceq 'Отменить операцию') 'The Boolean operation menu did not open.'
+    $scene = $editor.FindName('Scene')
+    $sceneMenu = $scene.GetType().GetMethod('CreateVisibilityMenu', $flags).Invoke($scene, @($null, $null))
+    $undoIcon = $tree.FindResource('UndoModelingIcon')
+    Assert ($menu.Style -eq $sceneMenu.Style -and $menu.Items[0].Style -eq $sceneMenu.Items[0].Style -and
+        $menu.Items[0].Icon.Source -eq $undoIcon -and
+        $menu.Items[0].Icon.Style -eq $sceneMenu.Items[0].Icon.Style -and
+        $menu.Items[0].Icon.Style -eq $tree.FindResource('LceContextCommandIcon') -and
+        $menu.Items[0].Icon.Width -eq 16 -and $menu.Items[0].Icon.Height -eq 16 -and
+        [string]::IsNullOrEmpty($menu.Items[0].InputGestureText)) 'Cancellation did not reuse the scene command style and toolbar Undo icon.'
     return ,$menu
 }
 
