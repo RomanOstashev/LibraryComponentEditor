@@ -24,6 +24,13 @@ namespace LibraryComponentEditor
 
         private PrimitivePreview BuildDraftPreview(ConstructionDraft draft, out double[] values, out string error, Point3D? origin = null)
         {
+            if (SourcesPane.VisualizationDiagnostic is string warning)
+            {
+                values = null;
+                error = warning;
+                return null;
+            }
+
             if (draft.IsBoolean)
             {
                 values = Array.Empty<double>();
@@ -70,6 +77,19 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             bool previousBooleanPreview = _booleanPreviewActive;
             _booleanPreviewActive = false;
+            if (SourcesPane.VisualizationDiagnostic is string warning)
+            {
+                Scene.SetWorkPlanePicking(false);
+                Scene.ShowDraft(null);
+                SetOperandDraftOutline(null);
+                Scene.ShowRotationAxis(null);
+                ModelingDraft.SetCanPickPoint(false);
+                ModelingDraft.SetCanApply(false);
+                ModelingDraft.ShowError(warning);
+                RefreshPortMarker();
+                UpdateModelingActions();
+                return;
+            }
             if (draft?.IsPort == true)
             {
                 Scene.ShowDraft(null);
@@ -150,7 +170,7 @@ namespace LibraryComponentEditor
 
             RefreshPortMarker();
             RefreshTrialOptions();
-            if (ModelingDraft.Draft?.IsBoolean == true)
+            if (ModelingDraft.Draft?.IsBoolean == true || SourcesPane.VisualizationDiagnostic != null)
                 UpdateDraftPreview();
             ShowModelGeometryStatus();
             UpdateModelingActions();

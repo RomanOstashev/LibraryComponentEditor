@@ -14,7 +14,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             error = "Удаление изменит связанные построения. Проверьте Lua и публикацию геометрии.";
             var analysis = _parser.Analyze(text);
-            if (analysis.Diagnostic != null)
+            if (analysis.ModelingDiagnostic != null)
                 return null;
 
             var candidate = CreateSnapshot(analysis);

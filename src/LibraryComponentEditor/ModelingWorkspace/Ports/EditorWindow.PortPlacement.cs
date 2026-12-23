@@ -55,7 +55,8 @@ namespace LibraryComponentEditor
         private const string TrialPortHint = "Завершите проверку типоразмера, чтобы выбрать точку порта в 3D.";
 
         private void UpdatePortTool() =>
-            ModelingTools.SetPortAction(CanRunModelingAction && !SourcesPane.TrialActive && Ports.SelectedPortName != null);
+            ModelingTools.SetPortAction(CanRunModelingAction && SourcesPane.VisualizationDiagnostic == null &&
+                !SourcesPane.TrialActive && Ports.SelectedPortName != null);
 
         private bool CanReverseSelectedPortAxis() => CanRunModelingAction && !Scene.IsPickingWorkPlanePoint
             && SourcesPane.CanReversePortAxis(Constructions.SelectedPortName);

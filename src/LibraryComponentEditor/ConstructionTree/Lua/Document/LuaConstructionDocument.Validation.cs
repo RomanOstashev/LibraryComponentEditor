@@ -19,9 +19,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             var analysis = _parser.Analyze(text);
             index = Array.FindIndex(analysis.Constructions, entry => entry.Name == name && entry.Operation == operation);
-            if (analysis.Diagnostic != null || index < 0)
+            if (analysis.ModelingDiagnostic != null || index < 0)
             {
-                error = analysis.Diagnostic ?? missingConstructionError ?? error;
+                error = analysis.ModelingDiagnostic ?? missingConstructionError ?? error;
                 return null;
             }
 

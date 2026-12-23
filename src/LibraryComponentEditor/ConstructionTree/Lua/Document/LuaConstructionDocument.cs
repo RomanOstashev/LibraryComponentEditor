@@ -19,9 +19,21 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal StyleParameterValues ParameterValues => _parameters;
         internal ConstructionModel Model => _snapshot.Model;
         internal string Status { get; private set; } = "";
+        internal string VisualizationDiagnostic { get; private set; }
 
         internal void Refresh(string text, LuaAnalysis analysis)
         {
+            VisualizationDiagnostic = analysis.VisualizationDiagnostic;
+            if (analysis.VisualizationDiagnostic != null)
+            {
+                // A valid Lua script can lie outside the visual editor's supported
+                // subset. Keep manual saving and history available, but never offer
+                // a stale tree or mesh as an editable model for these source bytes.
+                Accept(null, CreateSnapshot(new LuaAnalysis(null, Array.Empty<LuaConstruction>())));
+                Status = "Предпросмотр недоступен. " + analysis.VisualizationDiagnostic;
+                return;
+            }
+
             var snapshot = analysis.Diagnostic == null ? CreateSnapshot(analysis) : null;
             string error = analysis.Diagnostic ?? snapshot.Values.FormulaDiagnostic;
             if (error == null)

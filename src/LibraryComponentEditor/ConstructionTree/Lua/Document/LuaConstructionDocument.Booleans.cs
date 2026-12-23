@@ -26,6 +26,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var entry = _snapshot.EditableEntryFor(id);
             return entry?.Output == ConstructionOutput.Solid &&
                 _snapshot.Analysis.Publication.AvailableSolids.Contains(entry.SolidName) &&
+                !Model.HasOtherBooleanVersion(id) &&
                 _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) != null &&
                 !Model.Nodes.Any(node => node.Id != id && node.LuaName == entry.SolidName &&
                     node.Source.Start >= entry.Start + entry.Length);

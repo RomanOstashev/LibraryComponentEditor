@@ -16,6 +16,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (analysis.Diagnostic != null)
                 throw new IOException("Сначала исправьте ошибки Lua. " + analysis.Diagnostic);
+            if (analysis.VisualizationDiagnostic != null)
+                throw new IOException("Невозможно безопасно обновить ссылки Lua. " + analysis.VisualizationDiagnostic);
 
             var keys = analysis.ParameterReferences
                 .Where(reference => reference.Group.Name == group && (parameter == null || reference.Parameter?.Name == parameter))

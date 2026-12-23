@@ -6,8 +6,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         internal static string Warning(LuaAnalysis analysis)
         {
-            if (analysis.Diagnostic != null)
-                return "Не удалось выполнить дополнительную проверку геометрии: " + analysis.Diagnostic;
+            if (analysis.ModelingDiagnostic != null)
+                return "Не удалось выполнить дополнительную проверку геометрии: " + analysis.ModelingDiagnostic;
 
             // Publication is available only for scripts in the statically understood subset.
             // Unknown effects may publish geometry through aliases, functions or dynamic control flow.

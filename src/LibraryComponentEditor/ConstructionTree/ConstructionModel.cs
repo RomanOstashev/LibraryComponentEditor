@@ -102,6 +102,14 @@ namespace LibraryComponentEditor.ConstructionTree
             return true;
         }
 
+        internal bool HasOtherBooleanVersion(Guid id)
+        {
+            var root = GetSceneSelectionRoot(GetNode(id)).Id;
+            return Nodes.Where(node => LuaPrimitiveSignatures.IsBoolean(node.Operation))
+                .SelectMany(node => node.Inputs).Any(input => input.NodeId != id &&
+                    GetSceneSelectionRoot(GetNode(input.NodeId)).Id == root);
+        }
+
         internal IEnumerable<ConstructionNode> SceneSelectionChain(ConstructionNode node)
         {
             while (true)

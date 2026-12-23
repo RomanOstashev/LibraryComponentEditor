@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && otherUses[_nodes[i].SolidName].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
                 otherReferences.ToArray(), _style.References, identifiers, offset, ReadLocalReferences(root, parameterLocals), ReadPresentationFeatures(root, _scope),
-                _portPlacements.ToArray(), ReadOtherPortReferences(root), _pipeConnections.ToArray());
+                _portPlacements.ToArray(), ReadOtherPortReferences(root), _pipeConnections.ToArray(), _visualizationDiagnostic);
         }
 
         private int[][] ReadLocalReferences(CompilationUnitSyntax root, HashSet<int> parameterLocals)
@@ -204,10 +204,16 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
 
             var bindings = new List<int>();
+            var roots = new HashSet<int>();
             foreach (var operand in operands)
             {
-                if (!TryReadBody(operand, out int input) || bindings.Contains(input))
+                if (!TryReadBody(operand, out int input))
                     return false;
+                if (!roots.Add(_physicalRoots[input]))
+                {
+                    WarnUnsupportedSolid($"Операция {operation} ссылается на одно физическое тело несколькими операндами.");
+                    return false;
+                }
                 bindings.Add(input);
             }
             if (!LuaPrimitiveSignatures.ValidBooleanCount(operation, bindings.Count))
@@ -250,9 +256,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             int index = _nodes.Count;
             _nodes.Add(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
                 inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset,
-                visibleBodies: booleanArguments == null ? null : _bindings.Values.Where(value => _nodes[value].Output == ConstructionOutput.Solid).Distinct().ToArray(),
+                visibleBodies: booleanArguments == null ? null : _bindings.Values.Where(IsCurrentPhysicalBody).Distinct().ToArray(),
                 operandOffsets: booleanArguments?.Expressions.Select(operand => operand.Span.Start).ToArray(),
                 operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray()));
+            if (output == ConstructionOutput.Solid)
+                RegisterSolid(index);
             return index;
         }
 

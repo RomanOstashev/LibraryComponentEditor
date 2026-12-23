@@ -153,9 +153,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             updated = locals.InsertDeclarations(updated);
             var analysis = _parser.Analyze(updated);
             var entries = analysis.PipeConnections.Where(entry => entry.Name == port).Take(2).ToArray();
-            if (analysis.Diagnostic != null || entries.Length != 1 || HasOtherPortReference(analysis, port))
+            if (analysis.ModelingDiagnostic != null || entries.Length != 1 || HasOtherPortReference(analysis, port))
             {
-                error = analysis.Diagnostic ?? "LCE не смог распознать сохранённое подключение.";
+                error = analysis.ModelingDiagnostic ?? "LCE не смог распознать сохранённое подключение.";
                 return null;
             }
             var snapshot = CreateSnapshot(analysis);

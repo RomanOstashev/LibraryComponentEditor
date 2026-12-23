@@ -58,6 +58,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _nodes.Add(new LuaConstruction(name, operation, ConstructionOutput.Solid, local.Span.Start,
                 expression.Span.End - local.Span.Start, inputs, numbers, placementOffset: placementOffset,
                 comments: GetInternalComments(expression), parameterScopeOffset: _parameterScopeOffset));
+            RegisterSolid(previous);
             int ordinal = 0;
             foreach (var step in steps)
             {
@@ -69,6 +70,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     comments: GetInternalComments(step.Call, start),
                     parameterScopeOffset: _parameterScopeOffset, solidName: name, inlineOrdinal: ordinal,
                     declarationStart: local.Span.Start));
+                RegisterSolid(index);
                 previous = index;
             }
             Bind(name, previous);

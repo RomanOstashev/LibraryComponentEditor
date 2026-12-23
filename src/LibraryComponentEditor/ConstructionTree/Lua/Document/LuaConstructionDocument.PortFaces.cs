@@ -17,7 +17,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return change;
             string text = LuaTextEdits.RemoveStandaloneStatement(change.Text, link.Value.Start, link.Value.Length);
             var analysis = _parser.Analyze(text);
-            error = analysis.Diagnostic;
+            error = analysis.ModelingDiagnostic;
             return error == null ? new Change(text, CreateSnapshot(analysis), change.Name) : null;
         }
 

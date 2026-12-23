@@ -23,7 +23,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (!_hasUnknownEffects && _publicationCount <= 1 && !_locals.Overlaps(new[] { "CreateBlock", "ModelGeometry", "Style" }))
             {
-                var availableSolids = _bindings.Where(pair => _nodes[pair.Value].Output == ConstructionOutput.Solid)
+                var availableSolids = _bindings.Where(pair => IsCurrentPhysicalBody(pair.Value))
                     .Select(pair => pair.Key).ToArray();
                 int publishAt = _publicationName == null ? _text.Length : _publicationOffset;
                 // Keep old, interleaved declarations in their original order when extending a hand-edited script.
@@ -45,6 +45,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && TryReadBody(add.Expressions[0], out int body))
             {
                 bucket.Solids.Add(body);
+                _publishedPhysicalRoots.Add(_physicalRoots[body]);
                 var entry = _nodes[body];
                 var visibleInputs = entry.ConsumesInputs
                     ? entry.Inputs.Where(input => _nodes[input].Output == ConstructionOutput.Solid && _bindings.TryGetValue(_nodes[input].SolidName, out int visible)

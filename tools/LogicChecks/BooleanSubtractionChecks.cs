@@ -108,7 +108,7 @@ Style.SetDetailedGeometry(geometry)
 
         private static void CheckDistinctPhysicalOperands(Fixture fixture)
         {
-            const string text = @"local a = CreateBlock(100, 100, 100)
+            const string ambiguous = @"local a = CreateBlock(100, 100, 100)
 local c = CreateBlock(20, 20, 120)
 local moved = c:Clone():Shift(30, 0, -10)
 local moved_again = moved:Shift(0, 20, 0)
@@ -121,39 +121,88 @@ geometry:AddSolid(cut_other)
 geometry:AddSolid(independent)
 Style.SetDetailedGeometry(geometry)
 ";
-            var document = fixture.SaveScriptAndReopen(fixture.Template.Script, text);
+            var document = fixture.Open();
+            var oldId = document.Model.ResultSolids.First().Id;
+            var warning = fixture.Parser.Analyze(ambiguous);
+            Check(warning.Diagnostic == null && warning.VisualizationDiagnostic != null && fixture.Parser.Check(ambiguous) == null,
+                "Syntactically valid alias source must have a visual-only diagnostic.");
+            document.Refresh(ambiguous, warning);
+            Check(!document.IsCurrent(ambiguous) && !document.ResultBodies.Any() && !document.CanRemove(ambiguous, oldId),
+                "Unsupported aliases left a stale editable model.");
+            const string prefix = @"local c = CreateBlock(20, 20, 120)
+local moved = c:Clone():Shift(30, 0, -10)
+local moved_again = moved:Shift(0, 20, 0)
+";
+            foreach (string unsupported in new[] {
+                prefix + "local duplicate = Intersect(moved, moved_again)",
+                prefix + "local duplicate = Intersect(moved_again, moved_again)",
+                prefix.Replace("local moved_again =", "local first = Subtract(c, moved)\nlocal moved_again =") +
+                    "local second = Subtract(c, moved_again)",
+                prefix + "local geometry = ModelGeometry()\ngeometry:AddSolid(moved)"
+            })
+            {
+                var analysis = fixture.Parser.Analyze(unsupported);
+                Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic != null,
+                    "Unsupported physical-body alias was presented as a recognized model.");
+            }
+            string text = ambiguous.Replace("independent = moved:Clone()", "independent = moved_again:Clone()")
+                .Replace("cut = Subtract(a, moved)", "cut = Subtract(a, moved_again)");
+            document = fixture.SaveScriptAndReopen(fixture.Template.Script, text);
             var first = Id(document, "moved:Shift:1");
-            var second = Id(document, "moved_again");
+            var current = Id(document, "moved_again");
             var clone = Id(document, "independent:Shift:1");
             var a = Id(document, "a");
             var cut = Id(document, "cut");
-            var sameBody = new[] { first, second };
-            var separateBodies = new[] { first, clone };
-            var published = document.Model.ResultSolids.Select(node => node.Id).ToArray();
+            var stalePair = new[] { first, current };
+            var separateBodies = new[] { current, clone };
             foreach (var operation in new[] { LuaPrimitiveSignatures.SubtractOperation, LuaPrimitiveSignatures.UniteOperation,
                 LuaPrimitiveSignatures.IntersectOperation })
             {
-                Check(!document.CanBoolean(text, operation, sameBody) &&
+                Check(!document.CanBoolean(text, operation, stalePair) &&
+                    !document.CanBoolean(text, operation, new[] { first, clone }) &&
                     document.PrepareEdit(new ConstructionEditRequest(text, operation, null,
-                        Array.Empty<double>(), Array.Empty<StyleParameterOption>(), operands: sameBody), out _) == null,
-                    "Boolean operation accepted two versions of the same physical body: " + operation);
+                        Array.Empty<double>(), Array.Empty<StyleParameterOption>(), operands: stalePair), out _) == null,
+                    "Boolean operation accepted a stale or duplicate physical body: " + operation);
                 Check(document.CanBoolean(text, operation, separateBodies), "Independent clone was blocked: " + operation);
             }
-            Check(document.SubtractionChoices(text, cut).Contains(first) &&
-                document.SubtractionChoices(text, cut).Contains(second) &&
-                document.SubtractionChoices(text, cut).Contains(clone), "A legitimate role choice disappeared.");
-            Check(!document.CanEditSubtraction(text, cut, sameBody) &&
-                document.PrepareEdit(new ConstructionEditRequest(text, LuaPrimitiveSignatures.SubtractOperation, cut,
-                    Array.Empty<double>(), Array.Empty<StyleParameterOption>(), operands: sameBody), out _) == null,
-                "Saved subtraction accepted two versions of the same physical body.");
-            Check(document.CanEditSubtraction(text, cut, new[] { first, a }) &&
-                document.CanEditSubtraction(text, cut, separateBodies), "Swapping valid roles or selecting an independent clone was blocked.");
+            var choices = document.SubtractionChoices(text, cut);
+            Check(!choices.Contains(first) && choices.Contains(current) && choices.Contains(clone),
+                "Stale aliases were offered or legitimate role choices disappeared.");
+            Check(!document.CanEditSubtraction(text, cut, stalePair) &&
+                document.CanEditSubtraction(text, cut, new[] { current, a }) &&
+                document.CanEditSubtraction(text, cut, separateBodies), "Saved roles did not distinguish aliases and independent clones.");
             var changed = document.PrepareEdit(new ConstructionEditRequest(text, LuaPrimitiveSignatures.SubtractOperation, cut,
                 Array.Empty<double>(), Array.Empty<StyleParameterOption>(), operands: separateBodies), out var error);
-            Check(changed != null && changed.Text.Contains("Subtract(moved, independent)") &&
+            Check(changed != null && changed.Text.Contains("Subtract(moved_again, independent)") &&
                 changed.Text.Contains("Subtract(a, moved_again)"), error ?? "Valid clone replacement changed a separate operation.");
-            Check(document.IsCurrent(text) && document.Model.ResultSolids.Select(node => node.Id).SequenceEqual(published),
-                "Rejected or prepared edits changed the active source/model.");
+
+            // Cancellation releases one unchanged shared cutter only after the
+            // last consumer, in either order. The old alias is never republished.
+            foreach (string firstCut in new[] { "cut", "cut_other" })
+            {
+                var working = fixture.Open();
+                var removed = working.PrepareRemoval(text, Id(working, firstCut), out error);
+                Check(removed != null && !removed.Text.Contains("AddSolid(moved_again)") && !removed.Text.Contains("AddSolid(moved)"),
+                    error ?? "Cancelling one operation republished the shared cutter.");
+                working.Accept(removed);
+                var other = firstCut == "cut" ? "cut_other" : "cut";
+                var released = working.PrepareRemoval(removed.Text, Id(working, other), out error);
+                Check(released != null && released.Text.Contains("AddSolid(moved_again)") && !released.Text.Contains("AddSolid(moved)"),
+                    error ?? "The last cancellation failed to restore the current binding.");
+            }
+
+            // The previously used body can be transformed for separate publication.
+            // The earlier Boolean remains evaluated at the prior version, which
+            // cannot be reused as a second Boolean version of that mutable object.
+            string separate = text.Replace("geometry:AddSolid(independent)",
+                "geometry:AddSolid(independent)\ngeometry:AddSolid(moved_again)");
+            document = fixture.SaveScriptAndReopen(text, separate);
+            var shifted = Derive(document, separate, "moved_again", LuaPrimitiveSignatures.ShiftOperation, 100, 0, 0);
+            Number(0, Shape(document, "cut").Operands[1].Steps.Last().Values[0], "Earlier Boolean retains its original transform");
+            Number(100, Shape(document, shifted.Name).Steps.Last().Values[0], "Separate body is shifted");
+            Check(!document.CanBoolean(shifted.Text, LuaPrimitiveSignatures.UniteOperation,
+                new[] { Id(document, shifted.Name), Id(document, "independent:Shift:1") }),
+                "A later mutable version was offered to a second Boolean.");
         }
 
         private static LuaConstructionDocument.Change Subtract(LuaConstructionDocument document, string source, Guid a, Guid b)
