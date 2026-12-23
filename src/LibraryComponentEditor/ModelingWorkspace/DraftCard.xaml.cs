@@ -39,7 +39,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 bool port = draft?.IsPort == true;
                 bool boolean = draft?.IsBoolean == true;
                 ShowBooleanOperands(draft);
-                BodyTab.ToolTip = boolean ? "Enter или щелчок по фантомному телу — применить, Esc — отменить"
+                BodyTab.ToolTip = boolean ? "Enter или щелчок в 3D-виде — применить, Esc — отменить"
                     : draft != null && !port && !transform && !clone && !draft.TargetId.HasValue
                     ? "Enter — создать тело, Esc — закрыть параметры" : null;
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;

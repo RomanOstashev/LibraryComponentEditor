@@ -50,8 +50,16 @@ Style.SetDetailedGeometry(geometry)
             [IO.File]::ReadAllText($lua) -ceq $source) 'Union phantom had wrong size or wrote Lua before apply.'
         Invoke-ModelingKey $tree Escape
         Assert ([IO.File]::ReadAllText($lua) -ceq $source -and $accepted.Content.Children.Count -eq 3) 'Cancelling union lost original geometry.'
+        # Model the actual user gesture: the toolbar button had keyboard focus when clicked.
+        # Its becoming disabled must not strand focus on the inspector or source editor.
+        [void][Windows.Input.Keyboard]::Focus($union)
+        Assert ($union.IsKeyboardFocused) 'Could not focus the union command before clicking it.'
         Click-ModelingButton $union
-        Invoke-ModelingKey $tree Enter
+        $view = $scene.FindName('Viewport')
+        $editor.UpdateLayout()
+        Assert ($view.IsKeyboardFocusWithin) 'Union did not transfer focus from the disabled command to the 3D view.'
+        $focused = [Windows.Input.Keyboard]::FocusedElement
+        Invoke-ModelingKey $focused Enter
         $committed = [IO.File]::ReadAllText($lua)
         Assert ($committed -match 'Unite\(\{a, b, c\}\)' -and $accepted.Content.Children.Count -eq 1 -and
             [Math]::Abs($accepted.Content.Bounds.SizeX - 180) -lt 0.0001) 'Group union did not publish one correct result.'

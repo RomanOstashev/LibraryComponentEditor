@@ -71,8 +71,14 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $button
         Assert ($apply.IsEnabled -and $null -eq $phantom.Content -and $accepted.Content.Children.Count -eq 0 -and
             $card.FindName('DraftError').Text.Contains('не оставила объёма')) 'Empty intersection is not distinguishable from failure or left stale geometry.'
-        Invoke-ModelingKey $tree Enter
-        Assert ($accepted.Content.Children.Count -eq 0 -and [IO.File]::ReadAllText($lua).Contains('Intersect(a, b)')) 'Empty result could not be saved.'
+        # Actual routed mouse input with a valid empty draft. There is no phantom to hit anywhere.
+        $view = $scene.FindName('Viewport')
+        $press = [Windows.Input.MouseButtonEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice,
+            [Environment]::TickCount, [Windows.Input.MouseButton]::Left)
+        $press.RoutedEvent = [Windows.Input.Mouse]::PreviewMouseDownEvent
+        $view.Viewport.RaiseEvent($press)
+        Assert ($press.Handled -and $accepted.Content.Children.Count -eq 0 -and
+            [IO.File]::ReadAllText($lua).Contains('Intersect(a, b)')) 'A click could not confirm a valid empty result.'
         Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 0) 'Reopening empty intersection restored false volume.'
         $result = $tree.Items | Where-Object { $_.Node.Operation -ceq 'Intersect' }
         Assert ($result -and ($result.Inputs.Node.Name -join '|') -ceq 'a|b' -and

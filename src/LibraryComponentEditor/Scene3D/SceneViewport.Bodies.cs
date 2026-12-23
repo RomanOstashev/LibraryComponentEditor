@@ -17,7 +17,9 @@ namespace LibraryComponentEditor.Scene3D
 
         internal event Action<Guid?> SelectionRequested;
         internal event Action DraftSelectionToggled;
-        internal event Action DraftClicked;
+        // Returns true when a modeling draft owns this click (even if validation failed).
+        internal Func<bool> ConfirmDraftClick { get; set; }
+        internal void FocusModelingSurface() => Viewport.Focus();
 
         private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null || !_operandSelectionBounds.IsEmpty;
 
@@ -87,6 +89,9 @@ namespace LibraryComponentEditor.Scene3D
 
         private void SelectFromScene(object sender, MouseButtonEventArgs args)
         {
+            // Do not turn a simultaneous camera-control gesture into a modeling click.
+            if (Mouse.RightButton == MouseButtonState.Pressed || Mouse.MiddleButton == MouseButtonState.Pressed)
+                return;
             var point = args.GetPosition(Viewport.Viewport);
             if (IsPickingWorkPlanePoint)
             {
@@ -100,17 +105,28 @@ namespace LibraryComponentEditor.Scene3D
                 AdditiveSelection = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
                 if (AdditiveSelection)
                     args.Handled = true;
-                try { SelectAt(point); }
+                try
+                {
+                    if (SelectAt(point))
+                        args.Handled = true;
+                }
                 finally { AdditiveSelection = false; }
             }
         }
 
-        internal void SelectAt(Point point)
+        internal bool SelectAt(Point point)
         {
+            // Confirm before hit testing: the result might be empty, hidden, or outside this pixel.
+            // Ctrl/modified selection and camera/navigation input do not confirm a construction.
+            if (!AdditiveSelection && Keyboard.Modifiers == ModifierKeys.None &&
+                Mouse.RightButton == MouseButtonState.Released && Mouse.MiddleButton == MouseButtonState.Released &&
+                ConfirmDraftClick?.Invoke() == true)
+                return true;
+
             if (HitPortMarker(point) is string port && PortSelectionRequested != null)
             {
                 PortSelectionRequested(port);
-                return;
+                return false;
             }
 
             foreach (var hit in SceneBodyHits(point))
@@ -120,11 +136,10 @@ namespace LibraryComponentEditor.Scene3D
                     SelectionRequested?.Invoke(hit.Id.Value);
                 else if (AdditiveSelection)
                     DraftSelectionToggled?.Invoke();
-                else
-                    DraftClicked?.Invoke();
-                return;
+                return false;
             }
             SelectionRequested?.Invoke(null);
+            return false;
         }
 
         private (Guid Id, RayMeshGeometry3DHitTestResult Hit)? HitBody(Point point)

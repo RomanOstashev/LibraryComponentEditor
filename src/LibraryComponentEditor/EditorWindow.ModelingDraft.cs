@@ -68,10 +68,15 @@ namespace LibraryComponentEditor
                 SourcesPane.SavedParameterSnapshot, target, operands);
         }
 
-        private void ApplyBooleanByClick()
+        private bool TryConfirmBooleanByClick()
         {
-            if (ModelingDraft.Draft?.IsBoolean == true && ModelingDraft.Draft.HasChanges)
-                ApplyModelingDraft();
+            var draft = ModelingDraft.Draft;
+            if (draft?.IsBoolean != true || !draft.HasChanges)
+                return false;
+            // Keep the draft and its selection if validation fails; the click has still been
+            // processed as a modeling confirmation, not a selection change.
+            ApplyModelingDraft();
+            return true;
         }
 
         private void OpenModelingDraft(ConstructionDraft draft)

@@ -50,6 +50,9 @@ namespace LibraryComponentEditor
             var operands = SelectedBooleanOperands();
             if (!CanRunBooleanAction(operation, operands))
                 return;
+            // Opening the draft disables the command button. Transfer keyboard focus before
+            // that happens so WPF cannot move Enter to an unrelated inspector/source control.
+            Scene.FocusModelingSurface();
             OpenModelingDraft(ConstructionDraft.ForBoolean(SourcesPane.LuaText, operation,
                 operands.Select(id => (id, _shownConstructionModel.GetNode(id).Name)).ToArray(), SourcesPane.SavedParameterSnapshot));
         }

@@ -72,6 +72,12 @@ Style.SetDetailedGeometry(geometry)
         $roles = Get-BooleanOperandChoice $editor $card 0
         Assert ($roles.SelectedIndex -eq -1 -and -not $apply.IsEnabled -and -not $apply.IsVisible -and -not $cancel.IsVisible -and
             $null -eq $phantom.Content) 'Subtraction guessed the source operand or showed obsolete buttons.'
+        # An invalid confirmation must not accidentally clear the selection or persist incomplete roles.
+        $view = $scene.FindName('Viewport')
+        $screen = [Windows.Point]::new($view.Viewport.ActualWidth / 2, $view.Viewport.ActualHeight / 2)
+        Assert ($scene.GetType().GetMethod('SelectAt', $flags).Invoke($scene, @($screen)) -and
+            $card.IsVisible -and $roles.SelectedIndex -eq -1 -and [IO.File]::ReadAllText($lua) -ceq $source -and
+            -not $undo.IsEnabled) 'A click confirmed invalid operands or cleared the pending subtraction.'
         $roles = Choose-BooleanOperand $editor $card 0 'a'
         Assert ($apply.IsEnabled -and (Get-BooleanOperandChoice $editor $card 1).SelectedItem.Name -ceq 'b' -and
             [Math]::Abs($phantom.Content.Bounds.SizeX - 65) -lt 1e-6 -and
@@ -96,19 +102,19 @@ Style.SetDetailedGeometry(geometry)
         Assert ($button.IsEnabled) 'Additive 3D selection did not enable the Boolean action.'
         Click-ModelingButton $button
         $roles = Choose-BooleanOperand $editor $card 0 'a'
-        # Use actual hit testing of the phantom, not the obsolete button.
+        # Confirm at an empty pixel: the camera looks straight down far outside both bodies.
         $view = $scene.FindName('Viewport')
         $camera = $view.Camera
         $oldPosition = $camera.Position
         $oldDirection = $camera.LookDirection
         $oldUp = $camera.UpDirection
         try {
-            $camera.Position = [Windows.Media.Media3D.Point3D]::new(-30, 0, 1200)
+            $camera.Position = [Windows.Media.Media3D.Point3D]::new(500, 0, 1200)
             $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, -1200)
             $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 1, 0)
             $editor.UpdateLayout()
             $screen = [Windows.Point]::new($view.Viewport.ActualWidth / 2, $view.Viewport.ActualHeight / 2)
-            [void]$scene.GetType().GetMethod('SelectAt', $flags).Invoke($scene, @($screen))
+            Assert ($scene.GetType().GetMethod('SelectAt', $flags).Invoke($scene, @($screen))) 'Empty scene click was not consumed by the Boolean draft.'
         } finally {
             $camera.Position = $oldPosition
             $camera.LookDirection = $oldDirection
