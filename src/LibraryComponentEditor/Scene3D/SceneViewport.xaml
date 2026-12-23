@@ -14,7 +14,6 @@
             <system:Double x:Key="AxisThickness">1.5</system:Double>
             <system:Double x:Key="AxisDepthOffset">0.01</system:Double>
             <system:Double x:Key="SolidEdgeThickness">1.25</system:Double>
-            <system:Double x:Key="SolidEdgeDepthOffset">0.000001</system:Double>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -53,12 +52,12 @@
                                  Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
             <ModelVisual3D x:Name="AcceptedGeometry" />
             <helix:LinesVisual3D x:Name="AcceptedEdges" Color="{StaticResource SceneSolidEdgeColor}"
-                                 Thickness="{StaticResource SolidEdgeThickness}" DepthOffset="{StaticResource SolidEdgeDepthOffset}" />
+                                 Thickness="{StaticResource SolidEdgeThickness}" />
             <helix:LinesVisual3D x:Name="SelectedEdges" Color="{StaticResource SceneDraftEdgeColor}"
-                                 Thickness="{StaticResource SolidEdgeThickness}" DepthOffset="{StaticResource SolidEdgeDepthOffset}" />
+                                 Thickness="{StaticResource SolidEdgeThickness}" />
             <ModelVisual3D x:Name="DraftGeometry" />
             <helix:LinesVisual3D x:Name="DraftEdges" Color="{StaticResource SceneDraftEdgeColor}"
-                                 Thickness="{StaticResource SolidEdgeThickness}" DepthOffset="{StaticResource SolidEdgeDepthOffset}" />
+                                 Thickness="{StaticResource SolidEdgeThickness}" />
         </helix:HelixViewport3D>
         <Canvas IsHitTestVisible="False">
             <Line x:Name="RotationGuide" Stroke="Gold" StrokeThickness="2" StrokeDashArray="5,4" Visibility="Collapsed" />

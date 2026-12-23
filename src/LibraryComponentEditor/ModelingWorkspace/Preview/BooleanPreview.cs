@@ -30,7 +30,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                                 : operation == LuaPrimitiveSignatures.UniteOperation && current.IsEmpty ? next : current;
                             continue;
                         }
-                        var result = native.Calculate(new ProbeMesh(current.Mesh), new ProbeMesh(next.Mesh),
+                        var result = native.Calculate(new ProbeMesh(current.Topology), new ProbeMesh(next.Topology),
                             NativeOperation(operation), repair: true);
                         if (result.Info.Status == 1)
                             current = PrimitivePreview.Empty;
@@ -98,7 +98,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (mesh.TriangleIndices.Count == 0)
                 throw new InvalidOperationException("Пустая сетка результата.");
             mesh.Freeze();
-            return new PrimitivePreview(mesh, edges);
+            var topology = new MeshGeometry3D
+            {
+                Positions = new Point3DCollection(points),
+                TriangleIndices = new Int32Collection(result.Indices)
+            };
+            topology.Freeze();
+            return new PrimitivePreview(mesh, edges, topology);
 
             void MarkEdge(int a, int b, Vector3D normal)
             {

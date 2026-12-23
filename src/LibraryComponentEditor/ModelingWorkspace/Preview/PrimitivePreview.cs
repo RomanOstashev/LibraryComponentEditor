@@ -9,9 +9,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     internal sealed partial class PrimitivePreview
     {
-        internal PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges)
+        internal PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges, MeshGeometry3D topology = null)
         {
             Mesh = mesh;
+            Topology = topology ?? mesh;
             edges.Freeze();
             Edges = edges;
         }
@@ -27,6 +28,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
         }
 
         internal MeshGeometry3D Mesh { get; }
+        // Keep kernel topology intact across chained Booleans; render-only normal splits must not require welding again.
+        internal MeshGeometry3D Topology { get; }
         internal Point3DCollection Edges { get; }
 
         internal static PrimitivePreview FromRecipe(SolidRecipe shape, string extraOperation = null, double[] extraValues = null)
@@ -65,7 +68,19 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return null;
             mesh.Normals = new Vector3DCollection(preview.Mesh.Normals.Select(normal => matrix.Transform(normal)));
             mesh.Freeze();
-            return new PrimitivePreview(mesh, new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point))));
+            var topology = mesh;
+            if (!ReferenceEquals(preview.Topology, preview.Mesh))
+            {
+                topology = new MeshGeometry3D
+                {
+                    Positions = new Point3DCollection(preview.Topology.Positions.Select(point => matrix.Transform(point))),
+                    TriangleIndices = preview.Topology.TriangleIndices
+                };
+                if (topology.Positions.Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z)))
+                    return null;
+                topology.Freeze();
+            }
+            return new PrimitivePreview(mesh, new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point))), topology);
         }
 
         private static bool TryRecipeMatrix(SolidRecipe shape, out Matrix3D matrix, string extraOperation = null,
@@ -92,7 +107,43 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return false;
             direction /= scale;
             var axis = new Point3D(values[0], values[1], values[2]);
-            matrix.RotateAt(new Quaternion(direction, values[6] % 360), axis);
+            double angle = values[6] % 360;
+            if (TryExactAxialRotation(direction, angle, axis, out var exact))
+                matrix.Append(exact);
+            else
+                matrix.RotateAt(new Quaternion(direction, angle), axis);
+            return true;
+        }
+
+        // Quarter turns about a coordinate axis have an exactly representable signed-permutation matrix.
+        // Quaternion round-off (e.g. cos(90°) ≈ 2e−16) breaks coincident Boolean faces and leaves thin caps.
+        private static bool TryExactAxialRotation(Vector3D direction, double angle, Point3D axis, out Matrix3D rotation)
+        {
+            rotation = Matrix3D.Identity;
+            double turns = Math.Round(angle / 90);
+            if (angle != turns * 90 || Math.Abs(direction.X) + Math.Abs(direction.Y) + Math.Abs(direction.Z) != 1)
+                return false;
+            int quarter = ((int)turns % 4 + 4) % 4;
+            double cos = quarter == 0 ? 1 : quarter == 2 ? -1 : 0;
+            double sin = quarter == 1 ? 1 : quarter == 3 ? -1 : 0;
+            if (direction.X != 0 && direction.Y == 0 && direction.Z == 0)
+            {
+                sin *= direction.X;
+                rotation.M22 = cos; rotation.M23 = sin; rotation.M32 = -sin; rotation.M33 = cos;
+            }
+            else if (direction.Y != 0 && direction.X == 0 && direction.Z == 0)
+            {
+                sin *= direction.Y;
+                rotation.M11 = cos; rotation.M13 = -sin; rotation.M31 = sin; rotation.M33 = cos;
+            }
+            else if (direction.Z != 0 && direction.X == 0 && direction.Y == 0)
+            {
+                sin *= direction.Z;
+                rotation.M11 = cos; rotation.M12 = sin; rotation.M21 = -sin; rotation.M22 = cos;
+            }
+            else return false;
+            var offset = axis - rotation.Transform(axis);
+            rotation.Translate(offset);
             return true;
         }
 
