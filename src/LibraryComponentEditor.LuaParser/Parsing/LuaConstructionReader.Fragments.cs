@@ -31,7 +31,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 else
                     continue;
 
-                WarnUnsupportedBooleanCall(member);
+                WarnUnsupportedBooleanCall(receiver, member);
                 NoteUnresolvedGeometryCall(receiver, member);
             }
         }

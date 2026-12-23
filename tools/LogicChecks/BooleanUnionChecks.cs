@@ -107,6 +107,38 @@ Style.SetDetailedGeometry(geometry)
                 Check(ReferenceEquals(empty, document.Model), "An unchanged visual warning recreated the empty model.");
             }
 
+            // The direct syntactic warning must survive without an AddSolid or
+            // publication attempt to catch it independently.
+            foreach (string declaration in new[] {
+                "local u = (_G.Unite)(a, b)",
+                "local u = _G['Subtract'](a, b)",
+                "local u = _ENV.Intersect(a, b)",
+                "local u = Subtract(a, b:Clone())"
+            })
+                Check(fixture.Parser.Analyze(prefix + declaration).VisualizationDiagnostic != null,
+                    "An unsupported direct STDL Boolean was not diagnosed: " + declaration);
+
+            // A same-named utility member is not a global STDL operation.
+            // Retain the already-published subtraction and its recognized inputs.
+            string cut = prefix + "local c = Subtract(a, b)" + publication.Replace("AddSolid(u)", "AddSolid(c)");
+            foreach (string unrelated in new[] {
+                "\nlocal arithmetic = {Subtract = function(x, y) return x-y end}\nlocal x = arithmetic.Subtract(2, 1)",
+                "\nlocal arithmetic = {Subtract = function(self, x, y) return x-y end}\nlocal x = arithmetic:Subtract(2, 1)",
+                "\nlocal _G = {Subtract = function(x, y) return x-y end}\nlocal x = _G.Subtract(2, 1)",
+                "\ndo local _G = {Subtract = function(x, y) return x-y end}; local x = _G.Subtract(2, 1) end"
+            })
+            {
+                string source = cut + unrelated;
+                var analysis = fixture.Parser.Analyze(source);
+                document.Refresh(source, analysis);
+                Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic == null && document.IsCurrent(source) &&
+                    document.ResultBodies.Count() == 1 && document.Model.ResultSolids.Single().Name == "c" &&
+                    Shape(document, "c").Operation == LuaPrimitiveSignatures.SubtractOperation &&
+                    document.Model.GetNode(Id(document, "c")).Inputs.Select(input => document.Model.GetNode(input.NodeId).LuaName)
+                        .SequenceEqual(new[] { "a", "b" }),
+                    "A user-defined utility member hid the recognized published Boolean: " + unrelated);
+            }
+
             // Explicit bodies still work, and replacing the source warning re-enables editing.
             string supported = prefix + "local u = Unite({a, b})" + publication;
             document.Refresh(supported, fixture.Parser.Analyze(supported));

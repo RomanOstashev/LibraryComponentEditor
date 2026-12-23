@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
@@ -12,10 +13,19 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 Bind(member);
         }
 
-        private void WarnUnsupportedBooleanCall(string operation)
+        private void WarnUnsupportedBooleanCall(ExpressionSyntax receiver, string operation)
         {
-            if (LuaPrimitiveSignatures.IsBoolean(operation))
-                WarnUnsupportedSolid($"Вызов {operation} находится вне поддерживаемого визуального подмножества Lua. Используйте явно указанные доступные тела и незатенённую функцию STDL.");
+            if (!LuaPrimitiveSignatures.IsBoolean(operation))
+                return;
+            // STDL exposes these operations as global functions. A user table
+            // may legitimately define a same-named arithmetic or utility method.
+            if (receiver != null &&
+                (!(LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax environment) ||
+                    (environment.Identifier.ValueText != "_G" && environment.Identifier.ValueText != "_ENV") ||
+                    _locals.Contains(environment.Identifier.ValueText) ||
+                    _scope.Value.FindVariable(environment)?.Kind != VariableKind.Global))
+                return;
+            WarnUnsupportedSolid($"Вызов {operation} находится вне поддерживаемого визуального подмножества Lua. Используйте явно указанные доступные тела и незатенённую функцию STDL.");
         }
 
         // Recognize an explicit list of distinct bodies. Keyed/dynamic tables are
