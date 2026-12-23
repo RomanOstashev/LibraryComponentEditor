@@ -1,7 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Loretta.CodeAnalysis;
-using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
@@ -10,14 +10,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         // A possibly executed write to a global Boolean invalidates its STDL
         // signature even after otherwise independent bodies are declared.
-        private readonly HashSet<string> _shadowedBooleanGlobals = new HashSet<string>(System.StringComparer.Ordinal);
+        private readonly HashSet<string> _shadowedBooleanGlobals = new HashSet<string>(StringComparer.Ordinal);
 
         private bool IsUnshadowedEnvironmentName(string name) =>
             (name == "_G" || name == "_ENV") && !_locals.Contains(name);
 
         private void RecordGlobalBooleanWrite(SyntaxNode binding, string operation)
         {
-            if (LuaPrimitiveSignatures.IsBoolean(operation) && _scope.Value.FindVariable(binding)?.Kind == VariableKind.Global)
+            if (LuaPrimitiveSignatures.IsBoolean(operation) && _scope.Value.IsGlobalBinding(binding))
                 _shadowedBooleanGlobals.Add(operation);
         }
 
@@ -53,7 +53,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private bool IsStdlBooleanReceiver(ExpressionSyntax receiver) =>
             receiver == null || LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax environment &&
                 IsUnshadowedEnvironmentName(environment.Identifier.ValueText) &&
-                _scope.Value.FindVariable(environment)?.Kind == VariableKind.Global;
+                _scope.Value.IsGlobalBinding(environment);
 
         private void WarnUnsupportedBooleanCall(ExpressionSyntax receiver, string operation)
         {

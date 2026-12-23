@@ -16,6 +16,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal IVariable FindVariable(SyntaxNode identifier) => _script.GetVariable(identifier);
 
+        internal bool IsGlobalBinding(SyntaxNode identifier) => FindVariable(identifier)?.Kind == VariableKind.Global;
+
         internal bool TryGlobalCall(ExpressionSyntax expression, string owner, string method, int count,
             out ExpressionListFunctionArgumentSyntax args)
         {
