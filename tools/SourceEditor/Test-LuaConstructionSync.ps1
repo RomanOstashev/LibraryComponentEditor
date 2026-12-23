@@ -21,15 +21,16 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
 
     $code.Text = $source
     [void]$sync.Invoke($pane, $null)
-    $block = $root.Items | Where-Object { $_.Node.Name -eq 'solid' }
     $fragment = $root.Items | Where-Object { $_.Node.Name -eq 'Фрагмент Lua' }
     $result = $root.Items | Where-Object { $_.Node.Name -eq 'result' }
+    $block = $result.Inputs[0]
     $outside = $root.Items | Where-Object { $_.Node.Name -eq 'extra' }
-    Assert ($root.Items.Count -eq 6 -and $block.Inputs[0].Caption -eq 'Назначение параметров' -and $block.Inputs[0].Inputs[0].Caption -eq 'xSize' -and
+    Assert ($root.Items.Count -eq 4 -and $block.Inputs[0].Caption -eq 'Назначение параметров' -and $block.Inputs[0].Inputs[0].Caption -eq 'xSize' -and
         $block.Inputs[0].Inputs[0].Inputs[0].Node.Name -eq 'width' -and
         $result.Inputs.Count -eq 2 -and $result.Caption -ceq 'Вычитание' -and
-        $outside.Caption -ceq 'extra · Вне геометрии' -and $block.Caption -ceq 'Параллелепипед' -and
-        $result.Inputs[0].Caption -ceq '1. Исходное тело: solid') 'The Lua program was not represented in the tree.'
+        $outside.Caption -ceq 'extra · Вне геометрии' -and $block.Caption -ceq 'Параллелепипед · Исходное тело' -and
+        $block.Node.Name -ceq 'solid' -and $result.Inputs[1].Node.Name -ceq 'cutting' -and
+        -not ($root.Items | Where-Object { $_.Node.Name -in @('solid', 'cutting') })) 'The Lua program was not represented in the tree.'
     Assert ($source.Substring($fragment.Node.Source.Start, $fragment.Node.Source.Length) -ceq 'local function keep(x) return x + 1 end') 'The Lua fragment lost its original text range.'
     Assert ($status.Text -match 'фрагменты Lua') 'Unsupported Lua is not indicated.'
     $id = $block.Node.Id
@@ -41,7 +42,7 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
     $code.Text = $edited.Replace('410', '420')
     Assert (-not $edit.Invoke($pane, @($edited, $id, [int]1, [double]510))) 'A stale edit overwrote concurrent Lua input.'
     [void]$sync.Invoke($pane, $null)
-    $current = $root.Items | Where-Object { $_.Node.Name -eq 'solid' }
+    $current = ($root.Items | Where-Object { $_.Node.Name -eq 'result' }).Inputs[0]
     Assert ($current.Node.Id -eq $id) 'The construction changed identity after manual Lua input.'
     $literalSource = $code.Text
     Assert ($edit.Invoke($pane, @($literalSource, $id, [int]1, [double]440))) 'The updated source range could not be edited.'
@@ -49,7 +50,7 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
 
     $code.Text = 'local broken = )'
     [void]$sync.Invoke($pane, $null)
-    Assert ($status.Text -match 'последний корректный' -and $root.Items.Count -eq 6) 'Invalid Lua removed the last valid result.'
+    Assert ($status.Text -match 'последний корректный' -and $root.Items.Count -eq 4) 'Invalid Lua removed the last valid result.'
     Assert (-not $edit.Invoke($pane, @($code.Text, $id, [int]1, [double]1000))) 'Invalid Lua accepted a tree edit.'
     $code.Text = ''
     [void]$sync.Invoke($pane, $null)
