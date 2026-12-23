@@ -121,19 +121,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private static bool HasEffects(ExpressionSyntax expression) =>
             !(expression is LiteralExpressionSyntax) && !(expression is IdentifierNameSyntax);
 
-        private void Bind(string name, int node = -1, int geometryOffset = -1)
+        private void Bind(string name, int node = -1)
         {
             _locals.Add(name);
             _bindings.Remove(name);
-            _geometry.Remove(name);
-            _knownGeometryNames.Remove(name);
             if (node >= 0)
                 _bindings.Add(name, node);
-            if (geometryOffset >= 0)
-            {
-                _geometry.Add(name, (geometryOffset, new List<int>()));
-                _knownGeometryNames.Add(name);
-            }
         }
 
         private bool TryReadDeclaration(LocalVariableDeclarationStatementSyntax local)
@@ -172,8 +165,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
             if (operation == "ModelGeometry" && arguments.Expressions.Count == 0)
             {
-                Bind(name, geometryOffset: local.Span.Start);
-                return true;
+                return BindGeometry(local.Names[0].IdentifierName, local.Span.Start);
             }
 
             if (TryReadPrimitiveArguments(operation, arguments, out var numbers, out int placementOffset))

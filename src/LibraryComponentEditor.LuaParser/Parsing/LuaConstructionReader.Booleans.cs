@@ -50,14 +50,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         // STDL exposes these operations as global functions. A user table
         // may legitimately define a same-named arithmetic or utility method.
-        private bool IsStdlBooleanReceiver(ExpressionSyntax receiver) =>
-            receiver == null || LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax environment &&
+        private bool IsStdlBooleanReceiver(ExpressionSyntax receiver, IdentifierNameSyntax directCallee) =>
+            receiver == null ? directCallee != null && _scope.Value.IsGlobalBinding(directCallee) :
+                LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax environment &&
                 IsUnshadowedEnvironmentName(environment.Identifier.ValueText) &&
                 _scope.Value.IsGlobalBinding(environment);
 
-        private void WarnUnsupportedBooleanCall(ExpressionSyntax receiver, string operation)
+        private void WarnUnsupportedBooleanCall(ExpressionSyntax receiver, IdentifierNameSyntax directCallee, string operation)
         {
-            if (LuaPrimitiveSignatures.IsBoolean(operation) && IsStdlBooleanReceiver(receiver))
+            if (LuaPrimitiveSignatures.IsBoolean(operation) && IsStdlBooleanReceiver(receiver, directCallee))
                 WarnUnsupportedSolid($"Вызов {operation} находится вне поддерживаемого визуального подмножества Lua. Используйте явно указанные доступные тела и незатенённую функцию STDL.");
         }
 

@@ -100,7 +100,10 @@ Style.SetDetailedGeometry(g)
                 "local g = ModelGeometry()\nopaqueFunction()\ng:AddSolid(a)",
                 "local g = ModelGeometry()\ng:AddSolid(a)\nStyle.SetDetailedGeometry(g)\nStyle.SetDetailedGeometry(unknown)",
                 "local g = ModelGeometry()\ng:AddSolid(a)\nStyle.SetDetailedGeometry(g)\ng:AddSolid(unknown)",
-                "local g = ModelGeometry()\nlocal g = g:AddSolid(unknown)"
+                "local g = ModelGeometry()\nlocal g = g:AddSolid(unknown)",
+                "local g = ModelGeometry()\ndo local g = {}; g.AddSolid = function(self, x) return x end; g:AddSolid(123) end\ng:AddSolid(unknown)",
+                "do local Style = {SetDetailedGeometry = function(x) return x end}; Style.SetDetailedGeometry(123) end\nStyle.SetDetailedGeometry(unknown)",
+                "local Subtract = function(x, y) return x end\nlocal u = Subtract(a, b)" + publish
             })
                 CheckBlockedPublication(fixture, document, original, bodies + unresolved);
 
@@ -123,6 +126,35 @@ Style.SetDetailedGeometry(valid)
                 Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic == null &&
                     document.IsCurrent(source) && document.ResultBodies.Count() == 1 &&
                     document.Model.ResultSolids.Single().Name == "c", "An independent known publication was hidden.");
+            }
+
+            // Same-spelled lexical locals and explicit rebindings are not
+            // calls on the STDL environment or the known geometry object.
+            string cut = bodies + @"local c = Subtract(a, b)
+local g = ModelGeometry()
+g:AddSolid(c)
+Style.SetDetailedGeometry(g)
+";
+            foreach (string unrelated in new[] {
+                "do local Style = {SetDetailedGeometry = function(x) return x end}; Style.SetDetailedGeometry(123) end",
+                "do local g = {AddSolid = function(self, x) return x end}; g:AddSolid(123) end",
+                "do local Subtract = function(x, y) return x-y end; local d = Subtract(2, 1) end",
+                "do local _G = {Style = {SetDetailedGeometry = function(x) return x end}}; _G.Style.SetDetailedGeometry(123) end",
+                "do local ModelGeometry = function() return {AddSolid = function(self, x) return x end} end; ModelGeometry():AddSolid(123) end",
+                "local g = {AddSolid = function(self, x) return x end}; g:AddSolid(123)",
+                "g = {AddSolid = function(self, x) return x end}; g:AddSolid(123)",
+                "do g = {AddSolid = function(self, x) return x end}; g:AddSolid(123) end"
+            })
+            {
+                string source = cut + unrelated;
+                var analysis = fixture.Parser.Analyze(source);
+                document.Refresh(source, analysis);
+                Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic == null && document.IsCurrent(source) &&
+                    document.ResultBodies.Count() == 1 && document.Model.ResultSolids.Single().Name == "c" &&
+                    Shape(document, "c").Operation == LuaPrimitiveSignatures.SubtractOperation &&
+                    document.Model.GetNode(Id(document, "c")).Inputs.Select(input => document.Model.GetNode(input.NodeId).LuaName)
+                        .SequenceEqual(new[] { "a", "b" }),
+                    "A shadowed or rebound utility object hid the known publication: " + unrelated);
             }
 
             // Bare primitives and a known AddSolid without a publication are

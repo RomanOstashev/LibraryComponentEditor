@@ -11,12 +11,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         private readonly List<LuaSolidAddition> _additions = new List<LuaSolidAddition>();
         private readonly HashSet<int> _additionArguments = new HashSet<int>();
-        private readonly Dictionary<string, (int Offset, List<int> Solids)> _geometry =
-            new Dictionary<string, (int, List<int>)>(StringComparer.Ordinal);
-        // A known geometry name can survive an opaque effect even when the
-        // bucket's contents cannot. A subsequent unresolved AddSolid is not
-        // evidence that every previously recognized primitive is published.
-        private readonly HashSet<string> _knownGeometryNames = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<IVariable, (int Offset, List<int> Solids)> _geometry =
+            new Dictionary<IVariable, (int, List<int>)>();
+        // An actual geometry binding can survive an opaque effect even when
+        // its bucket contents cannot. A same-named local in a nested scope is
+        // a different variable, not a reference to this ModelGeometry.
+        private readonly HashSet<IVariable> _knownGeometryBindings = new HashSet<IVariable>();
         private string _unresolvedPublication;
         private int[] _publishedSolids;
         private int _publicationOffset;
@@ -43,28 +43,56 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return null;
         }
 
+        private bool BindGeometry(IdentifierNameSyntax name, int offset)
+        {
+            var binding = _scope.Value.FindVariable(name);
+            if (binding == null)
+                return false;
+            Bind(name.Identifier.ValueText);
+            _geometry[binding] = (offset, new List<int>());
+            _knownGeometryBindings.Add(binding);
+            return true;
+        }
+
+        private void ForgetGeometryBinding(SyntaxNode name)
+        {
+            var binding = _scope.Value.FindVariable(name);
+            if (binding == null)
+                return;
+            _geometry.Remove(binding);
+            _knownGeometryBindings.Remove(binding);
+        }
+
+        private bool TryGetGeometry(IdentifierNameSyntax name, out (int Offset, List<int> Solids) bucket)
+        {
+            var binding = _scope.Value.FindVariable(name);
+            bucket = default;
+            return binding != null && _geometry.TryGetValue(binding, out bucket);
+        }
+
         // A later recognized independent publication replaces an earlier unknown
         // geometry. Do not infer publication from unrelated functions.
         private void NoteUnresolvedGeometryCall(ExpressionSyntax receiver, string member)
         {
             receiver = LuaLexicalScope.WithoutParentheses(receiver);
             if (member == "AddSolid" && receiver is IdentifierNameSyntax model &&
-                _knownGeometryNames.Contains(model.Identifier.ValueText))
+                _knownGeometryBindings.Contains(_scope.Value.FindVariable(model)))
                 _unresolvedPublication = $"Не удалось распознать AddSolid для геометрии «{model.Identifier.ValueText}». Состав опубликованных тел неизвестен.";
-            else if (member == "AddSolid" && TryReadSimpleCall(receiver, out string constructor, out var args) &&
-                constructor == "ModelGeometry" && args.Expressions.Count == 0)
+            else if (member == "AddSolid" && receiver is FunctionCallExpressionSyntax constructorCall &&
+                constructorCall.Expression is IdentifierNameSyntax constructorName && _scope.Value.IsGlobalBinding(constructorName) &&
+                TryReadSimpleCall(receiver, out string constructor, out var args) && constructor == "ModelGeometry" && args.Expressions.Count == 0)
                 _unresolvedPublication = "Не удалось распознать AddSolid для ModelGeometry. Состав опубликованных тел неизвестен.";
             else if (member == "SetDetailedGeometry" && IsStyleReceiver(receiver))
                 _unresolvedPublication = "Не удалось распознать состав геометрии в Style.SetDetailedGeometry. Состав опубликованных тел неизвестен.";
         }
 
-        private static bool IsStyleReceiver(ExpressionSyntax receiver)
+        private bool IsStyleReceiver(ExpressionSyntax receiver)
         {
             if (receiver is IdentifierNameSyntax style)
-                return style.Identifier.ValueText == "Style";
+                return style.Identifier.ValueText == "Style" && _scope.Value.IsGlobalBinding(style);
             return LuaLexicalScope.StaticMemberName(receiver) == "Style" &&
                 LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(receiver)) is IdentifierNameSyntax environment &&
-                (environment.Identifier.ValueText == "_G" || environment.Identifier.ValueText == "_ENV");
+                IsUnshadowedEnvironmentName(environment.Identifier.ValueText) && _scope.Value.IsGlobalBinding(environment);
         }
 
         private bool TryReadGeometryStatement(StatementSyntax statement)
@@ -72,7 +100,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (!(statement is ExpressionStatementSyntax command))
                 return false;
             if (command.Expression is MethodCallExpressionSyntax method && method.Expression is IdentifierNameSyntax model
-                && _geometry.TryGetValue(model.Identifier.ValueText, out var bucket) && method.Identifier.ValueText == "AddSolid"
+                && TryGetGeometry(model, out var bucket) && method.Identifier.ValueText == "AddSolid"
                 && method.Argument is ExpressionListFunctionArgumentSyntax add && add.Expressions.Count == 1
                 && TryReadBody(add.Expressions[0], out int body))
             {
@@ -91,10 +119,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (command.Expression is FunctionCallExpressionSyntax call
                 && call.Expression is MemberAccessExpressionSyntax access && access.MemberName.ValueText == "SetDetailedGeometry"
-                && access.Expression is IdentifierNameSyntax style && style.Identifier.ValueText == "Style" && !_locals.Contains("Style")
+                && access.Expression is IdentifierNameSyntax style && style.Identifier.ValueText == "Style" && _scope.Value.IsGlobalBinding(style) && !_locals.Contains("Style")
                 && call.Argument is ExpressionListFunctionArgumentSyntax args && args.Expressions.Count == 1
                 && args.Expressions[0] is IdentifierNameSyntax argument
-                && _geometry.TryGetValue(argument.Identifier.ValueText, out var published))
+                && TryGetGeometry(argument, out var published))
             {
                 _publicationCount++;
                 _unresolvedPublication = null;

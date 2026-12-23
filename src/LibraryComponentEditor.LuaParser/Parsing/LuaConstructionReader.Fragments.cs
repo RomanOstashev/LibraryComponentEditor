@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua.Syntax;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
@@ -5,46 +8,66 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed partial class LuaConstructionReader
     {
         // Inspect only executable fragments the static reader did not represent.
-        // Function definitions are not executions of their bodies. Reuse the
-        // same traversal/name resolution for Boolean and publication diagnostics,
-        // before forgetting bindings in the opaque statement.
+        // Function headers are writes, but their bodies are deferred. Visit an
+        // assignment's expressions before invalidating its destination binding.
         private void InspectUnsupportedFragment(StatementSyntax statement)
         {
-            // Function declaration headers themselves are writes; their
-            // bodies (and anonymous/local function bodies) remain deferred.
-            foreach (var node in statement.DescendantNodesAndSelf(node => !(node is AnonymousFunctionExpressionSyntax) &&
-                !(node is LocalFunctionDeclarationStatementSyntax) && !(node is FunctionDeclarationStatementSyntax)))
+            var pending = new Stack<(SyntaxNode Node, bool AfterAssignment)>();
+            pending.Push((statement, false));
+            while (pending.Count != 0)
             {
-                if (node is AssignmentStatementSyntax assignment)
+                var item = pending.Pop();
+                var node = item.Node;
+                if (item.AfterAssignment && node is AssignmentStatementSyntax assigned)
                 {
-                    RecordBooleanAssignment(assignment);
+                    foreach (var target in assigned.Variables.OfType<IdentifierNameSyntax>())
+                        ForgetGeometryBinding(target);
                     continue;
                 }
+
+                if (node is AnonymousFunctionExpressionSyntax || node is LocalFunctionDeclarationStatementSyntax)
+                    continue;
                 if (node is FunctionDeclarationStatementSyntax declaration)
                 {
                     RecordBooleanFunctionDeclaration(declaration);
+                    if (declaration.Name is SimpleFunctionNameSyntax name)
+                        ForgetGeometryBinding(name);
                     continue;
                 }
-
-                ExpressionSyntax receiver;
-                string member;
-                if (node is MethodCallExpressionSyntax method)
+                if (node is AssignmentStatementSyntax assignment)
                 {
-                    receiver = method.Expression;
-                    member = method.Identifier.ValueText;
+                    RecordBooleanAssignment(assignment);
+                    pending.Push((node, true));
                 }
-                else if (node is FunctionCallExpressionSyntax call)
-                {
-                    var callee = LuaLexicalScope.WithoutParentheses(call.Expression);
-                    receiver = LuaLexicalScope.ReceiverOf(callee);
-                    member = callee is IdentifierNameSyntax name ? name.Identifier.ValueText : LuaLexicalScope.StaticMemberName(callee);
-                }
-                else
-                    continue;
 
-                WarnUnsupportedBooleanCall(receiver, member);
-                NoteUnresolvedGeometryCall(receiver, member);
+                InspectUnsupportedCall(node);
+                foreach (var child in node.ChildNodes().Reverse())
+                    pending.Push((child, false));
             }
+        }
+
+        private void InspectUnsupportedCall(SyntaxNode node)
+        {
+            ExpressionSyntax receiver;
+            IdentifierNameSyntax directCallee = null;
+            string member;
+            if (node is MethodCallExpressionSyntax method)
+            {
+                receiver = method.Expression;
+                member = method.Identifier.ValueText;
+            }
+            else if (node is FunctionCallExpressionSyntax call)
+            {
+                var callee = LuaLexicalScope.WithoutParentheses(call.Expression);
+                receiver = LuaLexicalScope.ReceiverOf(callee);
+                directCallee = callee as IdentifierNameSyntax;
+                member = directCallee?.Identifier.ValueText ?? LuaLexicalScope.StaticMemberName(callee);
+            }
+            else
+                return;
+
+            WarnUnsupportedBooleanCall(receiver, directCallee, member);
+            NoteUnresolvedGeometryCall(receiver, member);
         }
     }
 }
