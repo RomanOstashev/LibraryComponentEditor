@@ -17,7 +17,7 @@ if ($pin -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash -LiteralPath $utility -Alg
 $staging = Join-Path $plugins ([guid]::NewGuid().ToString('N'))
 try {
     New-Item -ItemType Directory -Path $staging | Out-Null
-    foreach ($name in @('LceBooleanPrototype.dll','LceBooleanPrototype.rndesc','LceBooleanProbeNative.dll','HelixToolkit.Wpf.dll','Manifold.LICENSE.txt','HelixToolkit.Wpf.LICENSE.txt','LICENSE')) {
+    foreach ($name in @('LceBooleanPrototype.dll','LceBooleanPrototype.rndesc','LceBooleanProbeNative.dll','HelixToolkit.Wpf.dll','Manifold.LICENSE.txt','Manifold.THIRD-PARTY-NOTICES.txt','HelixToolkit.Wpf.LICENSE.txt','LICENSE')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $staging
     }
     foreach ($name in @('Renga.NET.PluginUtility.dll','Interop.Renga.dll')) { Copy-Item -LiteralPath (Join-Path $lce $name) -Destination $staging }

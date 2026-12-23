@@ -35,6 +35,7 @@ try {
     }
     Copy-Item -LiteralPath "$nativeBuild/Release/LceBooleanProbeNative.dll" -Destination $package
     Copy-Item -LiteralPath "$manifold/LICENSE" -Destination "$package/Manifold.LICENSE.txt"
+    Copy-Item -LiteralPath "$PSScriptRoot/Manifold.THIRD-PARTY-NOTICES.txt" -Destination $package
     Copy-Item -LiteralPath "$repo/third-party/HelixToolkit.Wpf.LICENSE.txt" -Destination $package
     Copy-Item -LiteralPath "$repo/LICENSE" -Destination $package
     Copy-Item -LiteralPath "$repo/tools/Build/RengaSdkPins.txt" -Destination $package

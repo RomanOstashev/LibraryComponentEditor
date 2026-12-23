@@ -15,7 +15,8 @@ namespace LceBooleanPrototype
         internal bool Repair { get; set; } = true;
         internal int ExpectedStatus { get; set; }
         internal double ExpectedVolume { get; set; }
-        internal double? ExpectedX { get; set; }
+        internal (double X, double Y, double Z)? ExpectedBounds { get; set; }
+        internal bool CheckCorruptCopies { get; set; }
         internal string Lua { get; set; }
         internal string Notes { get; set; }
 
@@ -27,7 +28,8 @@ namespace LceBooleanPrototype
                 info.RawA == 2 && info.RawB == 2 && info.InputA == 2 && info.InputB == 2;
             return info.Result == 0 && info.InputA == 0 && info.InputB == 0 && info.Triangles > 0 &&
                 Math.Abs(info.Volume - ExpectedVolume) <= Math.Max(0.001, ExpectedVolume * 1e-6) &&
-                (!ExpectedX.HasValue || Math.Abs(info.SizeX - ExpectedX.Value) < 1e-6);
+                ExpectedBounds.HasValue && Math.Abs(info.SizeX - ExpectedBounds.Value.X) < 1e-6 &&
+                Math.Abs(info.SizeY - ExpectedBounds.Value.Y) < 1e-6 && Math.Abs(info.SizeZ - ExpectedBounds.Value.Z) < 1e-6;
         }
     }
 
@@ -50,9 +52,9 @@ namespace LceBooleanPrototype
         }
         private static string LuaCylinder(double radius, double height, double z) =>
             $"CreateRightCircularCylinder({N(radius)}, {N(height)}, Placement3D(Point3D(0, 0, {N(z)}), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))";
-        private static ProbeCase Cubes(string name, double offset, int op, int status, double volume, double? x, bool repair = true, bool invalid = false) =>
+        private static ProbeCase Cubes(string name, double offset, int op, int status, double volume, double? x, bool repair = true, bool invalid = false, bool checkCorruptCopies = false) =>
             new ProbeCase { Name = name, A = Body(100, 100, 100, invalid: invalid), B = Body(100, 100, 100, offset),
-                Operation = op, Repair = repair, ExpectedStatus = status, ExpectedVolume = volume, ExpectedX = x,
+                Operation = op, Repair = repair, ExpectedStatus = status, ExpectedVolume = volume, ExpectedBounds = x.HasValue ? ((double, double, double)?)(x.Value, 100, 100) : null, CheckCorruptCopies = checkCorruptCopies,
                 Lua = repair && !invalid ? Script(LuaBlock(100, 100, 100), LuaBlock(100, 100, 100, offset), op) : null };
         private static string Script(string a, string b, int operation) =>
             "-- LCE: RengaObjectType=Equipment\nlocal a = " + a + "\nlocal b = " + b + "\nlocal result = " +
@@ -60,7 +62,7 @@ namespace LceBooleanPrototype
         internal static IEnumerable<ProbeCase> Create()
         {
             yield return Cubes("01-raw-render-seams", 40, Intersect, 2, 0, null, repair: false);
-            yield return Cubes("02-overlap", 40, Intersect, 0, 600000, 60);
+            yield return Cubes("02-overlap", 40, Intersect, 0, 600000, 60, checkCorruptCopies: true);
             yield return Cubes("03-union", 40, Unite, 0, 1400000, 140);
             yield return Cubes("04-subtract", 40, Subtract, 0, 400000, 40);
             yield return Cubes("05-contact", 100, Intersect, 1, 0, null);
@@ -71,12 +73,12 @@ namespace LceBooleanPrototype
                 double radius = side == 100 ? 20 : 25;
                 double area = 64 * radius * radius * Math.Sin(2 * Math.PI / 64) / 2;
                 yield return new ProbeCase { Name = $"08-cylinder-{side}", A = Body(side, side, side), B = Cylinder(radius, side + 20, -10),
-                    Operation = Subtract, ExpectedVolume = side * side * side - area * side, ExpectedX = side,
+                    Operation = Subtract, ExpectedVolume = side * side * side - area * side, ExpectedBounds = (side, side, side),
                     Notes = $"64-segment cylinder; analytic CAD volume {N(side * side * side - Math.PI * radius * radius * side)} mm³",
                     Lua = Script(LuaBlock(side, side, side), LuaCylinder(radius, side + 20, -10), Subtract) };
                 double width = side == 100 ? 20 : 30, depth = side == 100 ? 40 : 50;
                 yield return new ProbeCase { Name = $"09-rotated-prism-{side}", A = Body(side, side, side), B = Body(width, depth, side + 20, dz: -10, angle: 30),
-                    Operation = Subtract, ExpectedVolume = side * side * side - width * depth * side, ExpectedX = side,
+                    Operation = Subtract, ExpectedVolume = side * side * side - width * depth * side, ExpectedBounds = (side, side, side),
                     Lua = Script(LuaBlock(side, side, side), LuaBlock(width, depth, side + 20, dz: -10, angle: 30), Subtract) };
             }
         }

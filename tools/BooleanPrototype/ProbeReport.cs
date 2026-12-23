@@ -50,6 +50,15 @@ namespace LceBooleanPrototype
                 svg.Append("<polygon points=\"").Append(string.Join(" ", t.Select(Point))).Append("\" fill=\"#8cb0c4\" stroke=\"#617c8a\" stroke-width=\"0.35\"/>");
             return svg.Append("</svg>").ToString();
         }
+        internal static string CaseRow(ProbeCase test, ProbeInfo info, bool passed, bool meshValid, double median, double maximum)
+        {
+            string link = test.Lua == null ? "" : $"<br><a href=\"{test.Name}/script.lua\">script.lua</a> · <a href=\"{test.Name}/parameters.json\">parameters.json</a>";
+            string image = info.Status == 0 && meshValid ? $"<a href=\"{test.Name}/preview.obj\">OBJ</a><br><img src=\"{test.Name}/top.svg\"><img src=\"{test.Name}/iso.svg\">" : "—";
+            return $"<tr><td>{test.Name}{link}<br>{Html(test.Notes)}</td><td>{(passed ? "PASS" : "FAIL")} — {Status(info.Status)}</td>" +
+                $"<td>A {info.RawA} → {info.InputA} / {info.MergesA}; B {info.RawB} → {info.InputB} / {info.MergesB}; result {info.Result}</td>" +
+                $"<td>{Number(test.ExpectedVolume)} / {Number(info.Volume)}</td><td>{Number(info.SizeX)} × {Number(info.SizeY)} × {Number(info.SizeZ)}</td>" +
+                $"<td>{Number(median)} / {Number(maximum)}</td><td>{image}</td></tr>";
+        }
         internal static string Status(int status) => status == 0 ? "solid" : status == 1 ? "empty" : status == 2 ? "invalid input" : "error " + status;
         internal static void Write(string folder, string header, IList<string> rows, bool success)
         {
