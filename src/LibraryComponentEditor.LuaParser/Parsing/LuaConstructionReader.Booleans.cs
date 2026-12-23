@@ -7,25 +7,26 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed partial class LuaConstructionReader
     {
+        private bool IsUnshadowedEnvironmentName(string name) =>
+            (name == "_G" || name == "_ENV") && !_locals.Contains(name);
+
         private void BindGlobalBooleanMember(string table, string member)
         {
-            if ((table == "_G" || table == "_ENV") && !_locals.Contains(table) && LuaPrimitiveSignatures.IsBoolean(member))
+            if (IsUnshadowedEnvironmentName(table) && LuaPrimitiveSignatures.IsBoolean(member))
                 Bind(member);
         }
 
+        // STDL exposes these operations as global functions. A user table
+        // may legitimately define a same-named arithmetic or utility method.
+        private bool IsStdlBooleanReceiver(ExpressionSyntax receiver) =>
+            receiver == null || LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax environment &&
+                IsUnshadowedEnvironmentName(environment.Identifier.ValueText) &&
+                _scope.Value.FindVariable(environment)?.Kind == VariableKind.Global;
+
         private void WarnUnsupportedBooleanCall(ExpressionSyntax receiver, string operation)
         {
-            if (!LuaPrimitiveSignatures.IsBoolean(operation))
-                return;
-            // STDL exposes these operations as global functions. A user table
-            // may legitimately define a same-named arithmetic or utility method.
-            if (receiver != null &&
-                (!(LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax environment) ||
-                    (environment.Identifier.ValueText != "_G" && environment.Identifier.ValueText != "_ENV") ||
-                    _locals.Contains(environment.Identifier.ValueText) ||
-                    _scope.Value.FindVariable(environment)?.Kind != VariableKind.Global))
-                return;
-            WarnUnsupportedSolid($"Вызов {operation} находится вне поддерживаемого визуального подмножества Lua. Используйте явно указанные доступные тела и незатенённую функцию STDL.");
+            if (LuaPrimitiveSignatures.IsBoolean(operation) && IsStdlBooleanReceiver(receiver))
+                WarnUnsupportedSolid($"Вызов {operation} находится вне поддерживаемого визуального подмножества Lua. Используйте явно указанные доступные тела и незатенённую функцию STDL.");
         }
 
         // Recognize an explicit list of distinct bodies. Keyed/dynamic tables are
