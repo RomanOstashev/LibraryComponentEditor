@@ -36,6 +36,13 @@ namespace LibraryComponentEditor
             if (ModelingDraft.Draft != null)
                 return;
             var node = _shownConstructionModel?.Nodes.FirstOrDefault(candidate => candidate.Id == id);
+            if (node?.Operation == LuaPrimitiveSignatures.SubtractOperation)
+            {
+                var draft = CreateSavedSubtraction(id);
+                if (draft != null)
+                    OpenModelingDraft(draft);
+                return;
+            }
             if (node?.Operation == LuaPrimitiveSignatures.CloneOperation)
             {
                 OpenModelingDraft(ConstructionDraftFactory.Create(SourcesPane.LuaText, node.Operation, id));
@@ -45,6 +52,26 @@ namespace LibraryComponentEditor
             var block = SourcesPane.GetEditablePrimitive(id);
             if (block.Values != null)
                 OpenModelingDraft(ConstructionDraftFactory.FromEditable(SourcesPane.LuaText, id, block));
+        }
+
+        private ConstructionDraft CreateSavedSubtraction(Guid target)
+        {
+            var node = _shownConstructionModel?.Nodes.FirstOrDefault(candidate => candidate.Id == target);
+            if (node?.Operation != LuaPrimitiveSignatures.SubtractOperation)
+                return null;
+            var choices = SourcesPane.SubtractionChoices(target);
+            var operands = node.Inputs.Select(input => input.NodeId).ToArray();
+            if (operands.Length != 2 || !operands.All(choices.Contains))
+                return null;
+            return ConstructionDraft.ForBoolean(SourcesPane.LuaText, node.Operation,
+                choices.Select(id => (id, _shownConstructionModel.GetNode(id).Name)).ToArray(),
+                SourcesPane.SavedParameterSnapshot, target, operands);
+        }
+
+        private void ApplyBooleanByClick()
+        {
+            if (ModelingDraft.Draft?.IsBoolean == true && ModelingDraft.Draft.HasChanges)
+                ApplyModelingDraft();
         }
 
         private void OpenModelingDraft(ConstructionDraft draft)
@@ -57,7 +84,7 @@ namespace LibraryComponentEditor
         private void ApplyPrimitiveEdit()
         {
             var draft = ModelingDraft.Draft;
-            if (draft?.TargetId.HasValue == true && !draft.IsTransform && !draft.IsClone && draft.HasChanges)
+            if (draft?.TargetId.HasValue == true && !draft.IsTransform && !draft.IsClone && !draft.IsBoolean && draft.HasChanges)
                 ApplyModelingDraft(keepEditor: true);
         }
 
@@ -94,7 +121,7 @@ namespace LibraryComponentEditor
             {
                 ShowModelingDraft(null);
                 RestoreConstructionSelection(id);
-                if (draft.IsTransform && id.HasValue)
+                if ((draft.IsTransform || draft.Operation == LuaPrimitiveSignatures.SubtractOperation) && id.HasValue)
                     EditPrimitive(id.Value);
             }
             return true;
@@ -106,7 +133,7 @@ namespace LibraryComponentEditor
                 return;
             var draft = ModelingDraft.Draft;
             ShowModelingDraft(null);
-            if (!draft.IsBoolean)
+            if (!draft.IsBoolean || draft.TargetId.HasValue)
                 RestoreSelectionBeforeDraft();
             if (draft.IsTransform && _selectionBeforeDraft.Node is Guid id)
                 EditPrimitive(id);

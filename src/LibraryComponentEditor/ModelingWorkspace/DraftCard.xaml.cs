@@ -39,14 +39,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 bool port = draft?.IsPort == true;
                 bool boolean = draft?.IsBoolean == true;
                 ShowBooleanOperands(draft);
-                BodyTab.ToolTip = draft != null && !port && !transform && !clone && !boolean && !draft.TargetId.HasValue
+                BodyTab.ToolTip = boolean ? "Enter или щелчок по фантомному телу — применить, Esc — отменить"
+                    : draft != null && !port && !transform && !clone && !draft.TargetId.HasValue
                     ? "Enter — создать тело, Esc — закрыть параметры" : null;
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
                 PortTarget.Visibility = port ? Visibility.Visible : Visibility.Collapsed;
                 if (!port) PortChoice.ItemsSource = null;
                 BodyTab.Header = port || boolean ? draft.Header : "Параметры тела";
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
-                CancelButton.Visibility = ApplyButton.Visibility = transform || boolean ? Visibility.Visible : Visibility.Collapsed;
+                CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
                 PickPointButton.Visibility = draft != null && !transform && !clone && !boolean ? Visibility.Visible : Visibility.Collapsed;
                 string pointAction = port ? "Указать точку порта в 3D" : "Указать систему координат";
                 PickPointButton.ToolTip = pointAction;
@@ -58,34 +59,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 UpdateDraftTabs(draft, actions, hasPlacement, placementSelected);
                 Visibility = draft == null ? Visibility.Collapsed : Visibility.Visible;
             });
-        }
-
-        private void ShowBooleanOperands(ConstructionDraft draft)
-        {
-            BooleanOperandsPanel.Visibility = draft?.IsBoolean == true ? Visibility.Visible : Visibility.Collapsed;
-            BooleanSourceChoice.Items.Clear();
-            BooleanCutterName.Text = "";
-            bool ordered = draft?.Operation == LuaPrimitiveSignatures.SubtractOperation;
-            BooleanSourceLabel.Visibility = BooleanSourceChoice.Visibility = BooleanCutterLabel.Visibility =
-                BooleanCutterName.Visibility = ordered ? Visibility.Visible : Visibility.Collapsed;
-            BooleanGroupNames.Visibility = draft?.IsBoolean == true && !ordered ? Visibility.Visible : Visibility.Collapsed;
-            BooleanGroupNames.Text = draft?.IsBoolean == true && !ordered
-                ? string.Join("\n", draft.BooleanChoices.Select(choice => choice.Name)) : "";
-            if (!ordered)
-                return;
-            foreach (var choice in draft.BooleanChoices)
-                BooleanSourceChoice.Items.Add(new ComboBoxItem { Content = choice.Name, Tag = choice.Id });
-            BooleanSourceChoice.SelectedIndex = -1;
-        }
-
-        private void ChooseBooleanSource(object sender, SelectionChangedEventArgs args)
-        {
-            if (_changingDraft || Draft?.IsBoolean != true ||
-                !(BooleanSourceChoice.SelectedItem is ComboBoxItem item) || !(item.Tag is Guid source))
-                return;
-            Draft.ChooseBooleanSource(source);
-            BooleanCutterName.Text = Draft.BooleanChoices.Single(choice => choice.Id == Draft.BooleanOperands[1]).Name;
-            DraftChanged?.Invoke();
         }
 
         internal void UpdateDraftAndNotify(Action change)

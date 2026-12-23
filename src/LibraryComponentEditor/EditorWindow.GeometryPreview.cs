@@ -32,7 +32,7 @@ namespace LibraryComponentEditor
                     error = "Укажите исходное тело; второе станет режущим.";
                     return null;
                 }
-                if (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot || !SourcesPane.CanBoolean(draft.Operation, draft.BooleanOperands))
+                if (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot || !SourcesPane.CanBoolean(draft.Operation, draft.BooleanOperands, draft.TargetId))
                 {
                     error = "Операнды или исходники изменились. Откройте построение заново.";
                     return null;
@@ -79,7 +79,7 @@ namespace LibraryComponentEditor
                 return;
             }
             double[] values = null;
-            var preview = draft == null || draft.IsClone ? null : BuildDraftPreview(draft, out values, out error);
+            var preview = draft == null || draft.IsClone || draft.IsBoolean && !draft.HasChanges ? null : BuildDraftPreview(draft, out values, out error);
             if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
                 && draft.Fields.Any(field => field.IsReadOnly) && !SourcesPane.HasResolvedPrimitive(id))
             {
@@ -124,7 +124,12 @@ namespace LibraryComponentEditor
                 RefreshAcceptedGeometry();
                 RefreshSceneSelection();
                 var draft = ModelingDraft.Draft;
-                if (draft?.TargetId is Guid target && !draft.HasChanges && draft.SourceText != SourcesPane.LuaText)
+                if (draft?.IsBoolean == true && draft.TargetId is Guid subtraction && !draft.HasChanges &&
+                    (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot))
+                {
+                    ShowModelingDraft(CreateSavedSubtraction(subtraction));
+                }
+                else if (draft?.TargetId is Guid target && !draft.HasChanges && draft.SourceText != SourcesPane.LuaText)
                 {
                     var block = SourcesPane.GetEditablePrimitive(target);
                     if (block.Values != null)
@@ -152,8 +157,8 @@ namespace LibraryComponentEditor
 
         private void RefreshAcceptedGeometry()
         {
-            var editingId = ModelingDraft.Draft?.TargetId;
             var draft = ModelingDraft.Draft;
+            var editingId = draft?.IsBoolean == true && !_booleanPreviewActive ? null : draft?.TargetId;
             Guid? beingTransformed = draft?.TargetId == null ? draft?.InputId : null;
             var bodies = SourcesPane.ResultBodies.Where(body => IsBodyVisible(body.Id) && (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
                     && body.Id != beingTransformed && !(_booleanPreviewActive && draft?.IsBoolean == true && draft.BooleanOperands.Contains(body.Id))).ToArray();

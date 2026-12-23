@@ -96,7 +96,7 @@ namespace LibraryComponentEditor
 
         private void RestoreSelectionBeforeDraft()
         {
-            if (ModelingDraft.Draft?.IsBoolean == true)
+            if (ModelingDraft.Draft?.IsBoolean == true && !ModelingDraft.Draft.TargetId.HasValue)
             {
                 _restoringBooleanSelection = true;
                 try

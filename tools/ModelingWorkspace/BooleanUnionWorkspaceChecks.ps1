@@ -1,4 +1,4 @@
-function Test-BooleanUnionWorkspace($editor, [string]$json, [string]$lua) {
+﻿function Test-BooleanUnionWorkspace($editor, [string]$json, [string]$lua) {
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
@@ -41,16 +41,17 @@ Style.SetDetailedGeometry(geometry)
         Assert ($union.IsEnabled -and -not $subtract.IsEnabled) 'Group union or subtraction membership is incorrect.'
         Assert-ActionIcon $union 'UniteActionIcon' 22
         Click-ModelingButton $union
-        Assert ($card.FindName('BooleanGroupNames').Text -match 'a' -and
-            $card.FindName('BooleanGroupNames').Text -match 'b' -and $card.FindName('BooleanGroupNames').Text -match 'c' -and
-            -not $card.FindName('BooleanSourceChoice').IsVisible -and $apply.IsEnabled) 'Union card omitted operands or requested a cutter role.'
+        Assert (((Get-BooleanOperandChoice $editor $card 0).SelectedItem.Name -ceq 'a') -and
+            ((Get-BooleanOperandChoice $editor $card 1).SelectedItem.Name -ceq 'b') -and
+            ((Get-BooleanOperandChoice $editor $card 2).SelectedItem.Name -ceq 'c') -and
+            -not (Get-BooleanOperandChoice $editor $card 0).IsEnabled -and $apply.IsEnabled -and -not $apply.IsVisible -and -not $cancel.IsVisible) 'Union card omitted operands or requested a cutter role.'
         Assert ($null -ne $draft.Content -and [Math]::Abs($draft.Content.Bounds.SizeX - 180) -lt 0.0001 -and
             [Math]::Abs((Get-BooleanMeshVolume $draft.Content) - 1800000) -lt 0.01 -and
             [IO.File]::ReadAllText($lua) -ceq $source) 'Union phantom had wrong size or wrote Lua before apply.'
-        Click-ModelingButton $cancel
+        Invoke-ModelingKey $tree Escape
         Assert ([IO.File]::ReadAllText($lua) -ceq $source -and $accepted.Content.Children.Count -eq 3) 'Cancelling union lost original geometry.'
         Click-ModelingButton $union
-        Click-ModelingButton $apply
+        Invoke-ModelingKey $tree Enter
         $committed = [IO.File]::ReadAllText($lua)
         Assert ($committed -match 'Unite\(\{a, b, c\}\)' -and $accepted.Content.Children.Count -eq 1 -and
             [Math]::Abs($accepted.Content.Bounds.SizeX - 180) -lt 0.0001) 'Group union did not publish one correct result.'
@@ -63,7 +64,7 @@ Style.SetDetailedGeometry(geometry)
         Assert ([IO.File]::ReadAllText($lua) -ceq $committed -and $accepted.Content.Children.Count -eq 1) 'Redo did not restore union.'
         Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Reopening duplicated union bodies.'
     } finally {
-        if ($card.IsVisible -and $cancel.IsVisible) { Click-ModelingButton $cancel }
+        if ($card.IsVisible) { Invoke-ModelingKey $tree Escape }
         [IO.File]::WriteAllText($lua, $original)
         [void]$open.Invoke($editor, $folder)
     }

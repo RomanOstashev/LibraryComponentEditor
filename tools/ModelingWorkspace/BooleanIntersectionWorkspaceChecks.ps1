@@ -47,7 +47,7 @@ Style.SetDetailedGeometry(geometry)
         Assert ($apply.IsEnabled -and [Math]::Abs($phantom.Content.Bounds.SizeX - 60) -lt 1e-6 -and
             [Math]::Abs((Get-BooleanMeshVolume $phantom.Content) - 600000) -lt 0.01 -and
             [IO.File]::ReadAllText($lua) -ceq $source) 'Intersection phantom is wrong or changed saved source.'
-        Click-ModelingButton $apply
+        Invoke-ModelingKey $tree Enter
         $saved = [IO.File]::ReadAllText($lua)
         Assert ($saved.Contains('Intersect(a, b)') -and $accepted.Content.Children.Count -eq 1) 'Intersection did not publish one body.'
         $expectedJson = [IO.File]::ReadAllText($json)
@@ -71,7 +71,7 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $button
         Assert ($apply.IsEnabled -and $null -eq $phantom.Content -and $accepted.Content.Children.Count -eq 0 -and
             $card.FindName('DraftError').Text.Contains('не оставила объёма')) 'Empty intersection is not distinguishable from failure or left stale geometry.'
-        Click-ModelingButton $apply
+        Invoke-ModelingKey $tree Enter
         Assert ($accepted.Content.Children.Count -eq 0 -and [IO.File]::ReadAllText($lua).Contains('Intersect(a, b)')) 'Empty result could not be saved.'
         Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 0) 'Reopening empty intersection restored false volume.'
         $result = $tree.Items | Where-Object { $_.Node.Operation -ceq 'Intersect' }
@@ -82,7 +82,7 @@ Style.SetDetailedGeometry(geometry)
         Assert ($accepted.Content.Children.Count -eq 2) 'Deleting empty result did not restore both inputs.'
     } finally {
         if ($enabled.IsChecked) { $enabled.IsChecked = $false }
-        if ($card.IsVisible -and $cancel.IsVisible) { Click-ModelingButton $cancel }
+        if ($card.IsVisible) { Invoke-ModelingKey $tree Escape }
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $original)
         [void]$open.Invoke($editor, $folder)

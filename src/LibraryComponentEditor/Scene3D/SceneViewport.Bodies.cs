@@ -17,6 +17,7 @@ namespace LibraryComponentEditor.Scene3D
 
         internal event Action<Guid?> SelectionRequested;
         internal event Action DraftSelectionToggled;
+        internal event Action DraftClicked;
 
         private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null || !_operandSelectionBounds.IsEmpty;
 
@@ -119,6 +120,8 @@ namespace LibraryComponentEditor.Scene3D
                     SelectionRequested?.Invoke(hit.Id.Value);
                 else if (AdditiveSelection)
                     DraftSelectionToggled?.Invoke();
+                else
+                    DraftClicked?.Invoke();
                 return;
             }
             SelectionRequested?.Invoke(null);

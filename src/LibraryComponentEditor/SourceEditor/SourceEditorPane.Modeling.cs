@@ -30,8 +30,13 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal SolidRecipe GetWorkingBody(Guid id) => _luaDocument?.GetWorkingBody(id);
 
-        internal bool CanBoolean(string operation, IReadOnlyList<Guid> operands) =>
-            LuaSource.IsEditing && !HasUnsavedLua && !ParametersSource.HasChanges && _luaDocument?.CanBoolean(LuaText, operation, operands) == true;
+        internal bool CanBoolean(string operation, IReadOnlyList<Guid> operands, Guid? target = null) =>
+            LuaSource.IsEditing && !HasUnsavedLua && !ParametersSource.HasChanges &&
+            (target.HasValue ? _luaDocument?.CanEditSubtraction(LuaText, target.Value, operands) == true
+                : _luaDocument?.CanBoolean(LuaText, operation, operands) == true);
+
+        internal Guid[] SubtractionChoices(Guid target) =>
+            _luaDocument?.SubtractionChoices(LuaText, target) ?? Array.Empty<Guid>();
 
         internal bool CanDerive(Guid id, string operation) =>
             !HasUnsavedLua && _luaDocument?.CanDerive(LuaText, id, operation) == true;

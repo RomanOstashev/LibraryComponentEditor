@@ -148,6 +148,9 @@ namespace LibraryComponentEditor
                 return;
             }
 
+            if (ModelingDraft.Draft.IsBoolean && args.OriginalSource is ComboBox operand && operand.IsDropDownOpen)
+                return;
+
             if (args.Key == Key.Escape)
             {
                 args.Handled = true;
@@ -156,7 +159,9 @@ namespace LibraryComponentEditor
                 else
                     CancelModelingDraft();
             }
-            else if (args.Key == Key.Enter && IsModelingShortcutSource(args.OriginalSource, allowDraftField: true))
+            else if (args.Key == Key.Enter && (IsModelingShortcutSource(args.OriginalSource, allowDraftField: true)
+                || ModelingDraft.Draft.IsBoolean && args.OriginalSource is ComboBox choice
+                    && ModelingDraft.IsAncestorOf(choice) && !choice.IsDropDownOpen))
             {
                 if (args.OriginalSource is Button button && !ModelingTools.IsAncestorOf(button))
                     return;

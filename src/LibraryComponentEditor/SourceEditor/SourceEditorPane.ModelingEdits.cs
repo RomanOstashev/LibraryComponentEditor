@@ -25,7 +25,7 @@ namespace LibraryComponentEditor.SourceEditor
                 if (!CheckBooleanParameters(request.ParameterSnapshot, out error))
                     return false;
                 RefreshParameterValues();
-                if (!CanBoolean(request.Operation, request.Operands))
+                if (!CanBoolean(request.Operation, request.Operands, request.TargetId))
                     return false;
                 // Recheck the preview on the same saved parameter values before publishing.
                 var operands = request.Operands.Select(id => ModelingWorkspace.PrimitivePreview.FromRecipe(GetWorkingBody(id))).ToArray();

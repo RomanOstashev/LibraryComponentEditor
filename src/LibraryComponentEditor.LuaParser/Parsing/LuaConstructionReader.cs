@@ -178,7 +178,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (TryReadBooleanArguments(operation, arguments, out var operands))
             {
                 Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local,
-                    operands, Array.Empty<LuaNumber>(), consumesInputs: true));
+                    operands, Array.Empty<LuaNumber>(), consumesInputs: true, booleanArguments:
+                        operation == LuaPrimitiveSignatures.SubtractOperation ? arguments : null));
                 return true;
             }
             return false;
@@ -244,11 +245,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 .Select(value => value.Dependency).Distinct().ToArray();
 
         private int AddNode(string name, string operation, ConstructionOutput output, StatementSyntax statement,
-            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1)
+            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1, ExpressionListFunctionArgumentSyntax booleanArguments = null)
         {
             int index = _nodes.Count;
             _nodes.Add(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
-                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset));
+                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset,
+                visibleBodies: booleanArguments == null ? null : _bindings.Values.Where(value => _nodes[value].Output == ConstructionOutput.Solid).Distinct().ToArray(),
+                operandOffsets: booleanArguments?.Expressions.Select(operand => operand.Span.Start).ToArray(),
+                operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray()));
             return index;
         }
 

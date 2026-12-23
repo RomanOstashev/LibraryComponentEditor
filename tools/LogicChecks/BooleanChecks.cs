@@ -59,7 +59,50 @@ Style.SetDetailedGeometry(geometry)
                 var shifted = Shape(document, transform.Name);
                 Check(shifted.Operation == operation && shifted.Operands.Count == 2 && shifted.Steps.Last().Operation == "Shift",
                     "Transform of a Boolean body lost its operands.");
+                CheckSubtractionEdit(fixture, forward.Text);
+
             }
+        }
+
+        private static void CheckSubtractionEdit(Fixture fixture, string prior)
+        {
+            const string text = @"local a = CreateBlock(100, 100, 100)
+local b = CreateBlock(20, 20, 100)
+local c = CreateBlock(10, 10, 100)
+local cut = Subtract(a, -- retain this comment
+    b)
+local later = CreateBlock(5, 5, 5)
+local geometry = ModelGeometry()
+local final = Unite(cut, later)
+geometry:AddSolid(final)
+geometry:AddSolid(c)
+Style.SetDetailedGeometry(geometry)
+";
+            var document = fixture.SaveScriptAndReopen(prior, text);
+            var target = Id(document, "cut");
+            var a = Id(document, "a");
+            var b = Id(document, "b");
+            var c = Id(document, "c");
+            var later = Id(document, "later");
+            var final = Id(document, "final");
+            Check(document.SubtractionChoices(text, target).OrderBy(id => id).SequenceEqual(new[] { a, b, c }.OrderBy(id => id)),
+                "Subtraction choices offered a future declaration or a dependent.");
+            Check(!document.CanEditSubtraction(text, target, new[] { a, a })
+                && !document.CanEditSubtraction(text, target, new[] { a, later })
+                && !document.CanEditSubtraction(text, target, new[] { a, final })
+                && !document.CanEditSubtraction(text + " -- stale", target, new[] { a, c }),
+                "Unsafe subtraction operand accepted.");
+            var change = document.PrepareEdit(new ConstructionEditRequest(text, LuaPrimitiveSignatures.SubtractOperation,
+                target, Array.Empty<double>(), Array.Empty<StyleParameterOption>(), operands: new[] { a, c }), out string error);
+            Check(change != null, error ?? "Saved subtraction could not be edited.");
+            document.Accept(change);
+            Check(Id(document, "cut") == target && Id(document, "final") == final &&
+                change.Text.Contains("local cut = Subtract(a, -- retain this comment\n    c)") &&
+                change.Text.Contains("local final = Unite(cut, later)") &&
+                !change.Text.Contains("AddSolid(c)") && change.Text.Contains("AddSolid(b)") &&
+                document.Model.ResultSolids.Select(node => node.Name).OrderBy(n => n).SequenceEqual(new[] { "b", "final" }),
+                "Changing a nested subtraction lost identity, comments, dependencies or released geometry.");
+            Number(10, Shape(document, "cut").Operands[1].Values[0], "Edited cutter width");
         }
 
         private static LuaConstructionDocument.Change Subtract(LuaConstructionDocument document, string source, Guid a, Guid b)

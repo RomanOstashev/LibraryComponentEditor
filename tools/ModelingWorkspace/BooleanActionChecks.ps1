@@ -11,6 +11,25 @@
     return $sum / 6
 }
 
+function Get-BooleanOperandChoice($editor, $card, [int]$index) {
+    $editor.UpdateLayout()
+    $table = $card.FindName('BooleanOperandsPanel')
+    $item = $table.Items[$index]
+    $column = $table.Columns[1]
+    $table.ScrollIntoView($item, $column)
+    $editor.UpdateLayout()
+    $field = $column.GetCellContent($item)
+    $choice = $field.ContentTemplate.FindName('BooleanOperandChoice', $field)
+    Assert ($null -ne $choice) "Missing Boolean operand row $index."
+    return $choice
+}
+
+function Choose-BooleanOperand($editor, $card, [int]$index, [string]$name) {
+    $choice = Get-BooleanOperandChoice $editor $card $index
+    $choice.SelectedItem = @($choice.Items | Where-Object Name -ceq $name)[0]
+    return $choice
+}
+
 function Test-BooleanSubtraction($editor, [string]$json, [string]$lua) {
     $original = [IO.File]::ReadAllText($lua)
     $originalJson = [IO.File]::ReadAllText($json)
@@ -37,7 +56,6 @@ Style.SetDetailedGeometry(geometry)
     $redo = $editor.FindName('RedoModelingButton')
     $apply = $card.FindName('ApplyButton')
     $cancel = $card.FindName('CancelButton')
-    $roles = $card.FindName('BooleanSourceChoice')
     $none = [Windows.Input.ModifierKeys]::None
     $ctrl = [Windows.Input.ModifierKeys]::Control
     try {
@@ -51,17 +69,19 @@ Style.SetDetailedGeometry(geometry)
         Select-ConstructionRow $tree $a $ctrl
         Assert ($button.IsEnabled -and $button.IsVisible) 'Two valid operands did not enable subtraction.'
         Click-ModelingButton $button
-        Assert ($roles.SelectedIndex -eq -1 -and -not $apply.IsEnabled -and $null -eq $phantom.Content) 'Subtraction guessed the source operand.'
-        $roles.SelectedItem = @($roles.Items | Where-Object Content -ceq 'a')[0]
-        Assert ($apply.IsEnabled -and $card.FindName('BooleanCutterName').Text -ceq 'b' -and
+        $roles = Get-BooleanOperandChoice $editor $card 0
+        Assert ($roles.SelectedIndex -eq -1 -and -not $apply.IsEnabled -and -not $apply.IsVisible -and -not $cancel.IsVisible -and
+            $null -eq $phantom.Content) 'Subtraction guessed the source operand or showed obsolete buttons.'
+        $roles = Choose-BooleanOperand $editor $card 0 'a'
+        Assert ($apply.IsEnabled -and (Get-BooleanOperandChoice $editor $card 1).SelectedItem.Name -ceq 'b' -and
             [Math]::Abs($phantom.Content.Bounds.SizeX - 65) -lt 1e-6 -and
             [Math]::Abs((Get-BooleanMeshVolume $phantom.Content) - 650000) -lt 0.01 -and
             [IO.File]::ReadAllText($lua) -ceq $source -and -not $undo.IsEnabled) 'Forward subtraction geometry or draft isolation is wrong.'
-        $roles.SelectedItem = @($roles.Items | Where-Object Content -ceq 'b')[0]
-        Assert ($card.FindName('BooleanCutterName').Text -ceq 'a' -and
+        $roles = Choose-BooleanOperand $editor $card 0 'b'
+        Assert ((Get-BooleanOperandChoice $editor $card 1).SelectedItem.Name -ceq 'a' -and
             [Math]::Abs($phantom.Content.Bounds.SizeX - 25) -lt 1e-6 -and
             [Math]::Abs((Get-BooleanMeshVolume $phantom.Content) - 250000) -lt 0.01) 'Reversing operands did not reverse the subtraction.'
-        Click-ModelingButton $cancel
+        Invoke-ModelingKey $roles Escape
         Assert ($accepted.Content.Children.Count -eq 2 -and $null -eq $phantom.Content -and
             [IO.File]::ReadAllText($lua) -ceq $source -and -not $undo.IsEnabled -and $button.IsEnabled) 'Cancel changed source, selection or publication.'
 
@@ -75,8 +95,25 @@ Style.SetDetailedGeometry(geometry)
         finally { [void]$additive.Invoke($scene, @($false)) }
         Assert ($button.IsEnabled) 'Additive 3D selection did not enable the Boolean action.'
         Click-ModelingButton $button
-        $roles.SelectedItem = @($roles.Items | Where-Object Content -ceq 'a')[0]
-        Click-ModelingButton $apply
+        $roles = Choose-BooleanOperand $editor $card 0 'a'
+        # Use actual hit testing of the phantom, not the obsolete button.
+        $view = $scene.FindName('Viewport')
+        $camera = $view.Camera
+        $oldPosition = $camera.Position
+        $oldDirection = $camera.LookDirection
+        $oldUp = $camera.UpDirection
+        try {
+            $camera.Position = [Windows.Media.Media3D.Point3D]::new(-30, 0, 1200)
+            $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, -1200)
+            $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 1, 0)
+            $editor.UpdateLayout()
+            $screen = [Windows.Point]::new($view.Viewport.ActualWidth / 2, $view.Viewport.ActualHeight / 2)
+            [void]$scene.GetType().GetMethod('SelectAt', $flags).Invoke($scene, @($screen))
+        } finally {
+            $camera.Position = $oldPosition
+            $camera.LookDirection = $oldDirection
+            $camera.UpDirection = $oldUp
+        }
         $saved = [IO.File]::ReadAllText($lua)
         Assert ($saved.Contains('local subtract_1 = Subtract(a, b)') -and $saved.Contains('geometry:AddSolid(subtract_1)') -and
             -not $saved.Contains('AddSolid(a)') -and -not $saved.Contains('AddSolid(b)') -and $saved.Contains('-- keep publication comment') -and
@@ -94,10 +131,58 @@ Style.SetDetailedGeometry(geometry)
         Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1 -and
             [Math]::Abs($accepted.Content.Bounds.SizeX - 65) -lt 1e-6) 'Reopen did not rebuild the mesh.'
         Select-ModelingNode $editor $tree 'subtract_1'
+        $roles = Get-BooleanOperandChoice $editor $card 0
+        Assert ($roles.SelectedItem.Name -ceq 'a' -and (Get-BooleanOperandChoice $editor $card 1).SelectedItem.Name -ceq 'b' -and
+            [IO.File]::ReadAllText($lua) -ceq $saved -and $accepted.Content.Children.Count -eq 1 -and
+            $null -eq $phantom.Content -and -not $undo.IsEnabled) 'Reselecting a saved subtraction did not open a clean table.'
+        $roles = Choose-BooleanOperand $editor $card 1 'a'
+        Assert ((Get-BooleanOperandChoice $editor $card 0).SelectedItem.Name -ceq 'b' -and [IO.File]::ReadAllText($lua) -ceq $saved) 'Changing the cutter did not swap roles in a draft.'
+        Invoke-ModelingKey $roles Escape
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved -and $accepted.Content.Children.Count -eq 1 -and -not $undo.IsEnabled) 'Esc changed a saved operation.'
+        Clear-ConstructionSelection $tree
+        Select-ModelingNode $editor $tree 'subtract_1'
+        $roles = Choose-BooleanOperand $editor $card 0 'b'
+        Invoke-ModelingKey $roles Enter
+        $swapped = [IO.File]::ReadAllText($lua)
+        Assert ($swapped.Contains('local subtract_1 = Subtract(b, a)') -and $accepted.Content.Children.Count -eq 1 -and
+            [Math]::Abs($accepted.Content.Bounds.SizeX - 25) -lt 1e-6) 'Enter did not replace the saved subtraction.'
+        Click-ModelingButton $undo
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Undo did not restore saved operands.'
+        Click-ModelingButton $redo
+        Assert ([IO.File]::ReadAllText($lua) -ceq $swapped) 'Redo did not restore edited operands.'
+        Click-ModelingButton $undo
+        Select-ModelingNode $editor $tree 'subtract_1'
         Invoke-ModelingKey $tree Delete
         Assert ([IO.File]::ReadAllText($lua).Contains('geometry:AddSolid(a)') -and
             [IO.File]::ReadAllText($lua).Contains('geometry:AddSolid(b)') -and
             $accepted.Content.Children.Count -eq 2) 'Deleting subtraction did not release its operands.'
+
+        # A saved nested operation can also choose another previously declared body.
+        $nested = @'
+local a = CreateBlock(100, 100, 100)
+local b = CreateBlock(20, 20, 100)
+local c = CreateBlock(10, 10, 100)
+local cut = Subtract(a, b)
+local later = CreateBlock(5, 5, 5)
+local geometry = ModelGeometry()
+local final = Unite(cut, later)
+geometry:AddSolid(final)
+geometry:AddSolid(c)
+Style.SetDetailedGeometry(geometry)
+'@
+        [IO.File]::WriteAllText($lua, $nested)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open nested subtraction.'
+        Select-ModelingNode $editor $tree 'cut'
+        $choice = Get-BooleanOperandChoice $editor $card 1
+        Assert (($choice.Items.Name -join '|') -ceq 'a|b|c' -and $choice.SelectedItem.Name -ceq 'b') 'Nested subtraction omitted a valid operand or offered a later/dependent body.'
+        $choice = Choose-BooleanOperand $editor $card 1 'c'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $nested) 'Selecting another cutter committed without confirmation.'
+        Invoke-ModelingKey $choice Enter
+        $edited = [IO.File]::ReadAllText($lua)
+        Assert ($edited.Contains('local cut = Subtract(a, c)') -and $edited.Contains('local final = Unite(cut, later)') -and
+            $edited.Contains('geometry:AddSolid(b)') -and -not $edited.Contains('geometry:AddSolid(c)')) 'Nested edit lost dependent geometry or publication.'
+        Click-ModelingButton $undo
+        Assert ([IO.File]::ReadAllText($lua) -ceq $nested) 'Nested edit was not one undo step.'
 
         # Cylindrical cutter and offset bound to parameters: geometry is rebuilt from the saved script
         # and parameters on reopen, not from the old phantom.
