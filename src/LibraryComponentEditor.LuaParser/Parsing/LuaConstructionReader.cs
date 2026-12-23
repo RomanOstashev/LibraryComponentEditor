@@ -77,7 +77,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (TryReadDeclaration(local))
                     return;
 
-                NoteUnresolvedGeometryCalls(statement);
+                InspectUnsupportedFragment(statement);
                 if (local.EqualsValues != null && local.EqualsValues.Values.Any(HasEffects))
                     ForgetValues();
                 foreach (var name in local.Names)
@@ -98,7 +98,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else
             {
                 // Unknown executable statements can change previously read locals and tables.
-                NoteUnresolvedGeometryCalls(statement);
+                InspectUnsupportedFragment(statement);
                 ForgetValues();
                 if (statement is AssignmentStatementSyntax assignment)
                     foreach (var variable in assignment.Variables)
@@ -113,7 +113,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     BindGlobalBooleanMember(tableName.Name.ValueText, member.Name.ValueText);
             }
 
-            WarnUnsupportedBooleanCalls(statement);
             AddNode("Фрагмент Lua", null, ConstructionOutput.Auxiliary, statement,
                 Array.Empty<int>(), Array.Empty<LuaNumber>());
         }

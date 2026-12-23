@@ -12,35 +12,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 Bind(member);
         }
 
-        // A syntactically valid Boolean can be outside the visual subset (e.g.
-        // variable/keyed operand tables, nested expressions or shadowed callees).
-        // Unknown-effect fragments must not make previously read inputs look like
-        // the actual published result. Do not execute or reinterpret the fragment.
-        private void WarnUnsupportedBooleanCalls(StatementSyntax statement)
+        private void WarnUnsupportedBooleanCall(string operation)
         {
-            // Defining a function is not executing its body. Only inspect the
-            // executable fragment outside deferred function bodies.
-            if (statement is LocalFunctionDeclarationStatementSyntax || statement is FunctionDeclarationStatementSyntax)
-                return;
-            foreach (var node in statement.DescendantNodes(node => !(node is AnonymousFunctionExpressionSyntax) &&
-                !(node is LocalFunctionDeclarationStatementSyntax) && !(node is FunctionDeclarationStatementSyntax)))
-            {
-                string operation = null;
-                if (node is FunctionCallExpressionSyntax call)
-                {
-                    var callee = LuaLexicalScope.WithoutParentheses(call.Expression);
-                    operation = callee is IdentifierNameSyntax name ? name.Identifier.ValueText
-                        : LuaLexicalScope.StaticMemberName(callee);
-                }
-                else if (node is MethodCallExpressionSyntax method)
-                    operation = method.Identifier.ValueText;
-
-                if (!LuaPrimitiveSignatures.IsBoolean(operation))
-                    continue;
-
+            if (LuaPrimitiveSignatures.IsBoolean(operation))
                 WarnUnsupportedSolid($"Вызов {operation} находится вне поддерживаемого визуального подмножества Lua. Используйте явно указанные доступные тела и незатенённую функцию STDL.");
-                return;
-            }
         }
 
         // Recognize an explicit list of distinct bodies. Keyed/dynamic tables are

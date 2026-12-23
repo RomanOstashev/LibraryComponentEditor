@@ -42,27 +42,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return null;
         }
 
-        // Only called for statements the static reader could not represent.
-        // Do not infer publication from unrelated functions or from bare
-        // primitive declarations. An independent, later recognized publication
-        // can replace an earlier unknown geometry.
-        private void NoteUnresolvedGeometryCalls(StatementSyntax statement)
-        {
-            if (statement is LocalFunctionDeclarationStatementSyntax || statement is FunctionDeclarationStatementSyntax)
-                return;
-            foreach (var node in statement.DescendantNodes(node => !(node is AnonymousFunctionExpressionSyntax) &&
-                !(node is LocalFunctionDeclarationStatementSyntax) && !(node is FunctionDeclarationStatementSyntax)))
-            {
-                if (node is MethodCallExpressionSyntax method)
-                    NoteUnresolvedGeometryCall(method.Expression, method.Identifier.ValueText);
-                else if (node is FunctionCallExpressionSyntax call)
-                {
-                    var callee = LuaLexicalScope.WithoutParentheses(call.Expression);
-                    NoteUnresolvedGeometryCall(LuaLexicalScope.ReceiverOf(callee), LuaLexicalScope.StaticMemberName(callee));
-                }
-            }
-        }
-
+        // A later recognized independent publication replaces an earlier unknown
+        // geometry. Do not infer publication from unrelated functions.
         private void NoteUnresolvedGeometryCall(ExpressionSyntax receiver, string member)
         {
             receiver = LuaLexicalScope.WithoutParentheses(receiver);
