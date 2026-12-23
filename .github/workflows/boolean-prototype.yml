@@ -1,0 +1,38 @@
+name: Boolean prototype (D01)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/BooleanPrototype/**'
+      - '.github/workflows/boolean-prototype.yml'
+      - 'src/LibraryComponentEditor/ModelingWorkspace/Preview/PrimitivePreview.cs'
+      - 'src/LibraryComponentEditor/ConstructionTree/Lua/Parsing/LuaPrimitiveSignatures.cs'
+      - 'src/LibraryComponentEditor/ConstructionTree/Lua/Evaluation/SolidRecipe.cs'
+      - 'src/LibraryComponentEditor/Numerics/NumericValue.cs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prototype:
+    name: Manifold x64 probe
+    runs-on: windows-2022
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Build pinned experimental DLL and probe
+        run: .\tools\BooleanPrototype\Build-Probe.ps1
+      - name: Check real Helix meshes with native library outside Renga
+        run: |
+          $package = Resolve-Path artifacts/BooleanPrototype
+          & "$PSHOME/powershell.exe" -NoProfile -STA -File "$package/Run-Probe.ps1" -RuntimeDirectory .deps -ReportDirectory "$package/WindowsReport"
+          if ($LASTEXITCODE -ne 0) { throw 'Boolean prototype failed' }
+      - name: Upload experiment and diagnostic report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: BooleanPrototype-D01
+          path: artifacts/BooleanPrototype/
+          if-no-files-found: warn

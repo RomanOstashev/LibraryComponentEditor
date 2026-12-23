@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>LceBooleanPrototype</AssemblyName>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <EditorSource>../../src/LibraryComponentEditor</EditorSource>
+    <DependenciesDir>../../.deps</DependenciesDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Link the real LCE primitive mesh and transform implementation, not a second approximation. -->
+    <Compile Include="$(EditorSource)/ModelingWorkspace/Preview/PrimitivePreview.cs;
+                      $(EditorSource)/ConstructionTree/Lua/Parsing/LuaPrimitiveSignatures.cs;
+                      $(EditorSource)/ConstructionTree/Lua/Evaluation/SolidRecipe.cs;
+                      $(EditorSource)/Numerics/NumericValue.cs" LinkBase="EditorPreview" />
+    <PackageReference Include="HelixToolkit.Wpf" Version="2.27.3" />
+    <Reference Include="Renga.NET.PluginUtility" HintPath="$(DependenciesDir)/Renga.NET.PluginUtility.dll" Private="false" />
+    <Reference Include="Interop.Renga" HintPath="$(DependenciesDir)/Interop.Renga.dll" Private="false" />
+    <None Update="LceBooleanPrototype.rndesc" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
