@@ -42,7 +42,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             _parameterChoices = choices;
             foreach (var field in Draft.Fields)
                 field.SetParameterChoices(choices, Draft.IsPort,
-                    refreshDisplay: !ReferenceEquals(field, _editingInput?.DataContext));
+                    refreshDisplay: CanRefreshFieldDisplay(field));
         }
 
         internal void RefreshReadOnlyValues(StyleParameterValues parameters, double[] values, StyleParameterOption[] savedParameters, string[] savedFormulas)
@@ -50,9 +50,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
             UpdateDraftAndNotify(() =>
             {
                 for (int i = 0; i < Draft.Fields.Count; i++)
-                    Draft.Fields[i].RefreshReadOnlyValue(parameters, values?[i], savedParameters?[i], savedFormulas?[i]);
+                {
+                    var field = Draft.Fields[i];
+                    field.RefreshReadOnlyValue(parameters, values?[i], savedParameters?[i], savedFormulas?[i],
+                        refreshDisplay: CanRefreshFieldDisplay(field));
+                }
             });
         }
+
+        // Updating available parameters or resolved values is independent of
+        // replacing the text while the user is still editing an expression.
+        private bool CanRefreshFieldDisplay(DraftField field) =>
+            !ReferenceEquals(field, _editingInput?.DataContext);
 
         internal void ChooseDraftParameter(int index, StyleParameterOption option) =>
             UpdateDraftAndNotify(() => Draft.Fields[index].ChooseParameter(option));

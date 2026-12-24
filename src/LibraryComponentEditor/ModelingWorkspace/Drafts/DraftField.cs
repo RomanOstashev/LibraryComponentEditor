@@ -91,8 +91,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             ParameterChoices = _bindable && parameters != null ? parameters.Options(allowAllNumeric || _unit != "мм") : Array.Empty<StyleParameterOption>();
             Notify(nameof(ParameterChoices));
-            if (refreshDisplay && IsReadOnly)
-                ShowReadOnlyText();
+            RefreshReadOnlyText(refreshDisplay);
         }
 
         internal void ChooseParameter(StyleParameterOption choice)
@@ -154,7 +153,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             ShowReadOnlyText();
         }
 
-        internal void RefreshReadOnlyValue(StyleParameterValues parameters, double? existing, StyleParameterOption savedParameter, string savedFormula)
+        internal void RefreshReadOnlyValue(StyleParameterValues parameters, double? existing, StyleParameterOption savedParameter, string savedFormula,
+            bool refreshDisplay = true)
         {
             if (Parameter != null)
                 Parameter = parameters?.FindOption(Parameter.Group, Parameter.Name, _unit != "мм") ?? Parameter;
@@ -164,8 +164,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 _savedParameter = savedParameter;
                 _savedFormula = savedFormula;
             }
-            if (IsReadOnly)
+            RefreshReadOnlyText(refreshDisplay);
+        }
+
+        private void RefreshReadOnlyText(bool refreshDisplay)
+        {
+            if (refreshDisplay && IsReadOnly)
                 ShowReadOnlyText();
+            else
+                Notify(nameof(ValueHint));
         }
 
         private void ShowReadOnlyText()
