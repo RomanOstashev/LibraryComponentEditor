@@ -40,6 +40,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     pending.Push((node, true));
                 }
 
+                if (node is FunctionCallExpressionSyntax functionCall)
+                    RecordRawSet(functionCall);
+                else if (node is IdentifierNameSyntax environment)
+                    RecordEnvironmentEscape(environment);
                 InspectUnsupportedCall(node);
                 foreach (var child in node.ChildNodes().Reverse())
                     pending.Push((child, false));

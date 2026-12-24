@@ -79,7 +79,9 @@ namespace LibraryComponentEditor.LogicChecks
                 "_G.CreateRightEllipticalCylinder = function(rx, ry, h) return CreateBlock(rx, ry, h) end",
                 "do CreateRightEllipticalCylinder = function(rx, ry, h) return CreateBlock(rx, ry, h) end end",
                 "function _G.CreateRightEllipticalCylinder(rx, ry, h) return CreateBlock(rx, ry, h) end",
-                "if true then _ENV['CreateRightEllipticalCylinder'] = function(rx, ry, h) return CreateBlock(rx, ry, h) end end"
+                "if true then _ENV['CreateRightEllipticalCylinder'] = function(rx, ry, h) return CreateBlock(rx, ry, h) end end",
+                "rawset(_G, \"CreateRightEllipticalCylinder\", function(rx, ry, h) return CreateBlock(rx, ry, h) end)",
+                "rawset((_G), \"CreateRightEllipticalCylinder\", function(rx, ry, h) return CreateBlock(rx, ry, h) end)"
             })
             {
                 var protectedSource = shadow + "\n" + prefix;
@@ -97,6 +99,14 @@ namespace LibraryComponentEditor.LogicChecks
             string environment = "local _ENV = setmetatable({}, {__index = _G})\n" + prefix;
             Check(fixture.Parser.Analyze(environment).VisualizationDiagnostic != null,
                 "A local environment shadow was treated as the built-in cylinder.");
+            foreach (string unknown in new[] {
+                "_G['CreateRight' .. 'EllipticalCylinder'] = function(rx, ry, h) return CreateBlock(rx, ry, h) end",
+                "rawset(_G, 'CreateRight' .. 'EllipticalCylinder', function(rx, ry, h) return CreateBlock(rx, ry, h) end)",
+                "local env = _G; env.CreateRightEllipticalCylinder = function(rx, ry, h) return CreateBlock(rx, ry, h) end"
+            })
+                Check(fixture.Parser.Analyze(unknown + "\n" + prefix).VisualizationDiagnostic != null,
+                    "An ambiguous change to the global environment was treated as safe STDL: " + unknown);
+
             var unrelated = "do local _G = {}; _G.CreateRightEllipticalCylinder = function() end end\n" + prefix;
             document.Refresh(unrelated, fixture.Parser.Analyze(unrelated));
             Check(document.PrepareCylinderBaseChange(unrelated, Id(document, "cylinder_1"), ellipse, out _) != null,

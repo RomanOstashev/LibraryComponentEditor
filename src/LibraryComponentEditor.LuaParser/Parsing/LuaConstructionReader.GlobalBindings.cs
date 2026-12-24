@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Loretta.CodeAnalysis;
+using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
@@ -12,7 +13,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly HashSet<string> _shadowedStdlGlobals = new HashSet<string>(StringComparer.Ordinal);
 
         private static bool TracksGlobal(string operation) =>
-            LuaPrimitiveSignatures.IsBoolean(operation) || LuaPrimitiveSignatures.IsCylinder(operation);
+            LuaPrimitiveSignatures.IsBoolean(operation) || LuaPrimitiveSignatures.IsCylinder(operation) || operation == "rawset";
 
         private bool IsShadowedStdlGlobal(string operation) =>
             _locals.Contains("_ENV") || _shadowedStdlGlobals.Contains("_ENV") || _shadowedStdlGlobals.Contains(operation);
@@ -32,8 +33,54 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private void RecordGlobalStdlMemberWrite(SyntaxNode binding, string environment, string operation)
         {
-            if (TracksGlobal(operation) && IsGlobalEnvironmentBinding(binding, environment))
+            if (IsGlobalEnvironmentBinding(binding, environment))
+                RecordEnvironmentMemberWrite(operation);
+        }
+
+        private void RecordEnvironmentMemberWrite(string operation)
+        {
+            // An unresolvable key could replace any built-in. Keep the source
+            // saveable but stop pretending subsequent calls are known STDL.
+            if (operation == null || operation == "_ENV")
+                _shadowedStdlGlobals.Add("_ENV");
+            else if (TracksGlobal(operation))
                 _shadowedStdlGlobals.Add(operation);
+        }
+
+        private bool TryRawSetEnvironment(FunctionCallExpressionSyntax call, out ExpressionListFunctionArgumentSyntax arguments)
+        {
+            arguments = call.Argument as ExpressionListFunctionArgumentSyntax;
+            return LuaLexicalScope.WithoutParentheses(call.Expression) is IdentifierNameSyntax name
+                && name.Identifier.ValueText == "rawset" && _scope.Value.IsGlobalBinding(name)
+                && !_locals.Contains("rawset") && !IsShadowedStdlGlobal("rawset")
+                && arguments?.Expressions.Count == 3 && IsGlobalEnvironmentReceiver(arguments.Expressions[0]);
+        }
+
+        private void RecordRawSet(FunctionCallExpressionSyntax call)
+        {
+            if (TryRawSetEnvironment(call, out var arguments))
+            {
+                var key = LuaLexicalScope.WithoutParentheses(arguments.Expressions[1]) as LiteralExpressionSyntax;
+                RecordEnvironmentMemberWrite(key?.Kind() == SyntaxKind.StringLiteralExpression ? key.Token.ValueText : null);
+            }
+        }
+
+        private void RecordEnvironmentEscape(IdentifierNameSyntax name)
+        {
+            if (!IsGlobalEnvironmentBinding(name, name.Identifier.ValueText))
+                return;
+            ExpressionSyntax receiver = name;
+            while (receiver.Parent is ParenthesizedExpressionSyntax parentheses)
+                receiver = parentheses;
+            if (receiver.Parent is ExpressionSyntax access && LuaLexicalScope.ReceiverOf(access) == receiver)
+                return; // A member access is handled at the assignment, if any.
+            if (receiver.Parent is ExpressionListFunctionArgumentSyntax args &&
+                args.Parent is FunctionCallExpressionSyntax call &&
+                TryRawSetEnvironment(call, out _) && args.Expressions[0] == receiver)
+                return; // The direct built-in rawset write is classified separately.
+            // Passing or aliasing the global environment itself means later writes
+            // are no longer provably directed at a known member. Do not execute Lua.
+            _shadowedStdlGlobals.Add("_ENV");
         }
 
         private void RecordStdlAssignment(AssignmentStatementSyntax assignment)
