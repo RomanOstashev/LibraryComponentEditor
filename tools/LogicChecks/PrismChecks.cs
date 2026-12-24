@@ -23,8 +23,8 @@ namespace LibraryComponentEditor.LogicChecks
             {
                 var document = fixture.Open();
                 string original = fixture.Template.Script;
-                ConstructionEditRequest Request(string source, Guid? id, double[] values, int[] map = null, string[] formulas = null) =>
-                    new ConstructionEditRequest(source, operation, id, values, new StyleParameterOption[values.Length], formulas, prismVertexMap: map);
+                ConstructionEditRequest Request(string source, Guid? target, double[] values, int[] map = null, string[] expressions = null) =>
+                    new ConstructionEditRequest(source, operation, target, values, new StyleParameterOption[values.Length], expressions, prismVertexMap: map);
                 foreach (var invalid in new[] { crossing, degenerate })
                     Check(document.PrepareEdit(Request(original, null, invalid), out _) == null &&
                         document.IsCurrent(original), "Invalid polygon changed the model.");
@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.LogicChecks
                 Check(Shape(document, created.Name).Values.SequenceEqual(concave), "Pentagon failed round-trip.");
                 var formulas = new string[concave.Length];
                 formulas[0] = "Width*0.5";
-                var formula = document.PrepareEdit(Request(expanded.Text, Id(document, created.Name), concave, formulas: formulas), out error);
+                var formula = document.PrepareEdit(Request(expanded.Text, Id(document, created.Name), concave, expressions: formulas), out error);
                 Check(formula != null, error ?? "Height formula failed.");
                 document = fixture.SaveScriptAndReopen(expanded.Text, formula.Text);
                 Check(document.TrySetTrials(Trial(300), out error), error ?? "Trial failed.");

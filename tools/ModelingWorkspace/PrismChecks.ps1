@@ -23,6 +23,11 @@
         Click-ModelingButton $button
         Assert ($card.FindName('Fields').Items.Count -eq 7 -and $edges.Points.Count -eq 18 -and
             $draft.Content.Bounds.SizeZ -eq 100 -and $add.IsEnabled -and -not $remove.IsEnabled) 'Triangle prism default geometry or fields incorrect.'
+        $lastY = Get-ModelingField $editor $card 6
+        $lastY.Text = '-50'
+        Assert (-not $draft.Content -and -not $card.FindName('ApplyButton').IsEnabled -and
+            [IO.File]::ReadAllText($lua) -ceq $source) 'Degenerate draft was allowed to publish.'
+        $lastY.Text = '50'
         $height = Get-ModelingField $editor $card 0
         $height.Text = '80'
         $apply = $card.FindName('ApplyButton')
