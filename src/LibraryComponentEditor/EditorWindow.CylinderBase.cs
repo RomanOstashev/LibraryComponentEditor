@@ -20,7 +20,8 @@ namespace LibraryComponentEditor
             }
             if (draft.HasChanges)
                 return "Сначала примените или отмените изменения размеров.";
-            if (!SourcesPane.TryChangeCylinderBase(draft.SourceText, draft.TargetId.Value, operation, out var id, out var error))
+            if (!SourcesPane.TryChangeCylinderBase(draft.SourceText, draft.TargetId.Value, operation, out var id, out var error,
+                draft.PlacementId.HasValue ? draft.ModelParameterSnapshot : null))
                 return error;
             // PublishLuaModel can already refresh the open card; reload only if
             // the normal source-change notification did not do so.

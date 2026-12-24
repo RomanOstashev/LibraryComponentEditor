@@ -123,7 +123,7 @@ namespace LibraryComponentEditor
                 Scene.ShowDraft(null);
                 Scene.ShowRotationAxis(null);
                 SetOperandDraftOutline(null);
-                Scene.ShowLocalBasis(valid ? basis : null);
+                Scene.ShowLocalBasis(valid && !SourcesPane.TrialActive ? basis : null);
                 ModelingDraft.SetCanPickPoint(false);
                 ModelingDraft.SetCanApply(valid && (!draft.TargetId.HasValue || draft.HasChanges));
                 ModelingDraft.ShowError(error);
@@ -164,7 +164,7 @@ namespace LibraryComponentEditor
                 && !IsBooleanOperandTarget(operandTarget, visibleOnly: true))
                 hidden = true;
             Scene.ShowDraft(hidden ? null : preview);
-            if (draft?.SelectedPlacement != null && ModelingDraft.IsPlacementSelected)
+            if (!SourcesPane.TrialActive && draft?.SelectedPlacement != null && ModelingDraft.IsPlacementSelected)
                 Scene.ShowLocalBasis(draft.SelectedPlacement);
             SetOperandDraftOutline(hidden ? null : preview);
             Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);

@@ -20,6 +20,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool SupportsNamedPlacement => LuaPrimitiveSignatures.SupportsNamedPlacement(Operation);
         internal Guid? PlacementId { get; private set; }
         private Guid? _initialPlacementId;
+        private DraftField[] _ownOriginFields;
         internal bool HasPlacementBindingChange => PlacementId != _initialPlacementId;
         internal PlacementChoice[] PlacementChoices { get; private set; } = Array.Empty<PlacementChoice>();
         internal double[] SelectedPlacement => PlacementChoices.FirstOrDefault(choice => choice.Id.HasValue && choice.Id == PlacementId)?.Values;
@@ -39,14 +40,19 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (!SupportsNamedPlacement || choice == null || !PlacementChoices.Contains(choice) || choice.Id == PlacementId)
                 return false;
             double[] previous = SelectedPlacement;
-            PlacementId = choice.Id;
             var fields = Fields.ToArray();
-            for (int i = 0; i < 3; i++)
-            {
-                var old = fields[OriginIndex + i];
-                double value = choice.Values?[i] ?? previous?[i] ?? (old.TryRead(null, out double current) ? current : 0);
-                fields[OriginIndex + i] = new DraftField(old.Label, value, 0, false, choice.Id.HasValue, !choice.Id.HasValue, null, null);
-            }
+            if (!PlacementId.HasValue)
+                _ownOriginFields = fields.Skip(OriginIndex).ToArray();
+            PlacementId = choice.Id;
+            if (!choice.Id.HasValue && _ownOriginFields != null)
+                Array.Copy(_ownOriginFields, 0, fields, OriginIndex, 3);
+            else
+                for (int i = 0; i < 3; i++)
+                {
+                    var old = fields[OriginIndex + i];
+                    double value = choice.Values?[i] ?? previous?[i] ?? (old.TryRead(null, out double current) ? current : 0);
+                    fields[OriginIndex + i] = new DraftField(old.Label, value, 0, false, choice.Id.HasValue, !choice.Id.HasValue, null, null);
+                }
             Fields = Array.AsReadOnly(fields);
             return true;
         }

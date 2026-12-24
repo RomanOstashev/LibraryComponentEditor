@@ -111,14 +111,14 @@ namespace LibraryComponentEditor.SourceEditor
             return true;
         }
 
-        internal bool TryChangeCylinderBase(string expected, Guid id, string operation, out Guid? resultId, out string error)
+        internal bool TryChangeCylinderBase(string expected, Guid id, string operation, out Guid? resultId, out string error, string expectedParameterSnapshot = null)
         {
             resultId = null;
             error = "Сохраните Lua и откройте актуальную карточку цилиндра.";
             if (_luaDocument == null || !LuaSource.IsEditing || HasUnsavedLua || expected != LuaText)
                 return false;
             SynchronizeLuaIfChanged(expected);
-            string parameterSnapshot = SavedParameterSnapshot;
+            string parameterSnapshot = expectedParameterSnapshot ?? SavedParameterSnapshot;
             if (!CheckSavedParametersSnapshot(parameterSnapshot, out error))
                 return false;
             RefreshParameterValues();
@@ -193,10 +193,12 @@ namespace LibraryComponentEditor.SourceEditor
             return _luaDocument.PrepareEdit(request, out error)?.PrimitiveValues;
         }
 
-        internal bool TrySetArgumentLiteral(string source, Guid id, int field, double value, out string error)
+        internal bool TrySetArgumentLiteral(string source, Guid id, int field, double value, out string error, string expectedParameterSnapshot = null)
         {
             error = "Перед заменой связи числом сохраните правки Lua.";
             if (_luaDocument == null || source != LuaText || HasUnsavedLua)
+                return false;
+            if (expectedParameterSnapshot != null && !CheckSavedParametersSnapshot(expectedParameterSnapshot, out error))
                 return false;
             var change = _luaDocument.PrepareArgumentLiteral(source, id, field, value, out error);
             if (change == null)
@@ -208,6 +210,8 @@ namespace LibraryComponentEditor.SourceEditor
                 error = "Габариты выходят за допустимый диапазон.";
                 return false;
             }
+            if (expectedParameterSnapshot != null && !CheckSavedParametersSnapshot(expectedParameterSnapshot, out error))
+                return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
             return TryCommitModelingChange(source, change, selection, selection, out error);
         }

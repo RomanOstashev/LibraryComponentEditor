@@ -32,7 +32,8 @@ namespace LibraryComponentEditor
                 }
                 else if (field.IsReadOnly && draft.TargetId is Guid existing)
                 {
-                    if (!SourcesPane.TrySetArgumentLiteral(draft.SourceText, existing, index, literal, out string problem))
+                    if (!SourcesPane.TrySetArgumentLiteral(draft.SourceText, existing, index, literal, out string problem,
+                        draft.PlacementId.HasValue ? draft.ModelParameterSnapshot : null))
                         return problem;
                     ReloadBoundDraft(draft, existing, index);
                 }
@@ -121,7 +122,7 @@ namespace LibraryComponentEditor
 
             var bindings = new StyleParameterOption[block.Values.Length];
             bindings[index] = parameter;
-            var request = new ConstructionEditRequest(draft.SourceText, draft.Operation, id, block.Values, bindings);
+            var request = draft.CreateEdit(block.Values, bindings: bindings);
             if (!SourcesPane.TryApplyConstructionEdit(request, out var resultId, out var error))
                 return error;
 

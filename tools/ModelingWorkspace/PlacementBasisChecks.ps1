@@ -1,5 +1,6 @@
 ﻿function Test-PlacementBasis($editor, [string]$json, [string]$lua) {
     $originalLua = [IO.File]::ReadAllText($lua)
+    $originalJson = [IO.File]::ReadAllText($json)
     $source = '-- Basis fixture: keep neighbor' + [Environment]::NewLine
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
@@ -61,7 +62,73 @@
             [IO.File]::ReadAllText($lua).Contains('CreateRightCircularCylinder(20, 120, placement_1)')) 'Editing named basis did not update its cylinder.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $savedCylinder -and [Math]::Abs($accepted.Content.Bounds.X - 20) -lt 1e-8) 'Basis edit was not one Undo step.'
+
+        # A temporary choice of shared basis must not discard the original independent origin.
+        $parameters = $originalJson | ConvertFrom-Json
+        $parameters.styleParameters = @(@{ name = 'Dimensions'; text = 'Габариты'; params = @(
+            @{ name = 'Offset'; text = 'Смещение'; type = 'Length'; default = 20 }
+        ) })
+        [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
+        $fixture = @'
+local offset = Style.GetParameterValues()["Dimensions"]["Offset"]
+local placement_1 = Placement3D(Point3D(offset, 0, 0), Vector3D(1, 0, 0), Vector3D(0, 1, 0))
+local cylinder_1 = CreateRightCircularCylinder(20, 120, placement_1)
+local cylinder_2 = CreateRightCircularCylinder(30, 50, Placement3D(Point3D(offset / 2, 200, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))
+local result = ModelGeometry()
+result:AddSolid(cylinder_1)
+result:AddSolid(cylinder_2)
+Style.SetDetailedGeometry(result)
+'@
+        [IO.File]::WriteAllText($lua, $fixture)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open shared origin fixture.'
+        Select-ModelingNode $editor $tree 'cylinder_2'
+        $origin = (Get-ModelingField $editor $card 2).Text
+        Assert ($origin -like '=*') 'Own origin formula missing.'
+        $beforeBounds = $draft.Content.Bounds
+        $reference.SelectedIndex = 1
+        $reference.SelectedIndex = 0
+        Assert ((Get-ModelingField $editor $card 2).Text -ceq $origin -and
+            $draft.Content.Bounds -eq $beforeBounds -and [IO.File]::ReadAllText($lua) -ceq $fixture) 'Temporary named choice lost original origin/formula.'
+        Close-ModelingCard $editor $card
+
+        Select-ModelingNode $editor $tree 'placement_1'
+        Assert ($axisZ.Points.Count -eq 2 -and $axisZ.Points[0].X -eq 20) 'Saved basis not displayed.'
+        $trials = $editor.FindName('SizeTrials')
+        $enabled = $trials.FindName('TrialEnabled')
+        $editor.FindName('InspectorTabs').SelectedItem = $editor.FindName('SizeTrialTab')
+        $enabled.IsChecked = $true
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Смещение') '60'
+        Assert ($axisZ.Points.Count -eq 0 -and $accepted.Content.Children[0].Bounds.X -eq 60 -and
+            [IO.File]::ReadAllText($lua) -ceq $fixture) 'Trial displayed stale saved axes.'
+        $enabled.IsChecked = $false
+        Assert ($axisZ.Points.Count -eq 2 -and $axisZ.Points[0].X -eq 20 -and
+            [IO.File]::ReadAllText($lua) -ceq $fixture) 'Leaving trial did not restore saved axes.'
+
+        Select-ModelingNode $editor $tree 'cylinder_1'
+        $reference.SelectedIndex = 0
+        $pointButton = $card.FindName('PickPointButton')
+        Assert ($pointButton.IsEnabled) 'Point picker unavailable after explicit detach.'
+        Click-ModelingButton $pointButton
+        $apply = $editor.GetType().GetMethod('ApplyWorkPlanePoint', $flags)
+        [void]$apply.Invoke($editor, @([Windows.Media.Media3D.Point3D]::new(120, 80, 0)))
+        $detached = [IO.File]::ReadAllText($lua)
+        Assert ($detached.Contains('CreateRightCircularCylinder(20, 120, Placement3D(Point3D(120, 80, 0)') -and
+            $detached.Contains('local placement_1 = Placement3D')) 'Detached body point was not saved atomically.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $fixture) 'Point selection plus detach was not one Undo step.'
+
+        # A stale saved parameter snapshot must stop single-field binding/conversion too.
+        Assert ($open.Invoke($editor, $folder)) 'Could not reopen snapshot fixture.'
+        Select-ModelingNode $editor $tree 'cylinder_1'
+        $parameters.styleParameters[0].params += @{ name = 'Other'; text = 'Другой'; type = 'Length'; default = 30 }
+        [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
+        $commit = $editor.GetType().GetMethod('CommitFieldInput', $flags)
+        $problem = $commit.Invoke($editor, @(0, '=Габариты.Смещение'))
+        Assert ($problem -and [IO.File]::ReadAllText($lua) -ceq $fixture) 'Binding a named-placement body ignored an external JSON change.'
+
+
     } finally {
+        [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $originalLua)
         Assert ($open.Invoke($editor, $folder)) 'Could not restore template after basis checks.'
     }

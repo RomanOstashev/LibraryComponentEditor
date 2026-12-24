@@ -70,9 +70,9 @@ namespace LibraryComponentEditor
 
             var hit = point.Value;
             var origin = new Point3D(Math.Round(hit.X, 3), Math.Round(hit.Y, 3), hit.Z);
-            bool saved = draft.TargetId is Guid id && !(draft.IsPrism && draft.HasChanges)
+            bool saved = draft.TargetId is Guid id && !(draft.UsesDeferredEdits && draft.HasChanges)
                 ? TryMovePrimitiveOrigin(draft, id, origin, out string error)
-                : TryCommitDraft(draft, out error, origin, keepEditor: draft.IsPrism && draft.TargetId.HasValue);
+                : TryCommitDraft(draft, out error, origin, keepEditor: draft.UsesDeferredEdits && draft.TargetId.HasValue);
             if (!saved)
                 ModelingDraft.ShowError(error);
         }
