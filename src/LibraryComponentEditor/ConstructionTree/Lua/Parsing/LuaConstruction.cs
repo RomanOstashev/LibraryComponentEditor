@@ -8,7 +8,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal LuaConstruction(string name, string operation, ConstructionOutput output, int start, int length,
             int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1,
             string[] comments = null, int parameterScopeOffset = 0, string solidName = null,
-            int inlineOrdinal = 0, int declarationStart = -1, int portNameOffset = 0, int portNameLength = 0, string pipeThreadSize = null, int pipeConnectorReference = -1, int pipeThreadReference = -1, int[] visibleBodies = null, int[] operandOffsets = null, int[] operandLengths = null, int primitiveCallOffset = -1)
+            int inlineOrdinal = 0, int declarationStart = -1, int portNameOffset = 0, int portNameLength = 0, string pipeThreadSize = null, int pipeConnectorReference = -1, int pipeThreadReference = -1, int[] visibleBodies = null, int[] operandOffsets = null, int[] operandLengths = null, int primitiveCallOffset = -1, int prismTableOffset = -1, int prismTableLength = 0)
         {
             Name = name;
             Operation = operation;
@@ -33,6 +33,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             OperandLengths = operandLengths;
             DeclarationStart = declarationStart < 0 ? start : declarationStart;
             PrimitiveCallOffset = primitiveCallOffset;
+            PrismTableOffset = prismTableOffset;
+            PrismTableLength = prismTableLength;
         }
 
         [DataMember]
@@ -92,6 +94,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         [DataMember]
         public int PrimitiveCallOffset { get; private set; }
+
+        [DataMember]
+        public int PrismTableOffset { get; private set; }
+
+        [DataMember]
+        public int PrismTableLength { get; private set; }
+
+        internal int DimensionCount => LuaPrimitiveSignatures.DimensionCount(Operation,
+            Numbers.Length + (PlacementOffset >= 0 ? 3 : 0));
 
         internal bool IsFragment => Operation == null;
         internal bool IsParameterLocal => Operation == "number" && Numbers[0].ParameterReference >= 0 && !Numbers[0].ToRadians;

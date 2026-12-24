@@ -13,10 +13,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly HashSet<string> _deferredStdlGlobals = new HashSet<string>(StringComparer.Ordinal);
 
         private static bool TracksGlobal(string operation) =>
-            LuaPrimitiveSignatures.IsBoolean(operation) || GuardsPrimitiveGlobal(operation) || operation == "rawset";
+            LuaPrimitiveSignatures.IsBoolean(operation) || GuardsPrimitiveGlobal(operation) || operation == "rawset" || operation == "Point2D";
 
         private static bool GuardsPrimitiveGlobal(string operation) =>
-            LuaPrimitiveSignatures.IsCylinder(operation) || operation == LuaPrimitiveSignatures.PyramidOperation;
+            LuaPrimitiveSignatures.IsCylinder(operation) || operation == LuaPrimitiveSignatures.PyramidOperation || operation == LuaPrimitiveSignatures.PrismOperation;
 
         private bool IsShadowedStdlGlobal(string operation) =>
             _locals.Contains("_ENV") || _shadowedStdlGlobals.Contains("_ENV") || _shadowedStdlGlobals.Contains(operation);

@@ -32,6 +32,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 Fields.ItemsSource = draft.Fields.Skip(6);
             else
                 Fields.ItemsSource = draft?.Fields;
+            RefreshPrismTools();
         }
 
         internal void SetParameterChoices(StyleParameterValues choices)
@@ -114,7 +115,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             }
             if (Draft?.IsPort == true)
                 PortEditFinished?.Invoke();
-            else if (Draft?.TargetId.HasValue == true && !Draft.IsTransform)
+            else if (Draft?.TargetId.HasValue == true && !Draft.IsTransform && !Draft.HasPrismTopologyChanges)
                 PrimitiveEditFinished?.Invoke();
         }
 

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
-    internal static class PrimitiveLuaEdit
+    internal static partial class PrimitiveLuaEdit
     {
         internal static string Create(string text, LuaPublication publication, IEnumerable<string> results,
             IEnumerable<string> identifiers, int ordinal, string operation, int dimensionCount, double[] values, string[] references, out string name, bool forcePlacement = false)
@@ -15,7 +15,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             var occupied = new HashSet<string>(identifiers, StringComparer.Ordinal);
             name = LuaTextEdits.GetIndexedName(occupied, PrimitivePrefix(operation), ordinal);
-            string dimensions = string.Join(", ", Enumerable.Range(0, dimensionCount).Select(i => Argument(values[i], references[i])));
+            string dimensions = operation == LuaPrimitiveSignatures.PrismOperation
+                ? PrismTable(dimensionCount, i => Argument(values[i], references[i])) + ", " + Argument(values[0], references[0])
+                : string.Join(", ", Enumerable.Range(0, dimensionCount).Select(i => Argument(values[i], references[i])));
             string solid = $"local {name} = {operation}({dimensions}{Placement(operation, dimensionCount, values, references, forcePlacement)})";
             return Publish(text, publication, results, occupied, solid, name);
         }
@@ -30,6 +32,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 case LuaPrimitiveSignatures.EllipticalCylinderOperation: return "cylinder_";
                 case LuaPrimitiveSignatures.ConeOperation: return "cone_";
                 case LuaPrimitiveSignatures.PyramidOperation: return "pyramid_";
+                case LuaPrimitiveSignatures.PrismOperation: return "prism_";
                 default: throw new ArgumentOutOfRangeException(nameof(operation));
             }
         }

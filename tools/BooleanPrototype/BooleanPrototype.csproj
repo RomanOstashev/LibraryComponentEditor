@@ -15,6 +15,8 @@
                       $(EditorSource)/ModelingWorkspace/Preview/PrimitivePreview.Sphere.cs;
                       $(EditorSource)/ModelingWorkspace/Preview/PrimitivePreview.Cone.cs;
                       $(EditorSource)/ModelingWorkspace/Preview/PrimitivePreview.Pyramid.cs;
+                      $(EditorSource)/ModelingWorkspace/Preview/PrimitivePreview.Prism.cs;
+                      $(EditorSource)/ConstructionTree/Lua/Evaluation/PrismPolygon.cs;
                       $(EditorSource)/ModelingWorkspace/Preview/BooleanPreview.cs;
                       $(EditorSource)/ModelingWorkspace/Preview/NativeBoolean.cs;
                       $(EditorSource)/ConstructionTree/Lua/Parsing/LuaPrimitiveSignatures.cs;

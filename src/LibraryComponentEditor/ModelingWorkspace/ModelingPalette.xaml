@@ -61,6 +61,11 @@
                             Click="RequestPort">
                         <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource PortPlacementIcon}" />
                     </Button>
+                    <Button x:Name="CreatePrismButton" Style="{StaticResource ModelingButton}"
+                            ToolTip="Призма" AutomationProperties.Name="Призма"
+                            Tag="CreateRightPrism" Click="RequestPrimitive">
+                        <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource PrismActionIcon}" />
+                    </Button>
                 </UniformGrid>
             </StackPanel>
         </Border>

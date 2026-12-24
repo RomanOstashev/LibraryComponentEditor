@@ -171,7 +171,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (TryReadPrimitiveArguments(operation, arguments, out var numbers, out int placementOffset))
             {
-                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, Dependencies(numbers), numbers, placementOffset: placementOffset, primitiveCallOffset: expression.Span.Start));
+                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, Dependencies(numbers), numbers, placementOffset: placementOffset, primitiveCallOffset: expression.Span.Start,
+                    prismTableOffset: operation == LuaPrimitiveSignatures.PrismOperation ? arguments.Expressions[0].Span.Start : -1,
+                    prismTableLength: operation == LuaPrimitiveSignatures.PrismOperation ? arguments.Expressions[0].Span.Length : 0));
                 return true;
             }
 
@@ -195,6 +197,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 WarnUnsupportedSolid($"Вызов {operation} может ссылаться на переопределённую функцию Lua. Используйте незатенённую функцию STDL.");
                 return false;
             }
+            if (operation == LuaPrimitiveSignatures.PrismOperation)
+                return TryReadPrismArguments(arguments, out numbers, out placementOffset);
             int count = LuaPrimitiveSignatures.Dimensions(operation).Count;
             bool editablePlacement = LuaPrimitiveSignatures.HasEditablePlacement(operation);
             bool hasPlacement = editablePlacement && arguments.Expressions.Count == count + 1;
@@ -222,13 +226,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 .Select(value => value.Dependency).Distinct().ToArray();
 
         private int AddNode(string name, string operation, ConstructionOutput output, StatementSyntax statement,
-            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1, ExpressionListFunctionArgumentSyntax booleanArguments = null, int primitiveCallOffset = -1)
+            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1, ExpressionListFunctionArgumentSyntax booleanArguments = null, int primitiveCallOffset = -1, int prismTableOffset = -1, int prismTableLength = 0)
         {
             return AppendConstruction(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
                 inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset,
                 visibleBodies: booleanArguments == null ? null : _bindings.Values.Where(IsCurrentPhysicalBody).Distinct().ToArray(),
                 operandOffsets: booleanArguments?.Expressions.Select(operand => operand.Span.Start).ToArray(),
-                operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray(), primitiveCallOffset: primitiveCallOffset));
+                operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray(), primitiveCallOffset: primitiveCallOffset, prismTableOffset: prismTableOffset, prismTableLength: prismTableLength));
         }
 
         // Every recognized solid, including synthetic inline transform nodes,

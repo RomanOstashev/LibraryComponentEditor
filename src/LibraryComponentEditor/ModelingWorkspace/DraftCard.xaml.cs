@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 if (!port) PortChoice.ItemsSource = null;
                 BodyTab.Header = port || boolean ? draft.Header : "Параметры тела";
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
-                CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
+                CancelButton.Visibility = ApplyButton.Visibility = transform || draft?.IsPrism == true ? Visibility.Visible : Visibility.Collapsed;
                 PickPointButton.Visibility = draft != null && !transform && !clone && !boolean ? Visibility.Visible : Visibility.Collapsed;
                 string pointAction = port ? "Указать точку порта в 3D"
                     : LuaPrimitiveSignatures.UsesCenterPoint(draft?.Operation) ? "Указать центр" : "Указать систему координат";

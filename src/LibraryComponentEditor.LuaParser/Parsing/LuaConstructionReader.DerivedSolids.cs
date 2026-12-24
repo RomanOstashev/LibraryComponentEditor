@@ -39,7 +39,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             string operation;
             int[] inputs;
             LuaNumber[] numbers;
-            int placementOffset = -1;
+            int placementOffset = -1, prismTableOffset = -1, prismTableLength = 0;
             if (TryReadClone(expression, out int original))
             {
                 operation = LuaPrimitiveSignatures.CloneOperation;
@@ -52,12 +52,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     || !TryReadPrimitiveArguments(operation, arguments, out numbers, out placementOffset))
                     return false;
                 inputs = Dependencies(numbers);
+                if (operation == LuaPrimitiveSignatures.PrismOperation)
+                {
+                    prismTableOffset = arguments.Expressions[0].Span.Start;
+                    prismTableLength = arguments.Expressions[0].Span.Length;
+                }
             }
 
             int previous = AppendConstruction(new LuaConstruction(name, operation, ConstructionOutput.Solid, local.Span.Start,
                 expression.Span.End - local.Span.Start, inputs, numbers, placementOffset: placementOffset,
                 comments: GetInternalComments(expression), parameterScopeOffset: _parameterScopeOffset,
-                primitiveCallOffset: LuaPrimitiveSignatures.HasEditablePlacement(operation) ? expression.Span.Start : -1));
+                primitiveCallOffset: LuaPrimitiveSignatures.HasEditablePlacement(operation) ? expression.Span.Start : -1,
+                prismTableOffset: prismTableOffset, prismTableLength: prismTableLength));
             int ordinal = 0;
             foreach (var step in steps)
             {

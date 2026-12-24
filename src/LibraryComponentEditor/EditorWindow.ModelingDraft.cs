@@ -89,7 +89,7 @@ namespace LibraryComponentEditor
         private void ApplyPrimitiveEdit()
         {
             var draft = ModelingDraft.Draft;
-            if (draft?.TargetId.HasValue == true && !draft.IsTransform && !draft.IsClone && !draft.IsBoolean && draft.HasChanges)
+            if (draft?.TargetId.HasValue == true && !draft.IsTransform && !draft.IsClone && !draft.IsBoolean && !draft.HasPrismTopologyChanges && draft.HasChanges)
                 ApplyModelingDraft(keepEditor: true);
         }
 

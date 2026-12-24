@@ -1,0 +1,85 @@
+﻿function Test-Prism($editor, [string]$json, [string]$lua) {
+    $originalLua = [IO.File]::ReadAllText($lua)
+    $source = '-- Prism fixture: keep neighbor' + [Environment]::NewLine
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
+    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $palette = $editor.FindName('ModelingTools')
+    $button = $palette.FindName('CreatePrismButton')
+    $card = $editor.FindName('ModelingDraft')
+    $tree = $editor.FindName('Constructions')
+    $scene = $editor.FindName('Scene')
+    $draft = $scene.FindName('DraftGeometry')
+    $accepted = $scene.FindName('AcceptedGeometry')
+    $edges = $scene.FindName('DraftEdges')
+    $add = $card.FindName('AddPrismVertexButton')
+    $remove = $card.FindName('RemovePrismVertexButton')
+    $selectScene = $editor.GetType().GetMethod('SelectSceneBody', $flags)
+    try {
+        [IO.File]::WriteAllText($lua, $source)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open prism fixture.'
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Призма') 'Prism tool unavailable.'
+        Assert-ActionIcon $button 'PrismActionIcon' 22
+        Click-ModelingButton $button
+        Assert ($card.FindName('Fields').Items.Count -eq 7 -and $edges.Points.Count -eq 18 -and
+            $draft.Content.Bounds.SizeZ -eq 100 -and $add.IsEnabled -and -not $remove.IsEnabled) 'Triangle prism default geometry or fields incorrect.'
+        $height = Get-ModelingField $editor $card 0
+        $height.Text = '80'
+        $apply = $card.FindName('ApplyButton')
+        Click-ModelingButton $apply
+        $saved = [IO.File]::ReadAllText($lua)
+        Assert ($saved.Contains('CreateRightPrism({ Point2D(-50, -50), Point2D(50, -50), Point2D(0, 50) }, 80)') -and
+            $saved.Contains('AddSolid(prism_1)') -and $saved.Contains('-- Prism fixture: keep neighbor')) 'Prism STDL or publication incorrect.'
+        Assert ($open.Invoke($editor, $folder)) 'Could not reopen triangle prism.'
+        $row = $tree.Items | Where-Object Caption -ceq 'Призма'
+        [void]$selectScene.Invoke($editor, @($row.Node.Id))
+        Assert ($card.IsVisible -and $card.FindName('Fields').Items.Count -eq 7 -and $edges.Points.Count -eq 18) 'Triangle prism reopen failed.'
+        # Insert a fourth point on the edge after the last point, then a fifth.
+        $fields = $card.FindName('Fields')
+        $fields.SelectedItem = $fields.Items[5]
+        Click-ModelingButton $add
+        Assert ($fields.Items.Count -eq 9 -and [IO.File]::ReadAllText($lua) -ceq $saved) 'Adding a point saved a partial edit.'
+        (Get-ModelingField $editor $card 7).Text = '-70'
+        (Get-ModelingField $editor $card 8).Text = '20'
+        $fields.SelectedItem = $fields.Items[7]
+        Click-ModelingButton $add
+        Assert ($fields.Items.Count -eq 11) 'Fifth vertex not added.'
+        (Get-ModelingField $editor $card 9).Text = '-70'
+        (Get-ModelingField $editor $card 10).Text = '-20'
+        Assert ($draft.Content.Bounds.SizeX -eq 120 -and $edges.Points.Count -eq 30 -and
+            [IO.File]::ReadAllText($lua) -ceq $saved) 'Five-point draft not previewed or modified saved Lua early.'
+        Click-ModelingButton $apply
+        $pentagon = [IO.File]::ReadAllText($lua)
+        Assert ($pentagon.Contains('Point2D(-70, 20), Point2D(-70, -20)') -and $pentagon.Contains('AddSolid(prism_1)')) 'Five-point table not saved.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Topology edit was not one undo step.'
+        Click-ModelingButton $editor.FindName('RedoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $pentagon) 'Redo lost prism points.'
+        Assert ($open.Invoke($editor, $folder)) 'Five-point prism could not reopen.'
+        $row = $tree.Items | Where-Object Caption -ceq 'Призма'
+        [void]$selectScene.Invoke($editor, @($row.Node.Id))
+        Assert ($fields.Items.Count -eq 11 -and $edges.Points.Count -eq 30) 'Saved vertex count or geometry changed.'
+        # Removing a point updates the draft, Cancel restores original saved prism.
+        $fields.SelectedItem = $fields.Items[9]
+        Click-ModelingButton $remove
+        Assert ($fields.Items.Count -eq 9 -and [IO.File]::ReadAllText($lua) -ceq $pentagon) 'Removal did not stay in draft.'
+        Click-ModelingButton $card.FindName('CancelButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $pentagon) 'Cancel changed prism Lua.'
+
+        $boolean = @'
+local a = CreateBlock(200, 200, 200)
+local b = CreateRightPrism({Point2D(-60,-40),Point2D(60,-40),Point2D(60,40),Point2D(0,0),Point2D(-60,40)},100,Placement3D(Point3D(0,0,20),Vector3D(0,0,1),Vector3D(1,0,0)))
+local cut = Subtract(a,b)
+local g = ModelGeometry()
+g:AddSolid(cut)
+Style.SetDetailedGeometry(g)
+'@
+        [IO.File]::WriteAllText($lua, $boolean)
+        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Concave prism Boolean failed.'
+        $expected = (120 * 80 - 120 * 40 / 2) * 100
+        Assert ([Math]::Abs(8000000 - (Get-BooleanMeshVolume $accepted.Content.Children[0]) - $expected) -lt 1) 'Concave prism Boolean volume incorrect.'
+    } finally {
+        [IO.File]::WriteAllText($lua, $originalLua)
+        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after prism checks.'
+    }
+}

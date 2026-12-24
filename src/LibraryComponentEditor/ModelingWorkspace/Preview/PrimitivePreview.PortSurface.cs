@@ -17,6 +17,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var v = shape.Values;
             bool cylinder = LuaPrimitiveSignatures.IsCylinder(shape.Operation);
             bool cone = shape.Operation == LuaPrimitiveSignatures.ConeOperation;
+            if (shape.Operation == LuaPrimitiveSignatures.PrismOperation)
+            {
+                var surface = PrismPortSurface(v, hit, snap);
+                if (!surface.HasValue)
+                    return null;
+                var surfaceNormal = world.Transform(surface.Value.Normal);
+                surfaceNormal.Normalize();
+                return (snap ? world.Transform(surface.Value.Origin) : point, surfaceNormal);
+            }
             int n = LuaPrimitiveSignatures.Dimensions(shape.Operation).Count;
             if (n == 0 || v.Length != n + 3)
                 return null;

@@ -15,6 +15,7 @@
 . (Join-Path $PSScriptRoot 'SphereChecks.ps1')
 . (Join-Path $PSScriptRoot 'ConeChecks.ps1')
 . (Join-Path $PSScriptRoot 'PyramidChecks.ps1')
+. (Join-Path $PSScriptRoot 'PrismChecks.ps1')
 . (Join-Path $PSScriptRoot 'EllipticalCylinderChecks.ps1')
 . (Join-Path $PSScriptRoot 'SolidActionChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanActionChecks.ps1')
@@ -32,6 +33,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
         Test-Sphere $editor $json $lua
         Test-Cone $editor $json $lua
         Test-Pyramid $editor $json $lua
+        Test-Prism $editor $json $lua
         Test-EllipticalCylinder $editor $json $lua
         Test-TreeSelectionControls $editor $json $lua
         Test-BooleanUnionWorkspace $editor $json $lua

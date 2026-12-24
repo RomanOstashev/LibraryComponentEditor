@@ -55,7 +55,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private static IEnumerable<ConstructionArgument> GetArguments(LuaAnalysis analysis, LuaConstruction entry, Guid[] ids)
         {
-            var dimensions = LuaPrimitiveSignatures.Dimensions(entry.Operation);
+            var dimensions = LuaPrimitiveSignatures.Dimensions(entry.Operation, entry.DimensionCount);
             for (int i = 0; i < entry.Numbers.Length; i++)
             {
                 var value = entry.Numbers[i];

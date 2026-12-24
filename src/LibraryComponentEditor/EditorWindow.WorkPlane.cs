@@ -10,7 +10,7 @@ namespace LibraryComponentEditor
     public partial class EditorWindow
     {
         private static bool CanPickWorkPlanePoint(ConstructionDraft draft) =>
-            draft != null && LuaPrimitiveSignatures.HasEditablePlacement(draft.Operation) && draft.Fields.Skip(draft.OriginIndex).All(field => !field.IsReadOnly);
+            draft != null && !draft.HasPrismTopologyChanges && LuaPrimitiveSignatures.HasEditablePlacement(draft.Operation) && draft.Fields.Skip(draft.OriginIndex).All(field => !field.IsReadOnly);
 
         private void ToggleWorkPlanePoint()
         {

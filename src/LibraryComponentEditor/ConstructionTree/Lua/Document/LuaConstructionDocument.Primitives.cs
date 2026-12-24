@@ -39,10 +39,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var id = request.TargetId;
             var values = request.Values;
             name = null;
-            int dimensions = LuaPrimitiveSignatures.Dimensions(operation).Count;
+            int dimensions = LuaPrimitiveSignatures.DimensionCount(operation, values.Length);
+            bool prism = operation == LuaPrimitiveSignatures.PrismOperation;
             if (!IsCurrent(source) || !LuaPrimitiveSignatures.HasEditablePlacement(operation)
                 || !HasValidEditArguments(values, request.Bindings, dimensions + 3)
-                || values.Take(dimensions).Any(value => value <= 0))
+                || prism && !LuaPrimitiveSignatures.IsPrismDimensionCount(dimensions)
+                || values.Where((value, i) => LuaPrimitiveSignatures.IsPositiveDimension(operation, i, dimensions)).Any(value => value <= 0))
                 return null;
 
             if (!id.HasValue)
@@ -73,7 +75,19 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var parameterReferences = ResolvePrimitiveExpressions(request.Bindings, request.Formulas, parameterLocals, entry.Start, ref error);
             if (parameterReferences == null)
                 return null;
-            return parameterLocals.InsertDeclarations(PrimitiveLuaEdit.Edit(source, entry, dimensions, before, values, parameterReferences, request.ForcePlacement));
+            string candidate;
+            if (prism && request.PrismVertexMap != null)
+            {
+                candidate = PrimitiveLuaEdit.EditPrismVertices(source, entry, dimensions, before, values, parameterReferences,
+                    request.PrismVertexMap, request.ForcePlacement);
+                if (candidate == null)
+                    error = "Не удалось безопасно изменить список вершин. Сохраните комментарии и выражения Lua вручную.";
+            }
+            else if (before.Length != values.Length)
+                return null;
+            else
+                candidate = PrimitiveLuaEdit.Edit(source, entry, dimensions, before, values, parameterReferences, request.ForcePlacement);
+            return candidate == null ? null : parameterLocals.InsertDeclarations(candidate);
         }
 
         internal bool TryGetNumberEdit(string text, Guid id, int index, double value,
@@ -87,7 +101,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
 
             var argument = entry.Numbers[index];
-            if (!argument.CanEditLiteral || (index < LuaPrimitiveSignatures.Dimensions(entry.Operation).Count && value <= 0))
+            if (!argument.CanEditLiteral || (LuaPrimitiveSignatures.IsPositiveDimension(entry.Operation, index, entry.DimensionCount) && value <= 0))
                 return false;
 
             range = new LuaSourceRange(argument.Start, argument.Length);

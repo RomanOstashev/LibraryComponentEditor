@@ -65,6 +65,9 @@ namespace LibraryComponentEditor
                     draft.Fields[i].SetCalculatedValue(values[i]);
             }
 
+            if (draft.IsPrism && !PrismPolygon.TryCreate(values, out _, out error))
+                return null;
+
             var geometry = PreviewGeometry(draft, values);
             error = geometry == null ? draft.IsRotation ? "Задайте ненулевое направление оси и допустимый угол."
                 : "Проверьте габариты и параметры построения." : null;
@@ -169,7 +172,7 @@ namespace LibraryComponentEditor
                         ReloadBoundDraft(draft, target, -1);
                 }
                 else if (draft != null && draft.SourceText == SourcesPane.LuaText
-                    && draft.Fields.Any(field => field.IsReadOnly))
+                    && !draft.HasPrismTopologyChanges && draft.Fields.Any(field => field.IsReadOnly))
                 {
                     var block = draft.TargetId is Guid id ? SourcesPane.GetEditablePrimitive(id) : default;
                     if (block.Values == null || block.Operation == draft.Operation && block.Values.Length == draft.Fields.Count)
