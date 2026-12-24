@@ -36,15 +36,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
             var points = Enumerable.Range(0, (dimensions - 1) / 2)
                 .Select(i => (X: values[1 + 2 * i], Y: values[2 + 2 * i])).ToArray();
-            double minX = points.Min(p => p.X), minY = points.Min(p => p.Y);
-            double scale = Math.Max(points.Max(p => p.X) - minX, points.Max(p => p.Y) - minY);
             error = "Призма: основание вырождено или размеры выходят за допустимый диапазон.";
             double originZ = values[dimensions + 2];
-            if (scale <= 0 || !NumericValue.IsFinite(scale) || !NumericValue.IsFinite(originZ + values[0])
-                || originZ + values[0] == originZ
-                || points.Any(p => !NumericValue.IsFinite(p.X + values[dimensions]) || !NumericValue.IsFinite(p.Y + values[dimensions + 1])))
+            if (!NumericValue.IsFinite(originZ + values[0]) || originZ + values[0] == originZ
+                || !TryNormalize(points, out var xy, out double minX, out double minY, out double scale))
                 return false;
-            var xy = points.Select(p => ((p.X - minX) / scale, (p.Y - minY) / scale)).ToArray();
             if (!ValidateBoundary(xy, out error))
                 return false;
             int n = xy.Length;
@@ -62,8 +58,47 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (!TryTriangulate(xy, out var triangles))
                 return false;
+
+            // The preview uses actual double coordinates after adding the
+            // placement. A finite origin can still collapse adjacent vertices
+            // or reverse a cap triangle when the local extent is below its ULP.
+            if (!ValidatePlacedBoundary(points, triangles, values[dimensions], values[dimensions + 1]))
+            {
+                error = "Призма: координаты положения приводят к вырождению основания.";
+                return false;
+            }
             polygon = new PrismPolygon(points, xy, minX, minY, scale, triangles);
             error = null;
+            return true;
+        }
+
+        private static bool TryNormalize((double X, double Y)[] points, out (double X, double Y)[] xy,
+            out double minX, out double minY, out double scale)
+        {
+            xy = null;
+            minX = points.Min(p => p.X);
+            minY = points.Min(p => p.Y);
+            scale = Math.Max(points.Max(p => p.X) - minX, points.Max(p => p.Y) - minY);
+            if (!points.All(p => NumericValue.IsFinite(p.X) && NumericValue.IsFinite(p.Y))
+                || !NumericValue.IsFinite(scale) || scale <= 0)
+                return false;
+            double x0 = minX, y0 = minY, divisor = scale;
+            xy = points.Select(p => ((p.X - x0) / divisor, (p.Y - y0) / divisor)).ToArray();
+            return true;
+        }
+
+        private static bool ValidatePlacedBoundary((double X, double Y)[] points, int[] triangles, double originX, double originY)
+        {
+            // Validate the same XY coordinates used by the renderer. Origin Z
+            // and extrusion height are validated separately.
+            if (originX == 0 && originY == 0)
+                return true;
+            var placed = points.Select(p => (p.X + originX, p.Y + originY)).ToArray();
+            if (!TryNormalize(placed, out var xy, out _, out _, out _) || !ValidateBoundary(xy, out _))
+                return false;
+            for (int i = 0; i < triangles.Length; i += 3)
+                if (Cross(xy[triangles[i]], xy[triangles[i + 1]], xy[triangles[i + 2]]) <= Epsilon)
+                    return false;
             return true;
         }
 

@@ -18,6 +18,12 @@ namespace LibraryComponentEditor.LogicChecks
             Check(PrismPolygon.TryCreate(concave, out var poly, out _) && poly.Triangles.Length == 9, "Concave pentagon triangulation failed.");
             Check(!PrismPolygon.TryCreate(crossing, out _, out _) && !PrismPolygon.TryCreate(degenerate, out _, out _),
                 "Crossing or degenerate base accepted.");
+            var collapsed = (double[])triangle.Clone();
+            collapsed[collapsed.Length - 3] = 1e20;
+            Check(!PrismPolygon.TryCreate(collapsed, out _, out _), "Finite placement collapsed the prism base.");
+            var distant = (double[])triangle.Clone();
+            distant[distant.Length - 3] = 1000000;
+            Check(PrismPolygon.TryCreate(distant, out _, out _), "Valid distant placement rejected.");
             Check(poly.Contains(0, -20) && !poly.Contains(0, 30), "Concave base was treated as its bounding box.");
             using (var fixture = new Fixture("transforms.lua"))
             {
@@ -25,7 +31,7 @@ namespace LibraryComponentEditor.LogicChecks
                 string original = fixture.Template.Script;
                 ConstructionEditRequest Request(string source, Guid? target, double[] values, int[] map = null, string[] expressions = null) =>
                     new ConstructionEditRequest(source, operation, target, values, new StyleParameterOption[values.Length], expressions, prismVertexMap: map);
-                foreach (var invalid in new[] { crossing, degenerate })
+                foreach (var invalid in new[] { crossing, degenerate, collapsed })
                     Check(document.PrepareEdit(Request(original, null, invalid), out _) == null &&
                         document.IsCurrent(original), "Invalid polygon changed the model.");
 
