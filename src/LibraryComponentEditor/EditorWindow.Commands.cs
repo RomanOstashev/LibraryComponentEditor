@@ -29,7 +29,8 @@ namespace LibraryComponentEditor
             var source = SolidActionSource();
             var selected = SelectedSolidActionSource();
             var operands = SelectedBooleanOperands();
-            bool visible = selected.HasValue && _shownConstructionModel?.ResultSolids.Any(node => node.Id == selected.Value) == true;
+            bool visible = selected.HasValue && _shownConstructionModel?.Nodes.Any(node =>
+                node.Id == selected.Value && node.Output == ConstructionTree.ConstructionOutput.Solid) == true;
             ModelingTools.SetContextActions(
                 solid: visible, port: Constructions.SelectedPortName != null,
                 shift: CanRunSolidAction(source, LuaPrimitiveSignatures.ShiftOperation),

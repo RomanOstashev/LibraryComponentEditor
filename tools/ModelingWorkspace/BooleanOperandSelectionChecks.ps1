@@ -195,6 +195,36 @@ Style.SetDetailedGeometry(geometry)
         $total = Get-BooleanSceneVolume $accepted
         Assert ([Math]::Abs($total - 968000) -lt 0.01 -and -not $undo.IsEnabled -and
             [IO.File]::ReadAllText($lua) -ceq $source -and [IO.File]::ReadAllText($json) -ceq $savedJson) 'Trial reset did not restore geometry or changed saved source/history.'
+        $shiftButton = $palette.FindName('ShiftButton')
+        $rotateButton = $palette.FindName('RotateButton')
+        $cloneButton = $palette.FindName('CloneButton')
+        Assert ($shiftButton.IsVisible -and $shiftButton.IsEnabled -and $rotateButton.IsEnabled -and $cloneButton.IsEnabled) 'A consumed copy selected in the tree has no action panel.'
+        Click-ModelingButton $shiftButton
+        Set-ModelingInput (Get-ModelingField $editor $card 0) '20'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'New cutter movement wrote a draft.'
+        Click-ModelingButton $card.FindName('ApplyButton')
+        $movedSource = [IO.File]::ReadAllText($lua)
+        Assert ($movedSource.Contains('c:Clone():Shift(30, 0, -10):Shift(20, 0, 0)') -and
+            -not $movedSource.Contains('geometry:AddSolid(moved)') -and $accepted.Content.Children.Count -eq 2 -and
+            [Math]::Abs((Get-BooleanSceneVolume $accepted) - 988000) -lt 0.01) 'Moving a consumed copy failed to update the cut or published the cutter.'
+        Click-ModelingButton $undo
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Consumed copy movement was not one undo step.'
+        $moved = Find-OperandSelectionRow $tree.Items 'moved'
+        Select-ConstructionRow $tree $moved $none
+        Click-ModelingButton $cloneButton
+        $clonedSource = [IO.File]::ReadAllText($lua)
+        Assert ($clonedSource.Contains('local clone_1 = moved:Clone()') -and
+            $clonedSource.Contains('geometry:AddSolid(clone_1)') -and
+            -not $clonedSource.Contains('geometry:AddSolid(moved)') -and
+            $clonedSource.Contains('Subtract(a, moved)') -and $accepted.Content.Children.Count -eq 3) 'Copying a consumed body did not publish only the new independent copy.'
+        Click-ModelingButton $undo
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Copying a consumed body was not one undo step.'
+        # Reopen the original fixture to reset history and recover fresh row containers.
+        Assert ($open.Invoke($editor, $folder)) 'Could not reopen consumed copy fixture.'
+        $moved = Find-OperandSelectionRow $tree.Items 'moved'
+        $shift = Find-OperandSelectionRow $tree.Items 'moved:Shift:1'
+        $b = Find-OperandSelectionRow $tree.Items 'b'
+        Select-ConstructionRow $tree $moved $none
         # Selecting a clone and its Shift row refers to one physical terminal.
         Select-ConstructionRow $tree $shift $ctrl
         Assert (-not $union.IsEnabled) 'A clone and its transformation were treated as two independent operands.'

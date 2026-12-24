@@ -62,6 +62,7 @@ Style.SetDetailedGeometry(geometry)
                 CheckSubtractionEdit(fixture, forward.Text);
                 CheckDistinctPhysicalOperands(fixture);
                 CheckHistoricalSubtraction(fixture);
+                CheckConsumedCopyActions(fixture);
 
             }
         }
@@ -228,7 +229,8 @@ Style.SetDetailedGeometry(geometry)
             string operation = LuaPrimitiveSignatures.SubtractOperation;
             Check(document.SubtractionChoices(text, target).SequenceEqual(new[] { a, b, c }) &&
                 !document.CanEditSubtraction(text, target, new[] { a, moved }) &&
-                !document.CanBoolean(text, operation, new[] { b, c }),
+                !document.CanBoolean(text, operation, new[] { b, c }) &&
+                !document.CanDerive(text, b, "Shift") && !document.CanDerive(text, b, "Clone"),
                 "The saved historical operand disappeared or leaked into new operations.");
             Check(document.CanEditSubtraction(text, target, new[] { b, a }), "Safe historical operand swap was rejected.");
             var swapped = document.PrepareEdit(new ConstructionEditRequest(text, operation, target,
@@ -244,6 +246,43 @@ Style.SetDetailedGeometry(geometry)
                 replaced.Text.Contains("geometry:AddSolid(moved)") &&
                 !replaced.Text.Contains("geometry:AddSolid(b)") && !replaced.Text.Contains("geometry:AddSolid(c)"),
                 error ?? "Replacing the historical operand duplicated its later publication.");
+        }
+
+        private static void CheckConsumedCopyActions(Fixture fixture)
+        {
+            const string text = @"local a = CreateBlock(100, 100, 100)
+local b = CreateBlock(100, 100, 100):Shift(100, 0, 0)
+local c = CreateBlock(20, 20, 120)
+local cutter = c:Clone():Shift(30, 0, -10)
+local dependent = cutter:Clone():Shift(200, 0, 0)
+local first = Subtract(a, cutter)
+local second = Subtract(b, cutter)
+local geometry = ModelGeometry()
+geometry:AddSolid(first)
+geometry:AddSolid(second)
+geometry:AddSolid(dependent)
+Style.SetDetailedGeometry(geometry)
+";
+            var document = fixture.SaveScriptAndReopen(fixture.Template.Script, text);
+            var cutter = Id(document, "cutter:Shift:1");
+            Check(document.CanDerive(text, cutter, "Shift") && document.CanDerive(text, cutter, "Rotate") &&
+                document.CanDerive(text, cutter, "Clone"), "A consumed current copy did not allow actions.");
+            var shift = Derive(document, text, "cutter:Shift:1", "Shift", 20, 0, 0);
+            Check(shift.Text.Contains("c:Clone():Shift(30, 0, -10):Shift(20, 0, 0)") &&
+                shift.Text.Contains("Subtract(a, cutter)") && shift.Text.Contains("Subtract(b, cutter)") &&
+                !shift.Text.Contains("AddSolid(cutter)") && document.ResultBodies.Count() == 3,
+                "Moving an operand lost or republished an existing result.");
+            foreach (string result in new[] { "first", "second" })
+                Number(20, Shape(document, result).Operands[1].Steps.Last().Values[0], "Each consumer uses the new terminal");
+            Number(20, Shape(document, "dependent:Shift:1").Steps[1].Values[0], "Dependent copy follows the source");
+            var rotated = Derive(document, shift.Text, shift.Name, "Rotate", 0, 0, 0, 0, 0, 1, 90);
+            Check(document.ResultBodies.Count() == 3 && !rotated.Text.Contains("AddSolid(cutter)") &&
+                Shape(document, "first").Operands[1].Steps.Last().Operation == "Rotate",
+                "Rotating a consumed copy duplicated geometry or lost its consumer.");
+            var clone = Derive(document, rotated.Text, rotated.Name, "Clone");
+            Check(document.ResultBodies.Count() == 4 && clone.Text.Contains("AddSolid(" + clone.Name + ")") &&
+                !clone.Text.Contains("AddSolid(cutter)") && clone.Text.Contains("Subtract(a, cutter)") &&
+                clone.Text.Contains("Subtract(b, cutter)"), "Copying the operand did not publish exactly one new independent body.");
         }
 
         private static LuaConstructionDocument.Change Subtract(LuaConstructionDocument document, string source, Guid a, Guid b)
