@@ -1,5 +1,6 @@
 ﻿function Test-Prism($editor, [string]$json, [string]$lua) {
     $originalLua = [IO.File]::ReadAllText($lua)
+    $originalJson = [IO.File]::ReadAllText($json)
     $source = '-- Prism fixture: keep neighbor' + [Environment]::NewLine
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
@@ -43,6 +44,13 @@
         $height = Get-ModelingField $editor $card 0
         $height.Text = '90'
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved -and $draft.Content.Bounds.SizeZ -eq 90) 'Saved prism height was committed before the click.'
+        foreach ($name in @('NewStyleButton', 'OpenStyleButton')) {
+            $templateButton = $editor.FindName($name)
+            Invoke-ConfirmationDialog $editor { Click-ModelingButton $templateButton } 'Несохранённое построение' 'CancelButton' 'Отбросить' 'Отбросить изменения в параметрах призмы?'
+            Assert ($card.IsVisible -and $draft.Content.Bounds.SizeZ -eq 90 -and [IO.File]::ReadAllText($lua) -ceq $saved) 'Cancelled template change lost unsaved prism edits.'
+        }
+        Invoke-ConfirmationDialog $editor { $editor.Close() } 'Несохранённое построение' 'CancelButton' 'Отбросить' 'Отбросить изменения в параметрах призмы?'
+        Assert ($editor.IsVisible -and $card.IsVisible -and [IO.File]::ReadAllText($lua) -ceq $saved) 'Cancelled close lost unsaved prism edits.'
         Confirm-ModelingDraftAtEmptyPixel $editor $scene
         Assert ([IO.File]::ReadAllText($lua).Contains('Point2D(0, 50) }, 90)')) 'Height click did not publish.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
@@ -100,6 +108,46 @@
         Confirm-ModelingDraftAtEmptyPixel $editor $scene
         Assert ([IO.File]::ReadAllText($lua) -ceq $pentagon.Replace('}, 80)', '}, 90)')) 'Last literal did not replace the original formula.'
 
+        # A saved parameter binding must display the new staged formula,
+        # and a clean card must adopt external parameter updates before editing.
+        $parameters = $originalJson | ConvertFrom-Json
+        $parameters.styleParameters = @(@{ name = 'Dimensions'; text = 'Габариты'; params = @(
+            @{ name = 'Height'; text = 'Высота'; type = 'Length'; default = 80 }
+        ) })
+        [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
+        $boundSource = 'local hp = Style.GetParameterValues()["Dimensions"]["Height"]' + [Environment]::NewLine + $pentagon.Replace('}, 80)', '}, hp)')
+        [IO.File]::WriteAllText($lua, $boundSource)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open a bound prism.'
+        $row = $tree.Items | Where-Object Caption -ceq 'Призма'
+        [void]$selectScene.Invoke($editor, @($row.Node.Id))
+        $sources = $editor.FindName('SourcesPane')
+        $refresh = $sources.GetType().GetMethod('Refresh', $flags)
+        $parameters.styleParameters[0].params[0].default = 85
+        [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
+        [void]$refresh.Invoke($sources, $null)
+        $height = Get-ModelingField $editor $card 0
+        Assert ($draft.Content.Bounds.SizeZ -eq 85 -and $height.DataContext.HasParameter) 'Clean prism did not adopt refreshed parameter values.'
+        Set-ModelingInput $height '=120+0'
+        Assert ($finishInline.Invoke($card, $null)) 'Could not stage formula replacing a saved binding.'
+        Assert ($height.Text -ceq '=120+0' -and -not $height.DataContext.HasParameter -and $height.DataContext.HasFormula -and
+            $draft.Content.Bounds.SizeZ -eq 120 -and [IO.File]::ReadAllText($lua) -ceq $boundSource) 'Card displays a stale binding or saves before click.'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        $updated = [IO.File]::ReadAllText($lua)
+        Assert ($updated.Contains('}, (120+0))')) 'Clean refreshed card failed to publish formula on click.'
+
+        # Unaccepted inline text is dirty, even before a formula has been parsed.
+        Assert ($open.Invoke($editor, $folder)) 'Could not reopen formula prism.'
+        $row = $tree.Items | Where-Object Caption -ceq 'Призма'
+        [void]$selectScene.Invoke($editor, @($row.Node.Id))
+        $height = Get-ModelingField $editor $card 0
+        Set-ModelingInput $height '=130+'
+        $external = $updated + [Environment]::NewLine + '-- external edit'
+        [IO.File]::WriteAllText($lua, $external)
+        [void]$refresh.Invoke($sources, $null)
+        [void]$sources.GetType().GetMethod('SynchronizeLua', $flags).Invoke($sources, $null)
+        Assert ($card.IsVisible -and (Get-ModelingField $editor $card 0).Text -ceq '=130+' -and
+            [IO.File]::ReadAllText($lua) -ceq $external) 'External Lua refresh dropped pending inline input.'
+
         $boolean = @'
 local a = CreateBlock(200, 200, 200)
 local b = CreateRightPrism({Point2D(-60,-40),Point2D(60,-40),Point2D(60,40),Point2D(0,0),Point2D(-60,40)},100,Placement3D(Point3D(0,0,20),Vector3D(0,0,1),Vector3D(1,0,0)))
@@ -113,6 +161,7 @@ Style.SetDetailedGeometry(g)
         $expected = (120 * 80 - 120 * 40 / 2) * 100
         Assert ([Math]::Abs(8000000 - (Get-BooleanMeshVolume $accepted.Content.Children[0]) - $expected) -lt 1) 'Concave prism Boolean volume incorrect.'
     } finally {
+        [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $originalLua)
         Assert ($open.Invoke($editor, $folder)) 'Could not restore template after prism checks.'
     }

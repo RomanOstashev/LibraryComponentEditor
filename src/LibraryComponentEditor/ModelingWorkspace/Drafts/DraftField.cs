@@ -54,14 +54,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
         public bool WrapLabel { get; }
         public bool IsReadOnly => _readOnly && !HasLiteralOverride || Parameter != null || Formula != null;
         public bool CanEditExpression => _bindable;
-        public bool HasFormula => Formula != null || _savedFormula != null;
+        private StyleParameterOption DisplayedParameter => Parameter ??
+            (Formula == null && !HasLiteralOverride ? _savedParameter : null);
+        private string DisplayedFormula => Formula != null ? _formulaText :
+            Parameter == null && !HasLiteralOverride ? _savedFormula : null;
+        public bool HasFormula => DisplayedFormula != null;
         public bool IsInputReadOnly => _readOnly && !_bindable;
         internal double DefaultValue { get; }
         public string ValueHint => HasFormula ? (_resolvedValue.ToString("G10", CultureInfo.CurrentCulture) + " " + _unit).TrimEnd()
             : HasParameter ? "" : _unit;
         internal string Formula { get; private set; }
-        public bool HasParameter => Parameter != null || _savedParameter != null;
-        public string ParameterPath => (Parameter ?? _savedParameter)?.Path;
+        public bool HasParameter => DisplayedParameter != null;
+        public string ParameterPath => DisplayedParameter?.Path;
         internal StyleParameterOption Parameter { get; private set; }
         internal IReadOnlyList<StyleParameterOption> ParameterChoices { get; private set; } = Array.Empty<StyleParameterOption>();
         public event PropertyChangedEventHandler PropertyChanged;
@@ -166,8 +170,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private void ShowReadOnlyText()
         {
-            var parameter = Parameter ?? _savedParameter;
-            string formula = Formula != null ? _formulaText : _savedFormula;
+            var parameter = DisplayedParameter;
+            string formula = DisplayedFormula;
             Text = parameter != null
                 ? "=" + ParameterFormula.DisplayPath(parameter, ParameterChoices)
                 : formula != null ? "=" + formula : _resolvedValue.ToString("R", CultureInfo.InvariantCulture);

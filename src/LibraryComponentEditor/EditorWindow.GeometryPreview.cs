@@ -160,7 +160,9 @@ namespace LibraryComponentEditor
                         ShowModelingDraft(null);
                     draft = null;
                 }
-                if (draft?.IsBoolean == true && draft.TargetId is Guid subtraction && !draft.HasChanges &&
+                if (draft?.IsPrism == true)
+                    RefreshPrismDraftFromModel(draft);
+                else if (draft?.IsBoolean == true && draft.TargetId is Guid subtraction && !draft.HasChanges &&
                     (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot))
                 {
                     ShowModelingDraft(CreateSavedSubtraction(subtraction));
@@ -172,7 +174,7 @@ namespace LibraryComponentEditor
                         ReloadBoundDraft(draft, target, -1);
                 }
                 else if (draft != null && draft.SourceText == SourcesPane.LuaText
-                    && (!draft.IsPrism || !draft.HasChanges) && draft.Fields.Any(field => field.IsReadOnly))
+                    && draft.Fields.Any(field => field.IsReadOnly))
                 {
                     var block = draft.TargetId is Guid id ? SourcesPane.GetEditablePrimitive(id) : default;
                     if (block.Values == null || block.Operation == draft.Operation && block.Values.Length == draft.Fields.Count)
@@ -187,6 +189,23 @@ namespace LibraryComponentEditor
                 UpdateDraftPreview();
             ShowModelGeometryStatus();
             UpdateModelingActions();
+        }
+
+        private void RefreshPrismDraftFromModel(ConstructionDraft draft)
+        {
+            if (HasDraftChanges || draft.SourceText == SourcesPane.LuaText &&
+                draft.PrismParameterSnapshot == SourcesPane.SavedParameterSnapshot)
+                return;
+
+            if (draft.TargetId is Guid target)
+            {
+                if (SourcesPane.GetEditablePrimitive(target).Values != null)
+                    ReloadBoundDraft(draft, target, -1);
+                else
+                    ShowModelingDraft(null);
+            }
+            else
+                ShowModelingDraft(ConstructionDraftFactory.Create(SourcesPane.LuaText, draft.Operation));
         }
 
         private void ShowModelGeometryStatus() => ShowConstructionStatus(string.Join(" ",

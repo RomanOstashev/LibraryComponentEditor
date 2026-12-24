@@ -85,7 +85,7 @@ namespace LibraryComponentEditor
                 base.OnClosing(args);
                 if (!args.Cancel && !_closingFromHost)
                 {
-                    bool canClose = ConfirmPortDraftDiscard() && SourcesPane.ConfirmClose();
+                    bool canClose = ConfirmDeferredDraftDiscard() && SourcesPane.ConfirmClose();
                     args.Cancel = !_closingFromHost && !canClose;
                 }
             }

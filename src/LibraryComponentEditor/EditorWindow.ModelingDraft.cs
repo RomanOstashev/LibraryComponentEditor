@@ -81,6 +81,20 @@ namespace LibraryComponentEditor
             return true;
         }
 
+        private bool ConfirmDeferredDraftDiscard()
+        {
+            var draft = ModelingDraft.Draft;
+            if (!HasDraftChanges)
+                return true;
+            if (draft?.IsPort == true)
+                return ConfirmationWindow.Confirm(this, "Несохранённое размещение",
+                    "Отбросить изменения в параметрах порта?", "Отбросить");
+            if (draft?.IsPrism == true)
+                return ConfirmationWindow.Confirm(this, "Несохранённое построение",
+                    "Отбросить изменения в параметрах призмы?", "Отбросить");
+            return true;
+        }
+
         private void OpenModelingDraft(ConstructionDraft draft)
         {
             _selectionBeforeDraft = (Constructions.SelectedEditorNodeId, _pickedSolid,

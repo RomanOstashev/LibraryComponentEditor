@@ -95,10 +95,6 @@ namespace LibraryComponentEditor
                 ModelingDraft.SelectPipeConnectionTab();
         }
 
-        private bool ConfirmPortDraftDiscard() => ModelingDraft.Draft?.IsPort != true || !HasDraftChanges
-            || ConfirmationWindow.Confirm(this, "Несохранённое размещение",
-                "Отбросить изменения в параметрах порта?", "Отбросить");
-
         private void RequestPortPlacement()
         {
             if (Ports.SelectedPortName is string name)
