@@ -20,7 +20,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $PluginDirectory 'LceBooleanNative.d
 $resourceRoot = '/LibraryComponentEditor;component/Resources/Icons'
 $uri = [Uri]::new("$resourceRoot/ActionIcons.xaml", [UriKind]::Relative)
 $icons = [Windows.Application]::LoadComponent($uri)
-$actionIcons = 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Sphere', 'Subtract', 'Unite', 'Intersect', 'Apply', 'Cancel' |
+$actionIcons = 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Sphere', 'Cone', 'Subtract', 'Unite', 'Intersect', 'Apply', 'Cancel' |
     ForEach-Object { "${_}ActionIcon" }
 $treeIcons = 'ConstructionPlacementIcon', 'ConstructionCodeIcon', 'ConstructionParameterDeclarationIcon', 'ConstructionParameterUseIcon', 'OperandLinkIcon',
     'CollapseTreeIcon', 'ExpandTreeIcon', 'VisibleObjectIcon', 'HiddenObjectIcon', 'MixedObjectIcon'
@@ -29,6 +29,13 @@ foreach ($key in ($actionIcons + $treeIcons + 'UndoModelingIcon' + 'RedoModeling
     if ($icon -isnot [Windows.Media.DrawingImage] -or $icon.Width -ne 24 -or $icon.Height -ne 24) {
         throw "Missing or incorrectly sized installed drawing: $key."
     }
+}
+
+# Only the visible outer contour: the rear half of the cone base is hidden.
+$coneStroke = $icons['ConeActionIcon'].Drawing.Children | Where-Object { $_.Pen -ne $null }
+$conePath = $coneStroke.Geometry.GetFlattenedPathGeometry()
+if ($conePath.Figures.Count -ne 1 -or -not $conePath.Figures[0].IsClosed) {
+    throw 'Cone icon must use one closed visible outline, without a rear base arc.'
 }
 
 $logo = [Windows.Application]::GetResourceStream([Uri]::new("$resourceRoot/LceLogo.png", [UriKind]::Relative))

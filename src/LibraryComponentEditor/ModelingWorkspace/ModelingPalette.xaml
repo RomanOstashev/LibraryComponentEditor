@@ -44,6 +44,11 @@
                             Tag="CreateSphere" Click="RequestPrimitive">
                         <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource SphereActionIcon}" />
                     </Button>
+                    <Button x:Name="CreateConeButton" Style="{StaticResource ModelingButton}"
+                            ToolTip="Конус" AutomationProperties.Name="Конус"
+                            Tag="CreateRightCircularCone" Click="RequestPrimitive">
+                        <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ConeActionIcon}" />
+                    </Button>
                 </UniformGrid>
                 <UniformGrid x:Name="SecondaryTools" Style="{StaticResource ModelingButtonGrid}">
                     <Button x:Name="PlacePortButton" Style="{StaticResource SolidActionButton}"

@@ -16,6 +16,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var hit = inverse.Transform(point);
             var v = shape.Values;
             bool cylinder = shape.Operation == LuaPrimitiveSignatures.CylinderOperation;
+            bool cone = shape.Operation == LuaPrimitiveSignatures.ConeOperation;
             int n = LuaPrimitiveSignatures.Dimensions(shape.Operation).Count;
             if (n == 0 || v.Length != n + 3)
                 return null;
@@ -32,14 +33,33 @@ namespace LibraryComponentEditor.ModelingWorkspace
             }
             double height = v[n - 1];
             double epsilon = Math.Max(1e-6, v.Take(n).Min() * 1e-6);
+            if (cone)
+            {
+                epsilon = Math.Min(epsilon, Math.Min(v[0], height) * 0.001);
+                // The exact rendered apex has no unique normal. Compare in world
+                // space so arbitrary rotations cannot turn inverse-matrix noise
+                // into a seemingly valid radial direction.
+                var apex = world.Transform(ConeApex(origin, height));
+                if ((point - apex).Length <= epsilon)
+                    return null;
+            }
             bool Near(double a, double b) => Math.Abs(a - b) <= epsilon;
 
             Vector3D normal;
             var center = hit;
-            if (Near(hit.Z, origin.Z) || Near(hit.Z, origin.Z + height))
+            if (Near(hit.Z, origin.Z) || !cone && Near(hit.Z, origin.Z + height))
             {
                 normal = new Vector3D(0, 0, Near(hit.Z, origin.Z) ? -1 : 1);
                 center = new Point3D(origin.X, origin.Y, normal.Z > 0 ? origin.Z + height : origin.Z);
+            }
+            else if (cone)
+            {
+                var radial = new Vector3D(hit.X - origin.X, hit.Y - origin.Y, 0);
+                if (radial.LengthSquared == 0)
+                    return null; // No unique normal at the apex.
+                radial.Normalize();
+                normal = ConeSideNormal(radial, v[0], height);
+                // The sloped side has no planar face center; retain the hit point.
             }
             else if (cylinder)
             {
