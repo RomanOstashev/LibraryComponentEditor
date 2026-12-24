@@ -37,6 +37,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             topology.Positions.Add(apex);
             int renderCenter = mesh.Positions.Count;
             AddRenderVertex(origin, new Vector3D(0, 0, -1));
+            var rim = new Point3DCollection();
             for (int i = 0; i < segments; i++)
             {
                 int next = (i + 1) % segments;
@@ -46,12 +47,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 Triangle(topology.TriangleIndices, baseCenter, next, i);
                 Triangle(mesh.TriangleIndices, i, next, renderTip);
                 Triangle(mesh.TriangleIndices, renderCenter, segments + next, segments + i);
+                rim.Add(topology.Positions[i]);
+                rim.Add(topology.Positions[next]);
             }
             topology.Freeze();
             mesh.Freeze();
 
-            var rim = new Point3DCollection();
-            AddRim(rim, origin, radius, segments);
             var selection = rim.Clone();
             // The cone has no sharp longitudinal edges. The meridians help
             // locate its apex during selection, not when it is unselected.

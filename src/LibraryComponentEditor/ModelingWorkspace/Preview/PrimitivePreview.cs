@@ -80,26 +80,33 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 || double.IsInfinity(maxX - minX) || double.IsInfinity(maxY - minY) || double.IsInfinity(maxZ))
                 return null;
 
-            if (operation == LuaPrimitiveSignatures.ConeOperation)
-                return BuildCone(origin, halfX, height);
+            switch (operation)
+            {
+                case LuaPrimitiveSignatures.ConeOperation: return BuildCone(origin, halfX, height);
+                case LuaPrimitiveSignatures.CylinderOperation:
+                    return BuildCylinder(origin, new Point3D(origin.X, origin.Y, maxZ), halfX);
+                default: return BuildBox(origin, values[0], values[1], height);
+            }
+        }
 
+        private static PrimitivePreview BuildCylinder(Point3D origin, Point3D top, double radius)
+        {
+            const int segments = 64;
             var mesh = new MeshBuilder(true, false);
+            mesh.AddCylinder(origin, top, radius, segments, true, true);
             var edges = new Point3DCollection();
-            if (circular)
-            {
-                const int segments = 64;
-                mesh.AddCylinder(origin, new Point3D(origin.X, origin.Y, maxZ), halfX, segments, true, true);
-                AddRim(edges, origin, halfX, segments);
-                AddRim(edges, new Point3D(origin.X, origin.Y, maxZ), halfX, segments);
-            }
-            else
-            {
-                mesh.AddBox(new Point3D(origin.X, origin.Y, origin.Z + height / 2), values[0], values[1], height);
-            }
+            AddRim(edges, origin, radius, segments);
+            AddRim(edges, top, radius, segments);
+            return new PrimitivePreview(mesh.ToMesh(freeze: true), edges);
+        }
 
+        private static PrimitivePreview BuildBox(Point3D origin, double width, double depth, double height)
+        {
+            var mesh = new MeshBuilder(true, false);
+            mesh.AddBox(new Point3D(origin.X, origin.Y, origin.Z + height / 2), width, depth, height);
             var geometry = mesh.ToMesh(freeze: true);
-            if (!circular)
-                AddBoxEdges(edges, geometry.Bounds);
+            var edges = new Point3DCollection();
+            AddBoxEdges(edges, geometry.Bounds);
             return new PrimitivePreview(geometry, edges);
         }
 
