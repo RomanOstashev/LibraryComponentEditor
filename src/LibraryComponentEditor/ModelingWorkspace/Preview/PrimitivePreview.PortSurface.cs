@@ -33,6 +33,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
             }
             double height = v[n - 1];
             double epsilon = Math.Max(1e-6, v.Take(n).Min() * 1e-6);
+            if (cone)
+            {
+                epsilon = Math.Min(epsilon, Math.Min(v[0], height) * 0.001);
+                // The exact rendered apex has no unique normal. Compare in world
+                // space so arbitrary rotations cannot turn inverse-matrix noise
+                // into a seemingly valid radial direction.
+                var apex = world.Transform(origin + new Vector3D(0, 0, height));
+                if ((point - apex).Length <= epsilon)
+                    return null;
+            }
             bool Near(double a, double b) => Math.Abs(a - b) <= epsilon;
 
             Vector3D normal;

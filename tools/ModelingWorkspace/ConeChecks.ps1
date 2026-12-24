@@ -98,6 +98,28 @@
         $rotatedTip = [Windows.Media.Media3D.Point3D]::new(140, 0, 0)
         Assert ($positions.Contains($rotatedBase) -and $positions.Contains($rotatedTip) -and
             [Math]::Abs(($rotatedTip - $rotatedBase).Length - 120) -lt 1e-8) 'Rotating cone changed its axis length or base.'
+        # A non-axial rotation introduces floating-point noise in the inverse
+        # transform; it must not fabricate a normal at the rendered apex.
+        $arbitrary = @'
+local cone_1 = CreateRightCircularCone(30, 120, Placement3D(Point3D(22, 0, 20), Vector3D(0, 0, 1), Vector3D(1, 0, 0))):Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 1, 0)), math.rad(30))
+local g = ModelGeometry()
+g:AddSolid(cone_1)
+Style.SetDetailedGeometry(g)
+'@
+        [IO.File]::WriteAllText($lua, $arbitrary)
+        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Could not load arbitrarily rotated cone.'
+        $row = $tree.Items | Where-Object Caption -ceq 'Конус'
+        $rotation = $row.Inputs | Where-Object Caption -ceq 'Поворот'
+        $shape = $src.GetType().GetMethod('GetWorkingBody', $flags).Invoke($src, @($rotation.Node.Id))
+        $positions = $accepted.Content.Children[0].Geometry.Positions
+        $rotatedTip = $positions[$positions.Count - 1]
+        Assert ($null -eq $surfaceAt.Invoke($null, @($shape, $rotatedTip, $true))) 'Arbitrarily rotated apex acquired a fictitious normal.'
+        $rimPoint = $positions[0]
+        $rotatedSide = [Windows.Media.Media3D.Point3D]::new(
+            ($rimPoint.X + $rotatedTip.X) / 2, ($rimPoint.Y + $rotatedTip.Y) / 2, ($rimPoint.Z + $rotatedTip.Z) / 2)
+        $surface = $surfaceAt.Invoke($null, @($shape, $rotatedSide, $true))
+        Assert ($null -ne $surface -and $surface.Item1 -eq $rotatedSide) 'A valid rotated cone side lost its port surface.'
+
         $boolean = @'
 local a = CreateBlock(200, 200, 200)
 local b = CreateRightCircularCone(30, 120, Placement3D(Point3D(0, 0, 20), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))
