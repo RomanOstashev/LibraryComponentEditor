@@ -125,10 +125,15 @@ namespace LibraryComponentEditor.ConstructionTree
                 return new ConstructionRow(node, "Параллелепипед", "Block", node.Name, inputs);
             if (LuaPrimitiveSignatures.IsCylinder(node.Operation))
                 return new ConstructionRow(node, "Цилиндр", "Cylinder", node.Name, inputs);
-            if (node.Operation == LuaPrimitiveSignatures.ConeOperation)
-                return new ConstructionRow(node, role == "Вне геометрии" ? "Конус · Вне геометрии" : "Конус", "Cone", node.Name, inputs);
-            if (node.Operation == LuaPrimitiveSignatures.SphereOperation)
-                return new ConstructionRow(node, role == "Вне геометрии" ? "Сфера · Вне геометрии" : "Сфера", "Sphere", node.Name, inputs);
+            switch (node.Operation)
+            {
+                case LuaPrimitiveSignatures.PyramidOperation:
+                    return CreatePrimitiveRow("Пирамида", "Pyramid");
+                case LuaPrimitiveSignatures.ConeOperation:
+                    return CreatePrimitiveRow("Конус", "Cone");
+                case LuaPrimitiveSignatures.SphereOperation:
+                    return CreatePrimitiveRow("Сфера", "Sphere");
+            }
             if (ConstructionLabels.Action(node.Operation) is string action)
                 return new ConstructionRow(node, action, node.Operation,
                     LuaPrimitiveSignatures.IsTransform(node.Operation) ? node.LuaName : node.Name, inputs);
@@ -139,6 +144,9 @@ namespace LibraryComponentEditor.ConstructionTree
                     node.DeclaredParameter, inputs);
 
             return new ConstructionRow(node, $"{node.Name} · {role}", null, null, inputs);
+
+            ConstructionRow CreatePrimitiveRow(string title, string icon) =>
+                new ConstructionRow(node, role == "Вне геометрии" ? title + " · Вне геометрии" : title, icon, node.Name, inputs);
         }
 
         private static IReadOnlyList<ConstructionRow> CreateInputs(ConstructionModel model, ConstructionNode node)

@@ -85,6 +85,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             else if (statement is LocalFunctionDeclarationStatementSyntax function)
             {
+                RecordDeferredStdlWrites(function);
                 Bind(function.Name.Identifier.ValueText);
             }
             else if (statement is FunctionDeclarationStatementSyntax global && global.Name is SimpleFunctionNameSyntax simple)
@@ -189,7 +190,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             numbers = null;
             placementOffset = -1;
-            if (LuaPrimitiveSignatures.IsCylinder(operation) && IsShadowedStdlGlobal(operation))
+            if (GuardsPrimitiveGlobal(operation) && IsShadowedStdlGlobal(operation))
             {
                 WarnUnsupportedSolid($"Вызов {operation} может ссылаться на переопределённую функцию Lua. Используйте незатенённую функцию STDL.");
                 return false;

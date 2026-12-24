@@ -12,6 +12,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         // assignment's expressions before invalidating its destination binding.
         private void InspectUnsupportedFragment(StatementSyntax statement)
         {
+            bool mayInvokeUserCode = false;
             var pending = new Stack<(SyntaxNode Node, bool AfterAssignment)>();
             pending.Push((statement, false));
             while (pending.Count != 0)
@@ -26,28 +27,28 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 }
 
                 if (node is AnonymousFunctionExpressionSyntax || node is LocalFunctionDeclarationStatementSyntax)
+                {
+                    RecordDeferredStdlWrites(node);
                     continue;
+                }
                 if (node is FunctionDeclarationStatementSyntax declaration)
                 {
-                    RecordStdlFunctionDeclaration(declaration);
+                    RecordStdlFunctionDeclaration(declaration, _shadowedStdlGlobals);
+                    RecordDeferredStdlWrites(declaration);
                     if (declaration.Name is SimpleFunctionNameSyntax name)
                         ForgetGeometryBinding(name);
                     continue;
                 }
-                if (node is AssignmentStatementSyntax assignment)
-                {
-                    RecordStdlAssignment(assignment);
+                if (node is AssignmentStatementSyntax)
                     pending.Push((node, true));
-                }
 
-                if (node is FunctionCallExpressionSyntax functionCall)
-                    RecordRawSet(functionCall);
-                else if (node is IdentifierNameSyntax environment)
-                    RecordEnvironmentEscape(environment);
+                mayInvokeUserCode |= ObserveStdlWrite(node, _shadowedStdlGlobals);
                 InspectUnsupportedCall(node);
                 foreach (var child in node.ChildNodes().Reverse())
                     pending.Push((child, false));
             }
+            if (mayInvokeUserCode)
+                ApplyDeferredStdlWrites();
         }
 
         private void InspectUnsupportedCall(SyntaxNode node)

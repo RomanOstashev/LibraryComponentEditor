@@ -49,6 +49,11 @@
                             Tag="CreateRightCircularCone" Click="RequestPrimitive">
                         <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ConeActionIcon}" />
                     </Button>
+                    <Button x:Name="CreatePyramidButton" Style="{StaticResource ModelingButton}"
+                            ToolTip="Пирамида" AutomationProperties.Name="Пирамида"
+                            Tag="CreateRectangularPyramid" Click="RequestPrimitive">
+                        <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource PyramidActionIcon}" />
+                    </Button>
                 </UniformGrid>
                 <UniformGrid x:Name="SecondaryTools" Style="{StaticResource ModelingButtonGrid}">
                     <Button x:Name="PlacePortButton" Style="{StaticResource SolidActionButton}"

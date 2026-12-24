@@ -10,9 +10,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         // A possibly executed write to a tracked global STDL function invalidates its STDL
         // signature even after otherwise independent bodies are declared.
         private readonly HashSet<string> _shadowedStdlGlobals = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _deferredStdlGlobals = new HashSet<string>(StringComparer.Ordinal);
 
         private static bool TracksGlobal(string operation) =>
-            LuaPrimitiveSignatures.IsBoolean(operation) || LuaPrimitiveSignatures.IsCylinder(operation) || operation == "rawset";
+            LuaPrimitiveSignatures.IsBoolean(operation) || GuardsPrimitiveGlobal(operation) || operation == "rawset";
+
+        private static bool GuardsPrimitiveGlobal(string operation) =>
+            LuaPrimitiveSignatures.IsCylinder(operation) || operation == LuaPrimitiveSignatures.PyramidOperation;
 
         private bool IsShadowedStdlGlobal(string operation) =>
             _locals.Contains("_ENV") || _shadowedStdlGlobals.Contains("_ENV") || _shadowedStdlGlobals.Contains(operation);
@@ -24,26 +28,26 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax environment &&
                 IsGlobalEnvironmentBinding(environment, environment.Identifier.ValueText);
 
-        private void RecordGlobalStdlWrite(SyntaxNode binding, string operation)
+        private void RecordGlobalStdlWrite(SyntaxNode binding, string operation, HashSet<string> writes)
         {
             if ((TracksGlobal(operation) || operation == "_ENV") && _scope.Value.IsGlobalBinding(binding))
-                _shadowedStdlGlobals.Add(operation);
+                writes.Add(operation);
         }
 
-        private void RecordGlobalStdlMemberWrite(SyntaxNode binding, string environment, string operation)
+        private void RecordGlobalStdlMemberWrite(SyntaxNode binding, string environment, string operation, HashSet<string> writes)
         {
             if (IsGlobalEnvironmentBinding(binding, environment))
-                RecordEnvironmentMemberWrite(operation);
+                RecordEnvironmentMemberWrite(operation, writes);
         }
 
-        private void RecordEnvironmentMemberWrite(string operation)
+        private void RecordEnvironmentMemberWrite(string operation, HashSet<string> writes)
         {
             // An unresolvable key could replace any built-in. Keep the source
             // saveable but stop pretending subsequent calls are known STDL.
             if (operation == null || operation == "_ENV")
-                _shadowedStdlGlobals.Add("_ENV");
+                writes.Add("_ENV");
             else if (TracksGlobal(operation))
-                _shadowedStdlGlobals.Add(operation);
+                writes.Add(operation);
         }
 
         private bool TryRawSetEnvironment(FunctionCallExpressionSyntax call, out ExpressionListFunctionArgumentSyntax arguments)
@@ -55,13 +59,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && arguments?.Expressions.Count == 3 && IsGlobalEnvironmentReceiver(arguments.Expressions[0]);
         }
 
-        private void RecordRawSet(FunctionCallExpressionSyntax call)
+        private bool RecordRawSet(FunctionCallExpressionSyntax call, HashSet<string> writes)
         {
-            if (TryRawSetEnvironment(call, out var arguments))
-                RecordEnvironmentMemberWrite(LuaLexicalScope.StaticStringValue(arguments.Expressions[1]));
+            if (!TryRawSetEnvironment(call, out var arguments))
+                return false;
+            RecordEnvironmentMemberWrite(LuaLexicalScope.StaticStringValue(arguments.Expressions[1]), writes);
+            return true;
         }
 
-        private void RecordEnvironmentEscape(IdentifierNameSyntax name)
+        private void RecordEnvironmentEscape(IdentifierNameSyntax name, HashSet<string> writes)
         {
             if (!IsGlobalEnvironmentBinding(name, name.Identifier.ValueText))
                 return;
@@ -76,28 +82,56 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return; // The direct built-in rawset write is classified separately.
             // Passing or aliasing the global environment itself means later writes
             // are no longer provably directed at a known member. Do not execute Lua.
-            _shadowedStdlGlobals.Add("_ENV");
+            writes.Add("_ENV");
         }
 
-        private void RecordStdlAssignment(AssignmentStatementSyntax assignment)
+        private void RecordStdlAssignment(AssignmentStatementSyntax assignment, HashSet<string> writes)
         {
             foreach (var target in assignment.Variables)
             {
                 if (target is IdentifierNameSyntax name)
-                    RecordGlobalStdlWrite(name, name.Identifier.ValueText);
+                    RecordGlobalStdlWrite(name, name.Identifier.ValueText, writes);
                 else if (LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(target)) is IdentifierNameSyntax table)
-                    RecordGlobalStdlMemberWrite(table, table.Identifier.ValueText, LuaLexicalScope.StaticMemberName(target));
+                    RecordGlobalStdlMemberWrite(table, table.Identifier.ValueText, LuaLexicalScope.StaticMemberName(target), writes);
             }
         }
 
-        private void RecordStdlFunctionDeclaration(FunctionDeclarationStatementSyntax declaration)
+        private void RecordStdlFunctionDeclaration(FunctionDeclarationStatementSyntax declaration, HashSet<string> writes)
         {
             if (declaration.Name is SimpleFunctionNameSyntax name)
-                RecordGlobalStdlWrite(name, name.Name.ValueText);
+                RecordGlobalStdlWrite(name, name.Name.ValueText, writes);
             else if (declaration.Name is MemberFunctionNameSyntax member && member.BaseName is SimpleFunctionNameSyntax table)
-                RecordGlobalStdlMemberWrite(table, table.Name.ValueText, member.Name.ValueText);
+                RecordGlobalStdlMemberWrite(table, table.Name.ValueText, member.Name.ValueText, writes);
             else if (declaration.Name is MethodFunctionNameSyntax method && method.BaseName is SimpleFunctionNameSyntax receiver)
-                RecordGlobalStdlMemberWrite(receiver, receiver.Name.ValueText, method.Name.ValueText);
+                RecordGlobalStdlMemberWrite(receiver, receiver.Name.ValueText, method.Name.ValueText, writes);
         }
+
+        // Shared write classification for executed and potentially executed code.
+        // True means a call could execute user code rather than a known rawset.
+        private bool ObserveStdlWrite(SyntaxNode node, HashSet<string> writes)
+        {
+            if (node is AssignmentStatementSyntax assignment)
+                RecordStdlAssignment(assignment, writes);
+            else if (node is FunctionDeclarationStatementSyntax declaration)
+                RecordStdlFunctionDeclaration(declaration, writes);
+            else if (node is FunctionCallExpressionSyntax call)
+                return !RecordRawSet(call, writes);
+            else if (node is MethodCallExpressionSyntax)
+                return true;
+            else if (node is IdentifierNameSyntax name)
+                RecordEnvironmentEscape(name, writes);
+            return false;
+        }
+
+        // The reader does not execute Lua functions. Record possible changes from
+        // their bodies separately, and activate them only when an opaque call
+        // could execute user code (including indirect calls and aliases).
+        private void RecordDeferredStdlWrites(SyntaxNode function)
+        {
+            foreach (var node in function.DescendantNodes())
+                ObserveStdlWrite(node, _deferredStdlGlobals);
+        }
+
+        private void ApplyDeferredStdlWrites() => _shadowedStdlGlobals.UnionWith(_deferredStdlGlobals);
     }
 }

@@ -8,6 +8,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
     internal static class ConstructionDraftFactory
     {
         private static readonly string[] BlockFields = { "Размер X", "Размер Y", "Размер Z" };
+        private static readonly string[] PyramidFields = { "Ширина", "Глубина", "Высота" };
         private static readonly string[] SphereFields = { "Радиус" };
         private static readonly string[] CenterFields = { "X центра", "Y центра", "Z центра" };
         private static readonly string[] RadiusHeightFields = { "Радиус", "Высота" };
@@ -21,6 +22,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             var dimensions = operation == LuaPrimitiveSignatures.SphereOperation ? SphereFields
                 : operation == LuaPrimitiveSignatures.EllipticalCylinderOperation ? EllipticalCylinderFields
+                : operation == LuaPrimitiveSignatures.PyramidOperation ? PyramidFields
                 : LuaPrimitiveSignatures.HasCircularBase(operation) ? RadiusHeightFields : BlockFields;
             return dimensions.Concat(LuaPrimitiveSignatures.UsesCenterPoint(operation) ? CenterFields : OriginFields).ToArray();
         }
