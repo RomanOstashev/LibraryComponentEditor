@@ -21,6 +21,7 @@
         $radius = Get-ModelingField $editor $card 0
         Assert ($radius.DataContext.Label -ceq 'Радиус' -and $radius.Text -ceq '100' -and
             $card.FindName('Fields').Items.Count -eq 1) "Sphere default fields: label=$($radius.DataContext.Label), text=$($radius.Text), count=$($card.FindName('Fields').Items.Count)."
+        Assert ($scene.FindName('DraftEdges').Points.Count -gt 0) 'New sphere draft has no selection contour.'
         Assert ($null -ne $preview.Content) "No sphere preview: $($card.FindName('DraftError').Text)."
         $bounds = $preview.Content.Bounds
         Assert ([Math]::Abs($bounds.Z + 100) -lt 1e-8 -and [Math]::Abs($bounds.SizeZ - 200) -lt 1e-8) "The default sphere is not centered: $bounds."
@@ -54,7 +55,20 @@
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Redo did not restore the sphere.'
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen the saved sphere.'
         $row = $tree.Items | Where-Object Caption -ceq 'Сфера'
+        $selectScene = $editor.GetType().GetMethod('SelectSceneBody', $flags)
+        $draftEdges = $scene.FindName('DraftEdges')
+        $selectedEdges = $scene.FindName('SelectedEdges')
+        $regularEdges = $scene.FindName('AcceptedEdges')
+        [void]$selectScene.Invoke($editor, @($row.Node.Id))
+        Assert ($card.IsVisible -and $null -ne $preview.Content -and
+            $draftEdges.Points.Count -gt 0 -and $selectedEdges.Points.Count -eq 0 -and
+            $draftEdges.Color -eq $selectedEdges.Color -and $accepted.Content.Children.Count -eq 0) 'Selecting a saved sphere in 3D lost its highlighted draft contour.'
+        [void]$selectScene.Invoke($editor, [object[]]@(,$null))
+        Assert (-not $preview.Content -and $draftEdges.Points.Count -eq 0 -and
+            $selectedEdges.Points.Count -eq 0 -and $regularEdges.Points.Count -eq 0 -and
+            $accepted.Content.Children.Count -eq 1 -and [IO.File]::ReadAllText($lua) -ceq $saved) 'Deselecting the sphere left guides or changed Lua.'
         [void]$editor.GetType().GetMethod('EditPrimitive', $flags).Invoke($editor, @($row.Node.Id))
+        Assert ($draftEdges.Points.Count -gt 0) 'Opening the sphere card lost its contour.'
         Assert ((Get-ModelingField $editor $card 0).Text -ceq '50' -and
             (Get-ModelingField $editor $card 3).Text -ceq '80') 'Reopening lost the sphere dimensions.'
         Close-ModelingCard $editor $card

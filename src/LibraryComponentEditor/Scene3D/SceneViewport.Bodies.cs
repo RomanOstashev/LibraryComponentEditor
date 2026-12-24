@@ -32,7 +32,9 @@ namespace LibraryComponentEditor.Scene3D
                 model.Freeze();
             }
             DraftGeometry.Content = model;
-            DraftEdges.Points = preview?.Edges ?? new Point3DCollection();
+            // A selected editable solid is replaced by its draft model. Use the same
+            // highlighted guide as the accepted selection, including smooth bodies.
+            DraftEdges.Points = preview?.SelectionEdges ?? new Point3DCollection();
             UpdateFitModelAvailability();
         }
 
