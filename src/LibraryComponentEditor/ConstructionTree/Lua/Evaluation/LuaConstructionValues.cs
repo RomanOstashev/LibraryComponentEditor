@@ -54,16 +54,24 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (values.Any(argument => !argument.Value.HasValue || argument.Unit == Unit.Degrees || argument.Unit == Unit.Radians))
                 return null;
 
-            var sizes = GetValues(index);
             var entry = _analysis.Constructions[index];
             int dimensions = entry.DimensionCount;
-            if (sizes.Where((value, i) => LuaPrimitiveSignatures.IsPositiveDimension(entry.Operation, i, dimensions)).Any(value => value <= 0))
+            var sizes = PaddedPrimitiveValues(index, dimensions);
+            if (sizes == null || sizes.Where((value, i) => LuaPrimitiveSignatures.IsPositiveDimension(entry.Operation, i, dimensions)).Any(value => value <= 0))
                 return null;
-
-            Array.Resize(ref sizes, dimensions + 3);
             if (entry.Operation == LuaPrimitiveSignatures.PrismOperation && !PrismPolygon.TryCreate(sizes, out _, out _))
                 return null;
             return sizes;
+        }
+
+        // A missing optional Placement3D means zero origin, for fixed and
+        // variable-length primitives alike. Validation and recipes use one layout.
+        private double[] PaddedPrimitiveValues(int index, int dimensions)
+        {
+            var values = GetValues(index);
+            if (values != null)
+                Array.Resize(ref values, dimensions + 3);
+            return values;
         }
 
         internal double[] GetTransform(int index)
@@ -139,9 +147,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (entry.Numbers.Any(argument => argument.IsFormula || argument.ParameterReference >= 0 || argument.Dependency >= 0)
                 && values.Where((argument, i) => LuaPrimitiveSignatures.IsPositiveDimension(entry.Operation, i, dimensions)).Any(argument => argument.Value <= 0))
                 return $"Размеры построения «{entry.Name}» должны быть больше нуля.";
-            if (entry.Operation == LuaPrimitiveSignatures.PrismOperation && GetValues(index) is double[] prismValues)
+            if (entry.Operation == LuaPrimitiveSignatures.PrismOperation && PaddedPrimitiveValues(index, dimensions) is double[] prismValues)
             {
-                Array.Resize(ref prismValues, dimensions + 3);
                 if (!PrismPolygon.TryCreate(prismValues, out _, out string error))
                     return error;
             }
