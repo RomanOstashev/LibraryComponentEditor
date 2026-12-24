@@ -125,6 +125,8 @@ namespace LibraryComponentEditor.ConstructionTree
                 return new ConstructionRow(node, "Параллелепипед", "Block", node.Name, inputs);
             if (node.Operation == "CreateRightCircularCylinder")
                 return new ConstructionRow(node, "Цилиндр", "Cylinder", node.Name, inputs);
+            if (node.Operation == LuaPrimitiveSignatures.SphereOperation)
+                return new ConstructionRow(node, role == "Вне геометрии" ? "Сфера · Вне геометрии" : "Сфера", "Sphere", node.Name, inputs);
             if (ConstructionLabels.Action(node.Operation) is string action)
                 return new ConstructionRow(node, action, node.Operation,
                     LuaPrimitiveSignatures.IsTransform(node.Operation) ? node.LuaName : node.Name, inputs);
@@ -154,7 +156,8 @@ namespace LibraryComponentEditor.ConstructionTree
             var arguments = CreateArguments(model, node, node.Arguments.Where(argument => !argument.InPlacement), editorTarget, false).ToList();
             var placement = CreateArguments(model, node, node.Arguments.Where(argument => argument.InPlacement), editorTarget, true).ToArray();
             if (node.HasPlacement)
-                arguments.Add(new ConstructionRow(null, "Система координат", "Placement", "oPlacement · Placement3D", placement, editorTarget, opensPlacement: true));
+                arguments.Add(new ConstructionRow(null, ConstructionLabels.Placement(node.Operation), "Placement",
+                    LuaPrimitiveSignatures.UsesCenterPoint(node.Operation) ? "oPoint · Point3D" : "oPlacement · Placement3D", placement, editorTarget, opensPlacement: true));
             if (LuaPrimitiveSignatures.HasEditablePlacement(node.Operation) && arguments.Count > 0)
                 rows.Add(new ConstructionRow(null, "Назначение параметров", null, null, arguments, editorTarget));
             else

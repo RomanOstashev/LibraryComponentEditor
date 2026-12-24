@@ -41,10 +41,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal event Action PlacementTabLeft;
         internal bool IsPlacementSelected => ReferenceEquals(SelectedItem, _placementTab);
 
-        private void UpdateDraftTabs(ConstructionDraft draft, IReadOnlyList<ConstructionNode> actions,
-            bool hasPlacement, bool placementSelected)
+        private void UpdateDraftTabs(ConstructionDraft draft, ConstructionNode root,
+            IReadOnlyList<ConstructionNode> actions, bool placementSelected)
         {
-            bool showPlacement = hasPlacement || placementSelected && draft?.IsPrimitive == true;
+            _placementTab.Header = ConstructionLabels.Placement(root?.Operation ?? draft?.Operation);
+            bool showPlacement = root?.HasPlacement == true || placementSelected && draft?.IsPrimitive == true;
             bool pendingAction = draft?.IsTransform == true && !draft.TargetId.HasValue;
             if (!_actions.Select(node => node.Id).SequenceEqual(actions.Select(node => node.Id))
                 || Items.Contains(_placementTab) != showPlacement

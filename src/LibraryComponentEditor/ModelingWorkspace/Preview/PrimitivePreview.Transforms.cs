@@ -34,7 +34,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     return null;
                 topology.Freeze();
             }
-            return new PrimitivePreview(mesh, new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point))), topology);
+            var edges = new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point)));
+            var selection = ReferenceEquals(preview.Edges, preview.SelectionEdges) ? edges
+                : new Point3DCollection(preview.SelectionEdges.Select(point => matrix.Transform(point)));
+            return new PrimitivePreview(mesh, edges, topology, selection);
         }
 
         private static bool TryRecipeMatrix(SolidRecipe shape, out Matrix3D matrix, string extraOperation = null,

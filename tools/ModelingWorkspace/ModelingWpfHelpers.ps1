@@ -59,7 +59,7 @@ function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueIn
     if ($draft.GetType().GetProperty('IsPrimitive', $flags).GetValue($draft)) {
         $originIndex = $draft.GetType().GetProperty('OriginIndex', $flags).GetValue($draft)
         if ($index -ge $originIndex) {
-            if ($card.SelectedItem.Header -cne 'Система координат') {
+            if (-not $card.GetType().GetProperty('IsPlacementSelected', $flags).GetValue($card)) {
                 [void]$card.GetType().GetMethod('ShowPlacement', $flags).Invoke($card, $null)
                 $editor.UpdateLayout()
             }

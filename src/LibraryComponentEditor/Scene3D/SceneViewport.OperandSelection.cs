@@ -17,7 +17,7 @@ namespace LibraryComponentEditor.Scene3D
         internal void ShowOperandSelection(IEnumerable<PrimitivePreview> previews)
         {
             var meshes = previews.Where(preview => preview != null && !preview.IsEmpty).Distinct().ToArray();
-            _operandSelectionPaths = meshes.SelectMany(preview => OutlinePaths(preview.Edges)).ToArray();
+            _operandSelectionPaths = meshes.SelectMany(preview => OutlinePaths(preview.SelectionEdges)).ToArray();
             _operandSelectionBounds = Rect3D.Empty;
             foreach (var mesh in meshes)
                 _operandSelectionBounds.Union(mesh.Mesh.Bounds);

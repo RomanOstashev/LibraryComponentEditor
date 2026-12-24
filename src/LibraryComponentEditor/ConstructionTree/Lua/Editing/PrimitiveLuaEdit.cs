@@ -14,9 +14,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
 
             var occupied = new HashSet<string>(identifiers, StringComparer.Ordinal);
-            name = LuaTextEdits.GetIndexedName(occupied, operation == LuaPrimitiveSignatures.BlockOperation ? "block_" : "cylinder_", ordinal);
+            name = LuaTextEdits.GetIndexedName(occupied, operation == LuaPrimitiveSignatures.BlockOperation ? "block_"
+                : LuaPrimitiveSignatures.UsesCenterPoint(operation) ? "sphere_" : "cylinder_", ordinal);
             string dimensions = string.Join(", ", Enumerable.Range(0, dimensionCount).Select(i => Argument(values[i], references[i])));
-            string solid = $"local {name} = {operation}({dimensions}{Placement(dimensionCount, values, references, forcePlacement)})";
+            string solid = $"local {name} = {operation}({dimensions}{Placement(operation, dimensionCount, values, references, forcePlacement)})";
             return Publish(text, publication, results, occupied, solid, name);
         }
 
@@ -63,7 +64,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (entry.PlacementOffset >= 0)
             {
-                string placement = Placement(dimensionCount, values, references, forcePlacement);
+                string placement = Placement(entry.Operation, dimensionCount, values, references, forcePlacement);
                 if (placement.Length != 0)
                     edits.Add((entry.PlacementOffset, 0, placement));
             }
@@ -73,13 +74,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal static string Argument(double value, string reference) => reference ?? LuaTextEdits.FormatNumber(value);
 
-        private static string Placement(int dimensionCount, double[] values, string[] references, bool forcePlacement)
+        private static string Placement(string operation, int dimensionCount, double[] values, string[] references, bool forcePlacement)
         {
             var coordinates = Enumerable.Range(dimensionCount, 3);
             if (!forcePlacement && coordinates.All(i => values[i] == 0 && references[i] == null))
                 return "";
             string origin = string.Join(", ", coordinates.Select(i => Argument(values[i], references[i])));
-            return $", Placement3D(Point3D({origin}), Vector3D(0, 0, 1), Vector3D(1, 0, 0))";
+            return LuaPrimitiveSignatures.UsesCenterPoint(operation) ? $", Point3D({origin})"
+                : $", Placement3D(Point3D({origin}), Vector3D(0, 0, 1), Vector3D(1, 0, 0))";
         }
     }
 }

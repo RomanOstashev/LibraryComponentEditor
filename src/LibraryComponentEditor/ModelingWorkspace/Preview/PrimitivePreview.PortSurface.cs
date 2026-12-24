@@ -16,8 +16,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var hit = inverse.Transform(point);
             var v = shape.Values;
             bool cylinder = shape.Operation == LuaPrimitiveSignatures.CylinderOperation;
-            int n = cylinder ? 2 : 3;
+            int n = LuaPrimitiveSignatures.Dimensions(shape.Operation).Count;
+            if (n == 0 || v.Length != n + 3)
+                return null;
             var origin = new Point3D(v[n], v[n + 1], v[n + 2]);
+            if (LuaPrimitiveSignatures.UsesCenterPoint(shape.Operation))
+            {
+                var radial = hit - origin;
+                if (radial.LengthSquared == 0)
+                    return null;
+                radial = world.Transform(radial);
+                radial.Normalize();
+                // No planar face exists: Shift keeps the clicked surface point.
+                return (point, radial);
+            }
             double height = v[n - 1];
             double epsilon = Math.Max(1e-6, v.Take(n).Min() * 1e-6);
             bool Near(double a, double b) => Math.Abs(a - b) <= epsilon;

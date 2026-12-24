@@ -11,7 +11,7 @@ namespace LibraryComponentEditor.Scene3D
 {
     public partial class SceneViewport
     {
-        private readonly Dictionary<Model3D, (Guid Id, Point3DCollection Edges)> _bodyIds = new Dictionary<Model3D, (Guid, Point3DCollection)>();
+        private readonly Dictionary<Model3D, (Guid Id, PrimitivePreview Preview)> _bodyIds = new Dictionary<Model3D, (Guid, PrimitivePreview)>();
         private readonly HashSet<Guid> _selectedBodies = new HashSet<Guid>();
         internal bool AdditiveSelection { get; private set; }
 
@@ -32,7 +32,9 @@ namespace LibraryComponentEditor.Scene3D
                 model.Freeze();
             }
             DraftGeometry.Content = model;
-            DraftEdges.Points = preview?.Edges ?? new Point3DCollection();
+            // A selected editable solid is replaced by its draft model. Use the same
+            // highlighted guide as the accepted selection, including smooth bodies.
+            DraftEdges.Points = preview?.SelectionEdges ?? new Point3DCollection();
             UpdateFitModelAvailability();
         }
 
@@ -46,7 +48,7 @@ namespace LibraryComponentEditor.Scene3D
                     continue;
                 var model = new GeometryModel3D(solid.Value.Mesh, _solidMaterial);
                 group.Children.Add(model);
-                _bodyIds.Add(model, (solid.Key, solid.Value.Edges));
+                _bodyIds.Add(model, (solid.Key, solid.Value));
             }
 
             group.Freeze();
@@ -77,8 +79,9 @@ namespace LibraryComponentEditor.Scene3D
             var selectedEdges = new Point3DCollection();
             foreach (var body in _bodyIds.Values)
             {
-                var target = _selectedBodies.Contains(body.Id) ? selectedEdges : regularEdges;
-                foreach (var point in body.Edges)
+                bool selected = _selectedBodies.Contains(body.Id);
+                var target = selected ? selectedEdges : regularEdges;
+                foreach (var point in selected ? body.Preview.SelectionEdges : body.Preview.Edges)
                     target.Add(point);
             }
             regularEdges.Freeze();

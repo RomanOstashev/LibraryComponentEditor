@@ -14,6 +14,9 @@ namespace LibraryComponentEditor.ConstructionTree
             : operation == LuaPrimitiveSignatures.UniteOperation ? "Объединение"
             : operation == LuaPrimitiveSignatures.IntersectOperation ? "Пересечение" : null;
 
+        internal static string Placement(string operation) => LuaPrimitiveSignatures.UsesCenterPoint(operation)
+            ? "Центр" : "Система координат";
+
         internal static string BooleanOperand(string operation, int index) =>
             operation == LuaPrimitiveSignatures.SubtractOperation
                 ? (index == 0 ? "Исходное тело" : "Режущее тело") : $"Операнд {index + 1}";

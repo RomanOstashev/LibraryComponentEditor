@@ -24,7 +24,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             InitializeComponent();
         }
 
-        internal void ShowDraft(ConstructionDraft draft, Guid? bodyId, bool hasPlacement,
+        internal void ShowDraft(ConstructionDraft draft, ConstructionNode root,
             IReadOnlyList<ConstructionNode> actions, bool placementSelected)
         {
             UpdateDraftAndNotify(() =>
@@ -32,7 +32,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 CloseCompletion();
                 _editingInput = null;
                 Draft = draft;
-                _bodyId = bodyId;
+                _bodyId = root?.Id;
                 _parameterChoices = null;
                 bool transform = draft?.IsTransform == true;
                 bool clone = draft?.IsClone == true;
@@ -49,14 +49,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
                 CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
                 PickPointButton.Visibility = draft != null && !transform && !clone && !boolean ? Visibility.Visible : Visibility.Collapsed;
-                string pointAction = port ? "Указать точку порта в 3D" : "Указать систему координат";
+                string pointAction = port ? "Указать точку порта в 3D"
+                    : LuaPrimitiveSignatures.UsesCenterPoint(draft?.Operation) ? "Указать центр" : "Указать систему координат";
                 PickPointButton.ToolTip = pointAction;
                 System.Windows.Automation.AutomationProperties.SetName(PickPointButton, pointAction);
                 Fields.Visibility = clone || boolean ? Visibility.Collapsed : Visibility.Visible;
                 Fields.IsEnabled = draft != null;
                 if (draft?.IsRotation == true)
                     ShowAxisPreset();
-                UpdateDraftTabs(draft, actions, hasPlacement, placementSelected);
+                UpdateDraftTabs(draft, root, actions, placementSelected);
                 Visibility = draft == null ? Visibility.Collapsed : Visibility.Visible;
             });
         }

@@ -28,7 +28,7 @@ function Test-LuaConstructionSync($editor, [string]$lua) {
     Assert ($root.Items.Count -eq 4 -and $block.Inputs[0].Caption -eq 'Назначение параметров' -and $block.Inputs[0].Inputs[0].Caption -eq 'xSize' -and
         $block.Inputs[0].Inputs[0].Inputs[0].Node.Name -eq 'width' -and
         $result.Inputs.Count -eq 2 -and $result.Caption -ceq 'Вычитание' -and
-        $outside.Caption -ceq 'extra · Вне геометрии' -and $block.Caption -ceq 'Параллелепипед · Исходное тело' -and
+        $outside.Caption -ceq 'Сфера · Вне геометрии' -and $block.Caption -ceq 'Параллелепипед · Исходное тело' -and
         $block.Node.Name -ceq 'solid' -and $result.Inputs[1].Node.Name -ceq 'cutting' -and
         -not ($root.Items | Where-Object { $_.Node.Name -in @('solid', 'cutting') })) 'The Lua program was not represented in the tree.'
     Assert ($source.Substring($fragment.Node.Source.Start, $fragment.Node.Source.Length) -ceq 'local function keep(x) return x + 1 end') 'The Lua fragment lost its original text range.'
@@ -117,7 +117,8 @@ local function preserved() return 42 end
         ($assignments.Inputs.Caption -join '|') -ceq 'xSize|ySize|zSize|Система координат' -and
         ($assignments.Inputs[2].Inputs.Caption -join '|') -ceq 'parameter_1|parameter_2' -and
         $assignments.Inputs[1].Inputs[0].Caption -ceq 'Dimensions.Depth' -and
-        $sphere.Inputs[0].Caption -ceq 'radius' -and $sphere.Inputs[0].Inputs[0].Caption -ceq 'parameter_1' -and
+        $sphere.Inputs[0].Caption -ceq 'Назначение параметров' -and $sphere.Inputs[0].Inputs[0].Caption -ceq 'radius' -and
+        $sphere.Inputs[0].Inputs[0].Inputs[0].Caption -ceq 'parameter_1' -and
         ($cylinder.Inputs[0].Inputs.Caption -join '|') -ceq 'radius|height' -and
         $radians.Inputs[0].Caption -ceq 'angle' -and $radians.Inputs[0].Inputs[0].Caption -ceq 'Dimensions.Turn' -and
         $body.Node.Inputs.Count -eq 2) 'A declaration or STDL argument is missing its dependencies.'
@@ -130,6 +131,7 @@ local function preserved() return 42 end
     $editor.UpdateLayout()
     [void](Assert-ConstructionTreeDrawing $declarationsContainer $declarations.Inputs[0] 'ConstructionParameterDeclarationIcon')
     [void](Assert-ConstructionTreeDrawing $root $fragment 'ConstructionCodeIcon')
+    [void](Assert-ConstructionTreeDrawing $root $sphere 'SphereActionIcon')
     $bodyContainer = Assert-ConstructionTreeDrawing $root $body 'BlockActionIcon'
     $bodyContainer.IsExpanded = $true
     $editor.UpdateLayout()

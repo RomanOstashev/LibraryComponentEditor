@@ -7,6 +7,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         internal const string BlockOperation = "CreateBlock";
         internal const string CylinderOperation = "CreateRightCircularCylinder";
+        internal const string SphereOperation = "CreateSphere";
         internal const string ShiftOperation = "Shift";
         internal const string RotateOperation = "Rotate";
         internal const string CloneOperation = "Clone";
@@ -27,7 +28,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal static bool HasEditableArguments(string operation) => HasEditablePlacement(operation) || IsTransform(operation);
         internal static int TransformCount(string operation) => operation == RotateOperation ? 7 : operation == ShiftOperation ? 3 : 0;
 
-        internal static bool HasEditablePlacement(string operation) => operation == BlockOperation || operation == CylinderOperation;
+        internal static bool UsesCenterPoint(string operation) => operation == SphereOperation;
+        internal static bool HasEditablePlacement(string operation) =>
+            operation == BlockOperation || operation == CylinderOperation || UsesCenterPoint(operation);
 
         private static readonly string[] Block = { "xSize", "ySize", "zSize" };
         private static readonly string[] Sphere = { "radius" };
@@ -40,7 +43,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             switch (operation)
             {
                 case BlockOperation: return Block;
-                case "CreateSphere": return Sphere;
+                case SphereOperation: return Sphere;
                 case CylinderOperation: return Cylinder;
                 default: return Array.Empty<string>();
             }
