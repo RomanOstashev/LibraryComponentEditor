@@ -12,6 +12,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool TryApplyConstructionEdit(ConstructionEditRequest request, out Guid? resultId, out string error)
         {
             resultId = null;
+            error = "Построение недоступно для текущего состояния модели.";
             string source = LuaText;
             if (_luaDocument == null || !LuaSource.IsEditing || source != request.Source)
             {

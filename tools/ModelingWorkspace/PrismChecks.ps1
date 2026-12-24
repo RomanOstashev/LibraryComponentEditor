@@ -82,6 +82,24 @@
         Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
         Assert ([IO.File]::ReadAllText($lua) -ceq $pentagon) 'Cancel changed prism Lua.'
 
+        # Repeated changes to the same saved expression stay in one draft.
+        $formulaSource = $pentagon.Replace('}, 80)', '}, (40*2))')
+        [IO.File]::WriteAllText($lua, $formulaSource)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open prism with a saved formula.'
+        $row = $tree.Items | Where-Object Caption -ceq 'Призма'
+        [void]$selectScene.Invoke($editor, @($row.Node.Id))
+        $finishInline = $card.GetType().GetMethod('FinishInlineInput', $flags)
+        $height = Get-ModelingField $editor $card 0
+        Set-ModelingInput $height '80'
+        Assert ($finishInline.Invoke($card, $null)) 'Could not stage literal replacing a formula.'
+        Set-ModelingInput $height '=120+0'
+        Assert ($finishInline.Invoke($card, $null)) 'Could not stage another formula.'
+        Set-ModelingInput $height '90'
+        Assert ($finishInline.Invoke($card, $null)) 'Could not stage final literal.'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $formulaSource -and $draft.Content.Bounds.SizeZ -eq 90) 'Expression edit was applied prematurely.'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        Assert ([IO.File]::ReadAllText($lua) -ceq $pentagon.Replace('}, 80)', '}, 90)')) 'Last literal did not replace the original formula.'
+
         $boolean = @'
 local a = CreateBlock(200, 200, 200)
 local b = CreateRightPrism({Point2D(-60,-40),Point2D(60,-40),Point2D(60,40),Point2D(0,0),Point2D(-60,40)},100,Placement3D(Point3D(0,0,20),Vector3D(0,0,1),Vector3D(1,0,0)))

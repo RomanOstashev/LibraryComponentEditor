@@ -15,7 +15,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private string _savedFormula;
         private string _formulaText;
         private string _text;
-        private bool _readOnly;
+        private readonly bool _readOnly;
         private readonly bool _bindable;
         private readonly string _unit;
 
@@ -52,7 +52,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return copy;
         }
         public bool WrapLabel { get; }
-        public bool IsReadOnly => _readOnly || Parameter != null || Formula != null;
+        public bool IsReadOnly => _readOnly && !HasLiteralOverride || Parameter != null || Formula != null;
         public bool CanEditExpression => _bindable;
         public bool HasFormula => Formula != null || _savedFormula != null;
         public bool IsInputReadOnly => _readOnly && !_bindable;
@@ -119,7 +119,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (_readOnly)
             {
                 HasLiteralOverride = true;
-                _readOnly = false;
                 _savedFormula = null;
                 _savedParameter = null;
             }
@@ -155,7 +154,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             if (Parameter != null)
                 Parameter = parameters?.FindOption(Parameter.Group, Parameter.Name, _unit != "мм") ?? Parameter;
-            else if (_readOnly && existing.HasValue)
+            else if (_readOnly && !HasLiteralOverride && existing.HasValue)
             {
                 _resolvedValue = existing.Value;
                 _savedParameter = savedParameter;
