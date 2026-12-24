@@ -41,6 +41,8 @@ Style.SetDetailedGeometry(geometry)
         Assert ($union.IsEnabled -and -not $subtract.IsEnabled) 'Group union or subtraction membership is incorrect.'
         Assert-ActionIcon $union 'UniteActionIcon' 22
         Click-ModelingButton $union
+        Assert ($card.FindName('BodyTab').Header -ceq 'Объединение' -and
+            ((0..2 | ForEach-Object { (Get-BooleanOperandChoice $editor $card $_).DataContext.Label }) -join '|') -ceq 'Операнд 1|Операнд 2|Операнд 3') 'Union card labels changed.'
         Assert (((Get-BooleanOperandChoice $editor $card 0).SelectedItem.Name -ceq 'a') -and
             ((Get-BooleanOperandChoice $editor $card 1).SelectedItem.Name -ceq 'b') -and
             ((Get-BooleanOperandChoice $editor $card 2).SelectedItem.Name -ceq 'c') -and
@@ -64,7 +66,8 @@ Style.SetDetailedGeometry(geometry)
         Assert ($committed -match 'Unite\(\{a, b, c\}\)' -and $accepted.Content.Children.Count -eq 1 -and
             [Math]::Abs($accepted.Content.Bounds.SizeX - 180) -lt 0.0001) 'Group union did not publish one correct result.'
         $result = $tree.Items | Where-Object { $_.Node.Operation -ceq 'Unite' }
-        Assert ($result -and ($result.Inputs.Node.Name -join '|') -ceq 'a|b|c' -and
+        Assert ($result -and $result.Caption -ceq 'Объединение' -and
+            ($result.Inputs.Caption -join '|') -ceq 'Параллелепипед · Операнд 1|Параллелепипед · Операнд 2|Параллелепипед · Операнд 3' -and ($result.Inputs.Node.Name -join '|') -ceq 'a|b|c' -and
             -not ($tree.Items | Where-Object { $_.Node.Name -in @('a','b','c') })) 'Union tree did not nest all consumed operands.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $source -and $accepted.Content.Children.Count -eq 3) 'Undo did not restore group operands.'

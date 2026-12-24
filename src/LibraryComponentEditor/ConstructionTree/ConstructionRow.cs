@@ -108,8 +108,7 @@ namespace LibraryComponentEditor.ConstructionTree
         {
             return node.Inputs.Select((input, index) =>
             {
-                string role = node.Operation == LuaPrimitiveSignatures.SubtractOperation
-                    ? (index == 0 ? "Исходное тело" : "Режущее тело") : $"Операнд {index + 1}";
+                string role = ConstructionLabels.BooleanOperand(node.Operation, index);
                 return projection.OwnsOperand(node, index, out var root)
                     ? CreateTree(model, projection, root, role)
                     : CreateOperandLink(model.GetNode(input.NodeId), role);
@@ -126,18 +125,9 @@ namespace LibraryComponentEditor.ConstructionTree
                 return new ConstructionRow(node, "Параллелепипед", "Block", node.Name, inputs);
             if (node.Operation == "CreateRightCircularCylinder")
                 return new ConstructionRow(node, "Цилиндр", "Cylinder", node.Name, inputs);
-            if (node.Operation == "Shift")
-                return new ConstructionRow(node, "Перемещение", "Shift", node.LuaName, inputs);
-            if (node.Operation == "Rotate")
-                return new ConstructionRow(node, "Поворот", "Rotate", node.LuaName, inputs);
-            if (node.Operation == LuaPrimitiveSignatures.SubtractOperation)
-                return new ConstructionRow(node, "Вычитание", "Subtract", node.Name, inputs);
-            if (node.Operation == LuaPrimitiveSignatures.UniteOperation)
-                return new ConstructionRow(node, "Объединение", "Unite", node.Name, inputs);
-            if (node.Operation == LuaPrimitiveSignatures.IntersectOperation)
-                return new ConstructionRow(node, "Пересечение", "Intersect", node.Name, inputs);
-            if (node.Operation == "Clone")
-                return new ConstructionRow(node, "Копия тела", "Clone", node.Name, inputs);
+            if (ConstructionLabels.Action(node.Operation) is string action)
+                return new ConstructionRow(node, action, node.Operation,
+                    LuaPrimitiveSignatures.IsTransform(node.Operation) ? node.LuaName : node.Name, inputs);
             if (node.Operation == null && node.Name == "Фрагмент Lua")
                 return new ConstructionRow(node, node.Name, "Code", null, inputs);
             if (node.DeclaredParameter != null)

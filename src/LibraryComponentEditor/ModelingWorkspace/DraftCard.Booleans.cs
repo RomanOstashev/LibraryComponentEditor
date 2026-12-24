@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
@@ -50,7 +51,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 var choices = draft.BooleanChoices.Select(choice => new OperandChoice(choice.Id, choice.Name)).ToArray();
                 bool ordered = draft.Operation == LuaPrimitiveSignatures.SubtractOperation;
                 _operandRows = Enumerable.Range(0, ordered ? 2 : draft.BooleanOperands.Length)
-                    .Select(index => new OperandRow(index, ordered ? index == 0 ? "Исходное тело" : "Режущее тело" : $"Операнд {index + 1}",
+                    .Select(index => new OperandRow(index, ConstructionLabels.BooleanOperand(draft.Operation, index),
                         choices, ordered)).ToArray();
                 UpdateBooleanRowValues();
             }

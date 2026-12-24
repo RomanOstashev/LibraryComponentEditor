@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
@@ -88,12 +89,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool IsClone => Operation == LuaPrimitiveSignatures.CloneOperation;
         public string Header => IsPort ? "Параметры порта" : ActionHeader(Operation);
         internal static string ActionHeader(string operation) =>
-            operation == LuaPrimitiveSignatures.RotateOperation ? "Поворот"
-            : operation == LuaPrimitiveSignatures.ShiftOperation ? "Перемещение"
-            : operation == LuaPrimitiveSignatures.CloneOperation ? "Копия тела"
-            : operation == LuaPrimitiveSignatures.SubtractOperation ? "Вычитание"
-            : operation == LuaPrimitiveSignatures.UniteOperation ? "Объединение"
-            : operation == LuaPrimitiveSignatures.IntersectOperation ? "Пересечение" : "Параметры тела";
+            ConstructionLabels.Action(operation) ?? "Параметры тела";
         public IReadOnlyList<DraftField> Fields { get; }
         internal bool HasChanges => IsBoolean
             ? !TargetId.HasValue || !_savedBooleanOperands.SequenceEqual(BooleanOperands)

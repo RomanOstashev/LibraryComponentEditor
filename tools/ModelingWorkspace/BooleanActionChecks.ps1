@@ -70,6 +70,9 @@ Style.SetDetailedGeometry(geometry)
         Assert ($button.IsEnabled -and $button.IsVisible) 'Two valid operands did not enable subtraction.'
         Click-ModelingButton $button
         $roles = Get-BooleanOperandChoice $editor $card 0
+        Assert ($card.FindName('BodyTab').Header -ceq 'Вычитание' -and
+            $roles.DataContext.Label -ceq 'Исходное тело' -and
+            (Get-BooleanOperandChoice $editor $card 1).DataContext.Label -ceq 'Режущее тело') 'Subtraction card labels changed.'
         Assert ($roles.SelectedIndex -eq -1 -and -not $apply.IsEnabled -and -not $apply.IsVisible -and -not $cancel.IsVisible -and
             $null -eq $phantom.Content) 'Subtraction guessed the source operand or showed obsolete buttons.'
         # An invalid confirmation must not accidentally clear the selection or persist incomplete roles.
@@ -125,7 +128,7 @@ Style.SetDetailedGeometry(geometry)
             -not $saved.Contains('AddSolid(a)') -and -not $saved.Contains('AddSolid(b)') -and $saved.Contains('-- keep publication comment') -and
             $accepted.Content.Children.Count -eq 1 -and [Math]::Abs($accepted.Content.Bounds.SizeX - 65) -lt 1e-6) 'Apply failed to publish just the Boolean result.'
         $row = $tree.Items | Where-Object { $_.Node.Name -ceq 'subtract_1' }
-        Assert (($row.Inputs.Caption -join '|') -ceq 'Параллелепипед · Исходное тело|Параллелепипед · Режущее тело' -and
+        Assert ($row.Caption -ceq 'Вычитание' -and ($row.Inputs.Caption -join '|') -ceq 'Параллелепипед · Исходное тело|Параллелепипед · Режущее тело' -and
             ($row.Inputs.Node.Name -join '|') -ceq 'a|b' -and
             -not ($tree.Items | Where-Object { $_.Node.Name -in @('a','b') })) 'Consumed operands are not nested with explicit roles.'
         Click-ModelingButton $undo

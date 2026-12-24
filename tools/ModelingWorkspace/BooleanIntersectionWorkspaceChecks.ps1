@@ -44,12 +44,17 @@ Style.SetDetailedGeometry(geometry)
         Assert ($button.IsEnabled) 'Two valid operands did not enable intersection.'
         Assert-ActionIcon $button 'IntersectActionIcon' 22
         Click-ModelingButton $button
+        Assert ($card.FindName('BodyTab').Header -ceq 'Пересечение' -and
+            (Get-BooleanOperandChoice $editor $card 0).DataContext.Label -ceq 'Операнд 1' -and
+            (Get-BooleanOperandChoice $editor $card 1).DataContext.Label -ceq 'Операнд 2') 'Intersection card labels changed.'
         Assert ($apply.IsEnabled -and [Math]::Abs($phantom.Content.Bounds.SizeX - 60) -lt 1e-6 -and
             [Math]::Abs((Get-BooleanMeshVolume $phantom.Content) - 600000) -lt 0.01 -and
             [IO.File]::ReadAllText($lua) -ceq $source) 'Intersection phantom is wrong or changed saved source.'
         Invoke-ModelingKey $tree Enter
         $saved = [IO.File]::ReadAllText($lua)
         Assert ($saved.Contains('Intersect(a, b)') -and $accepted.Content.Children.Count -eq 1) 'Intersection did not publish one body.'
+        $result = $tree.Items | Where-Object { $_.Node.Operation -ceq 'Intersect' }
+        Assert ($result.Caption -ceq 'Пересечение' -and ($result.Inputs.Caption -join '|') -ceq 'Параллелепипед · Операнд 1|Параллелепипед · Операнд 2') 'Intersection tree labels changed.'
         $expectedJson = [IO.File]::ReadAllText($json)
         $editor.FindName('InspectorTabs').SelectedItem = $trialTab
         $editor.UpdateLayout()
