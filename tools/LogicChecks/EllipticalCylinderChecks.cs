@@ -62,39 +62,45 @@ namespace LibraryComponentEditor.LogicChecks
                 var rejected = document.PrepareCylinderBaseChange(withComment, Id(document, created.Name), circle, out _);
                 Check(rejected == null && document.IsCurrent(withComment), "Base conversion discarded an argument comment.");
 
-                // A custom global constructor must not be mistaken for STDL
-                // during conversion, even if the numeric shape would round-trip.
-                string prefix = "local cylinder_1 = CreateRightCircularCylinder(40, 120)\n"
-                    + "local g = ModelGeometry()\ng:AddSolid(cylinder_1)\nStyle.SetDetailedGeometry(g)\n";
-                foreach (string shadow in new[] {
-                    "function CreateRightEllipticalCylinder(rx, ry, h) return CreateBlock(rx, ry, h) end",
-                    "_G.CreateRightEllipticalCylinder = function(rx, ry, h) return CreateBlock(rx, ry, h) end",
-                    "do CreateRightEllipticalCylinder = function(rx, ry, h) return CreateBlock(rx, ry, h) end end",
-                    "function _G.CreateRightEllipticalCylinder(rx, ry, h) return CreateBlock(rx, ry, h) end",
-                    "if true then _ENV['CreateRightEllipticalCylinder'] = function(rx, ry, h) return CreateBlock(rx, ry, h) end end"
-                })
-                {
-                    var protectedSource = shadow + "\n" + prefix;
-                    document.Refresh(protectedSource, fixture.Parser.Analyze(protectedSource));
-                    Check(document.IsCurrent(protectedSource) && document.ResultBodies.Count() == 1, "The original circular cylinder became unavailable: " + shadow);
-                    rejected = document.PrepareCylinderBaseChange(protectedSource, Id(document, "cylinder_1"), ellipse, out _);
-                    Check(rejected == null && document.IsCurrent(protectedSource), "Conversion accepted a reassigned global constructor: " + shadow);
-                }
-                string reverse = "_G.CreateRightCircularCylinder = function(r, h) return CreateBlock(r, r, h) end\n"
-                    + prefix.Replace("CreateRightCircularCylinder(40, 120)", "CreateRightEllipticalCylinder(40, 20, 120)");
-                document.Refresh(reverse, fixture.Parser.Analyze(reverse));
-                Check(document.IsCurrent(reverse) && document.PrepareCylinderBaseChange(reverse, Id(document, "cylinder_1"), circle, out _) == null,
-                    "Reverse conversion accepted a reassigned circular constructor.");
-
-                string environment = "local _ENV = setmetatable({}, {__index = _G})\n" + prefix;
-                Check(fixture.Parser.Analyze(environment).VisualizationDiagnostic != null,
-                    "A local environment shadow was treated as the built-in cylinder.");
-                var unrelated = "do local _G = {}; _G.CreateRightEllipticalCylinder = function() end end\n" + prefix;
-                document.Refresh(unrelated, fixture.Parser.Analyze(unrelated));
-                Check(document.PrepareCylinderBaseChange(unrelated, Id(document, "cylinder_1"), ellipse, out _) != null,
-                    "An unrelated local table blocked the built-in constructor.");
-
+                CheckCylinderConstructorShadows(fixture, document);
             }
+        }
+
+        private static void CheckCylinderConstructorShadows(Fixture fixture, LuaConstructionDocument document)
+        {
+            const string ellipse = LuaPrimitiveSignatures.EllipticalCylinderOperation;
+            const string circle = LuaPrimitiveSignatures.CylinderOperation;
+            // A custom global constructor must not be mistaken for STDL
+            // during conversion, even if the numeric shape would round-trip.
+            string prefix = "local cylinder_1 = CreateRightCircularCylinder(40, 120)\n"
+                + "local g = ModelGeometry()\ng:AddSolid(cylinder_1)\nStyle.SetDetailedGeometry(g)\n";
+            foreach (string shadow in new[] {
+                "function CreateRightEllipticalCylinder(rx, ry, h) return CreateBlock(rx, ry, h) end",
+                "_G.CreateRightEllipticalCylinder = function(rx, ry, h) return CreateBlock(rx, ry, h) end",
+                "do CreateRightEllipticalCylinder = function(rx, ry, h) return CreateBlock(rx, ry, h) end end",
+                "function _G.CreateRightEllipticalCylinder(rx, ry, h) return CreateBlock(rx, ry, h) end",
+                "if true then _ENV['CreateRightEllipticalCylinder'] = function(rx, ry, h) return CreateBlock(rx, ry, h) end end"
+            })
+            {
+                var protectedSource = shadow + "\n" + prefix;
+                document.Refresh(protectedSource, fixture.Parser.Analyze(protectedSource));
+                Check(document.IsCurrent(protectedSource) && document.ResultBodies.Count() == 1, "The original circular cylinder became unavailable: " + shadow);
+                var rejected = document.PrepareCylinderBaseChange(protectedSource, Id(document, "cylinder_1"), ellipse, out _);
+                Check(rejected == null && document.IsCurrent(protectedSource), "Conversion accepted a reassigned global constructor: " + shadow);
+            }
+            string reverse = "_G.CreateRightCircularCylinder = function(r, h) return CreateBlock(r, r, h) end\n"
+                + prefix.Replace("CreateRightCircularCylinder(40, 120)", "CreateRightEllipticalCylinder(40, 20, 120)");
+            document.Refresh(reverse, fixture.Parser.Analyze(reverse));
+            Check(document.IsCurrent(reverse) && document.PrepareCylinderBaseChange(reverse, Id(document, "cylinder_1"), circle, out _) == null,
+                "Reverse conversion accepted a reassigned circular constructor.");
+
+            string environment = "local _ENV = setmetatable({}, {__index = _G})\n" + prefix;
+            Check(fixture.Parser.Analyze(environment).VisualizationDiagnostic != null,
+                "A local environment shadow was treated as the built-in cylinder.");
+            var unrelated = "do local _G = {}; _G.CreateRightEllipticalCylinder = function() end end\n" + prefix;
+            document.Refresh(unrelated, fixture.Parser.Analyze(unrelated));
+            Check(document.PrepareCylinderBaseChange(unrelated, Id(document, "cylinder_1"), ellipse, out _) != null,
+                "An unrelated local table blocked the built-in constructor.");
         }
     }
 }
