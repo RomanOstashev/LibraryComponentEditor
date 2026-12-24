@@ -38,7 +38,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     && node.Start >= _geometryOffset && node.Start < publishAt);
                 int declareAt = _publicationName == null || interleaved ? publishAt : _geometryOffset;
                 return new LuaPublication(publishAt, declareAt, _publicationName, availableSolids, _geometryOffset,
-                    _locals.Concat(_shadowedBooleanGlobals).Distinct(StringComparer.Ordinal).ToArray());
+                    _locals.Concat(_shadowedStdlGlobals).Distinct(StringComparer.Ordinal).ToArray());
             }
             return null;
         }

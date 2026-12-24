@@ -29,14 +29,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     continue;
                 if (node is FunctionDeclarationStatementSyntax declaration)
                 {
-                    RecordBooleanFunctionDeclaration(declaration);
+                    RecordStdlFunctionDeclaration(declaration);
                     if (declaration.Name is SimpleFunctionNameSyntax name)
                         ForgetGeometryBinding(name);
                     continue;
                 }
                 if (node is AssignmentStatementSyntax assignment)
                 {
-                    RecordBooleanAssignment(assignment);
+                    RecordStdlAssignment(assignment);
                     pending.Push((node, true));
                 }
 

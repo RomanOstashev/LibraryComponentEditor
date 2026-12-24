@@ -189,6 +189,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             numbers = null;
             placementOffset = -1;
+            if (LuaPrimitiveSignatures.IsCylinder(operation) && IsShadowedStdlGlobal(operation))
+            {
+                WarnUnsupportedSolid($"Вызов {operation} может ссылаться на переопределённую функцию Lua. Используйте незатенённую функцию STDL.");
+                return false;
+            }
             int count = LuaPrimitiveSignatures.Dimensions(operation).Count;
             bool editablePlacement = LuaPrimitiveSignatures.HasEditablePlacement(operation);
             bool hasPlacement = editablePlacement && arguments.Expressions.Count == count + 1;
