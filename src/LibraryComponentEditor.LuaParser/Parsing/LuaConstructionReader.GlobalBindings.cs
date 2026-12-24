@@ -12,7 +12,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly HashSet<string> _shadowedStdlGlobals = new HashSet<string>(StringComparer.Ordinal);
 
         private static bool TracksGlobal(string operation) =>
-            LuaPrimitiveSignatures.IsBoolean(operation) || LuaPrimitiveSignatures.IsCylinder(operation) || operation == "rawset";
+            LuaPrimitiveSignatures.IsBoolean(operation) || GuardsPrimitiveGlobal(operation) || operation == "rawset";
+
+        private static bool GuardsPrimitiveGlobal(string operation) =>
+            LuaPrimitiveSignatures.IsCylinder(operation) || operation == LuaPrimitiveSignatures.PyramidOperation;
 
         private bool IsShadowedStdlGlobal(string operation) =>
             _locals.Contains("_ENV") || _shadowedStdlGlobals.Contains("_ENV") || _shadowedStdlGlobals.Contains(operation);

@@ -125,6 +125,8 @@ namespace LibraryComponentEditor.ConstructionTree
                 return new ConstructionRow(node, "Параллелепипед", "Block", node.Name, inputs);
             if (LuaPrimitiveSignatures.IsCylinder(node.Operation))
                 return new ConstructionRow(node, "Цилиндр", "Cylinder", node.Name, inputs);
+            if (node.Operation == LuaPrimitiveSignatures.PyramidOperation)
+                return new ConstructionRow(node, role == "Вне геометрии" ? "Пирамида · Вне геометрии" : "Пирамида", "Pyramid", node.Name, inputs);
             if (node.Operation == LuaPrimitiveSignatures.ConeOperation)
                 return new ConstructionRow(node, role == "Вне геометрии" ? "Конус · Вне геометрии" : "Конус", "Cone", node.Name, inputs);
             if (node.Operation == LuaPrimitiveSignatures.SphereOperation)

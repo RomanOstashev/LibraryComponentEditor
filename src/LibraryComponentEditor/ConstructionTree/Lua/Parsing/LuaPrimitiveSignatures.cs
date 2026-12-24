@@ -11,6 +11,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal const string EllipticalCylinderOperation = "CreateRightEllipticalCylinder";
         internal const string SphereOperation = "CreateSphere";
         internal const string ConeOperation = "CreateRightCircularCone";
+        internal const string PyramidOperation = "CreateRectangularPyramid";
         internal const string ShiftOperation = "Shift";
         internal const string RotateOperation = "Rotate";
         internal const string CloneOperation = "Clone";
@@ -43,9 +44,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal static bool HasCircularBase(string operation) => operation == CylinderOperation || operation == ConeOperation;
         internal static bool HasEditablePlacement(string operation) =>
-            operation == BlockOperation || operation == ConeOperation || IsCylinder(operation) || UsesCenterPoint(operation);
+            operation == BlockOperation || operation == ConeOperation || operation == PyramidOperation || IsCylinder(operation) || UsesCenterPoint(operation);
 
         private static readonly string[] Block = { "xSize", "ySize", "zSize" };
+        private static readonly string[] Pyramid = { "width", "depth", "height" };
         private static readonly string[] Sphere = { "radius" };
         private static readonly string[] RadiusHeight = { "radius", "height" };
         private static readonly string[] EllipticalCylinder = { "radiusX", "radiusY", "height" };
@@ -57,6 +59,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             switch (operation)
             {
                 case BlockOperation: return Block;
+                case PyramidOperation: return Pyramid;
                 case SphereOperation: return Sphere;
                 case CylinderOperation:
                 case ConeOperation: return RadiusHeight;

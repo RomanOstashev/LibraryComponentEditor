@@ -29,6 +29,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 case LuaPrimitiveSignatures.CylinderOperation:
                 case LuaPrimitiveSignatures.EllipticalCylinderOperation: return "cylinder_";
                 case LuaPrimitiveSignatures.ConeOperation: return "cone_";
+                case LuaPrimitiveSignatures.PyramidOperation: return "pyramid_";
                 default: throw new ArgumentOutOfRangeException(nameof(operation));
             }
         }

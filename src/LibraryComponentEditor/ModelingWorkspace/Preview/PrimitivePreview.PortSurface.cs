@@ -33,6 +33,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
             }
             double height = v[n - 1];
             double epsilon = Math.Max(1e-6, v.Take(n).Min() * 1e-6);
+            if (shape.Operation == LuaPrimitiveSignatures.PyramidOperation)
+            {
+                var surface = PyramidPortSurface(origin, v[0] / 2, v[1] / 2, height, hit, epsilon, snap);
+                if (!surface.HasValue)
+                    return null;
+                var surfaceNormal = world.Transform(surface.Value.Normal);
+                surfaceNormal.Normalize();
+                return (snap ? world.Transform(surface.Value.Origin) : point, surfaceNormal);
+            }
             if (cone)
             {
                 epsilon = Math.Min(epsilon, Math.Min(v[0], height) * 0.001);

@@ -32,10 +32,11 @@
         $toolRows.Children[0] -eq $tools -and $toolRows.Children[1] -eq $secondary -and
         $secondary.Children.Count -eq 1 -and $secondary.Children[0] -eq $palette.FindName('PlacePortButton') -and
         ($actions.Children.Name -join '|') -ceq 'ShiftButton|RotateButton|CloneButton|SubtractButton|UniteButton|IntersectButton|ReversePortAxisButton' -and
-        $tools.Children.Count -eq 4 -and $tools.Children[0] -eq $button -and
+        $tools.Children.Count -eq 5 -and $tools.Children[0] -eq $button -and
         $tools.Children[1] -eq $palette.FindName('CreateCylinderButton') -and
         $tools.Children[2] -eq $palette.FindName('CreateSphereButton') -and
         $tools.Children[3] -eq $palette.FindName('CreateConeButton') -and
+        $tools.Children[4] -eq $palette.FindName('CreatePyramidButton') -and
         $tools.Columns -eq 5 -and $actions.Columns -eq 5) 'The port must be in the second row of the creation tools, not the action group.'
 
     Assert ($palette.FindName('ActionsFrame').Visibility -eq 'Collapsed' -and

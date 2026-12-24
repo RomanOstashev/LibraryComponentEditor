@@ -28,6 +28,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("sphere center, formulas and round-trip", SphereRoundTrip),
                 ("cone radius, height, placement and rotation", ConeRoundTrip),
                 ("elliptical cylinder and base conversion", EllipticalCylinderRoundTrip),
+                ("pyramid dimensions, placement, formulas and rotation", PyramidRoundTrip),
                 ("template history storage", HistoryStorage)
             };
             int failures = 0;

@@ -189,7 +189,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             numbers = null;
             placementOffset = -1;
-            if (LuaPrimitiveSignatures.IsCylinder(operation) && IsShadowedStdlGlobal(operation))
+            if (GuardsPrimitiveGlobal(operation) && IsShadowedStdlGlobal(operation))
             {
                 WarnUnsupportedSolid($"Вызов {operation} может ссылаться на переопределённую функцию Lua. Используйте незатенённую функцию STDL.");
                 return false;

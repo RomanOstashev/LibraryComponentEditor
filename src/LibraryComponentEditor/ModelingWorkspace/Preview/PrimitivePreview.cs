@@ -84,6 +84,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             switch (operation)
             {
                 case LuaPrimitiveSignatures.ConeOperation: return BuildCone(origin, halfX, height);
+                case LuaPrimitiveSignatures.PyramidOperation: return BuildPyramid(origin, halfX, halfY, height);
                 case LuaPrimitiveSignatures.CylinderOperation:
                 case LuaPrimitiveSignatures.EllipticalCylinderOperation:
                     return BuildCylinder(origin, new Point3D(origin.X, origin.Y, maxZ), halfX, halfY);
