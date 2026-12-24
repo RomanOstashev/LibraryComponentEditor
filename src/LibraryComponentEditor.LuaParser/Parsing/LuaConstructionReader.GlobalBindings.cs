@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Loretta.CodeAnalysis;
-using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
@@ -59,10 +58,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private void RecordRawSet(FunctionCallExpressionSyntax call)
         {
             if (TryRawSetEnvironment(call, out var arguments))
-            {
-                var key = LuaLexicalScope.WithoutParentheses(arguments.Expressions[1]) as LiteralExpressionSyntax;
-                RecordEnvironmentMemberWrite(key?.Kind() == SyntaxKind.StringLiteralExpression ? key.Token.ValueText : null);
-            }
+                RecordEnvironmentMemberWrite(LuaLexicalScope.StaticStringValue(arguments.Expressions[1]));
         }
 
         private void RecordEnvironmentEscape(IdentifierNameSyntax name)
