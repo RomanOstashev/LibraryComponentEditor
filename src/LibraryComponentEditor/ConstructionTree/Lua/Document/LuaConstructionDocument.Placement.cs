@@ -21,10 +21,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
         }
 
-        internal double[] GetPlacementValues(Guid id) =>
-            _snapshot.EditableEntryFor(id)?.Operation == LuaPrimitiveSignatures.PlacementOperation
-                ? (_trialValues ?? _snapshot.Values).GetPlacement(_snapshot.IndexOf(id)) : null;
-
         private bool TryPlacementName(ConstructionEditRequest request, int offset, out string name)
         {
             name = null;

@@ -31,8 +31,6 @@ namespace LibraryComponentEditor.SourceEditor
         internal IEnumerable<(Guid Id, string Name, double[] Values)> PlacementChoices(Guid? target) =>
             _luaDocument?.PlacementChoices(LuaText, target) ?? Enumerable.Empty<(Guid, string, double[])>();
 
-        internal double[] GetPlacementValues(Guid id) => _luaDocument?.GetPlacementValues(id);
-
         internal SolidRecipe GetWorkingBody(Guid id) => _luaDocument?.GetWorkingBody(id);
 
         internal SolidRecipe GetDisplayedBody(Guid id) => _luaDocument?.GetDisplayedBody(id);

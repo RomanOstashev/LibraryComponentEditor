@@ -18,8 +18,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         internal bool IsPlacementBasis => Operation == LuaPrimitiveSignatures.PlacementOperation;
         internal bool SupportsNamedPlacement => LuaPrimitiveSignatures.SupportsNamedPlacement(Operation);
-        internal bool UsesDeferredEdits => IsPrism || IsPlacementBasis || HasPlacementBindingChange;
-        internal bool UsesModelParameterSnapshot => IsPrism || IsPlacementBasis || SupportsNamedPlacement;
         internal Guid? PlacementId { get; private set; }
         private Guid? _initialPlacementId;
         internal bool HasPlacementBindingChange => PlacementId != _initialPlacementId;
@@ -55,11 +53,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal void SetBasisPreset(int index)
         {
-            if (!IsPlacementBasis || index < 0 || index > 2 || Fields.Skip(3).Any(field => field.IsInputReadOnly))
+            if (!IsPlacementBasis || index < 0 || index >= PlacementBasis.PresetCount || Fields.Skip(3).Any(field => field.IsInputReadOnly))
                 return;
-            double[] axes = index == 0 ? new[] { 0d, 0, 1, 1, 0, 0 }
-                : index == 1 ? new[] { 0d, -1, 0, 1, 0, 0 }
-                : new[] { 1d, 0, 0, 0, 1, 0 };
+            double[] axes = PlacementBasis.DirectionsForPreset(index);
             for (int i = 0; i < axes.Length; i++)
                 Fields[3 + i].SetDeferredLiteral(axes[i]);
         }

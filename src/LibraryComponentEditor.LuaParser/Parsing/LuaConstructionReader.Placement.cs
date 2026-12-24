@@ -20,8 +20,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             numbers = null;
             if (IsShadowedStdlGlobal(LuaPrimitiveSignatures.PlacementOperation) ||
-                IsShadowedStdlGlobal("Point3D") || IsShadowedStdlGlobal("Vector3D") ||
-                !TryReadCall(expression, LuaPrimitiveSignatures.PlacementOperation, out var args)
+                IsShadowedStdlGlobal("Point3D") || IsShadowedStdlGlobal("Vector3D"))
+                return false;
+            return TryReadPlacementArguments(expression, out numbers);
+        }
+
+        private bool TryReadPlacementArguments(ExpressionSyntax expression, out LuaNumber[] numbers)
+        {
+            numbers = null;
+            if (!TryReadCall(expression, LuaPrimitiveSignatures.PlacementOperation, out var args)
                 || !TryReadTriple(args.Expressions[0], "Point3D", out var origin)
                 || !TryReadTriple(args.Expressions[1], "Vector3D", out var z)
                 || !TryReadTriple(args.Expressions[2], "Vector3D", out var x))

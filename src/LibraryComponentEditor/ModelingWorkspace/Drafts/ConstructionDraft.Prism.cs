@@ -14,9 +14,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal int PrismVertexCount => IsPrism ? (OriginIndex - 1) / 2 : 0;
         internal bool HasPrismTopologyChanges => IsPrism && !_prismVertexMap.SequenceEqual(Enumerable.Range(0, _originalPrismVertexCount));
         internal int[] PrismEditMap => TargetId.HasValue && HasPrismTopologyChanges ? _prismVertexMap : null;
-        internal bool[] DeferredLiteralOverrides => UsesDeferredEdits ? Fields.Select(field => field.HasLiteralOverride).ToArray() : null;
-        internal string ModelParameterSnapshot { get; private set; }
-        internal void CaptureModelParameters(string snapshot) => ModelParameterSnapshot = snapshot;
+
 
         private void InitializePrismVertices()
         {

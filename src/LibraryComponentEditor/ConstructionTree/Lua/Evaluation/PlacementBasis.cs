@@ -8,7 +8,21 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal static class PlacementBasis
     {
         internal const int ValueCount = 9;
-        internal static readonly double[] Identity = { 0, 0, 0, 0, 0, 1, 1, 0, 0 };
+        private static readonly double[][] PresetDirections =
+        {
+            new[] { 0d, 0, 1, 1, 0, 0 },
+            new[] { 0d, -1, 0, 1, 0, 0 },
+            new[] { 1d, 0, 0, 0, 1, 0 }
+        };
+
+        internal static double[] Identity => new double[3].Concat(PresetDirections[0]).ToArray();
+        internal static int PresetCount => PresetDirections.Length;
+        internal static double[] DirectionsForPreset(int index) => (double[])PresetDirections[index].Clone();
+        internal static int PresetIndex(double[] directions)
+        {
+            int index = Array.FindIndex(PresetDirections, preset => preset.SequenceEqual(directions));
+            return index < 0 ? PresetCount : index;
+        }
 
         internal static bool TryAxes(double[] values, out double[] x, out double[] y, out double[] z)
         {

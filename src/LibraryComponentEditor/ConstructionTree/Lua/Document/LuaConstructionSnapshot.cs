@@ -8,6 +8,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     // One index ties the parser's source positions to the IDs used by the tree and the scene.
     internal sealed class LuaConstructionSnapshot
     {
+        private static readonly string[] PlacementArgumentNames = { "point.x", "point.y", "point.z", "z.x", "z.y", "z.z", "x.x", "x.y", "x.z" };
+
         private readonly Dictionary<Guid, int> _indexes = new Dictionary<Guid, int>();
         private readonly Dictionary<string, (string Operation, Guid Id)> _editable =
             new Dictionary<string, (string, Guid)>(StringComparer.Ordinal);
@@ -62,7 +64,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 bool inPlacement = dimensions.Count > 0 && i >= dimensions.Count;
                 bool shift = entry.Operation == LuaPrimitiveSignatures.ShiftOperation;
                 string name = entry.Operation == LuaPrimitiveSignatures.PlacementOperation
-                    ? new[] { "point.x", "point.y", "point.z", "z.x", "z.y", "z.z", "x.x", "x.y", "x.z" }[i]
+                    ? PlacementArgumentNames[i]
                     : inPlacement ? LuaPrimitiveSignatures.PlacementPoint[i - dimensions.Count]
                     : dimensions.Count > 0 ? dimensions[i] : shift ? LuaPrimitiveSignatures.ShiftArguments[i]
                     : LuaPrimitiveSignatures.IsAngle(entry.Operation, i) || value.ToRadians ? "angle" : "Значение";

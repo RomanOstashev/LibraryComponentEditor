@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
@@ -47,9 +48,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (Draft?.IsPlacementBasis != true)
                 return;
             var axes = Draft.Fields.Skip(3).Select(field => field.TryRead(_parameterChoices, out double value) ? value : double.NaN).ToArray();
-            int preset = axes.SequenceEqual(new[] { 0d, 0, 1, 1, 0, 0 }) ? 0
-                : axes.SequenceEqual(new[] { 0d, -1, 0, 1, 0, 0 }) ? 1
-                : axes.SequenceEqual(new[] { 1d, 0, 0, 0, 1, 0 }) ? 2 : 3;
+            int preset = PlacementBasis.PresetIndex(axes);
             ChangeDraftState(() =>
             {
                 BasisPreset.SelectedIndex = preset;
@@ -61,7 +60,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             int index = BasisPreset.SelectedIndex;
             if (_changingDraft || Draft?.IsPlacementBasis != true || index < 0 ||
-                index > 2 || !FinishInlineInput())
+                index >= PlacementBasis.PresetCount || !FinishInlineInput())
                 return;
             UpdateDraftAndNotify(() =>
             {
