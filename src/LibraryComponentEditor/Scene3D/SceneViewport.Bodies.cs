@@ -11,7 +11,7 @@ namespace LibraryComponentEditor.Scene3D
 {
     public partial class SceneViewport
     {
-        private readonly Dictionary<Model3D, (Guid Id, Point3DCollection Edges, Point3DCollection Selection)> _bodyIds = new Dictionary<Model3D, (Guid, Point3DCollection, Point3DCollection)>();
+        private readonly Dictionary<Model3D, (Guid Id, PrimitivePreview Preview)> _bodyIds = new Dictionary<Model3D, (Guid, PrimitivePreview)>();
         private readonly HashSet<Guid> _selectedBodies = new HashSet<Guid>();
         internal bool AdditiveSelection { get; private set; }
 
@@ -48,7 +48,7 @@ namespace LibraryComponentEditor.Scene3D
                     continue;
                 var model = new GeometryModel3D(solid.Value.Mesh, _solidMaterial);
                 group.Children.Add(model);
-                _bodyIds.Add(model, (solid.Key, solid.Value.Edges, solid.Value.SelectionEdges));
+                _bodyIds.Add(model, (solid.Key, solid.Value));
             }
 
             group.Freeze();
@@ -81,7 +81,7 @@ namespace LibraryComponentEditor.Scene3D
             {
                 bool selected = _selectedBodies.Contains(body.Id);
                 var target = selected ? selectedEdges : regularEdges;
-                foreach (var point in selected ? body.Selection : body.Edges)
+                foreach (var point in selected ? body.Preview.SelectionEdges : body.Preview.Edges)
                     target.Add(point);
             }
             regularEdges.Freeze();
