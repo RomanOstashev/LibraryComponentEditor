@@ -45,7 +45,32 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 || points.Any(p => !NumericValue.IsFinite(p.X + values[dimensions]) || !NumericValue.IsFinite(p.Y + values[dimensions + 1])))
                 return false;
             var xy = points.Select(p => ((p.X - minX) / scale, (p.Y - minY) / scale)).ToArray();
+            if (!ValidateBoundary(xy, out error))
+                return false;
             int n = xy.Length;
+
+            double area = 0;
+            for (int i = 0; i < n; i++)
+                area += xy[i].Item1 * xy[(i + 1) % n].Item2 - xy[(i + 1) % n].Item1 * xy[i].Item2;
+            if (Math.Abs(area) <= Epsilon)
+                return false;
+            if (area < 0)
+            {
+                Array.Reverse(points);
+                Array.Reverse(xy);
+            }
+
+            if (!TryTriangulate(xy, out var triangles))
+                return false;
+            polygon = new PrismPolygon(points, xy, minX, minY, scale, triangles);
+            error = null;
+            return true;
+        }
+
+        private static bool ValidateBoundary((double X, double Y)[] xy, out string error)
+        {
+            int n = xy.Length;
+            error = "Призма: основание вырождено или размеры выходят за допустимый диапазон.";
             for (int i = 0; i < n; i++)
             {
                 var a = xy[i]; var b = xy[(i + 1) % n]; var c = xy[(i + 2) % n];
@@ -70,21 +95,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     }
                 }
 
-            double area = 0;
-            for (int i = 0; i < n; i++)
-                area += xy[i].Item1 * xy[(i + 1) % n].Item2 - xy[(i + 1) % n].Item1 * xy[i].Item2;
-            if (Math.Abs(area) <= Epsilon)
-                return false;
-            if (area < 0)
-            {
-                Array.Reverse(points);
-                Array.Reverse(xy);
-            }
-
-            if (!TryTriangulate(xy, out var triangles))
-                return false;
-            polygon = new PrismPolygon(points, xy, minX, minY, scale, triangles);
-            error = null;
             return true;
         }
 
