@@ -10,7 +10,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private static readonly string[] BlockFields = { "Размер X", "Размер Y", "Размер Z" };
         private static readonly string[] SphereFields = { "Радиус" };
         private static readonly string[] CenterFields = { "X центра", "Y центра", "Z центра" };
-        private static readonly string[] CylinderFields = { "Радиус", "Высота" };
+        private static readonly string[] RadiusHeightFields = { "Радиус", "Высота" };
         private static readonly string[] ShiftFields = { "Смещение X", "Смещение Y", "Смещение Z" };
         private static readonly string[] RotationFields =
             { "X точки оси", "Y точки оси", "Z точки оси", "X направления", "Y направления", "Z направления", "Угол" };
@@ -19,7 +19,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private static string[] PrimitiveFields(string operation)
         {
             var dimensions = operation == LuaPrimitiveSignatures.SphereOperation ? SphereFields
-                : operation == LuaPrimitiveSignatures.CylinderOperation ? CylinderFields : BlockFields;
+                : LuaPrimitiveSignatures.HasCircularBase(operation) ? RadiusHeightFields : BlockFields;
             return dimensions.Concat(LuaPrimitiveSignatures.UsesCenterPoint(operation) ? CenterFields : OriginFields).ToArray();
         }
 

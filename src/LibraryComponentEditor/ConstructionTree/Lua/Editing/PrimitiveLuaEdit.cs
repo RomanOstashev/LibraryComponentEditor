@@ -14,11 +14,22 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
 
             var occupied = new HashSet<string>(identifiers, StringComparer.Ordinal);
-            name = LuaTextEdits.GetIndexedName(occupied, operation == LuaPrimitiveSignatures.BlockOperation ? "block_"
-                : LuaPrimitiveSignatures.UsesCenterPoint(operation) ? "sphere_" : "cylinder_", ordinal);
+            name = LuaTextEdits.GetIndexedName(occupied, PrimitivePrefix(operation), ordinal);
             string dimensions = string.Join(", ", Enumerable.Range(0, dimensionCount).Select(i => Argument(values[i], references[i])));
             string solid = $"local {name} = {operation}({dimensions}{Placement(operation, dimensionCount, values, references, forcePlacement)})";
             return Publish(text, publication, results, occupied, solid, name);
+        }
+
+        private static string PrimitivePrefix(string operation)
+        {
+            switch (operation)
+            {
+                case LuaPrimitiveSignatures.BlockOperation: return "block_";
+                case LuaPrimitiveSignatures.SphereOperation: return "sphere_";
+                case LuaPrimitiveSignatures.CylinderOperation: return "cylinder_";
+                case LuaPrimitiveSignatures.ConeOperation: return "cone_";
+                default: throw new ArgumentOutOfRangeException(nameof(operation));
+            }
         }
 
         internal static string Publish(string text, LuaPublication publication, IEnumerable<string> results,

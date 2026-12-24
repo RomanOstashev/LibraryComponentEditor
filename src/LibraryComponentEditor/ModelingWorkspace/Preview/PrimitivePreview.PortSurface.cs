@@ -16,6 +16,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var hit = inverse.Transform(point);
             var v = shape.Values;
             bool cylinder = shape.Operation == LuaPrimitiveSignatures.CylinderOperation;
+            bool cone = shape.Operation == LuaPrimitiveSignatures.ConeOperation;
             int n = LuaPrimitiveSignatures.Dimensions(shape.Operation).Count;
             if (n == 0 || v.Length != n + 3)
                 return null;
@@ -36,10 +37,19 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
             Vector3D normal;
             var center = hit;
-            if (Near(hit.Z, origin.Z) || Near(hit.Z, origin.Z + height))
+            if (Near(hit.Z, origin.Z) || !cone && Near(hit.Z, origin.Z + height))
             {
                 normal = new Vector3D(0, 0, Near(hit.Z, origin.Z) ? -1 : 1);
                 center = new Point3D(origin.X, origin.Y, normal.Z > 0 ? origin.Z + height : origin.Z);
+            }
+            else if (cone)
+            {
+                var radial = new Vector3D(hit.X - origin.X, hit.Y - origin.Y, 0);
+                if (radial.LengthSquared == 0)
+                    return null; // No unique normal at the apex.
+                radial.Normalize();
+                normal = ConeSideNormal(radial, v[0], height);
+                // The sloped side has no planar face center; retain the hit point.
             }
             else if (cylinder)
             {

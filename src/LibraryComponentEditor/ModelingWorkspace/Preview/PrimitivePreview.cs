@@ -69,9 +69,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (LuaPrimitiveSignatures.UsesCenterPoint(operation))
                 return BuildSphere(origin, values[0]);
 
-            bool cylinder = operation == LuaPrimitiveSignatures.CylinderOperation;
-            double halfX = cylinder ? values[0] : values[0] / 2;
-            double halfY = cylinder ? values[0] : values[1] / 2;
+            bool circular = LuaPrimitiveSignatures.HasCircularBase(operation);
+            double halfX = circular ? values[0] : values[0] / 2;
+            double halfY = circular ? values[0] : values[1] / 2;
             double height = values[dimensions - 1];
             double minX = origin.X - halfX, maxX = origin.X + halfX;
             double minY = origin.Y - halfY, maxY = origin.Y + halfY;
@@ -80,9 +80,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 || double.IsInfinity(maxX - minX) || double.IsInfinity(maxY - minY) || double.IsInfinity(maxZ))
                 return null;
 
+            if (operation == LuaPrimitiveSignatures.ConeOperation)
+                return BuildCone(origin, halfX, height);
+
             var mesh = new MeshBuilder(true, false);
             var edges = new Point3DCollection();
-            if (cylinder)
+            if (circular)
             {
                 const int segments = 64;
                 mesh.AddCylinder(origin, new Point3D(origin.X, origin.Y, maxZ), halfX, segments, true, true);
@@ -95,7 +98,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             }
 
             var geometry = mesh.ToMesh(freeze: true);
-            if (!cylinder)
+            if (!circular)
                 AddBoxEdges(edges, geometry.Bounds);
             return new PrimitivePreview(geometry, edges);
         }

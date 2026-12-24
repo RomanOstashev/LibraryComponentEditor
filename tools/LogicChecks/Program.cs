@@ -26,6 +26,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("group Boolean union and round-trip", UnionRoundTrip),
                 ("Boolean intersection and round-trip", IntersectionRoundTrip),
                 ("sphere center, formulas and round-trip", SphereRoundTrip),
+                ("cone radius, height, placement and rotation", ConeRoundTrip),
                 ("template history storage", HistoryStorage)
             };
             int failures = 0;
