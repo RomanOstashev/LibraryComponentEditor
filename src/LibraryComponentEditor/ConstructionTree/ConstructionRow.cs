@@ -127,6 +127,8 @@ namespace LibraryComponentEditor.ConstructionTree
                 return new ConstructionRow(node, "Цилиндр", "Cylinder", node.Name, inputs);
             switch (node.Operation)
             {
+                case LuaPrimitiveSignatures.PrismOperation:
+                    return CreatePrimitiveRow("Призма", "Prism");
                 case LuaPrimitiveSignatures.PyramidOperation:
                     return CreatePrimitiveRow("Пирамида", "Pyramid");
                 case LuaPrimitiveSignatures.ConeOperation:

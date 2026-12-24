@@ -68,15 +68,29 @@ namespace LibraryComponentEditor
                 SourcesPane.SavedParameterSnapshot, target, operands);
         }
 
-        private bool TryConfirmBooleanByClick()
+        private bool TryConfirmDraftByClick()
         {
             var draft = ModelingDraft.Draft;
-            if (draft?.IsBoolean != true || !draft.HasChanges)
+            bool confirm = draft?.IsBoolean == true && draft.HasChanges ||
+                draft?.IsPrism == true && (!draft.TargetId.HasValue || HasDraftChanges);
+            if (!confirm)
                 return false;
             // Keep the draft and its selection if validation fails; the click has still been
             // processed as a modeling confirmation, not a selection change.
             ApplyModelingDraft();
             return true;
+        }
+
+        private bool ConfirmDeferredDraftDiscard()
+        {
+            var draft = ModelingDraft.Draft;
+            if (draft?.RequiresDeferredDiscardConfirmation != true || !HasDraftChanges)
+                return true;
+            if (draft?.IsPort == true)
+                return ConfirmationWindow.Confirm(this, "Несохранённое размещение",
+                    "Отбросить изменения в параметрах порта?", "Отбросить");
+            return ConfirmationWindow.Confirm(this, "Несохранённое построение",
+                "Отбросить изменения в параметрах призмы?", "Отбросить");
         }
 
         private void OpenModelingDraft(ConstructionDraft draft)
@@ -89,7 +103,7 @@ namespace LibraryComponentEditor
         private void ApplyPrimitiveEdit()
         {
             var draft = ModelingDraft.Draft;
-            if (draft?.TargetId.HasValue == true && !draft.IsTransform && !draft.IsClone && !draft.IsBoolean && draft.HasChanges)
+            if (draft?.TargetId.HasValue == true && !draft.IsTransform && !draft.IsClone && !draft.IsBoolean && !draft.IsPrism && draft.HasChanges)
                 ApplyModelingDraft(keepEditor: true);
         }
 
@@ -147,6 +161,8 @@ namespace LibraryComponentEditor
         private void ShowModelingDraft(ConstructionDraft draft)
         {
             var previous = ModelingDraft.Draft;
+            if (draft?.IsPrism == true && !ReferenceEquals(draft, previous))
+                draft.CapturePrismParameters(SourcesPane.SavedParameterSnapshot);
             var previousTarget = previous?.TargetId;
             bool wasOpen = ModelingDraft.Draft != null;
             bool open = draft != null;

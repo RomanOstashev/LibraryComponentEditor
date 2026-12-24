@@ -106,23 +106,7 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $button
         $roles = Choose-BooleanOperand $editor $card 0 'a'
         # Confirm at an empty pixel: the camera looks straight down far outside both bodies.
-        $view = $scene.FindName('Viewport')
-        $camera = $view.Camera
-        $oldPosition = $camera.Position
-        $oldDirection = $camera.LookDirection
-        $oldUp = $camera.UpDirection
-        try {
-            $camera.Position = [Windows.Media.Media3D.Point3D]::new(500, 0, 1200)
-            $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, -1200)
-            $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 1, 0)
-            $editor.UpdateLayout()
-            $screen = [Windows.Point]::new($view.Viewport.ActualWidth / 2, $view.Viewport.ActualHeight / 2)
-            Assert ($scene.GetType().GetMethod('SelectAt', $flags).Invoke($scene, @($screen))) 'Empty scene click was not consumed by the Boolean draft.'
-        } finally {
-            $camera.Position = $oldPosition
-            $camera.LookDirection = $oldDirection
-            $camera.UpDirection = $oldUp
-        }
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
         $saved = [IO.File]::ReadAllText($lua)
         Assert ($saved.Contains('local subtract_1 = Subtract(a, b)') -and $saved.Contains('geometry:AddSolid(subtract_1)') -and
             -not $saved.Contains('AddSolid(a)') -and -not $saved.Contains('AddSolid(b)') -and $saved.Contains('-- keep publication comment') -and

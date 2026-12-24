@@ -355,6 +355,15 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
+    <DrawingImage x:Key="PrismActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M3,5 L21,5 L12,10 Z M3,5 V15 L12,20 L21,15 V5 M12,10 V20" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="PyramidActionIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>

@@ -26,6 +26,27 @@ function Click-ModelingButton($button) {
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
 
+function Confirm-ModelingDraftAtEmptyPixel($editor, $scene) {
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $view = $scene.FindName('Viewport')
+    $camera = $view.Camera
+    $oldPosition = $camera.Position
+    $oldDirection = $camera.LookDirection
+    $oldUp = $camera.UpDirection
+    try {
+        $camera.Position = [Windows.Media.Media3D.Point3D]::new(500, 0, 1200)
+        $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, -1200)
+        $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 1, 0)
+        $editor.UpdateLayout()
+        $screen = [Windows.Point]::new($view.Viewport.ActualWidth / 2, $view.Viewport.ActualHeight / 2)
+        Assert ($scene.GetType().GetMethod('SelectAt', $flags).Invoke($scene, @($screen))) 'Empty scene click was not consumed by the draft.'
+    } finally {
+        $camera.Position = $oldPosition
+        $camera.LookDirection = $oldDirection
+        $camera.UpDirection = $oldUp
+    }
+}
+
 function Assert-ModelingActionColumns($editor, $palette, $buttons) {
     $editor.UpdateLayout()
     $zero = [Windows.Point]::new(0, 0)

@@ -14,6 +14,7 @@
 | Повторить изменение | `RedoModelingIcon` | Зеркальное отражение значка отмены LCE |
 | Вычитание | `SubtractActionIcon` | Obra [`boolean-subtract-square`](https://github.com/Obra-Studio/obra-icons-mr/blob/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs/boolean-subtract-square.svg) |
 | Параллелепипед | `BlockActionIcon` | Obra `box-3d` |
+| Призма | `PrismActionIcon` | Собственный объёмный значок LCE: половина параллелепипеда, разрезанного по диагонали основания; вертикальные рёбра в стилистике Obra |
 | Пирамида | `PyramidActionIcon` | Собственный значок LCE: видимый контур и переднее ребро прямоугольной пирамиды, в стилистике Obra |
 | Конус | `ConeActionIcon` | Собственный значок LCE: образующие и видимая дуга основания, в стилистике Obra |
 | Сфера | `SphereActionIcon` | Obra [`sphere`](https://github.com/Obra-Studio/obra-icons-mr/blob/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs/sphere.svg) |

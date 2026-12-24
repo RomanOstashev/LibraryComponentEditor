@@ -105,6 +105,9 @@
                 <DataTrigger Binding="{Binding Icon}" Value="Cylinder">
                     <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource CylinderActionIcon}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Prism">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource PrismActionIcon}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Icon}" Value="Pyramid">
                     <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource PyramidActionIcon}" />
                 </DataTrigger>

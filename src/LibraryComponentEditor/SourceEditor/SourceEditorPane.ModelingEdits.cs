@@ -12,6 +12,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool TryApplyConstructionEdit(ConstructionEditRequest request, out Guid? resultId, out string error)
         {
             resultId = null;
+            error = "Построение недоступно для текущего состояния модели.";
             string source = LuaText;
             if (_luaDocument == null || !LuaSource.IsEditing || source != request.Source)
             {
@@ -20,11 +21,16 @@ namespace LibraryComponentEditor.SourceEditor
             }
 
             SynchronizeLuaIfChanged(source);
-            if (LuaPrimitiveSignatures.IsBoolean(request.Operation))
+            bool boolean = LuaPrimitiveSignatures.IsBoolean(request.Operation);
+            bool requiresParameterSnapshot = boolean || request.Operation == LuaPrimitiveSignatures.PrismOperation;
+            if (requiresParameterSnapshot)
             {
                 if (!CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
                     return false;
                 RefreshParameterValues();
+            }
+            if (boolean)
+            {
                 if (!CanBoolean(request.Operation, request.Operands, request.TargetId))
                     return false;
                 // Recheck the preview on the same saved parameter values before publishing.
@@ -41,7 +47,7 @@ namespace LibraryComponentEditor.SourceEditor
             if (change == null)
                 return false;
 
-            if (LuaPrimitiveSignatures.IsBoolean(request.Operation) && !CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
+            if (requiresParameterSnapshot && !CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
                 return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
             TemplateSelection? previous = request.TargetId.HasValue ? selection : request.InputId.HasValue

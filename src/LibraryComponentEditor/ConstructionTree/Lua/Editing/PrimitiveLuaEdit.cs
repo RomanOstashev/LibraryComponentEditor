@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
-    internal static class PrimitiveLuaEdit
+    internal static partial class PrimitiveLuaEdit
     {
         internal static string Create(string text, LuaPublication publication, IEnumerable<string> results,
             IEnumerable<string> identifiers, int ordinal, string operation, int dimensionCount, double[] values, string[] references, out string name, bool forcePlacement = false)
@@ -15,7 +15,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             var occupied = new HashSet<string>(identifiers, StringComparer.Ordinal);
             name = LuaTextEdits.GetIndexedName(occupied, PrimitivePrefix(operation), ordinal);
-            string dimensions = string.Join(", ", Enumerable.Range(0, dimensionCount).Select(i => Argument(values[i], references[i])));
+            string dimensions = operation == LuaPrimitiveSignatures.PrismOperation
+                ? PrismTable(dimensionCount, i => Argument(values[i], references[i])) + ", " + Argument(values[0], references[0])
+                : string.Join(", ", Enumerable.Range(0, dimensionCount).Select(i => Argument(values[i], references[i])));
             string solid = $"local {name} = {operation}({dimensions}{Placement(operation, dimensionCount, values, references, forcePlacement)})";
             return Publish(text, publication, results, occupied, solid, name);
         }
@@ -30,6 +32,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 case LuaPrimitiveSignatures.EllipticalCylinderOperation: return "cylinder_";
                 case LuaPrimitiveSignatures.ConeOperation: return "cone_";
                 case LuaPrimitiveSignatures.PyramidOperation: return "pyramid_";
+                case LuaPrimitiveSignatures.PrismOperation: return "prism_";
                 default: throw new ArgumentOutOfRangeException(nameof(operation));
             }
         }
@@ -61,18 +64,16 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         internal static string Edit(string text, LuaConstruction entry, int dimensionCount, double[] previous, double[] values,
-            string[] references, bool forcePlacement = false)
+            string[] references, bool forcePlacement = false, bool[] literalOverrides = null)
         {
             var edits = new List<(int Start, int Length, string Text)>();
             for (int i = 0; i < entry.Numbers.Length; i++)
             {
                 var before = entry.Numbers[i];
-                var binding = references[i];
-                if (binding == null && previous[i] == values[i])
-                    continue;
-                if (binding == null ? !before.CanEditLiteral : before.Length == 0)
+                if (!TryArgumentReplacement(before, previous[i], values[i], references[i], literalOverrides?[i] == true, out string replacement))
                     return null;
-                edits.Add((before.Start, before.Length, Argument(values[i], binding)));
+                if (replacement != null)
+                    edits.Add((before.Start, before.Length, replacement));
             }
 
             if (entry.PlacementOffset >= 0)
@@ -106,6 +107,20 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 edits.Add((end, radiusY.Start + radiusY.Length - end, ""));
             }
             return LuaTextEdits.Apply(text, edits);
+        }
+
+        // Null replacement means the existing source expression is unchanged.
+        // Explicit literal conversion still replaces an equal evaluated value.
+        private static bool TryArgumentReplacement(LuaNumber before, double previous, double value,
+            string reference, bool replaceLiteral, out string replacement)
+        {
+            replacement = null;
+            if (reference == null && !replaceLiteral && previous == value)
+                return true;
+            if (before.Length == 0 || reference == null && !replaceLiteral && !before.CanEditLiteral)
+                return false;
+            replacement = Argument(value, reference);
+            return true;
         }
 
         internal static string Argument(double value, string reference) => reference ?? LuaTextEdits.FormatNumber(value);

@@ -10,7 +10,7 @@ namespace LibraryComponentEditor
         private Guid? _pickedSolid;
         private bool _restoringBooleanSelection;
         private (Guid? Node, Guid? PickedSolid, bool NoSelection, string Port) _selectionBeforeDraft;
-        private bool HasDraftChanges => ModelingDraft.Draft?.HasChanges == true || ModelingDraft.HasPendingPortInput;
+        private bool HasDraftChanges => ModelingDraft.Draft?.HasChanges == true || ModelingDraft.HasPendingDeferredInput;
 
         private void SelectModelingTab(Guid id, bool placement)
         {

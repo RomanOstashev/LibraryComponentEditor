@@ -8,7 +8,7 @@ using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
-    internal sealed class ConstructionDraft
+    internal sealed partial class ConstructionDraft
     {
         public ConstructionDraft(string sourceText, string operation, Guid? targetId, Guid? inputId, params DraftField[] fields)
         {
@@ -17,6 +17,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             InputId = inputId;
             Fields = Array.AsReadOnly(fields);
             Operation = _initialOperation = operation;
+            InitializePrismVertices();
         }
 
         internal static ConstructionDraft ForPort(string name, string source, bool placed, string[] fields)
@@ -73,6 +74,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal string PortName { get; private set; }
         internal bool IsPlacedPort { get; private set; }
         internal bool IsPort => PortName != null;
+        internal bool RequiresDeferredDiscardConfirmation => IsPort || IsPrism;
         internal string SourceText { get; private set; }
 
         internal void RefreshPortSource(string source)
@@ -94,7 +96,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         public IReadOnlyList<DraftField> Fields { get; private set; }
         internal bool HasChanges => IsBoolean
             ? !TargetId.HasValue || !_savedBooleanOperands.SequenceEqual(BooleanOperands)
-            : Operation != _initialOperation || Fields.Any(field => field.HasChanges);
+            : Operation != _initialOperation || HasPrismTopologyChanges || Fields.Any(field => field.HasChanges);
         internal int OriginIndex => Fields.Count - 3;
 
         internal bool ChangeNewCylinderBase(string operation)
@@ -126,9 +128,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal string[] Formulas => Fields.Select(field => field.Formula).ToArray();
 
-        internal ConstructionEditRequest CreateEdit(double[] values, bool forcePlacement = false) =>
-            new ConstructionEditRequest(SourceText, Operation, TargetId, values, ParameterBindings, Formulas,
-                InputId, forcePlacement, BooleanOperands, BooleanParameterSnapshot);
+        internal ConstructionEditRequest CreateEdit(double[] values, bool forcePlacement = false,
+            StyleParameterOption[] bindings = null, string[] formulas = null) =>
+            new ConstructionEditRequest(SourceText, Operation, TargetId, values, bindings ?? ParameterBindings, formulas ?? Formulas,
+                InputId, forcePlacement, BooleanOperands, IsPrism ? PrismParameterSnapshot : BooleanParameterSnapshot, PrismEditMap, PrismLiteralOverrides);
 
         internal bool TryReadValues(StyleParameterValues parameters, out double[] values, out string error, int omit = -1, Point3D? origin = null)
         {

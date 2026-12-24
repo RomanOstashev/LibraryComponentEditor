@@ -20,7 +20,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $PluginDirectory 'LceBooleanNative.d
 $resourceRoot = '/LibraryComponentEditor;component/Resources/Icons'
 $uri = [Uri]::new("$resourceRoot/ActionIcons.xaml", [UriKind]::Relative)
 $icons = [Windows.Application]::LoadComponent($uri)
-$actionIcons = 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Sphere', 'Cone', 'Pyramid', 'Subtract', 'Unite', 'Intersect', 'Apply', 'Cancel' |
+$actionIcons = 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Sphere', 'Cone', 'Pyramid', 'Prism', 'Subtract', 'Unite', 'Intersect', 'Apply', 'Cancel' |
     ForEach-Object { "${_}ActionIcon" }
 $treeIcons = 'ConstructionPlacementIcon', 'ConstructionCodeIcon', 'ConstructionParameterDeclarationIcon', 'ConstructionParameterUseIcon', 'OperandLinkIcon',
     'CollapseTreeIcon', 'ExpandTreeIcon', 'VisibleObjectIcon', 'HiddenObjectIcon', 'MixedObjectIcon'
@@ -37,6 +37,23 @@ $conePath = $coneStroke.Geometry.GetFlattenedPathGeometry()
 if ($conePath.Figures.Count -ne 1 -or -not $conePath.Figures[0].IsClosed) {
     throw 'Cone icon must use one closed visible outline, without a rear base arc.'
 }
+
+# The prism extrusion is vertical, matching the cylinder tool.
+$prismDrawing = $icons['PrismActionIcon'].Drawing.Children | Where-Object { $_.Pen -ne $null }
+$prismPath = $prismDrawing.Geometry.GetFlattenedPathGeometry()
+$verticalEdges = 0
+foreach ($figure in $prismPath.Figures) {
+    $previous = $figure.StartPoint
+    foreach ($segment in $figure.Segments) {
+        $points = if ($segment -is [Windows.Media.PolyLineSegment]) { $segment.Points } else { @($segment.Point) }
+        foreach ($point in $points) {
+            if ([Math]::Abs($point.X - $previous.X) -lt 0.001 -and
+                [Math]::Abs([Math]::Abs($point.Y - $previous.Y) - 10) -lt 0.001) { $verticalEdges++ }
+            $previous = $point
+        }
+    }
+}
+if ($verticalEdges -ne 3) { throw 'Prism icon must have three vertical extrusion edges.' }
 
 $logo = [Windows.Application]::GetResourceStream([Uri]::new("$resourceRoot/LceLogo.png", [UriKind]::Relative))
 if ($null -eq $logo) { throw 'Missing LceLogo.png.' }

@@ -59,6 +59,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal static PrimitivePreview Build(string operation, double[] values)
         {
+            if (operation == LuaPrimitiveSignatures.PrismOperation)
+                return PrismPolygon.TryCreate(values, out var polygon, out _) ? BuildPrism(polygon, values) : null;
+
             int dimensions = LuaPrimitiveSignatures.Dimensions(operation).Count;
             if (!LuaPrimitiveSignatures.HasEditablePlacement(operation) || values.Length != dimensions + 3
                 || !values.All(NumericValue.IsFinite)

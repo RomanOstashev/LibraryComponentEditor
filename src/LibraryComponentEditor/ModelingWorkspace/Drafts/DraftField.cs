@@ -52,16 +52,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return copy;
         }
         public bool WrapLabel { get; }
-        public bool IsReadOnly => _readOnly || Parameter != null || Formula != null;
+        public bool IsReadOnly => _readOnly && !HasLiteralOverride || Parameter != null || Formula != null;
         public bool CanEditExpression => _bindable;
-        public bool HasFormula => Formula != null || _savedFormula != null;
+        private StyleParameterOption DisplayedParameter => Parameter ??
+            (Formula == null && !HasLiteralOverride ? _savedParameter : null);
+        private string DisplayedFormula => Formula != null ? _formulaText :
+            Parameter == null && !HasLiteralOverride ? _savedFormula : null;
+        public bool HasFormula => DisplayedFormula != null;
         public bool IsInputReadOnly => _readOnly && !_bindable;
         internal double DefaultValue { get; }
         public string ValueHint => HasFormula ? (_resolvedValue.ToString("G10", CultureInfo.CurrentCulture) + " " + _unit).TrimEnd()
             : HasParameter ? "" : _unit;
         internal string Formula { get; private set; }
-        public bool HasParameter => Parameter != null || _savedParameter != null;
-        public string ParameterPath => (Parameter ?? _savedParameter)?.Path;
+        public bool HasParameter => DisplayedParameter != null;
+        public string ParameterPath => DisplayedParameter?.Path;
         internal StyleParameterOption Parameter { get; private set; }
         internal IReadOnlyList<StyleParameterOption> ParameterChoices { get; private set; } = Array.Empty<StyleParameterOption>();
         public event PropertyChangedEventHandler PropertyChanged;
@@ -76,23 +80,23 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 Notify(nameof(Text));
             }
         }
-        internal bool HasChanges => Parameter != null || Formula != null || (!_readOnly && Text != _initialText);
+        internal bool HasChanges => HasLiteralOverride || Parameter != null || Formula != null || (!_readOnly && Text != _initialText);
         internal bool AcceptsValue(double value) => !Positive || value > 0;
 
         internal bool AcceptsUnit(StyleParameterOption option) =>
             option.Type != "Length" && option.Type != "Angle" || ParameterValues.Unit(option.Type) == _unit;
         private bool Positive { get; }
 
-        internal void SetParameterChoices(StyleParameterValues parameters, bool allowAllNumeric = false)
+        internal void SetParameterChoices(StyleParameterValues parameters, bool allowAllNumeric = false, bool refreshDisplay = true)
         {
             ParameterChoices = _bindable && parameters != null ? parameters.Options(allowAllNumeric || _unit != "мм") : Array.Empty<StyleParameterOption>();
             Notify(nameof(ParameterChoices));
-            if (IsReadOnly)
-                ShowReadOnlyText();
+            RefreshReadOnlyText(refreshDisplay);
         }
 
         internal void ChooseParameter(StyleParameterOption choice)
         {
+            HasLiteralOverride = false;
             Parameter = choice;
             Formula = null;
             UpdateExpression();
@@ -100,11 +104,28 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal void ChooseFormula(string formula, string display, double value)
         {
+            HasLiteralOverride = false;
             Parameter = null;
             Formula = formula;
             _formulaText = display;
             _resolvedValue = value;
             UpdateExpression();
+        }
+
+        // Prism edits stay in the draft even when replacing a saved expression.
+        // The flag distinguishes a deliberate literal replacement from a value
+        // merely equal to the evaluated expression.
+        internal bool HasLiteralOverride { get; private set; }
+
+        internal void SetPrismLiteral(double value)
+        {
+            if (_readOnly)
+            {
+                HasLiteralOverride = true;
+                _savedFormula = null;
+                _savedParameter = null;
+            }
+            SetLiteral(value);
         }
 
         internal void SetLiteral(double value)
@@ -132,24 +153,32 @@ namespace LibraryComponentEditor.ModelingWorkspace
             ShowReadOnlyText();
         }
 
-        internal void RefreshReadOnlyValue(StyleParameterValues parameters, double? existing, StyleParameterOption savedParameter, string savedFormula)
+        internal void RefreshReadOnlyValue(StyleParameterValues parameters, double? existing, StyleParameterOption savedParameter, string savedFormula,
+            bool refreshDisplay = true)
         {
             if (Parameter != null)
                 Parameter = parameters?.FindOption(Parameter.Group, Parameter.Name, _unit != "мм") ?? Parameter;
-            else if (_readOnly && existing.HasValue)
+            else if (_readOnly && !HasLiteralOverride && existing.HasValue)
             {
                 _resolvedValue = existing.Value;
                 _savedParameter = savedParameter;
                 _savedFormula = savedFormula;
             }
-            if (IsReadOnly)
+            RefreshReadOnlyText(refreshDisplay);
+        }
+
+        private void RefreshReadOnlyText(bool refreshDisplay)
+        {
+            if (refreshDisplay && IsReadOnly)
                 ShowReadOnlyText();
+            else
+                Notify(nameof(ValueHint));
         }
 
         private void ShowReadOnlyText()
         {
-            var parameter = Parameter ?? _savedParameter;
-            string formula = Formula != null ? _formulaText : _savedFormula;
+            var parameter = DisplayedParameter;
+            string formula = DisplayedFormula;
             Text = parameter != null
                 ? "=" + ParameterFormula.DisplayPath(parameter, ParameterChoices)
                 : formula != null ? "=" + formula : _resolvedValue.ToString("R", CultureInfo.InvariantCulture);

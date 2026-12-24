@@ -54,13 +54,24 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (values.Any(argument => !argument.Value.HasValue || argument.Unit == Unit.Degrees || argument.Unit == Unit.Radians))
                 return null;
 
-            var sizes = GetValues(index);
-            int dimensions = LuaPrimitiveSignatures.Dimensions(_analysis.Constructions[index].Operation).Count;
-            if (sizes.Take(dimensions).Any(value => value <= 0))
+            var entry = _analysis.Constructions[index];
+            int dimensions = entry.DimensionCount;
+            var sizes = PaddedPrimitiveValues(index, dimensions);
+            if (sizes == null || sizes.Where((value, i) => LuaPrimitiveSignatures.IsPositiveDimension(entry.Operation, i, dimensions)).Any(value => value <= 0))
                 return null;
-
-            Array.Resize(ref sizes, dimensions + 3);
+            if (entry.Operation == LuaPrimitiveSignatures.PrismOperation && !PrismPolygon.TryCreate(sizes, out _, out _))
+                return null;
             return sizes;
+        }
+
+        // A missing optional Placement3D means zero origin, for fixed and
+        // variable-length primitives alike. Validation and recipes use one layout.
+        private double[] PaddedPrimitiveValues(int index, int dimensions)
+        {
+            var values = GetValues(index);
+            if (values != null)
+                Array.Resize(ref values, dimensions + 3);
+            return values;
         }
 
         internal double[] GetTransform(int index)
@@ -127,15 +138,20 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var entry = _analysis.Constructions[index];
             if (LuaPrimitiveSignatures.IsTransform(entry.Operation) && GetTransform(index) == null)
                 return $"Проверьте величины и направление оси построения «{entry.Name}».";
-            int dimensions = LuaPrimitiveSignatures.Dimensions(entry.Operation).Count;
+            int dimensions = entry.DimensionCount;
             if (dimensions == 0)
                 return null;
             var values = _values[index];
             if (values.Any(argument => argument.Unit == Unit.Degrees || argument.Unit == Unit.Radians))
                 return $"Для размеров и координат построения «{entry.Name}» нужна длина в миллиметрах.";
             if (entry.Numbers.Any(argument => argument.IsFormula || argument.ParameterReference >= 0 || argument.Dependency >= 0)
-                && values.Take(dimensions).Any(argument => argument.Value <= 0))
+                && values.Where((argument, i) => LuaPrimitiveSignatures.IsPositiveDimension(entry.Operation, i, dimensions)).Any(argument => argument.Value <= 0))
                 return $"Размеры построения «{entry.Name}» должны быть больше нуля.";
+            if (entry.Operation == LuaPrimitiveSignatures.PrismOperation && PaddedPrimitiveValues(index, dimensions) is double[] prismValues)
+            {
+                if (!PrismPolygon.TryCreate(prismValues, out _, out string error))
+                    return error;
+            }
             return null;
         }
 

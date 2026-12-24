@@ -65,6 +65,9 @@ namespace LibraryComponentEditor
                     draft.Fields[i].SetCalculatedValue(values[i]);
             }
 
+            if (draft.IsPrism && !PrismPolygon.TryCreate(values, out _, out error))
+                return null;
+
             var geometry = PreviewGeometry(draft, values);
             error = geometry == null ? draft.IsRotation ? "Задайте ненулевое направление оси и допустимый угол."
                 : "Проверьте габариты и параметры построения." : null;
@@ -157,7 +160,9 @@ namespace LibraryComponentEditor
                         ShowModelingDraft(null);
                     draft = null;
                 }
-                if (draft?.IsBoolean == true && draft.TargetId is Guid subtraction && !draft.HasChanges &&
+                if (draft?.IsPrism == true)
+                    RefreshPrismDraftFromModel(draft);
+                else if (draft?.IsBoolean == true && draft.TargetId is Guid subtraction && !draft.HasChanges &&
                     (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot))
                 {
                     ShowModelingDraft(CreateSavedSubtraction(subtraction));
@@ -184,6 +189,23 @@ namespace LibraryComponentEditor
                 UpdateDraftPreview();
             ShowModelGeometryStatus();
             UpdateModelingActions();
+        }
+
+        private void RefreshPrismDraftFromModel(ConstructionDraft draft)
+        {
+            if (HasDraftChanges || draft.SourceText == SourcesPane.LuaText &&
+                draft.PrismParameterSnapshot == SourcesPane.SavedParameterSnapshot)
+                return;
+
+            if (draft.TargetId is Guid target)
+            {
+                if (SourcesPane.GetEditablePrimitive(target).Values != null)
+                    ReloadBoundDraft(draft, target, -1);
+                else
+                    ShowModelingDraft(null);
+            }
+            else
+                ShowModelingDraft(ConstructionDraftFactory.Create(SourcesPane.LuaText, draft.Operation));
         }
 
         private void ShowModelGeometryStatus() => ShowConstructionStatus(string.Join(" ",

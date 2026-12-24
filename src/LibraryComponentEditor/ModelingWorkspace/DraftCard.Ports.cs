@@ -12,7 +12,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal event Action PortEditFinished;
         internal event Action InitialPortApplyRequested;
         internal Func<string, string> ReassignPort { get; set; }
-        internal bool HasPendingPortInput => Draft?.IsPort == true && _editingInput != null;
 
         internal void SetPortChoices(IEnumerable<StyleEntry> ports)
         {

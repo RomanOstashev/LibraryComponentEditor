@@ -12,6 +12,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal const string SphereOperation = "CreateSphere";
         internal const string ConeOperation = "CreateRightCircularCone";
         internal const string PyramidOperation = "CreateRectangularPyramid";
+        internal const string PrismOperation = "CreateRightPrism";
+        internal const int MaxPrismVertices = 256;
         internal const string ShiftOperation = "Shift";
         internal const string RotateOperation = "Rotate";
         internal const string CloneOperation = "Clone";
@@ -43,7 +45,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 : new[] { arguments[0] }.Concat(arguments.Skip(2)).ToArray();
 
         internal static bool HasCircularBase(string operation) => operation == CylinderOperation || operation == ConeOperation;
-        internal static bool HasEditablePlacement(string operation) => Dimensions(operation).Count > 0;
+        internal static bool HasEditablePlacement(string operation) => operation == PrismOperation || Dimensions(operation).Count > 0;
+
+        // Prism draft/evaluation values: height, ordered XY pairs, origin XYZ.
+        internal static int DimensionCount(string operation, int totalValues) =>
+            operation == PrismOperation ? totalValues - 3 : Dimensions(operation).Count;
+
+        internal static bool IsPrismDimensionCount(int count) =>
+            count >= 7 && count <= 1 + 2 * MaxPrismVertices && count % 2 == 1;
+
+        internal static bool IsPositiveDimension(string operation, int index, int dimensions) =>
+            operation == PrismOperation ? index == 0 : index < dimensions;
 
         private static readonly string[] Block = { "xSize", "ySize", "zSize" };
         private static readonly string[] Pyramid = { "width", "depth", "height" };
@@ -53,12 +65,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal static readonly IReadOnlyList<string> ShiftArguments = new[] { "dx", "dy", "dz" };
         internal static readonly IReadOnlyList<string> PlacementPoint = new[] { "point.x", "point.y", "point.z" };
 
-        internal static IReadOnlyList<string> Dimensions(string operation)
+        internal static IReadOnlyList<string> Dimensions(string operation, int prismDimensions = 7)
         {
             switch (operation)
             {
                 case BlockOperation: return Block;
                 case PyramidOperation: return Pyramid;
+                case PrismOperation:
+                    return new[] { "height" }.Concat(Enumerable.Range(1, (prismDimensions - 1) / 2)
+                        .SelectMany(i => new[] { $"point{i}.x", $"point{i}.y" })).ToArray();
                 case SphereOperation: return Sphere;
                 case CylinderOperation:
                 case ConeOperation: return RadiusHeight;

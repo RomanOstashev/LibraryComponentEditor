@@ -115,7 +115,20 @@
                         <ComboBoxItem Content="Произвольная" />
                     </ComboBox>
                 </DockPanel>
-                <DataGrid x:Name="Fields" Style="{StaticResource EntryTableWithoutFiller}"
+                <DockPanel x:Name="PrismVertexTools" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="AddPrismVertexButton" Style="{StaticResource EntryActionButton}" Focusable="False"
+                                ToolTip="Добавить вершину после выбранной" AutomationProperties.Name="Добавить вершину" Click="AddPrismVertex">
+                            <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource AddActionIcon}" />
+                        </Button>
+                        <Button x:Name="RemovePrismVertexButton" Style="{StaticResource EntryActionButton}" Focusable="False"
+                                ToolTip="Удалить выбранную вершину" AutomationProperties.Name="Удалить вершину" Click="RemovePrismVertex">
+                            <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />
+                        </Button>
+                    </StackPanel>
+                    <TextBlock x:Name="PrismVertexCountText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <DataGrid x:Name="Fields" SelectionChanged="PrismFieldSelectionChanged" Style="{StaticResource EntryTableWithoutFiller}"
                           IsReadOnly="True" MinHeight="0" RowHeight="{x:Static system:Double.NaN}" MinRowHeight="{StaticResource EntryTableRowHeight}" MaxHeight="{x:Static system:Double.PositiveInfinity}" BorderThickness="0"
                           GridLinesVisibility="Horizontal" AutomationProperties.Name="Параметры тела">
                     <DataGrid.Columns>

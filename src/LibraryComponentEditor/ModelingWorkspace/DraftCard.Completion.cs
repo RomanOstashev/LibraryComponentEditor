@@ -13,6 +13,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
     public partial class DraftCard
     {
         private TextBox _editingInput;
+        internal bool HasPendingDeferredInput => Draft?.RequiresDeferredDiscardConfirmation == true && _editingInput != null;
         private TextBox _completionInput;
         private IGrouping<string, StyleParameterOption>[] _completionGroups;
         private StyleParameterOption[] _completionParameters;

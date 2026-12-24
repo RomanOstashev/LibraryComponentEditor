@@ -18,9 +18,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
             { "X точки оси", "Y точки оси", "Z точки оси", "X направления", "Y направления", "Z направления", "Угол" };
         private static readonly string[] OriginFields = { "X основания", "Y основания", "Z основания" };
 
-        internal static string[] PrimitiveFields(string operation)
+        internal static string[] PrimitiveFields(string operation, int dimensionCount = 7)
         {
-            var dimensions = operation == LuaPrimitiveSignatures.SphereOperation ? SphereFields
+            var dimensions = operation == LuaPrimitiveSignatures.PrismOperation
+                ? new[] { "Высота" }.Concat(Enumerable.Range(1, (dimensionCount - 1) / 2)
+                    .SelectMany(i => new[] { $"Вершина {i} · X", $"Вершина {i} · Y" })).ToArray()
+                : operation == LuaPrimitiveSignatures.SphereOperation ? SphereFields
                 : operation == LuaPrimitiveSignatures.EllipticalCylinderOperation ? EllipticalCylinderFields
                 : operation == LuaPrimitiveSignatures.PyramidOperation ? PyramidFields
                 : LuaPrimitiveSignatures.HasCircularBase(operation) ? RadiusHeightFields : BlockFields;
@@ -41,13 +44,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
             bool rotate = operation == LuaPrimitiveSignatures.RotateOperation;
             bool transform = LuaPrimitiveSignatures.IsTransform(operation);
 
-            int positiveCount = LuaPrimitiveSignatures.Dimensions(operation).Count;
-            var names = rotate ? RotationFields : transform ? ShiftFields : PrimitiveFields(operation);
+            bool prism = operation == LuaPrimitiveSignatures.PrismOperation;
+            int dimensions = prism ? (initial?.Length ?? 10) - 3 : LuaPrimitiveSignatures.Dimensions(operation).Count;
+            var names = rotate ? RotationFields : transform ? ShiftFields : PrimitiveFields(operation, dimensions);
             var defaults = rotate ? new[] { 0d, 0, 0, 0, 0, 1, 0 }
-                : names.Select((name, i) => i < positiveCount ? 100d : 0d).ToArray();
+                : prism && initial == null ? new[] { 100d, -50, -50, 50, -50, 0, 50, 0, 0, 0 }
+                : names.Select((name, i) => LuaPrimitiveSignatures.IsPositiveDimension(operation, i, dimensions) ? 100d : 0d).ToArray();
             var values = initial ?? defaults;
             var fields = names.Select((name, i) =>
-                new DraftField(name, values[i], defaults[i], i < positiveCount,
+                new DraftField(name, values[i], defaults[i], LuaPrimitiveSignatures.IsPositiveDimension(operation, i, dimensions),
                     readOnly?[i] == true, (!rotate || LuaPrimitiveSignatures.IsRotationExpression(operation, i)) && bindable?[i] != false, boundParameters?[i], formulas?[i],
                     rotate && i >= 3 ? (i == 6 ? "°" : "") : "мм")).ToArray();
             return new ConstructionDraft(sourceText, operation, targetId, inputId, fields);

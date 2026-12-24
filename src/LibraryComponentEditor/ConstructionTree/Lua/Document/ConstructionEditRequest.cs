@@ -7,7 +7,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal readonly struct ConstructionEditRequest
     {
         internal ConstructionEditRequest(string source, string operation, Guid? targetId, double[] values,
-            StyleParameterOption[] bindings, string[] formulas = null, Guid? inputId = null, bool forcePlacement = false, Guid[] operands = null, string parameterSnapshot = null)
+            StyleParameterOption[] bindings, string[] formulas = null, Guid? inputId = null, bool forcePlacement = false, Guid[] operands = null, string parameterSnapshot = null, int[] prismVertexMap = null, bool[] literalOverrides = null)
         {
             Source = source;
             Operation = operation;
@@ -19,9 +19,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             ForcePlacement = forcePlacement;
             Operands = operands == null ? Array.Empty<Guid>() : (Guid[])operands.Clone();
             ParameterSnapshot = parameterSnapshot;
+            PrismVertexMap = prismVertexMap == null ? null : (int[])prismVertexMap.Clone();
+            LiteralOverrides = literalOverrides == null ? null : (bool[])literalOverrides.Clone();
         }
 
         internal Guid[] Operands { get; }
+        internal int[] PrismVertexMap { get; }
+        internal bool[] LiteralOverrides { get; }
         internal string ParameterSnapshot { get; }
         internal string Source { get; }
         internal string Operation { get; }
