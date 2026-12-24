@@ -84,15 +84,13 @@ namespace LibraryComponentEditor
         private bool ConfirmDeferredDraftDiscard()
         {
             var draft = ModelingDraft.Draft;
-            if (!HasDraftChanges)
+            if (draft?.RequiresDeferredDiscardConfirmation != true || !HasDraftChanges)
                 return true;
             if (draft?.IsPort == true)
                 return ConfirmationWindow.Confirm(this, "Несохранённое размещение",
                     "Отбросить изменения в параметрах порта?", "Отбросить");
-            if (draft?.IsPrism == true)
-                return ConfirmationWindow.Confirm(this, "Несохранённое построение",
-                    "Отбросить изменения в параметрах призмы?", "Отбросить");
-            return true;
+            return ConfirmationWindow.Confirm(this, "Несохранённое построение",
+                "Отбросить изменения в параметрах призмы?", "Отбросить");
         }
 
         private void OpenModelingDraft(ConstructionDraft draft)

@@ -7,7 +7,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     public partial class DraftCard
     {
-        internal bool HasPendingPrismInput => Draft?.IsPrism == true && _editingInput != null;
         private void RefreshPrismTools()
         {
             if (PrismVertexTools == null)

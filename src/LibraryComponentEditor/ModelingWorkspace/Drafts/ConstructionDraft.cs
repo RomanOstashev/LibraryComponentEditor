@@ -74,6 +74,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal string PortName { get; private set; }
         internal bool IsPlacedPort { get; private set; }
         internal bool IsPort => PortName != null;
+        internal bool RequiresDeferredDiscardConfirmation => IsPort || IsPrism;
         internal string SourceText { get; private set; }
 
         internal void RefreshPortSource(string source)
