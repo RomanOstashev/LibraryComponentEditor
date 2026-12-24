@@ -93,7 +93,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                         return null;
                 }
                 else
-                    placementOverride = PrimitiveLuaEdit.Placement(operation, dimensions, values, parameterReferences, true).Substring(2);
+                    placementOverride = PrimitiveLuaEdit.PlacementExpression(operation, dimensions, values, parameterReferences);
             }
             string candidate;
             if (prism && request.PrismVertexMap != null)

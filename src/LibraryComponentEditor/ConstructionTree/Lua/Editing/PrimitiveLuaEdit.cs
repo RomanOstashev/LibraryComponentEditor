@@ -147,14 +147,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return true;
         }
 
-        internal static string Placement(string operation, int dimensionCount, double[] values, string[] references, bool forcePlacement)
+        private static string Placement(string operation, int dimensionCount, double[] values, string[] references, bool forcePlacement)
         {
-            var coordinates = Enumerable.Range(dimensionCount, 3);
-            if (!forcePlacement && coordinates.All(i => values[i] == 0 && references[i] == null))
+            if (!forcePlacement && Enumerable.Range(dimensionCount, 3).All(i => values[i] == 0 && references[i] == null))
                 return "";
-            string origin = string.Join(", ", coordinates.Select(i => Argument(values[i], references[i])));
-            return LuaPrimitiveSignatures.UsesCenterPoint(operation) ? $", Point3D({origin})"
-                : $", Placement3D(Point3D({origin}), Vector3D(0, 0, 1), Vector3D(1, 0, 0))";
+            return ", " + PlacementExpression(operation, dimensionCount, values, references);
+        }
+
+        internal static string PlacementExpression(string operation, int dimensionCount, double[] values, string[] references)
+        {
+            string origin = string.Join(", ", Enumerable.Range(dimensionCount, 3).Select(i => Argument(values[i], references[i])));
+            return LuaPrimitiveSignatures.UsesCenterPoint(operation) ? $"Point3D({origin})"
+                : $"Placement3D(Point3D({origin}), Vector3D(0, 0, 1), Vector3D(1, 0, 0))";
         }
     }
 }
