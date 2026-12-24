@@ -85,6 +85,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             else if (statement is LocalFunctionDeclarationStatementSyntax function)
             {
+                RecordDeferredStdlWrites(function);
                 Bind(function.Name.Identifier.ValueText);
             }
             else if (statement is FunctionDeclarationStatementSyntax global && global.Name is SimpleFunctionNameSyntax simple)

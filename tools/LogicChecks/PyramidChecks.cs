@@ -64,14 +64,26 @@ namespace LibraryComponentEditor.LogicChecks
                 "_G.CreateRectangularPyramid = function(w, d, h) return CreateBlock(w, d, h) end",
                 "do CreateRectangularPyramid = function(w, d, h) return CreateBlock(w, d, h) end end",
                 "rawset(_G, 'CreateRectangularPyramid', function(w, d, h) return CreateBlock(w, d, h) end)",
-                "local env = _G; env.CreateRectangularPyramid = function(w, d, h) return CreateBlock(w, d, h) end"
+                "local env = _G; env.CreateRectangularPyramid = function(w, d, h) return CreateBlock(w, d, h) end",
+                "local function replace() CreateRectangularPyramid = CreateBlock end\nreplace()",
+                "local function replace() _G.CreateRectangularPyramid = CreateBlock end\nlocal alias = replace; alias()",
+                "local replace = function() rawset(_G, 'CreateRectangularPyramid', CreateBlock) end; replace()",
+                "(function() CreateRectangularPyramid = CreateBlock end)()",
+                "function replace() CreateRectangularPyramid = CreateBlock end; replace()"
             })
                 Check(fixture.Parser.Analyze(shadow + "\n" + primitive + publish).VisualizationDiagnostic != null,
                     "A shadowed pyramid constructor produced a misleading STDL preview: " + shadow);
 
-            string benign = "do local _G = {}; _G.CreateRectangularPyramid = function() end end\n" + primitive + publish;
-            document.Refresh(benign, fixture.Parser.Analyze(benign));
-            Check(Shape(document, "p").Operation == operation, "An unrelated local table blocked the built-in pyramid.");
+            foreach (string harmless in new[] {
+                "do local _G = {}; _G.CreateRectangularPyramid = function() end end",
+                "local function unused() CreateRectangularPyramid = CreateBlock end",
+                "local function replace() local CreateRectangularPyramid = CreateBlock end; replace()"
+            })
+            {
+                string benign = harmless + "\n" + primitive + publish;
+                document.Refresh(benign, fixture.Parser.Analyze(benign));
+                Check(Shape(document, "p").Operation == operation, "Unexecuted or local write blocked the built-in pyramid: " + harmless);
+            }
         }
     }
 }
