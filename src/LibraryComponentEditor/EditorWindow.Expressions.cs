@@ -24,10 +24,14 @@ namespace LibraryComponentEditor
                 double literal = field.DefaultValue;
                 if ((text.Length != 0 && !NumberInput.TryReadReal(text, out literal)) || !field.AcceptsValue(literal))
                     return $"Проверьте значение поля «{field.Label}».";
-                if (field.IsReadOnly && draft.TargetId is Guid existing)
+                if (draft.IsPrism)
                 {
-                    if (draft.HasPrismTopologyChanges)
-                        return "Сначала примените изменение списка вершин, затем замените сохранённую формулу числом.";
+                    if (field.IsInputReadOnly)
+                        return "Выражение Lua нельзя безопасно заменить.";
+                    ModelingDraft.UpdateDraftAndNotify(() => field.SetPrismLiteral(literal));
+                }
+                else if (field.IsReadOnly && draft.TargetId is Guid existing)
+                {
                     if (!SourcesPane.TrySetArgumentLiteral(draft.SourceText, existing, index, literal, out string problem))
                         return problem;
                     ReloadBoundDraft(draft, existing, index);
@@ -48,7 +52,7 @@ namespace LibraryComponentEditor
 
             string formula = ParameterFormula.ToLua(display, options);
             double[] values;
-            if (draft.TargetId is Guid id && !draft.HasPrismTopologyChanges)
+            if (draft.TargetId is Guid id && !draft.IsPrism)
             {
                 if (SourcesPane.HasUnsavedLua)
                     return "Перед изменением формулы сохраните правки Lua.";
@@ -64,14 +68,15 @@ namespace LibraryComponentEditor
             bindings[index] = null;
             formulas[index] = formula;
             var request = new ConstructionEditRequest(draft.SourceText, draft.Operation, draft.TargetId, values,
-                bindings, formulas, inputId: draft.InputId, prismVertexMap: draft.PrismEditMap);
+                bindings, formulas, inputId: draft.InputId, parameterSnapshot: draft.PrismParameterSnapshot,
+                prismVertexMap: draft.PrismEditMap, literalOverrides: draft.PrismLiteralOverrides);
             var proposed = SourcesPane.PreviewConstructionEdit(request, out string problemFormula);
             if (proposed == null)
                 return problemFormula;
             if (PreviewGeometry(draft, proposed) == null)
                 return "Габариты выходят за допустимый диапазон.";
 
-            if (!draft.TargetId.HasValue || draft.HasPrismTopologyChanges)
+            if (!draft.TargetId.HasValue || draft.IsPrism)
                 ModelingDraft.UpdateDraftAndNotify(() => field.ChooseFormula(formula, display, proposed[index]));
             else if (SourcesPane.TryApplyConstructionEdit(request, out var result, out problemFormula))
                 ReloadBoundDraft(draft, result.Value, index);
@@ -97,7 +102,7 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             if (!draft.Fields[index].AcceptsUnit(parameter))
                 return "Единица измерения параметра не подходит для этого поля. В формуле можно использовать отношение величин с одинаковыми единицами.";
-            if (!(draft.TargetId is Guid id) || draft.HasPrismTopologyChanges)
+            if (!(draft.TargetId is Guid id) || draft.IsPrism)
             {
                 if (!draft.Fields[index].AcceptsValue(parameter.Value))
                     return "Выберите параметр с положительным значением для габарита.";

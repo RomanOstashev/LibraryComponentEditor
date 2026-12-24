@@ -25,13 +25,14 @@
             $draft.Content.Bounds.SizeZ -eq 100 -and $add.IsEnabled -and -not $remove.IsEnabled) 'Triangle prism default geometry or fields incorrect.'
         $lastY = Get-ModelingField $editor $card 6
         $lastY.Text = '-50'
-        Assert (-not $draft.Content -and -not $card.FindName('ApplyButton').IsEnabled -and
-            [IO.File]::ReadAllText($lua) -ceq $source) 'Degenerate draft was allowed to publish.'
+        Assert (-not $draft.Content -and -not $card.FindName('ApplyButton').IsVisible -and
+            -not $card.FindName('CancelButton').IsVisible) 'Invalid draft or redundant action buttons shown.'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        Assert ($card.IsVisible -and [IO.File]::ReadAllText($lua) -ceq $source) 'Invalid click modified Lua or lost the draft.'
         $lastY.Text = '50'
         $height = Get-ModelingField $editor $card 0
         $height.Text = '80'
-        $apply = $card.FindName('ApplyButton')
-        Click-ModelingButton $apply
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
         $saved = [IO.File]::ReadAllText($lua)
         Assert ($saved.Contains('CreateRightPrism({ Point2D(-50, -50), Point2D(50, -50), Point2D(0, 50) }, 80)') -and
             $saved.Contains('AddSolid(prism_1)') -and $saved.Contains('-- Prism fixture: keep neighbor')) 'Prism STDL or publication incorrect.'
@@ -39,6 +40,16 @@
         $row = $tree.Items | Where-Object Caption -ceq 'Призма'
         [void]$selectScene.Invoke($editor, @($row.Node.Id))
         Assert ($card.IsVisible -and $card.FindName('Fields').Items.Count -eq 7 -and $edges.Points.Count -eq 18) 'Triangle prism reopen failed.'
+        $height = Get-ModelingField $editor $card 0
+        $height.Text = '90'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved -and $draft.Content.Bounds.SizeZ -eq 90) 'Saved prism height was committed before the click.'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        Assert ([IO.File]::ReadAllText($lua).Contains('Point2D(0, 50) }, 90)')) 'Height click did not publish.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Prism height edit was not one undo step.'
+        Assert ($open.Invoke($editor, $folder)) 'Could not reopen unchanged triangle.'
+        $row = $tree.Items | Where-Object Caption -ceq 'Призма'
+        [void]$selectScene.Invoke($editor, @($row.Node.Id))
         # Insert a fourth point on the edge after the last point, then a fifth.
         $fields = $card.FindName('Fields')
         $fields.SelectedItem = $fields.Items[5]
@@ -53,7 +64,7 @@
         (Get-ModelingField $editor $card 10).Text = '-20'
         Assert ($draft.Content.Bounds.SizeX -eq 120 -and $edges.Points.Count -eq 30 -and
             [IO.File]::ReadAllText($lua) -ceq $saved) 'Five-point draft not previewed or modified saved Lua early.'
-        Click-ModelingButton $apply
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
         $pentagon = [IO.File]::ReadAllText($lua)
         Assert ($pentagon.Contains('Point2D(-70, 20), Point2D(-70, -20)') -and $pentagon.Contains('AddSolid(prism_1)')) 'Five-point table not saved.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
@@ -68,7 +79,7 @@
         $fields.SelectedItem = $fields.Items[9]
         Click-ModelingButton $remove
         Assert ($fields.Items.Count -eq 9 -and [IO.File]::ReadAllText($lua) -ceq $pentagon) 'Removal did not stay in draft.'
-        Click-ModelingButton $card.FindName('CancelButton')
+        Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
         Assert ([IO.File]::ReadAllText($lua) -ceq $pentagon) 'Cancel changed prism Lua.'
 
         $boolean = @'

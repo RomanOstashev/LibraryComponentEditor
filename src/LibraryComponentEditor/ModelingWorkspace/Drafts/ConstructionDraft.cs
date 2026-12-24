@@ -129,7 +129,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal ConstructionEditRequest CreateEdit(double[] values, bool forcePlacement = false) =>
             new ConstructionEditRequest(SourceText, Operation, TargetId, values, ParameterBindings, Formulas,
-                InputId, forcePlacement, BooleanOperands, BooleanParameterSnapshot, PrismEditMap);
+                InputId, forcePlacement, BooleanOperands, IsPrism ? PrismParameterSnapshot : BooleanParameterSnapshot, PrismEditMap, PrismLiteralOverrides);
 
         internal bool TryReadValues(StyleParameterValues parameters, out double[] values, out string error, int omit = -1, Point3D? origin = null)
         {

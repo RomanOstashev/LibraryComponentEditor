@@ -15,7 +15,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private string _savedFormula;
         private string _formulaText;
         private string _text;
-        private readonly bool _readOnly;
+        private bool _readOnly;
         private readonly bool _bindable;
         private readonly string _unit;
 
@@ -76,7 +76,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 Notify(nameof(Text));
             }
         }
-        internal bool HasChanges => Parameter != null || Formula != null || (!_readOnly && Text != _initialText);
+        internal bool HasChanges => HasLiteralOverride || Parameter != null || Formula != null || (!_readOnly && Text != _initialText);
         internal bool AcceptsValue(double value) => !Positive || value > 0;
 
         internal bool AcceptsUnit(StyleParameterOption option) =>
@@ -93,6 +93,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal void ChooseParameter(StyleParameterOption choice)
         {
+            HasLiteralOverride = false;
             Parameter = choice;
             Formula = null;
             UpdateExpression();
@@ -100,11 +101,29 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal void ChooseFormula(string formula, string display, double value)
         {
+            HasLiteralOverride = false;
             Parameter = null;
             Formula = formula;
             _formulaText = display;
             _resolvedValue = value;
             UpdateExpression();
+        }
+
+        // Prism edits stay in the draft even when replacing a saved expression.
+        // The flag distinguishes a deliberate literal replacement from a value
+        // merely equal to the evaluated expression.
+        internal bool HasLiteralOverride { get; private set; }
+
+        internal void SetPrismLiteral(double value)
+        {
+            if (_readOnly)
+            {
+                HasLiteralOverride = true;
+                _readOnly = false;
+                _savedFormula = null;
+                _savedParameter = null;
+            }
+            SetLiteral(value);
         }
 
         internal void SetLiteral(double value)

@@ -64,16 +64,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         internal static string Edit(string text, LuaConstruction entry, int dimensionCount, double[] previous, double[] values,
-            string[] references, bool forcePlacement = false)
+            string[] references, bool forcePlacement = false, bool[] literalOverrides = null)
         {
             var edits = new List<(int Start, int Length, string Text)>();
             for (int i = 0; i < entry.Numbers.Length; i++)
             {
                 var before = entry.Numbers[i];
                 var binding = references[i];
-                if (binding == null && previous[i] == values[i])
+                bool replaceLiteral = literalOverrides?[i] == true;
+                if (binding == null && !replaceLiteral && previous[i] == values[i])
                     continue;
-                if (binding == null ? !before.CanEditLiteral : before.Length == 0)
+                if (before.Length == 0 || binding == null && !replaceLiteral && !before.CanEditLiteral)
                     return null;
                 edits.Add((before.Start, before.Length, Argument(values[i], binding)));
             }

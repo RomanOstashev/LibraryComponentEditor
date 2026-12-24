@@ -55,6 +55,14 @@ namespace LibraryComponentEditor.LogicChecks
                 Check(Shape(document, created.Name).Values.Skip(1).SequenceEqual(concave.Skip(1)), "Trial moved base.");
                 Check(document.TrySetTrials(null, out _), "Trial reset failed.");
 
+                var literalOverrides = new bool[concave.Length];
+                literalOverrides[0] = true;
+                var detached = document.PrepareEdit(new ConstructionEditRequest(formula.Text, operation,
+                    Id(document, created.Name), concave, new StyleParameterOption[concave.Length],
+                    literalOverrides: literalOverrides), out error);
+                Check(detached != null && detached.Text.Contains("Point2D(-60, 40) }, 100)"),
+                    error ?? "Explicit literal did not detach the equal-valued expression.");
+
                 // Refuse to discard comments embedded in a table during structural edits.
                 string withComment = expanded.Text.Replace("Point2D(-60, -40),", "Point2D(-60, -40), -- keep point comment\n");
                 document.Refresh(withComment, fixture.Parser.Analyze(withComment));

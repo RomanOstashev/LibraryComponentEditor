@@ -115,7 +115,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             }
             if (Draft?.IsPort == true)
                 PortEditFinished?.Invoke();
-            else if (Draft?.TargetId.HasValue == true && !Draft.IsTransform && !Draft.HasPrismTopologyChanges)
+            else if (Draft?.TargetId.HasValue == true && !Draft.IsTransform && !Draft.IsPrism)
                 PrimitiveEditFinished?.Invoke();
         }
 

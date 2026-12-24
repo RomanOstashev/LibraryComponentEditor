@@ -10,7 +10,7 @@ namespace LibraryComponentEditor
     public partial class EditorWindow
     {
         private static bool CanPickWorkPlanePoint(ConstructionDraft draft) =>
-            draft != null && !draft.HasPrismTopologyChanges && LuaPrimitiveSignatures.HasEditablePlacement(draft.Operation) && draft.Fields.Skip(draft.OriginIndex).All(field => !field.IsReadOnly);
+            draft != null && LuaPrimitiveSignatures.HasEditablePlacement(draft.Operation) && draft.Fields.Skip(draft.OriginIndex).All(field => !field.IsReadOnly);
 
         private void ToggleWorkPlanePoint()
         {
@@ -70,9 +70,9 @@ namespace LibraryComponentEditor
 
             var hit = point.Value;
             var origin = new Point3D(Math.Round(hit.X, 3), Math.Round(hit.Y, 3), hit.Z);
-            bool saved = draft.TargetId is Guid id
+            bool saved = draft.TargetId is Guid id && !(draft.IsPrism && draft.HasChanges)
                 ? TryMovePrimitiveOrigin(draft, id, origin, out string error)
-                : TryCommitDraft(draft, out error, origin);
+                : TryCommitDraft(draft, out error, origin, keepEditor: draft.IsPrism && draft.TargetId.HasValue);
             if (!saved)
                 ModelingDraft.ShowError(error);
         }
@@ -96,7 +96,7 @@ namespace LibraryComponentEditor
 
             var bindings = new StyleParameterOption[current.Values.Length];
             var request = new ConstructionEditRequest(draft.SourceText, draft.Operation, id, current.Values, bindings,
-                forcePlacement: true);
+                forcePlacement: true, parameterSnapshot: draft.PrismParameterSnapshot);
             if (!SourcesPane.TryApplyConstructionEdit(request, out _, out error))
                 return false;
 

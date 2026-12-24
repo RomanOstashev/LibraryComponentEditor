@@ -39,7 +39,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 bool port = draft?.IsPort == true;
                 bool boolean = draft?.IsBoolean == true;
                 ShowBooleanOperands(draft);
-                BodyTab.ToolTip = boolean ? "Enter или щелчок в 3D-виде — применить, Esc — отменить"
+                BodyTab.ToolTip = boolean || draft?.IsPrism == true ? "Enter или щелчок в 3D-виде — применить, Esc — отменить"
                     : draft != null && !port && !transform && !clone && !draft.TargetId.HasValue
                     ? "Enter — создать тело, Esc — закрыть параметры" : null;
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 if (!port) PortChoice.ItemsSource = null;
                 BodyTab.Header = port || boolean ? draft.Header : "Параметры тела";
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
-                CancelButton.Visibility = ApplyButton.Visibility = transform || draft?.IsPrism == true ? Visibility.Visible : Visibility.Collapsed;
+                CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
                 PickPointButton.Visibility = draft != null && !transform && !clone && !boolean ? Visibility.Visible : Visibility.Collapsed;
                 string pointAction = port ? "Указать точку порта в 3D"
                     : LuaPrimitiveSignatures.UsesCenterPoint(draft?.Operation) ? "Указать центр" : "Указать систему координат";

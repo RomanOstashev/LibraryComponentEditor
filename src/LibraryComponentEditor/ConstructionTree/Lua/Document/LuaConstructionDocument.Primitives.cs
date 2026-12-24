@@ -44,6 +44,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (!IsCurrent(source) || !LuaPrimitiveSignatures.HasEditablePlacement(operation)
                 || !HasValidEditArguments(values, request.Bindings, dimensions + 3)
                 || prism && !LuaPrimitiveSignatures.IsPrismDimensionCount(dimensions)
+                || request.LiteralOverrides != null && (!prism || request.LiteralOverrides.Length != values.Length)
                 || values.Where((value, i) => LuaPrimitiveSignatures.IsPositiveDimension(operation, i, dimensions)).Any(value => value <= 0))
                 return null;
 
@@ -79,14 +80,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (prism && request.PrismVertexMap != null)
             {
                 candidate = PrimitiveLuaEdit.EditPrismVertices(source, entry, dimensions, before, values, parameterReferences,
-                    request.PrismVertexMap, request.ForcePlacement);
+                    request.PrismVertexMap, request.ForcePlacement, request.LiteralOverrides);
                 if (candidate == null)
                     error = "Не удалось безопасно изменить список вершин. Сохраните комментарии и выражения Lua вручную.";
             }
             else if (before.Length != values.Length)
                 return null;
             else
-                candidate = PrimitiveLuaEdit.Edit(source, entry, dimensions, before, values, parameterReferences, request.ForcePlacement);
+                candidate = PrimitiveLuaEdit.Edit(source, entry, dimensions, before, values, parameterReferences, request.ForcePlacement, request.LiteralOverrides);
             return candidate == null ? null : parameterLocals.InsertDeclarations(candidate);
         }
 

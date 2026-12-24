@@ -172,7 +172,7 @@ namespace LibraryComponentEditor
                         ReloadBoundDraft(draft, target, -1);
                 }
                 else if (draft != null && draft.SourceText == SourcesPane.LuaText
-                    && !draft.HasPrismTopologyChanges && draft.Fields.Any(field => field.IsReadOnly))
+                    && (!draft.IsPrism || !draft.HasChanges) && draft.Fields.Any(field => field.IsReadOnly))
                 {
                     var block = draft.TargetId is Guid id ? SourcesPane.GetEditablePrimitive(id) : default;
                     if (block.Values == null || block.Operation == draft.Operation && block.Values.Length == draft.Fields.Count)

@@ -360,7 +360,7 @@
             <DrawingGroup>
                 <StaticResource ResourceKey="ActionIconCanvas" />
                 <GeometryDrawing Pen="{StaticResource ActionIconPen}"
-                                 Geometry="M3,16 L8,4 L14,20 Z M8,4 L15,3 L21,17 L14,20" />
+                                 Geometry="M4,6 L19,3 L12,11 Z M4,6 V16 L12,21 L19,13 V3 M12,11 V21" />
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>

@@ -53,7 +53,7 @@ namespace LibraryComponentEditor
             Constructions.OperationMenuGestureEnded += EndScenePresentationInput;
             Scene.SelectionRequested += SelectSceneBody;
             Scene.DraftSelectionToggled += ToggleSceneDraftSelection;
-            Scene.ConfirmDraftClick = TryConfirmBooleanByClick;
+            Scene.ConfirmDraftClick = TryConfirmDraftByClick;
         }
 
         protected override void OnActivated(EventArgs args)

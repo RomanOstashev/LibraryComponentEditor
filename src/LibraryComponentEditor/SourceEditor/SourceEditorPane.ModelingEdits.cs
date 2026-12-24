@@ -20,6 +20,13 @@ namespace LibraryComponentEditor.SourceEditor
             }
 
             SynchronizeLuaIfChanged(source);
+            bool prism = request.Operation == LuaPrimitiveSignatures.PrismOperation;
+            if (prism)
+            {
+                if (!CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
+                    return false;
+                RefreshParameterValues();
+            }
             if (LuaPrimitiveSignatures.IsBoolean(request.Operation))
             {
                 if (!CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
@@ -41,7 +48,7 @@ namespace LibraryComponentEditor.SourceEditor
             if (change == null)
                 return false;
 
-            if (LuaPrimitiveSignatures.IsBoolean(request.Operation) && !CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
+            if ((prism || LuaPrimitiveSignatures.IsBoolean(request.Operation)) && !CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
                 return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
             TemplateSelection? previous = request.TargetId.HasValue ? selection : request.InputId.HasValue

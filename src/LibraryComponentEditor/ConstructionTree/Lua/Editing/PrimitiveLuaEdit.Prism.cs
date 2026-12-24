@@ -11,7 +11,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 .Select(i => $"Point2D({argument(1 + 2 * i)}, {argument(2 + 2 * i)})")) + " }";
 
         internal static string EditPrismVertices(string text, LuaConstruction entry, int dimensions,
-            double[] previous, double[] values, string[] references, int[] map, bool forcePlacement)
+            double[] previous, double[] values, string[] references, int[] map, bool forcePlacement, bool[] literalOverrides = null)
         {
             int oldDimensions = entry.DimensionCount;
             int oldCount = (oldDimensions - 1) / 2;
@@ -35,9 +35,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return Argument(values[i], references[i]);
                 int oldIndex = 1 + 2 * oldVertex + (i - 1) % 2;
                 var number = entry.Numbers[oldIndex];
-                if (references[i] == null && previous[oldIndex] == values[i])
+                bool replaceLiteral = literalOverrides?[i] == true;
+                if (references[i] == null && !replaceLiteral && previous[oldIndex] == values[i])
                     return text.Substring(number.Start, number.Length);
-                if (references[i] == null && !number.CanEditLiteral || number.Length == 0)
+                if (references[i] == null && !replaceLiteral && !number.CanEditLiteral || number.Length == 0)
                     failed = true;
                 return Argument(values[i], references[i]);
             });
@@ -65,9 +66,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             bool EditNumber(int oldIndex, int index)
             {
                 var number = entry.Numbers[oldIndex];
-                if (references[index] == null && previous[oldIndex] == values[index])
+                bool replaceLiteral = literalOverrides?[index] == true;
+                if (references[index] == null && !replaceLiteral && previous[oldIndex] == values[index])
                     return true;
-                if (references[index] == null && !number.CanEditLiteral || number.Length == 0)
+                if (references[index] == null && !replaceLiteral && !number.CanEditLiteral || number.Length == 0)
                     return false;
                 edits.Add((number.Start, number.Length, Argument(values[index], references[index])));
                 return true;
