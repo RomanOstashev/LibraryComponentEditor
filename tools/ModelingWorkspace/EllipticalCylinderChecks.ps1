@@ -40,7 +40,8 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
     try {
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not open ellipse fixture.'
-        Assert ($palette.FindName('Tools').Children.Count -eq 5 -and $button.IsEnabled) 'A separate ellipse command was introduced.'
+        $cylinderTools = @($palette.FindName('Tools').Children | Where-Object { $_.Tag -in @('CreateRightCircularCylinder', 'CreateRightEllipticalCylinder') })
+        Assert ($cylinderTools.Count -eq 1 -and $cylinderTools[0] -eq $button -and $button.IsEnabled) 'A separate ellipse command was introduced.'
         Click-ModelingButton $button
         $choice = Get-CylinderBaseChoice $editor $card 'initial circle'
         Assert ($choice.SelectedIndex -eq 0 -and ($choice.Items.Content -join '|') -ceq 'Круг|Эллипс') 'Base selector does not default to circle.'

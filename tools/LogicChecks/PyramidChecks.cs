@@ -52,21 +52,26 @@ namespace LibraryComponentEditor.LogicChecks
                 Check(document.ResultBodies.Count() == 2 && rotated.Text.Contains("local unrelated = 17"),
                     "Rotation altered unrelated Lua or created a duplicate body.");
 
-                const string publish = "\nlocal g = ModelGeometry()\ng:AddSolid(p)\nStyle.SetDetailedGeometry(g)";
-                const string primitive = "local p = CreateRectangularPyramid(120, 80, 120)";
-                foreach (string shadow in new[] {
-                    "_G.CreateRectangularPyramid = function(w, d, h) return CreateBlock(w, d, h) end",
-                    "do CreateRectangularPyramid = function(w, d, h) return CreateBlock(w, d, h) end end",
-                    "rawset(_G, 'CreateRectangularPyramid', function(w, d, h) return CreateBlock(w, d, h) end)",
-                    "local env = _G; env.CreateRectangularPyramid = function(w, d, h) return CreateBlock(w, d, h) end"
-                })
-                    Check(fixture.Parser.Analyze(shadow + "\n" + primitive + publish).VisualizationDiagnostic != null,
-                        "A shadowed pyramid constructor produced a misleading STDL preview: " + shadow);
-
-                string benign = "do local _G = {}; _G.CreateRectangularPyramid = function() end end\n" + primitive + publish;
-                document.Refresh(benign, fixture.Parser.Analyze(benign));
-                Check(Shape(document, "p").Operation == operation, "An unrelated local table blocked the built-in pyramid.");
+                CheckPyramidConstructorShadows(fixture, document);
             }
+        }
+        private static void CheckPyramidConstructorShadows(Fixture fixture, LuaConstructionDocument document)
+        {
+            const string operation = LuaPrimitiveSignatures.PyramidOperation;
+            const string publish = "\nlocal g = ModelGeometry()\ng:AddSolid(p)\nStyle.SetDetailedGeometry(g)";
+            const string primitive = "local p = CreateRectangularPyramid(120, 80, 120)";
+            foreach (string shadow in new[] {
+                "_G.CreateRectangularPyramid = function(w, d, h) return CreateBlock(w, d, h) end",
+                "do CreateRectangularPyramid = function(w, d, h) return CreateBlock(w, d, h) end end",
+                "rawset(_G, 'CreateRectangularPyramid', function(w, d, h) return CreateBlock(w, d, h) end)",
+                "local env = _G; env.CreateRectangularPyramid = function(w, d, h) return CreateBlock(w, d, h) end"
+            })
+                Check(fixture.Parser.Analyze(shadow + "\n" + primitive + publish).VisualizationDiagnostic != null,
+                    "A shadowed pyramid constructor produced a misleading STDL preview: " + shadow);
+
+            string benign = "do local _G = {}; _G.CreateRectangularPyramid = function() end end\n" + primitive + publish;
+            document.Refresh(benign, fixture.Parser.Analyze(benign));
+            Check(Shape(document, "p").Operation == operation, "An unrelated local table blocked the built-in pyramid.");
         }
     }
 }

@@ -43,8 +43,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 : new[] { arguments[0] }.Concat(arguments.Skip(2)).ToArray();
 
         internal static bool HasCircularBase(string operation) => operation == CylinderOperation || operation == ConeOperation;
-        internal static bool HasEditablePlacement(string operation) =>
-            operation == BlockOperation || operation == ConeOperation || operation == PyramidOperation || IsCylinder(operation) || UsesCenterPoint(operation);
+        internal static bool HasEditablePlacement(string operation) => Dimensions(operation).Count > 0;
 
         private static readonly string[] Block = { "xSize", "ySize", "zSize" };
         private static readonly string[] Pyramid = { "width", "depth", "height" };

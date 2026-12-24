@@ -30,7 +30,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             {
                 Positions = new Point3DCollection(corners),
                 Normals = new Vector3DCollection(),
-                TriangleIndices = new Int32Collection { 0, 2, 1, 0, 3, 2 }
+                TriangleIndices = topology.TriangleIndices.Clone()
             };
             var edges = new Point3DCollection();
             for (int i = 0; i < 4; i++)
@@ -41,7 +41,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 topology.TriangleIndices.Add(i);
                 topology.TriangleIndices.Add(next);
                 topology.TriangleIndices.Add(4);
-                var normal = PyramidSideNormal(i, halfX, halfY, height);
+                var side = PyramidSide(i, halfX, halfY);
+                var normal = PyramidSideNormal(side.Direction, side.HalfSpan, height);
                 int start = mesh.Positions.Count;
                 foreach (var point in new[] { corners[i], corners[next], apex })
                 {
@@ -59,25 +60,24 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return new PrimitivePreview(mesh, edges, topology);
         }
 
-        // Face ordering matches the counterclockwise base corners.
-        private static Vector3D PyramidSideNormal(int face, double halfX, double halfY, double height)
+        private static Vector3D PyramidSideNormal(Vector3D radial, double half, double height)
         {
-            var radial = PyramidSideDirection(face);
-            double half = radial.X == 0 ? halfY : halfX;
             double scale = Math.Max(half, height);
             var normal = radial * (height / scale) + new Vector3D(0, 0, half / scale);
             normal.Normalize();
             return normal;
         }
 
-        private static Vector3D PyramidSideDirection(int face)
+        // One face definition for both rendering and hit classification.
+        // Ordering matches the counterclockwise base corners.
+        private static (Vector3D Direction, double HalfSpan) PyramidSide(int face, double halfX, double halfY)
         {
             switch (face)
             {
-                case 0: return new Vector3D(0, -1, 0);
-                case 1: return new Vector3D(1, 0, 0);
-                case 2: return new Vector3D(0, 1, 0);
-                default: return new Vector3D(-1, 0, 0);
+                case 0: return (new Vector3D(0, -1, 0), halfY);
+                case 1: return (new Vector3D(1, 0, 0), halfX);
+                case 2: return (new Vector3D(0, 1, 0), halfY);
+                default: return (new Vector3D(-1, 0, 0), halfX);
             }
         }
 
@@ -99,13 +99,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return null;
             for (int face = 0; face < 4; face++)
             {
-                var radial = PyramidSideDirection(face);
-                double half = radial.X == 0 ? halfY : halfX;
+                var (radial, half) = PyramidSide(face, halfX, halfY);
                 if (Math.Abs(Vector3D.DotProduct(delta, radial) - half * remaining) > epsilon)
                     continue;
                 // Triangle centroid: two base corners and the apex.
                 var center = origin + radial * (half * (2d / 3)) + new Vector3D(0, 0, height / 3);
-                return (snap ? center : hit, PyramidSideNormal(face, halfX, halfY, height));
+                return (snap ? center : hit, PyramidSideNormal(radial, half, height));
             }
             return null;
         }
