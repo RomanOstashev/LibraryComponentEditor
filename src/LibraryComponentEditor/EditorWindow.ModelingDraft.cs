@@ -171,7 +171,7 @@ namespace LibraryComponentEditor
             var owner = selected.HasValue ? model?.Nodes.FirstOrDefault(node => node.Id == selected) : null;
             var root = owner == null ? null : model.GetActionRoot(owner);
             bool placementSelected = previous?.TargetId == draft?.TargetId && ModelingDraft.IsPlacementSelected;
-            ModelingDraft.ShowDraft(draft, root?.Id, root?.HasPlacement == true,
+            ModelingDraft.ShowDraft(draft, root,
                 root == null ? Array.Empty<ConstructionNode>() : model.GetActions(root.Id).ToArray(), placementSelected);
             ConfigurePipeTab(draft);
             if (previousTarget != draft?.TargetId || previous?.InputId != draft?.InputId)

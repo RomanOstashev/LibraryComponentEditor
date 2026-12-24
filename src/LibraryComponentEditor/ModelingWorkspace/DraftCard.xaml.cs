@@ -24,7 +24,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             InitializeComponent();
         }
 
-        internal void ShowDraft(ConstructionDraft draft, Guid? bodyId, bool hasPlacement,
+        internal void ShowDraft(ConstructionDraft draft, ConstructionNode root,
             IReadOnlyList<ConstructionNode> actions, bool placementSelected)
         {
             UpdateDraftAndNotify(() =>
@@ -32,7 +32,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 CloseCompletion();
                 _editingInput = null;
                 Draft = draft;
-                _bodyId = bodyId;
+                _bodyId = root?.Id;
                 _parameterChoices = null;
                 bool transform = draft?.IsTransform == true;
                 bool clone = draft?.IsClone == true;
@@ -57,7 +57,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 Fields.IsEnabled = draft != null;
                 if (draft?.IsRotation == true)
                     ShowAxisPreset();
-                UpdateDraftTabs(draft, actions, hasPlacement, placementSelected);
+                UpdateDraftTabs(draft, root, actions, placementSelected);
                 Visibility = draft == null ? Visibility.Collapsed : Visibility.Visible;
             });
         }

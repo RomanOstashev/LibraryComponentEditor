@@ -83,6 +83,17 @@
         $surface = $method.Invoke($null, @($shape, $hit, $true))
         Assert ($null -ne $surface -and $surface.Item1 -eq $hit -and
             $surface.Item2 -eq [Windows.Media.Media3D.Vector3D]::new(1, 0, 0)) 'Sphere port surface did not retain the curved hit and radial normal.'
+        $transformed = $saved.Replace('CreateSphere(50, Point3D(0, 0, 80))', 'CreateSphere(50, Point3D(0, 0, 80)):Shift(20, 0, 0)')
+        [IO.File]::WriteAllText($lua, $transformed)
+        Assert ($open.Invoke($editor, $folder)) 'Could not reopen the transformed sphere.'
+        $row = $tree.Items | Where-Object Caption -ceq 'Сфера'
+        $shiftRow = $row.Inputs | Where-Object Caption -ceq 'Перемещение'
+        [void]$editor.GetType().GetMethod('EditPrimitive', $flags).Invoke($editor, @($shiftRow.Node.Id))
+        Assert (($card.Items.Header -join '|') -ceq 'Параметры тела|Центр|Перемещение') 'The sphere center tab changed identity during a transform.'
+        $card.SelectedIndex = 1
+        Assert ($card.SelectedItem.Header -ceq 'Центр' -and (Get-ModelingField $editor $card 3).Text -ceq '80' -and
+            [IO.File]::ReadAllText($lua) -ceq $transformed) 'Switching to the sphere center lost its value or changed Lua.'
+        Close-ModelingCard $editor $card
         $boolean = @'
 local a = CreateBlock(200, 200, 200)
 local b = CreateSphere(50, Point3D(0, 0, 100))
