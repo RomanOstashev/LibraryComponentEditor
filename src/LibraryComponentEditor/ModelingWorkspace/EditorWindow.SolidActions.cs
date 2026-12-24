@@ -10,8 +10,19 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
-        private Guid? SelectedSolidActionSource() => !Constructions.HasMultipleSelection && Constructions.SelectedPortName == null &&
-            ModelingDraft.Draft?.IsPort != true ? _pickedSolid ?? Constructions.SelectedEditorNodeId : null;
+        private Guid? SelectedSolidActionSource()
+        {
+            if (_shownConstructionModel == null || Constructions.SelectedRows.Count != 1
+                || Constructions.SelectedPortName != null || ModelingDraft.Draft?.IsPort == true)
+                return null;
+            if (_pickedSolid.HasValue)
+                return _pickedSolid;
+
+            // A copy or primitive row identifies the physical body, not the
+            // pre-transform Lua binding. Apply new actions to its unique terminal.
+            var matches = BodySelectionTargets(Constructions.SelectedRows.Single(), SceneBodyTerminals()).ToArray();
+            return matches.Length == 1 ? (Guid?)matches[0].Id : null;
+        }
 
         private Guid? SolidActionSource() => CanRunModelingAction && ModelingDraft.Draft?.TargetId.HasValue != false
             ? SelectedSolidActionSource() : null;

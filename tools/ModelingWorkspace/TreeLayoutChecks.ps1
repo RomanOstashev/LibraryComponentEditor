@@ -27,11 +27,12 @@ function Test-TreeLayout($editor) {
         $container = $tree.ItemContainerGenerator.ContainerFromItem($row)
         $firstEye = Find-ConstructionEye $container
         $deep = $container
-        for ($i = 0; $i -lt 12; $i++) {
+        for ($i = 0; $i -lt 11; $i++) {
             $next = $row.Inputs | Where-Object { $_.Icon -in @('Clone', 'Shift') } | Select-Object -First 1
             $deep = $deep.ItemContainerGenerator.ContainerFromItem($next)
             $row = $next
         }
+        Assert ($row.Icon -ceq 'Clone') 'Deep eye check must target a body, not a transformation.'
         $deepEye = Find-ConstructionEye $deep
         $zero = [Windows.Point]::new(0,0)
         $firstX = $firstEye.TranslatePoint($zero,$tree).X

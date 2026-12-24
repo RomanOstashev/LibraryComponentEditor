@@ -45,6 +45,11 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(width/2,0,50),Vector3D
         $copyItem = $branchItem.ItemContainerGenerator.ContainerFromItem($copy)
         $copyEye = Find-ConstructionEye $copyItem
         $copyShift = $copy.Inputs | Where-Object Icon -eq 'Shift'
+        $copyItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
+        $editor.UpdateLayout()
+        $shiftItem = $copyItem.ItemContainerGenerator.ContainerFromItem($copyShift)
+        Assert ($copyShift.VisibilityState -ceq 'Unavailable' -and
+            -not (Find-ConstructionEye $shiftItem).IsVisible -and $copyEye.IsVisible) 'A transformation row duplicated the eye of its physical body.'
         Select-ConstructionRow $tree $port ([Windows.Input.ModifierKeys]::None)
         Select-ConstructionRow $tree $copyShift ([Windows.Input.ModifierKeys]::Control)
         $editor.UpdateLayout()

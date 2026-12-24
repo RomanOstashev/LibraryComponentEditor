@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ConstructionTree
 {
@@ -78,6 +79,14 @@ namespace LibraryComponentEditor.ConstructionTree
 
         private void UpdateRow(ConstructionRow row, HashSet<(Guid? Body, string Port)> scope)
         {
+            // Shift/Rotate describe operations on an existing body, not another
+            // independently visible body. Keep their branch scope for parent eyes
+            // and selection shortcuts, but do not display a duplicate eye.
+            if (LuaPrimitiveSignatures.IsTransform(row.Node?.Operation))
+            {
+                row.VisibilityState = "Unavailable";
+                return;
+            }
             int hidden = scope.Count(IsHidden);
             row.VisibilityState = scope.Count == 0 ? "Unavailable" : hidden == 0 ? "Visible"
                 : hidden == scope.Count ? "Hidden" : "Mixed";

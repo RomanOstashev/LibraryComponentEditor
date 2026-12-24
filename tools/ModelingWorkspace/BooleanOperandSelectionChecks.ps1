@@ -82,6 +82,8 @@ Style.SetDetailedGeometry(detailedGeometry)
         [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
         Assert (-not $outline.Data.IsEmpty()) "Consumed selection outline is empty (viewport $($viewport.Viewport.RenderSize), camera $($viewport.Camera.Position), direction $($viewport.Camera.LookDirection), near $($viewport.Camera.NearPlaneDistance), far $($viewport.Camera.FarPlaneDistance))."
         Assert (-not $outline.IsHitTestVisible) 'The consumed selection outline intercepts scene input.'
+        $rimFigures = [Windows.Media.PathGeometry]::CreateFromGeometry($outline.Data).Figures
+        Assert ($rimFigures.Count -eq 2 -and $outline.StrokeDashArray.Count -eq 2) 'The two 64-segment cylinder rims restart the dash pattern instead of forming continuous contours.'
         Assert ($accepted.Content.Children.Count -eq 1) "Consumed selection changed publication: $($accepted.Content.Children.Count) bodies."
         $projectedBefore = $outline.Data.Bounds
         $camera.Position = [Windows.Media.Media3D.Point3D]::new(800, -400, 640)
