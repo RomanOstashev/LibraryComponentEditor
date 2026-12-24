@@ -41,7 +41,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return;
             _parameterChoices = choices;
             foreach (var field in Draft.Fields)
-                field.SetParameterChoices(choices, Draft.IsPort);
+                field.SetParameterChoices(choices, Draft.IsPort,
+                    refreshDisplay: !ReferenceEquals(field, _editingInput?.DataContext));
         }
 
         internal void RefreshReadOnlyValues(StyleParameterValues parameters, double[] values, StyleParameterOption[] savedParameters, string[] savedFormulas)

@@ -136,17 +136,22 @@
         Assert ($updated.Contains('}, (120+0))')) 'Clean refreshed card failed to publish formula on click.'
 
         # Unaccepted inline text is dirty, even before a formula has been parsed.
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen formula prism.'
-        $row = $tree.Items | Where-Object Caption -ceq 'Призма'
-        [void]$selectScene.Invoke($editor, @($row.Node.Id))
-        $height = Get-ModelingField $editor $card 0
-        Set-ModelingInput $height '=130+'
-        $external = $updated + [Environment]::NewLine + '-- external edit'
-        [IO.File]::WriteAllText($lua, $external)
-        [void]$refresh.Invoke($sources, $null)
-        [void]$sources.GetType().GetMethod('SynchronizeLua', $flags).Invoke($sources, $null)
-        Assert ($card.IsVisible -and (Get-ModelingField $editor $card 0).Text -ceq '=130+' -and
-            [IO.File]::ReadAllText($lua) -ceq $external) 'External Lua refresh dropped pending inline input.'
+        # Test both a saved formula and a saved named parameter: changes to
+        # completion choices must not overwrite the active textbox.
+        foreach ($pendingSource in @($updated, $boundSource)) {
+            [IO.File]::WriteAllText($lua, $pendingSource)
+            Assert ($open.Invoke($editor, $folder)) 'Could not reopen prism expression.'
+            $row = $tree.Items | Where-Object Caption -ceq 'Призма'
+            [void]$selectScene.Invoke($editor, @($row.Node.Id))
+            $height = Get-ModelingField $editor $card 0
+            Set-ModelingInput $height '=130+'
+            $external = $pendingSource + [Environment]::NewLine + '-- external edit'
+            [IO.File]::WriteAllText($lua, $external)
+            [void]$refresh.Invoke($sources, $null)
+            [void]$sources.GetType().GetMethod('SynchronizeLua', $flags).Invoke($sources, $null)
+            Assert ($card.IsVisible -and (Get-ModelingField $editor $card 0).Text -ceq '=130+' -and
+                [IO.File]::ReadAllText($lua) -ceq $external) 'External Lua refresh dropped pending inline input.'
+        }
 
         $boolean = @'
 local a = CreateBlock(200, 200, 200)

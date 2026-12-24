@@ -87,11 +87,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
             option.Type != "Length" && option.Type != "Angle" || ParameterValues.Unit(option.Type) == _unit;
         private bool Positive { get; }
 
-        internal void SetParameterChoices(StyleParameterValues parameters, bool allowAllNumeric = false)
+        internal void SetParameterChoices(StyleParameterValues parameters, bool allowAllNumeric = false, bool refreshDisplay = true)
         {
             ParameterChoices = _bindable && parameters != null ? parameters.Options(allowAllNumeric || _unit != "мм") : Array.Empty<StyleParameterOption>();
             Notify(nameof(ParameterChoices));
-            if (IsReadOnly)
+            if (refreshDisplay && IsReadOnly)
                 ShowReadOnlyText();
         }
 
