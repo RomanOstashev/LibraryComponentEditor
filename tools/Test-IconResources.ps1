@@ -31,6 +31,13 @@ foreach ($key in ($actionIcons + $treeIcons + 'UndoModelingIcon' + 'RedoModeling
     }
 }
 
+# Only the visible outer contour: the rear half of the cone base is hidden.
+$coneStroke = $icons['ConeActionIcon'].Drawing.Children | Where-Object { $_.Pen -ne $null }
+$conePath = $coneStroke.Geometry.GetFlattenedPathGeometry()
+if ($conePath.Figures.Count -ne 1 -or -not $conePath.Figures[0].IsClosed) {
+    throw 'Cone icon must use one closed visible outline, without a rear base arc.'
+}
+
 $logo = [Windows.Application]::GetResourceStream([Uri]::new("$resourceRoot/LceLogo.png", [UriKind]::Relative))
 if ($null -eq $logo) { throw 'Missing LceLogo.png.' }
 try {
