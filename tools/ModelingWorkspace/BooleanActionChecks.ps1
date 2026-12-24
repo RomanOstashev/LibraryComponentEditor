@@ -193,6 +193,34 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $undo
         Assert ([IO.File]::ReadAllText($lua) -ceq $nested) 'Nested edit was not one undo step.'
 
+        # The saved cutter is valid at the Boolean declaration even though its
+        # physical body is moved later for independent publication. Reselecting
+        # the cut must show the original roles and safely swap their order.
+        $historical = @'
+local a = CreateBlock(100, 100, 100)
+local b = CreateBlock(60, 100, 100, Placement3D(Point3D(45, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))
+local cut = Subtract(a, b)
+local moved = b:Shift(100, 0, 0)
+local geometry = ModelGeometry()
+geometry:AddSolid(cut)
+geometry:AddSolid(moved)
+Style.SetDetailedGeometry(geometry)
+'@
+        [IO.File]::WriteAllText($lua, $historical)
+        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 2) 'Could not open historical cutter fixture.'
+        Select-ModelingNode $editor $tree 'cut'
+        $choice = Get-BooleanOperandChoice $editor $card 0
+        Assert (($choice.Items.Name -join '|') -ceq 'a|b' -and $choice.SelectedItem.Name -ceq 'a' -and
+            (Get-BooleanOperandChoice $editor $card 1).SelectedItem.Name -ceq 'b' -and -not $undo.IsEnabled) 'Historical cutter lost its saved roles or offered a later binding.'
+        $choice = Choose-BooleanOperand $editor $card 0 'b'
+        Assert ($apply.IsEnabled -and [Math]::Abs((Get-BooleanMeshVolume $phantom.Content) - 250000) -lt 0.01 -and
+            [IO.File]::ReadAllText($lua) -ceq $historical) 'Swapping the historical cutter did not preview its original shape.'
+        Invoke-ModelingKey $choice Enter
+        Assert ([IO.File]::ReadAllText($lua) -ceq $historical.Replace('Subtract(a, b)', 'Subtract(b, a)') -and
+            $accepted.Content.Children.Count -eq 2) 'Swapping historical roles changed the later body or publication.'
+        Click-ModelingButton $undo
+        Assert ([IO.File]::ReadAllText($lua) -ceq $historical) 'Historical role edit was not one undo step.'
+
         # Cylindrical cutter and offset bound to parameters: geometry is rebuilt from the saved script
         # and parameters on reopen, not from the old phantom.
         $metadata = $originalJson | ConvertFrom-Json

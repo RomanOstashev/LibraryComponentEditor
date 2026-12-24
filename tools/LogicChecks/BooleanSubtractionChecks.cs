@@ -61,6 +61,7 @@ Style.SetDetailedGeometry(geometry)
                     "Transform of a Boolean body lost its operands.");
                 CheckSubtractionEdit(fixture, forward.Text);
                 CheckDistinctPhysicalOperands(fixture);
+                CheckHistoricalSubtraction(fixture);
 
             }
         }
@@ -203,6 +204,46 @@ local moved_again = moved:Shift(0, 20, 0)
             Check(!document.CanBoolean(shifted.Text, LuaPrimitiveSignatures.UniteOperation,
                 new[] { Id(document, shifted.Name), Id(document, "independent:Shift:1") }),
                 "A later mutable version was offered to a second Boolean.");
+        }
+
+        private static void CheckHistoricalSubtraction(Fixture fixture)
+        {
+            const string text = @"local a = CreateBlock(100, 100, 100)
+local b = CreateBlock(60, 100, 100, Placement3D(Point3D(45, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))
+local c = CreateBlock(10, 10, 100)
+local cut = Subtract(a, b)
+local moved = b:Shift(100, 0, 0)
+local geometry = ModelGeometry()
+geometry:AddSolid(cut)
+geometry:AddSolid(moved)
+geometry:AddSolid(c)
+Style.SetDetailedGeometry(geometry)
+";
+            var document = fixture.SaveScriptAndReopen(fixture.Template.Script, text);
+            var target = Id(document, "cut");
+            var a = Id(document, "a");
+            var b = Id(document, "b");
+            var c = Id(document, "c");
+            var moved = Id(document, "moved");
+            string operation = LuaPrimitiveSignatures.SubtractOperation;
+            Check(document.SubtractionChoices(text, target).SequenceEqual(new[] { a, b, c }) &&
+                !document.CanEditSubtraction(text, target, new[] { a, moved }) &&
+                !document.CanBoolean(text, operation, new[] { b, c }),
+                "The saved historical operand disappeared or leaked into new operations.");
+            Check(document.CanEditSubtraction(text, target, new[] { b, a }), "Safe historical operand swap was rejected.");
+            var swapped = document.PrepareEdit(new ConstructionEditRequest(text, operation, target,
+                Array.Empty<double>(), Array.Empty<StyleParameterOption>(), operands: new[] { b, a }), out string error);
+            Check(swapped != null && swapped.Text == text.Replace("Subtract(a, b)", "Subtract(b, a)"),
+                error ?? "Historical operand swap changed unrelated source.");
+            document.Accept(swapped);
+            Number(45, Shape(document, "cut").Operands[0].Values[3], "Swapped subtraction uses the historical cutter placement");
+            Number(100, Shape(document, "moved").Steps.Last().Values[0], "Separately published body retains its later shift");
+            var replaced = document.PrepareEdit(new ConstructionEditRequest(swapped.Text, operation, target,
+                Array.Empty<double>(), Array.Empty<StyleParameterOption>(), operands: new[] { c, a }), out error);
+            Check(replaced != null && replaced.Text.Contains("Subtract(c, a)") &&
+                replaced.Text.Contains("geometry:AddSolid(moved)") &&
+                !replaced.Text.Contains("geometry:AddSolid(b)") && !replaced.Text.Contains("geometry:AddSolid(c)"),
+                error ?? "Replacing the historical operand duplicated its later publication.");
         }
 
         private static LuaConstructionDocument.Change Subtract(LuaConstructionDocument document, string source, Guid a, Guid b)

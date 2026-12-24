@@ -15,8 +15,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 entry.OperandOffsets?.Length != 2 || entry.OperandLengths?.Length != 2 || _snapshot.Analysis.Publication == null)
                 return Array.Empty<Guid>();
 
-            return entry.VisibleBodies.OrderBy(index => index).Select(index => Model.Nodes[index].Id)
-                .Where(HasAvailableBooleanBinding).ToArray();
+            // The original operands were valid at this declaration even if a
+            // subsequent Shift/Rotate or rebinding made their names unavailable
+            // for a new operation at publication. Retain them only for this edit.
+            var original = new HashSet<int>(entry.Inputs);
+            return entry.VisibleBodies.OrderBy(index => index)
+                .Where(index => original.Contains(index) || HasAvailableBooleanBinding(Model.Nodes[index].Id))
+                .Select(index => Model.Nodes[index].Id).ToArray();
         }
 
         internal bool CanEditSubtraction(string source, Guid target, IReadOnlyList<Guid> operands)
@@ -24,8 +29,20 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (TrialActive || operands == null || operands.Count != 2 || !Model.AreDistinctPhysicalBodies(operands))
                 return false;
             var choices = new HashSet<Guid>(SubtractionChoices(source, target));
-            return operands.All(choices.Contains);
+            if (!operands.All(choices.Contains))
+                return false;
+
+            // Releasing an old operand may require republishing it at the end of
+            // the script. Do not promise that edit if its binding no longer names
+            // the same body there. Keeping or swapping the original roles is safe.
+            var released = ReleasedSubtractionInputs(target, operands);
+            return released.Length == 0 || _snapshot.Analysis.Publication.GeometryName != null
+                && released.All(HasAvailableBooleanBinding);
         }
+
+        private Guid[] ReleasedSubtractionInputs(Guid target, IReadOnlyList<Guid> next) =>
+            Model.GetNode(target).Inputs.Select(input => input.NodeId).Except(next)
+                .Where(id => !Model.HasOtherSolidConsumer(id, target) && Model.GetRole(id) != ConstructionRole.Result).ToArray();
 
         private Change PrepareSubtractionEdit(ConstructionEditRequest request, out string error)
         {
@@ -46,20 +63,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var publication = analysis.Publication;
             // Keep the result declaration, name, comments, and downstream references intact.
             var edits = next.Select((id, i) => (entry.OperandOffsets[i], entry.OperandLengths[i], names[i])).ToList();
-            var released = prior.Except(next).Where(id => !Model.HasOtherSolidConsumer(id, target)
-                && Model.GetRole(id) != ConstructionRole.Result).ToArray();
+            var released = ReleasedSubtractionInputs(target, next);
             var consumed = new HashSet<Guid>(next.Except(prior));
             edits.AddRange(RemoveBooleanOperandPublications(request.Source, consumed));
             // Released inputs still used in another operation stay consumed; otherwise publish them once.
             string updated = request.Source;
             if (released.Length != 0)
-            {
-                if (publication.GeometryName == null || released.Any(id =>
-                    !publication.AvailableSolids.Contains(_snapshot.EntryFor(id).SolidName)))
-                    return null;
                 updated = LuaTextEdits.InsertLines(updated, publication.Offset,
                     released.Select(id => LuaTextEdits.AddSolid(publication.GeometryName, _snapshot.EntryFor(id).SolidName)));
-            }
             updated = LuaTextEdits.Apply(updated, edits);
 
             var snapshot = AnalyzeEditedConstruction(updated, entry.Name, entry.Operation, out int index, ref error);
