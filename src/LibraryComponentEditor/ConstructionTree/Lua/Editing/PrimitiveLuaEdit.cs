@@ -26,7 +26,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 case LuaPrimitiveSignatures.BlockOperation: return "block_";
                 case LuaPrimitiveSignatures.SphereOperation: return "sphere_";
-                case LuaPrimitiveSignatures.CylinderOperation: return "cylinder_";
+                case LuaPrimitiveSignatures.CylinderOperation:
+                case LuaPrimitiveSignatures.EllipticalCylinderOperation: return "cylinder_";
                 case LuaPrimitiveSignatures.ConeOperation: return "cone_";
                 default: throw new ArgumentOutOfRangeException(nameof(operation));
             }
@@ -80,6 +81,29 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     edits.Add((entry.PlacementOffset, 0, placement));
             }
 
+            return LuaTextEdits.Apply(text, edits);
+        }
+
+        internal static string ChangeCylinderBase(string text, LuaConstruction entry, string operation)
+        {
+            int call = entry.PrimitiveCallOffset;
+            var radius = entry.Numbers[0];
+            if (call < 0 || call + entry.Operation.Length > text.Length ||
+                text.Substring(call, entry.Operation.Length) != entry.Operation || radius.Length <= 0)
+                return null;
+            int end = radius.Start + radius.Length;
+            var edits = new List<(int Start, int Length, string Text)> { (call, entry.Operation.Length, operation) };
+            if (operation == LuaPrimitiveSignatures.EllipticalCylinderOperation)
+                // Duplicate the original expression, not its evaluated number.
+                edits.Add((end, 0, ", " + text.Substring(radius.Start, radius.Length)));
+            else
+            {
+                var radiusY = entry.Numbers[1];
+                if (radiusY.Length <= 0 || radiusY.Start < end ||
+                    text.Substring(end, radiusY.Start - end).Trim() != ",")
+                    return null; // Never discard embedded comments or other source.
+                edits.Add((end, radiusY.Start + radiusY.Length - end, ""));
+            }
             return LuaTextEdits.Apply(text, edits);
         }
 

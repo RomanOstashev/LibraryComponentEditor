@@ -70,8 +70,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return BuildSphere(origin, values[0]);
 
             bool circular = LuaPrimitiveSignatures.HasCircularBase(operation);
-            double halfX = circular ? values[0] : values[0] / 2;
-            double halfY = circular ? values[0] : values[1] / 2;
+            bool elliptical = operation == LuaPrimitiveSignatures.EllipticalCylinderOperation;
+            double halfX = circular || elliptical ? values[0] : values[0] / 2;
+            double halfY = circular ? values[0] : elliptical ? values[1] : values[1] / 2;
             double height = values[dimensions - 1];
             double minX = origin.X - halfX, maxX = origin.X + halfX;
             double minY = origin.Y - halfY, maxY = origin.Y + halfY;
@@ -84,20 +85,44 @@ namespace LibraryComponentEditor.ModelingWorkspace
             {
                 case LuaPrimitiveSignatures.ConeOperation: return BuildCone(origin, halfX, height);
                 case LuaPrimitiveSignatures.CylinderOperation:
-                    return BuildCylinder(origin, new Point3D(origin.X, origin.Y, maxZ), halfX);
+                case LuaPrimitiveSignatures.EllipticalCylinderOperation:
+                    return BuildCylinder(origin, new Point3D(origin.X, origin.Y, maxZ), halfX, halfY);
                 default: return BuildBox(origin, values[0], values[1], height);
             }
         }
 
-        private static PrimitivePreview BuildCylinder(Point3D origin, Point3D top, double radius)
+        private static PrimitivePreview BuildCylinder(Point3D origin, Point3D top, double radiusX, double radiusY)
         {
             const int segments = 64;
-            var mesh = new MeshBuilder(true, false);
-            mesh.AddCylinder(origin, top, radius, segments, true, true);
+            var builder = new MeshBuilder(true, false);
+            MeshGeometry3D mesh;
+            if (radiusX == radiusY)
+            {
+                // Equal semi-axes use exactly the existing circular cylinder path.
+                builder.AddCylinder(origin, top, radiusX, segments, true, true);
+                mesh = builder.ToMesh(freeze: true);
+            }
+            else
+            {
+                // A circular unit base scaled along local X/Y is the same closed
+                // cylinder topology with an elliptical base and corrected normals.
+                builder.AddCylinder(new Point3D(), new Point3D(0, 0, top.Z - origin.Z), 1, segments, true, true);
+                mesh = builder.ToMesh(freeze: false);
+                mesh.Positions = new Point3DCollection(mesh.Positions.Select(point =>
+                    origin + new Vector3D(point.X * radiusX, point.Y * radiusY, point.Z)));
+                double scale = Math.Min(radiusX, radiusY);
+                mesh.Normals = new Vector3DCollection(mesh.Normals.Select(normal =>
+                {
+                    var transformed = new Vector3D(normal.X * (scale / radiusX), normal.Y * (scale / radiusY), normal.Z);
+                    transformed.Normalize();
+                    return transformed;
+                }));
+                mesh.Freeze();
+            }
             var edges = new Point3DCollection();
-            AddRim(edges, origin, radius, segments);
-            AddRim(edges, top, radius, segments);
-            return new PrimitivePreview(mesh.ToMesh(freeze: true), edges);
+            AddRim(edges, origin, radiusX, radiusY, segments);
+            AddRim(edges, top, radiusX, radiusY, segments);
+            return new PrimitivePreview(mesh, edges);
         }
 
         private static PrimitivePreview BuildBox(Point3D origin, double width, double depth, double height)
@@ -110,14 +135,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return new PrimitivePreview(geometry, edges);
         }
 
-        private static void AddRim(Point3DCollection edges, Point3D center, double radius, int segments)
+        private static void AddRim(Point3DCollection edges, Point3D center, double radiusX, double radiusY, int segments)
         {
-            var first = center + new Vector3D(radius, 0, 0);
+            var first = center + new Vector3D(radiusX, 0, 0);
             var previous = first;
             for (int i = 1; i < segments; i++)
             {
                 double angle = i * (2 * Math.PI / segments);
-                var next = center + new Vector3D(Math.Cos(angle) * radius, Math.Sin(angle) * radius, 0);
+                var next = center + new Vector3D(Math.Cos(angle) * radiusX, Math.Sin(angle) * radiusY, 0);
                 edges.Add(previous);
                 edges.Add(next);
                 previous = next;

@@ -16,7 +16,8 @@ namespace LibraryComponentEditor
         private void ShowPrimitiveDraft(string operation)
         {
             var current = ModelingDraft.Draft;
-            if (current?.Operation == operation && !current.TargetId.HasValue)
+            if (current != null && !current.TargetId.HasValue && (current.Operation == operation ||
+                LuaPrimitiveSignatures.IsCylinder(current.Operation) && LuaPrimitiveSignatures.IsCylinder(operation)))
             {
                 CancelModelingDraft();
                 return;

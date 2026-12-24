@@ -38,7 +38,19 @@ namespace LibraryComponentEditor.ModelingWorkspace
             _unit = unit;
         }
 
-        public string Label { get; }
+        public string Label { get; private set; }
+        public bool IsBaseSelector => false;
+        public int SelectedIndex => -1;
+
+        // A new cylindrical draft can switch bases before being saved; preserve
+        // typed text, formulas, bindings and resolved values without sharing events.
+        internal DraftField WithLabel(string label)
+        {
+            var copy = (DraftField)MemberwiseClone();
+            copy.Label = label;
+            copy.PropertyChanged = null;
+            return copy;
+        }
         public bool WrapLabel { get; }
         public bool IsReadOnly => _readOnly || Parameter != null || Formula != null;
         public bool CanEditExpression => _bindable;

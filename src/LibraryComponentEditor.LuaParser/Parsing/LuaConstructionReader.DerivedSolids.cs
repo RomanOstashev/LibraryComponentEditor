@@ -56,7 +56,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             int previous = AppendConstruction(new LuaConstruction(name, operation, ConstructionOutput.Solid, local.Span.Start,
                 expression.Span.End - local.Span.Start, inputs, numbers, placementOffset: placementOffset,
-                comments: GetInternalComments(expression), parameterScopeOffset: _parameterScopeOffset));
+                comments: GetInternalComments(expression), parameterScopeOffset: _parameterScopeOffset,
+                primitiveCallOffset: LuaPrimitiveSignatures.HasEditablePlacement(operation) ? expression.Span.Start : -1));
             int ordinal = 0;
             foreach (var step in steps)
             {

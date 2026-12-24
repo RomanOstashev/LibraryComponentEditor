@@ -172,7 +172,8 @@ namespace LibraryComponentEditor
                     && draft.Fields.Any(field => field.IsReadOnly))
                 {
                     var block = draft.TargetId is Guid id ? SourcesPane.GetEditablePrimitive(id) : default;
-                    ModelingDraft.RefreshReadOnlyValues(SourcesPane.ParameterValues, block.Values, block.BoundParameters, block.Formulas);
+                    if (block.Values == null || block.Operation == draft.Operation && block.Values.Length == draft.Fields.Count)
+                        ModelingDraft.RefreshReadOnlyValues(SourcesPane.ParameterValues, block.Values, block.BoundParameters, block.Formulas);
                 }
                 ReconcileSelectionAfterModelRefresh(wasMultiple);
             }

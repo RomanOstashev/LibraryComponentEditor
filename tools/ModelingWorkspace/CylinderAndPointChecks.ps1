@@ -38,7 +38,7 @@ Style.SetDetailedGeometry(detailedGeometry)
         $hash = (Get-FileHash $json).Hash
         Click-ModelingButton $button
         $radius = Get-ModelingField $editor $card 0
-        Assert ($card.IsVisible -and $radius.DataContext.Label -ceq 'Радиус' -and $card.FindName('Fields').Items.Count -eq 2 -and $card.Items.Count -eq 1) 'Cylinder did not open in the shared card.'
+        Assert ($card.IsVisible -and $radius.DataContext.Label -ceq 'Радиус' -and ($card.FindName('Fields').Items.Label -join '|') -ceq 'Основание|Радиус|Высота' -and $card.Items.Count -eq 1) 'Cylinder did not open in the shared card.'
         Assert ($radius.Text -ceq '100' -and (Get-ModelingField $editor $card 1).Text -ceq '100' -and
             $draftVisual.Content.Bounds.SizeX -eq 200 -and $draftVisual.Content.Bounds.SizeZ -eq 100) 'Cylinder radius and height must default to 100 mm.'
         Assert-ActionIcon $pointButton 'ConstructionPlacementIcon'

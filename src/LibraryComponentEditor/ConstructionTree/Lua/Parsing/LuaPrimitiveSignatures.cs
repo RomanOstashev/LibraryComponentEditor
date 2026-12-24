@@ -7,6 +7,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         internal const string BlockOperation = "CreateBlock";
         internal const string CylinderOperation = "CreateRightCircularCylinder";
+        internal const string EllipticalCylinderOperation = "CreateRightEllipticalCylinder";
         internal const string SphereOperation = "CreateSphere";
         internal const string ConeOperation = "CreateRightCircularCone";
         internal const string ShiftOperation = "Shift";
@@ -30,13 +31,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal static int TransformCount(string operation) => operation == RotateOperation ? 7 : operation == ShiftOperation ? 3 : 0;
 
         internal static bool UsesCenterPoint(string operation) => operation == SphereOperation;
+        internal static bool IsCylinder(string operation) => operation == CylinderOperation || operation == EllipticalCylinderOperation;
         internal static bool HasCircularBase(string operation) => operation == CylinderOperation || operation == ConeOperation;
         internal static bool HasEditablePlacement(string operation) =>
-            operation == BlockOperation || HasCircularBase(operation) || UsesCenterPoint(operation);
+            operation == BlockOperation || HasCircularBase(operation) || IsCylinder(operation) || UsesCenterPoint(operation);
 
         private static readonly string[] Block = { "xSize", "ySize", "zSize" };
         private static readonly string[] Sphere = { "radius" };
         private static readonly string[] RadiusHeight = { "radius", "height" };
+        private static readonly string[] EllipticalCylinder = { "radiusX", "radiusY", "height" };
         internal static readonly IReadOnlyList<string> ShiftArguments = new[] { "dx", "dy", "dz" };
         internal static readonly IReadOnlyList<string> PlacementPoint = new[] { "point.x", "point.y", "point.z" };
 
@@ -48,6 +51,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 case SphereOperation: return Sphere;
                 case CylinderOperation:
                 case ConeOperation: return RadiusHeight;
+                case EllipticalCylinderOperation: return EllipticalCylinder;
                 default: return Array.Empty<string>();
             }
         }
