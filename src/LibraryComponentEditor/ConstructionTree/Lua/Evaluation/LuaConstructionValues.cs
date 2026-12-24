@@ -157,7 +157,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             var entry = _analysis.Constructions[index];
             if (entry.Operation == LuaPrimitiveSignatures.PlacementOperation)
-                return GetPlacement(index) == null ? $"Система координат «{entry.Name}»: задайте ненулевые непараллельные векторы X и Z." : null;
+                return GetPlacement(index) == null ? $"Система координат «{entry.Name}»: проверьте начало и ненулевые непараллельные векторы X и Z." : null;
             if (entry.PlacementReference >= 0 && GetPlacement(entry.PlacementReference) == null)
                 return $"Система координат тела «{entry.Name}» недопустима.";
             if (LuaPrimitiveSignatures.IsTransform(entry.Operation) && GetTransform(index) == null)

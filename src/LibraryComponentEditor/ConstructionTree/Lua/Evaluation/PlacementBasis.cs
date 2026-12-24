@@ -8,6 +8,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal static class PlacementBasis
     {
         internal const int ValueCount = 9;
+        internal const double AxisPreviewLength = 300d;
         private static readonly double[][] PresetDirections =
         {
             new[] { 0d, 0, 1, 1, 0, 0 },
@@ -38,7 +39,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false; // zero or effectively parallel vectors
             y = Normalized(cross);
             x = Normalized(Cross(y, z));
-            return true;
+            // Reject origins where adding a full display axis rounds back to the
+            // origin or overflows; an invisible axis is not a valid preview.
+            return HasVisibleEndpoint(values, x) && HasVisibleEndpoint(values, y) && HasVisibleEndpoint(values, z);
+        }
+
+        private static bool HasVisibleEndpoint(double[] origin, double[] axis)
+        {
+            var end = Enumerable.Range(0, 3).Select(i => origin[i] + AxisPreviewLength * axis[i]).ToArray();
+            return end.All(NumericValue.IsFinite) && Enumerable.Range(0, 3).Any(i => end[i] != origin[i]);
         }
 
         internal static bool IsValid(double[] values) => TryAxes(values, out _, out _, out _);

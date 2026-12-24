@@ -142,7 +142,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 {
                     _editingInput = null;
                     CloseCompletion();
-                    DraftChanged?.Invoke();
+                    NotifyDraftChanged();
                 }
                 return;
             }
@@ -162,16 +162,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 _editingInput = input;
                 UpdateCompletion(input, field, args);
                 if (Draft.IsPort)
-                    DraftChanged?.Invoke();
+                    NotifyDraftChanged();
                 return;
             }
 
             _editingInput = null;
             CloseCompletion();
             field.Text = input.Text;
-            if (Draft.IsPlacementBasis)
-                RefreshBasisPreset();
-            DraftChanged?.Invoke();
+            NotifyDraftChanged();
         }
     }
 }

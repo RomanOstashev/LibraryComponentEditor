@@ -87,7 +87,7 @@ namespace LibraryComponentEditor
                 return false;
             if (!PlacementBasis.IsValid(values))
             {
-                error = "Задайте ненулевые непараллельные векторы X и Z.";
+                error = "Проверьте начало и ненулевые непараллельные векторы X и Z.";
                 return false;
             }
             error = null;

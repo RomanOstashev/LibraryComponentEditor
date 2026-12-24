@@ -10,25 +10,32 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (!IsCurrent(source))
                 yield break;
-            int limit = target.HasValue ? _snapshot.EditableEntryFor(target.Value)?.Start ?? -1
-                : _snapshot.Analysis.Publication?.SolidOffset ?? -1;
-            foreach (var node in Model.Nodes.Where(node => node.Operation == LuaPrimitiveSignatures.PlacementOperation &&
-                node.Source.Start < limit && _snapshot.EditableEntryFor(node.Id) != null))
+            foreach (int index in VisiblePlacements(target))
             {
-                var values = _snapshot.Values.GetPlacement(_snapshot.IndexOf(node.Id));
-                if (values != null)
+                var node = Model.Nodes[index];
+                var values = _snapshot.Values.GetPlacement(index);
+                bool current = target.HasValue && _snapshot.EditableEntryFor(target.Value)?.PlacementReference == index;
+                // A shadowed/repeated declaration can be the already-resolved basis of this
+                // body. Keep it as a preview choice, but never offer it for a new binding.
+                if (values != null && (current || _snapshot.EditableEntryFor(node.Id) != null))
                     yield return (node.Id, node.Name, values);
             }
         }
 
-        private bool TryPlacementName(ConstructionEditRequest request, int offset, out string name)
+        private int[] VisiblePlacements(Guid? target) =>
+            (target.HasValue ? _snapshot.EditableEntryFor(target.Value)?.VisiblePlacements
+                : _snapshot.Analysis.Publication?.VisiblePlacements) ?? Array.Empty<int>();
+
+        private bool TryPlacementName(ConstructionEditRequest request, out string name)
         {
             name = null;
             if (!request.PlacementId.HasValue || !LuaPrimitiveSignatures.SupportsNamedPlacement(request.Operation))
                 return false;
             var placement = _snapshot.EditableEntryFor(request.PlacementId.Value);
-            if (placement?.Operation != LuaPrimitiveSignatures.PlacementOperation || placement.Start >= offset
-                || _snapshot.Values.GetPlacement(_snapshot.IndexOf(request.PlacementId.Value)) == null)
+            if (placement?.Operation != LuaPrimitiveSignatures.PlacementOperation)
+                return false;
+            int index = _snapshot.IndexOf(request.PlacementId.Value);
+            if (!VisiblePlacements(request.TargetId).Contains(index) || _snapshot.Values.GetPlacement(index) == null)
                 return false;
             name = placement.Name;
             return true;
@@ -48,7 +55,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private Change PreparePlacement(ConstructionEditRequest request, out string error)
         {
-            error = "Система координат: задайте ненулевые непараллельные векторы X и Z.";
+            error = "Система координат: проверьте начало и ненулевые непараллельные векторы X и Z.";
             if (!IsCurrent(request.Source) || !HasValidEditArguments(request.Values, request.Bindings, PlacementBasis.ValueCount)
                 || request.LiteralOverrides != null && request.LiteralOverrides.Length != PlacementBasis.ValueCount)
                 return null;

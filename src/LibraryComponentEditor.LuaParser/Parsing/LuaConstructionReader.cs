@@ -240,7 +240,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset,
                 visibleBodies: booleanArguments == null ? null : _bindings.Values.Where(IsCurrentPhysicalBody).Distinct().ToArray(),
                 operandOffsets: booleanArguments?.Expressions.Select(operand => operand.Span.Start).ToArray(),
-                operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray(), primitiveCallOffset: primitiveCallOffset, prismTableOffset: prismTableOffset, prismTableLength: prismTableLength, placementReference: placementReference, placementArgumentOffset: placementArgumentOffset, placementArgumentLength: placementArgumentLength));
+                operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray(), primitiveCallOffset: primitiveCallOffset, prismTableOffset: prismTableOffset, prismTableLength: prismTableLength, placementReference: placementReference, placementArgumentOffset: placementArgumentOffset, placementArgumentLength: placementArgumentLength,
+                visiblePlacements: LuaPrimitiveSignatures.SupportsNamedPlacement(operation) ? VisiblePlacementBindings() : null));
         }
 
         // Every recognized solid, including synthetic inline transform nodes,

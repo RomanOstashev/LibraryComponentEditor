@@ -57,6 +57,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return true;
         }
 
+        private int[] VisiblePlacementBindings() => _bindings.Values
+            .Where(index => _nodes[index].Operation == LuaPrimitiveSignatures.PlacementOperation).Distinct().ToArray();
+
         private static int[] PrimitiveDependencies(LuaNumber[] numbers, PlacementArgument placement) =>
             placement.Reference < 0 ? Dependencies(numbers) : Dependencies(numbers).Append(placement.Reference).Distinct().ToArray();
     }

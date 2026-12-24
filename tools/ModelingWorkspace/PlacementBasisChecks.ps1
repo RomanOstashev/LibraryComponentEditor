@@ -23,6 +23,20 @@
         Click-ModelingButton $button
         Assert ($card.FindName('Fields').Items.Count -eq 9 -and $axisX.Points.Count -eq 2 -and
             $axisY.Points.Count -eq 2 -and $axisZ.Points.Count -eq 2 -and -not $draft.Content) 'Basis not shown as auxiliary axes.'
+        $preset = $card.FindName('BasisPreset')
+        $direction = Get-ModelingField $editor $card 3
+        Set-ModelingInput $direction '=1'
+        Assert ($card.GetType().GetMethod('FinishInlineInput', $flags).Invoke($card, $null) -and
+            $preset.SelectedIndex -eq 3 -and $axisZ.Points[1].X -gt $axisZ.Points[0].X) 'Axis formula did not refresh custom preset.'
+        $preset.SelectedIndex = 0
+        Assert ($preset.SelectedIndex -eq 0 -and $axisZ.Points[1].X -eq $axisZ.Points[0].X) 'XY preset failed to reset formula.'
+        $direction = Get-ModelingField $editor $card 3
+        Set-ModelingInput $direction '=1+'
+        $preset.SelectedIndex = 2
+        Assert ($preset.SelectedIndex -eq 0 -and $direction.Text -ceq '=1+') 'Rejected formula left preset inconsistent.'
+        Invoke-ModelingKey $direction Escape
+        if ($direction.Text -ceq '=1+') { Invoke-ModelingKey $direction Escape }
+
         (Get-ModelingField $editor $card 5).Text = '0'
         Assert ($axisZ.Points.Count -eq 0) 'Zero direction still displayed.'
         Confirm-ModelingDraftAtEmptyPixel $editor $scene
@@ -98,8 +112,10 @@ Style.SetDetailedGeometry(result)
         $editor.FindName('InspectorTabs').SelectedItem = $editor.FindName('SizeTrialTab')
         $enabled.IsChecked = $true
         Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Смещение') '60'
-        Assert ($axisZ.Points.Count -eq 0 -and $accepted.Content.Children[0].Bounds.X -eq 60 -and
-            [IO.File]::ReadAllText($lua) -ceq $fixture) 'Trial displayed stale saved axes.'
+        Assert ($axisZ.Points.Count -eq 0) "Trial displayed stale saved axes (points=$($axisZ.Points.Count))."
+        $trialCylinder = @($accepted.Content.Children | Where-Object { [Math]::Abs($_.Bounds.SizeX - 120) -lt 1e-8 })
+        Assert ($trialCylinder.Count -eq 1 -and [Math]::Abs($trialCylinder[0].Bounds.X - 60) -lt 1e-8) "Trial cylinder did not use provisional origin: $($accepted.Content.Children.Bounds); $($trials.FindName('TrialError').Text)"
+        Assert ([IO.File]::ReadAllText($lua) -ceq $fixture) 'Trial changed Lua.'
         $enabled.IsChecked = $false
         Assert ($axisZ.Points.Count -eq 2 -and $axisZ.Points[0].X -eq 20 -and
             [IO.File]::ReadAllText($lua) -ceq $fixture) 'Leaving trial did not restore saved axes.'

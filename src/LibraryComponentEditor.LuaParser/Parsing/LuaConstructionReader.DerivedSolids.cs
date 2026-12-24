@@ -65,7 +65,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 comments: GetInternalComments(expression), parameterScopeOffset: _parameterScopeOffset,
                 primitiveCallOffset: LuaPrimitiveSignatures.HasEditablePlacement(operation) ? expression.Span.Start : -1,
                 prismTableOffset: prismTableOffset, prismTableLength: prismTableLength,
-                placementReference: placement.Reference, placementArgumentOffset: placement.Offset, placementArgumentLength: placement.Length));
+                placementReference: placement.Reference, placementArgumentOffset: placement.Offset, placementArgumentLength: placement.Length,
+                visiblePlacements: LuaPrimitiveSignatures.SupportsNamedPlacement(operation) ? VisiblePlacementBindings() : null));
             int ordinal = 0;
             foreach (var step in steps)
             {

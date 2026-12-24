@@ -20,7 +20,8 @@ namespace LibraryComponentEditor.LogicChecks
                 string original = fixture.Template.Script;
                 var bindings = new StyleParameterOption[9];
                 foreach (var invalid in new[] { new[] { 0d, 0, 0, 0, 0, 0, 1, 0, 0 },
-                    new[] { 0d, 0, 0, 1, 0, 0, 2, 0, 0 } })
+                    new[] { 0d, 0, 0, 1, 0, 0, 2, 0, 0 },
+                    new[] { 1e20, 1e20, 1e20, 0, 0, 1, 1, 0, 0 } })
                     Check(document.PrepareEdit(new ConstructionEditRequest(original, operation, null, invalid, bindings), out _) == null
                         && document.IsCurrent(original), "Zero or parallel basis accepted.");
                 var created = document.PrepareEdit(new ConstructionEditRequest(original, operation, null, basis, bindings), out var error);
@@ -61,6 +62,42 @@ namespace LibraryComponentEditor.LogicChecks
                     Id(document, cylinder.Name), local, new StyleParameterOption[5], changePlacementBinding: true), out error);
                 Check(detached != null && detached.Text.Contains("CreateRightCircularCylinder(20, 120, Placement3D("),
                     error ?? "Could not detach named placement.");
+            }
+
+            PlacementScopeChecks();
+        }
+
+        private static void PlacementScopeChecks()
+        {
+            using (var fixture = new Fixture("transforms.lua"))
+            {
+                const string first = "local p = Placement3D(Point3D(10,0,0), Vector3D(0,0,1), Vector3D(1,0,0))\n";
+                const string publish = "\nlocal result = ModelGeometry()\nresult:AddSolid(body)\nStyle.SetDetailedGeometry(result)";
+                var source = first + "local p = 'unrelated'\nlocal body = CreateRightCircularCylinder(20,120)" + publish;
+                fixture.Open();
+                var document = fixture.SaveScriptAndReopen(fixture.Template.Script, source);
+                Check(!document.PlacementChoices(source, Id(document, "body")).Any() &&
+                    !document.PlacementChoices(source, null).Any(), "Shadowed basis offered at unavailable insertion point.");
+
+                string repeated = first + first.Replace("10,0,0", "60,0,0")
+                    + "local body = CreateRightCircularCylinder(20,120,p)" + publish;
+                document = fixture.SaveScriptAndReopen(source, repeated);
+                var bodyId = Id(document, "body");
+                var current = document.PlacementChoices(repeated, bodyId).Single();
+                Check(current.Id == document.GetEditablePrimitive(repeated, bodyId).PlacementId && current.Values[0] == 60 &&
+                    !document.PlacementChoices(repeated, null).Any(), "Current resolved basis was lost, or ambiguous basis offered for a new body.");
+                var edit = document.PrepareEdit(new ConstructionEditRequest(repeated, LuaPrimitiveSignatures.CylinderOperation, bodyId,
+                    new[] { 25d, 120, 60, 0, 0 }, new StyleParameterOption[5], placementId: current.Id), out var error);
+                Check(edit != null && edit.Text.Contains("CreateRightCircularCylinder(25,120,p)"), error ?? "Could not edit body on existing resolved basis.");
+
+                string parameterized = "local width = Style.GetParameterValues()[\"Dimensions\"][\"Width\"]\n" +
+                    first.Replace("10,0,0", "width,0,0") + "local body = CreateRightCircularCylinder(20,120,p)" + publish;
+                document = fixture.SaveScriptAndReopen(repeated, parameterized);
+                Check(document.TrySetTrials(new System.Collections.Generic.Dictionary<(string Group, string Name), double>
+                    { [("Dimensions", "Width")] = 300d }, out error), error ?? "Named basis trial failed.");
+                Number(300, Shape(document, "body").Placement[0], "Trial basis origin");
+                Check(document.TrySetTrials(null, out error), error ?? "Could not reset basis trial.");
+                Number(200, Shape(document, "body").Placement[0], "Saved basis origin after trial");
             }
         }
     }

@@ -65,7 +65,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal void UpdateDraftAndNotify(Action change)
         {
             ChangeDraftState(change);
+            NotifyDraftChanged();
+        }
+
+        private void NotifyDraftChanged()
+        {
             DraftChanged?.Invoke();
+            RefreshBasisPreset();
         }
 
         private void ChangeDraftState(Action change)

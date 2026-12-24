@@ -27,7 +27,7 @@ namespace LibraryComponentEditor.Scene3D
                 _localBasisBounds.Union(endpoint);
             UpdateFitModelAvailability();
             Point3DCollection Axis(double[] v) => new Point3DCollection { origin,
-                origin + 300d * new Vector3D(v[0], v[1], v[2]) };
+                origin + PlacementBasis.AxisPreviewLength * new Vector3D(v[0], v[1], v[2]) };
         }
     }
 }

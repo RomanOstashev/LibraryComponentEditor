@@ -60,13 +60,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             int index = BasisPreset.SelectedIndex;
             if (_changingDraft || Draft?.IsPlacementBasis != true || index < 0 ||
-                index >= PlacementBasis.PresetCount || !FinishInlineInput())
+                index >= PlacementBasis.PresetCount)
                 return;
-            UpdateDraftAndNotify(() =>
+            if (!FinishInlineInput())
             {
-                Draft.SetBasisPreset(index);
                 RefreshBasisPreset();
-            });
+                return;
+            }
+            UpdateDraftAndNotify(() => Draft.SetBasisPreset(index));
         }
     }
 }

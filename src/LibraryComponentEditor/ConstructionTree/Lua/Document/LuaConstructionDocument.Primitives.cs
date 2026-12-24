@@ -63,7 +63,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (references == null)
                     return null;
                 string placementExpression = null;
-                if (request.PlacementId.HasValue && !TryPlacementName(request, publication.SolidOffset, out placementExpression))
+                if (request.PlacementId.HasValue && !TryPlacementName(request, out placementExpression))
                     return null;
                 var text = PrimitiveLuaEdit.Create(source, publication, Model.ResultSolids.Select(node => _snapshot.EntryFor(node.Id).SolidName), _snapshot.Analysis.Identifiers,
                     ordinal, operation, dimensions, values, references, out name, request.ForcePlacement, placementExpression);
@@ -89,7 +89,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return null;
                 if (request.PlacementId.HasValue)
                 {
-                    if (!TryPlacementName(request, entry.Start, out placementOverride))
+                    if (!TryPlacementName(request, out placementOverride))
                         return null;
                 }
                 else
