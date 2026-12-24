@@ -81,8 +81,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 Array.Reverse(xy);
             }
 
-            var ring = Enumerable.Range(0, n).ToList();
-            var triangles = new List<int>((n - 2) * 3);
+            if (!TryTriangulate(xy, out var triangles))
+                return false;
+            polygon = new PrismPolygon(points, xy, minX, minY, scale, triangles);
+            error = null;
+            return true;
+        }
+
+        private static bool TryTriangulate((double X, double Y)[] xy, out int[] triangles)
+        {
+            triangles = null;
+            var ring = Enumerable.Range(0, xy.Length).ToList();
+            var result = new List<int>((xy.Length - 2) * 3);
             // Ear clipping, including concave simple polygons. All original
             // boundary vertices participate in cap triangles and side faces.
             while (ring.Count > 3)
@@ -94,7 +104,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     if (Cross(xy[a], xy[b], xy[c]) <= Epsilon
                         || ring.Any(k => k != a && k != b && k != c && InTriangle(xy[k], xy[a], xy[b], xy[c])))
                         continue;
-                    triangles.AddRange(new[] { a, b, c });
+                    result.AddRange(new[] { a, b, c });
                     ring.RemoveAt(i);
                     removed = true;
                     break;
@@ -104,9 +114,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             if (Cross(xy[ring[0]], xy[ring[1]], xy[ring[2]]) <= Epsilon)
                 return false;
-            triangles.AddRange(ring);
-            polygon = new PrismPolygon(points, xy, minX, minY, scale, triangles.ToArray());
-            error = null;
+            result.AddRange(ring);
+            triangles = result.ToArray();
             return true;
         }
 

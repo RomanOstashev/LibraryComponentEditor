@@ -19,12 +19,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             bool cone = shape.Operation == LuaPrimitiveSignatures.ConeOperation;
             if (shape.Operation == LuaPrimitiveSignatures.PrismOperation)
             {
-                var surface = PrismPortSurface(v, hit, snap);
-                if (!surface.HasValue)
-                    return null;
-                var surfaceNormal = world.Transform(surface.Value.Normal);
-                surfaceNormal.Normalize();
-                return (snap ? world.Transform(surface.Value.Origin) : point, surfaceNormal);
+                return TransformPortSurface(PrismPortSurface(v, hit, snap), world, point, snap);
             }
             int n = LuaPrimitiveSignatures.Dimensions(shape.Operation).Count;
             if (n == 0 || v.Length != n + 3)
@@ -44,12 +39,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             double epsilon = Math.Max(1e-6, v.Take(n).Min() * 1e-6);
             if (shape.Operation == LuaPrimitiveSignatures.PyramidOperation)
             {
-                var surface = PyramidPortSurface(origin, v[0] / 2, v[1] / 2, height, hit, epsilon, snap);
-                if (!surface.HasValue)
-                    return null;
-                var surfaceNormal = world.Transform(surface.Value.Normal);
-                surfaceNormal.Normalize();
-                return (snap ? world.Transform(surface.Value.Origin) : point, surfaceNormal);
+                return TransformPortSurface(PyramidPortSurface(origin, v[0] / 2, v[1] / 2, height, hit, epsilon, snap),
+                    world, point, snap);
             }
             if (cone)
             {
@@ -106,6 +97,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
             normal = world.Transform(normal);
             normal.Normalize();
             return (snap ? world.Transform(center) : point, normal);
+        }
+
+        private static (Point3D Origin, Vector3D Normal)? TransformPortSurface(
+            (Point3D Origin, Vector3D Normal)? surface, Matrix3D world, Point3D point, bool snap)
+        {
+            if (!surface.HasValue)
+                return null;
+            var normal = world.Transform(surface.Value.Normal);
+            normal.Normalize();
+            return (snap ? world.Transform(surface.Value.Origin) : point, normal);
         }
     }
 }

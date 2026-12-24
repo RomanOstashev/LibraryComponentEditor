@@ -67,9 +67,7 @@ namespace LibraryComponentEditor
             var formulas = draft.Formulas;
             bindings[index] = null;
             formulas[index] = formula;
-            var request = new ConstructionEditRequest(draft.SourceText, draft.Operation, draft.TargetId, values,
-                bindings, formulas, inputId: draft.InputId, parameterSnapshot: draft.PrismParameterSnapshot,
-                prismVertexMap: draft.PrismEditMap, literalOverrides: draft.PrismLiteralOverrides);
+            var request = draft.CreateEdit(values, bindings: bindings, formulas: formulas);
             var proposed = SourcesPane.PreviewConstructionEdit(request, out string problemFormula);
             if (proposed == null)
                 return problemFormula;

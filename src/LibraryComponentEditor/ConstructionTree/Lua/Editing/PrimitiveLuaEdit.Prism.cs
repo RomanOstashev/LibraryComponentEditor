@@ -35,12 +35,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return Argument(values[i], references[i]);
                 int oldIndex = 1 + 2 * oldVertex + (i - 1) % 2;
                 var number = entry.Numbers[oldIndex];
-                bool replaceLiteral = literalOverrides?[i] == true;
-                if (references[i] == null && !replaceLiteral && previous[oldIndex] == values[i])
-                    return text.Substring(number.Start, number.Length);
-                if (references[i] == null && !replaceLiteral && !number.CanEditLiteral || number.Length == 0)
+                if (number.Length == 0 || !TryArgumentReplacement(number, previous[oldIndex], values[i], references[i],
+                    literalOverrides?[i] == true, out string replacement))
+                {
                     failed = true;
-                return Argument(values[i], references[i]);
+                    return "";
+                }
+                return replacement ?? text.Substring(number.Start, number.Length);
             });
             if (failed)
                 return null;
@@ -66,12 +67,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             bool EditNumber(int oldIndex, int index)
             {
                 var number = entry.Numbers[oldIndex];
-                bool replaceLiteral = literalOverrides?[index] == true;
-                if (references[index] == null && !replaceLiteral && previous[oldIndex] == values[index])
-                    return true;
-                if (references[index] == null && !replaceLiteral && !number.CanEditLiteral || number.Length == 0)
+                if (!TryArgumentReplacement(number, previous[oldIndex], values[index], references[index],
+                    literalOverrides?[index] == true, out string replacement))
                     return false;
-                edits.Add((number.Start, number.Length, Argument(values[index], references[index])));
+                if (replacement != null)
+                    edits.Add((number.Start, number.Length, replacement));
                 return true;
             }
         }

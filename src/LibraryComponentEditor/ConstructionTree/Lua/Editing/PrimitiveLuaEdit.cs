@@ -70,13 +70,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             for (int i = 0; i < entry.Numbers.Length; i++)
             {
                 var before = entry.Numbers[i];
-                var binding = references[i];
-                bool replaceLiteral = literalOverrides?[i] == true;
-                if (binding == null && !replaceLiteral && previous[i] == values[i])
-                    continue;
-                if (before.Length == 0 || binding == null && !replaceLiteral && !before.CanEditLiteral)
+                if (!TryArgumentReplacement(before, previous[i], values[i], references[i], literalOverrides?[i] == true, out string replacement))
                     return null;
-                edits.Add((before.Start, before.Length, Argument(values[i], binding)));
+                if (replacement != null)
+                    edits.Add((before.Start, before.Length, replacement));
             }
 
             if (entry.PlacementOffset >= 0)
@@ -110,6 +107,20 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 edits.Add((end, radiusY.Start + radiusY.Length - end, ""));
             }
             return LuaTextEdits.Apply(text, edits);
+        }
+
+        // Null replacement means the existing source expression is unchanged.
+        // Explicit literal conversion still replaces an equal evaluated value.
+        private static bool TryArgumentReplacement(LuaNumber before, double previous, double value,
+            string reference, bool replaceLiteral, out string replacement)
+        {
+            replacement = null;
+            if (reference == null && !replaceLiteral && previous == value)
+                return true;
+            if (before.Length == 0 || reference == null && !replaceLiteral && !before.CanEditLiteral)
+                return false;
+            replacement = Argument(value, reference);
+            return true;
         }
 
         internal static string Argument(double value, string reference) => reference ?? LuaTextEdits.FormatNumber(value);
