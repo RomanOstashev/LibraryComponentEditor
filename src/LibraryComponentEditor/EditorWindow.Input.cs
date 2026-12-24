@@ -148,7 +148,8 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            if (ModelingDraft.Draft.IsBoolean && args.OriginalSource is ComboBox operand && operand.IsDropDownOpen)
+            if (args.OriginalSource is ComboBox operand && operand.IsDropDownOpen &&
+                (ModelingDraft.Draft.IsBoolean || operand.Name == "CylinderBaseChoice"))
                 return;
 
             if (args.Key == Key.Escape)

@@ -42,6 +42,7 @@ namespace LibraryComponentEditor
             };
             ModelingDraft.PrimitiveEditFinished += ApplyPrimitiveEdit;
             ModelingDraft.CommitFieldInput = CommitFieldInput;
+            ModelingDraft.CommitCylinderBase = CommitCylinderBase;
             SizeTrials.Changed += ApplyTrials;
             ModelingDraft.WorkPlanePointRequested += ToggleWorkPlanePoint;
             Scene.WorkPlanePointRequested += ApplyWorkPlanePoint;

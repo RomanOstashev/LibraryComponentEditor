@@ -78,12 +78,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (access is MemberAccessExpressionSyntax member)
                 return member.MemberName.ValueText;
-            if (access is ElementAccessExpressionSyntax element
-                && WithoutParentheses(element.KeyExpression) is LiteralExpressionSyntax key
-                && key.Kind() == SyntaxKind.StringLiteralExpression)
-                return key.Token.ValueText;
-            return null;
+            return access is ElementAccessExpressionSyntax element ? StaticStringValue(element.KeyExpression) : null;
         }
+
+        internal static string StaticStringValue(ExpressionSyntax expression) =>
+            WithoutParentheses(expression) is LiteralExpressionSyntax key && key.Kind() == SyntaxKind.StringLiteralExpression
+                ? key.Token.ValueText : null;
 
         internal static ExpressionSyntax ReceiverOf(ExpressionSyntax access) =>
             access is MemberAccessExpressionSyntax member ? member.Expression

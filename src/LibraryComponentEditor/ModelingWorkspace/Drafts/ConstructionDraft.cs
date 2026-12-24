@@ -16,7 +16,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             TargetId = targetId;
             InputId = inputId;
             Fields = Array.AsReadOnly(fields);
-            Operation = operation;
+            Operation = _initialOperation = operation;
         }
 
         internal static ConstructionDraft ForPort(string name, string source, bool placed, string[] fields)
@@ -80,7 +80,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (IsPort)
                 SourceText = source;
         }
-        internal string Operation { get; }
+        private readonly string _initialOperation;
+        internal string Operation { get; private set; }
         internal Guid? TargetId { get; }
         internal Guid? InputId { get; }
         public bool IsRotation => Operation == LuaPrimitiveSignatures.RotateOperation;
@@ -90,14 +91,31 @@ namespace LibraryComponentEditor.ModelingWorkspace
         public string Header => IsPort ? "Параметры порта" : ActionHeader(Operation);
         internal static string ActionHeader(string operation) =>
             ConstructionLabels.Action(operation) ?? "Параметры тела";
-        public IReadOnlyList<DraftField> Fields { get; }
+        public IReadOnlyList<DraftField> Fields { get; private set; }
         internal bool HasChanges => IsBoolean
             ? !TargetId.HasValue || !_savedBooleanOperands.SequenceEqual(BooleanOperands)
-            : Fields.Any(field => field.HasChanges);
+            : Operation != _initialOperation || Fields.Any(field => field.HasChanges);
         internal int OriginIndex => Fields.Count - 3;
+
+        internal bool ChangeNewCylinderBase(string operation)
+        {
+            if (TargetId.HasValue || !LuaPrimitiveSignatures.IsCylinder(Operation) ||
+                !LuaPrimitiveSignatures.IsCylinder(operation) || operation == Operation)
+                return false;
+            var newFields = LuaPrimitiveSignatures.CylinderArgumentsForBase(Fields, operation);
+            var labels = ConstructionDraftFactory.PrimitiveFields(operation);
+            for (int i = 0; i < newFields.Length; i++)
+                if (newFields[i].Label != labels[i])
+                    newFields[i] = newFields[i].WithLabel(labels[i]);
+            Operation = operation;
+            Fields = Array.AsReadOnly(newFields);
+            return true;
+        }
 
         internal void KeepLiteralEdits(ConstructionDraft previous, int editedIndex, int editedCount)
         {
+            if (previous.Operation != Operation || previous.Fields.Count != Fields.Count)
+                return;
             for (int i = 0; i < Fields.Count; i++)
                 if ((i < editedIndex || i >= editedIndex + editedCount)
                     && !Fields[i].IsReadOnly && previous.Fields[i].HasChanges)

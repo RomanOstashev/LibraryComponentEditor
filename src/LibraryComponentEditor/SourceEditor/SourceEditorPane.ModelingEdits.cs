@@ -22,7 +22,7 @@ namespace LibraryComponentEditor.SourceEditor
             SynchronizeLuaIfChanged(source);
             if (LuaPrimitiveSignatures.IsBoolean(request.Operation))
             {
-                if (!CheckBooleanParameters(request.ParameterSnapshot, out error))
+                if (!CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
                     return false;
                 RefreshParameterValues();
                 if (!CanBoolean(request.Operation, request.Operands, request.TargetId))
@@ -41,7 +41,7 @@ namespace LibraryComponentEditor.SourceEditor
             if (change == null)
                 return false;
 
-            if (LuaPrimitiveSignatures.IsBoolean(request.Operation) && !CheckBooleanParameters(request.ParameterSnapshot, out error))
+            if (LuaPrimitiveSignatures.IsBoolean(request.Operation) && !CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
                 return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
             TemplateSelection? previous = request.TargetId.HasValue ? selection : request.InputId.HasValue
@@ -54,9 +54,9 @@ namespace LibraryComponentEditor.SourceEditor
             return true;
         }
 
-        private bool CheckBooleanParameters(string expected, out string error)
+        private bool CheckSavedParametersSnapshot(string expected, out string error)
         {
-            error = "Исходники изменились. Сохраните параметры и заново выберите операнды.";
+            error = "Исходники изменились. Сохраните параметры и повторите операцию.";
             try
             {
                 return _template != null && expected != null && !ParametersSource.HasChanges &&
@@ -102,6 +102,35 @@ namespace LibraryComponentEditor.SourceEditor
                 }
             }
             return true;
+        }
+
+        internal bool TryChangeCylinderBase(string expected, Guid id, string operation, out Guid? resultId, out string error)
+        {
+            resultId = null;
+            error = "Сохраните Lua и откройте актуальную карточку цилиндра.";
+            if (_luaDocument == null || !LuaSource.IsEditing || HasUnsavedLua || expected != LuaText)
+                return false;
+            SynchronizeLuaIfChanged(expected);
+            string parameterSnapshot = SavedParameterSnapshot;
+            if (!CheckSavedParametersSnapshot(parameterSnapshot, out error))
+                return false;
+            RefreshParameterValues();
+            var change = _luaDocument.PrepareCylinderBaseChange(expected, id, operation, out error);
+            if (change == null)
+                return false;
+            var changedId = change.Snapshot.FindConstruction(change.Name);
+            if (!changedId.HasValue || ModelingWorkspace.PrimitivePreview.FromRecipe(
+                change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(changedId.Value))) == null)
+            {
+                error = "Габариты выходят за допустимый диапазон.";
+                return false;
+            }
+            var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
+            if (!CheckSavedParametersSnapshot(parameterSnapshot, out error) ||
+                !TryCommitModelingChange(expected, change, selection, selection, out error))
+                return false;
+            resultId = FindConstruction(change.Name);
+            return resultId.HasValue;
         }
 
         internal bool CanRemoveConstruction(Guid id) =>

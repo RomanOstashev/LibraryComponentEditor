@@ -170,7 +170,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (TryReadPrimitiveArguments(operation, arguments, out var numbers, out int placementOffset))
             {
-                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, Dependencies(numbers), numbers, placementOffset: placementOffset));
+                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local, Dependencies(numbers), numbers, placementOffset: placementOffset, primitiveCallOffset: expression.Span.Start));
                 return true;
             }
 
@@ -189,6 +189,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             numbers = null;
             placementOffset = -1;
+            if (LuaPrimitiveSignatures.IsCylinder(operation) && IsShadowedStdlGlobal(operation))
+            {
+                WarnUnsupportedSolid($"Вызов {operation} может ссылаться на переопределённую функцию Lua. Используйте незатенённую функцию STDL.");
+                return false;
+            }
             int count = LuaPrimitiveSignatures.Dimensions(operation).Count;
             bool editablePlacement = LuaPrimitiveSignatures.HasEditablePlacement(operation);
             bool hasPlacement = editablePlacement && arguments.Expressions.Count == count + 1;
@@ -216,13 +221,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 .Select(value => value.Dependency).Distinct().ToArray();
 
         private int AddNode(string name, string operation, ConstructionOutput output, StatementSyntax statement,
-            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1, ExpressionListFunctionArgumentSyntax booleanArguments = null)
+            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1, ExpressionListFunctionArgumentSyntax booleanArguments = null, int primitiveCallOffset = -1)
         {
             return AppendConstruction(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
                 inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset,
                 visibleBodies: booleanArguments == null ? null : _bindings.Values.Where(IsCurrentPhysicalBody).Distinct().ToArray(),
                 operandOffsets: booleanArguments?.Expressions.Select(operand => operand.Span.Start).ToArray(),
-                operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray()));
+                operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray(), primitiveCallOffset: primitiveCallOffset));
         }
 
         // Every recognized solid, including synthetic inline transform nodes,

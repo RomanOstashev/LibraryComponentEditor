@@ -11,14 +11,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private static readonly string[] SphereFields = { "Радиус" };
         private static readonly string[] CenterFields = { "X центра", "Y центра", "Z центра" };
         private static readonly string[] RadiusHeightFields = { "Радиус", "Высота" };
+        private static readonly string[] EllipticalCylinderFields = { "Полуось X", "Полуось Y", "Высота" };
         private static readonly string[] ShiftFields = { "Смещение X", "Смещение Y", "Смещение Z" };
         private static readonly string[] RotationFields =
             { "X точки оси", "Y точки оси", "Z точки оси", "X направления", "Y направления", "Z направления", "Угол" };
         private static readonly string[] OriginFields = { "X основания", "Y основания", "Z основания" };
 
-        private static string[] PrimitiveFields(string operation)
+        internal static string[] PrimitiveFields(string operation)
         {
             var dimensions = operation == LuaPrimitiveSignatures.SphereOperation ? SphereFields
+                : operation == LuaPrimitiveSignatures.EllipticalCylinderOperation ? EllipticalCylinderFields
                 : LuaPrimitiveSignatures.HasCircularBase(operation) ? RadiusHeightFields : BlockFields;
             return dimensions.Concat(LuaPrimitiveSignatures.UsesCenterPoint(operation) ? CenterFields : OriginFields).ToArray();
         }

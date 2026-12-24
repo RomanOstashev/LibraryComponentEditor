@@ -195,6 +195,7 @@ Style.GetPort("Wire"):SetPlacement(Placement3D(Point3D(10, 0, 0), Vector3D(0, 0,
         foreach ($name in 'ConnectorInput', 'DiameterInput', 'ThreadInput') {
             $inputCell = $view.FindName($name)
             Assert ($inputCell.Parent -is [Windows.Controls.Grid] -and [Windows.Controls.Grid]::GetColumn($inputCell) -eq 1 -and
+                $inputCell.Style -eq $inputCell.FindResource('EntryTableComboBox') -and
                 $inputCell.BorderThickness.Left -eq 0 -and $inputCell.Margin.Left -eq 0) "$name is boxed inside a cell instead of occupying it."
         }
         $minHeight = $card.FindName('Fields').MinRowHeight

@@ -15,7 +15,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             inverse.Invert();
             var hit = inverse.Transform(point);
             var v = shape.Values;
-            bool cylinder = shape.Operation == LuaPrimitiveSignatures.CylinderOperation;
+            bool cylinder = LuaPrimitiveSignatures.IsCylinder(shape.Operation);
             bool cone = shape.Operation == LuaPrimitiveSignatures.ConeOperation;
             int n = LuaPrimitiveSignatures.Dimensions(shape.Operation).Count;
             if (n == 0 || v.Length != n + 3)
@@ -66,6 +66,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 normal = new Vector3D(hit.X - origin.X, hit.Y - origin.Y, 0);
                 if (normal.LengthSquared <= epsilon * epsilon)
                     return null;
+                if (shape.Operation == LuaPrimitiveSignatures.EllipticalCylinderOperation && v[0] != v[1])
+                {
+                    double scale = Math.Min(v[0], v[1]);
+                    normal = new Vector3D(normal.X / v[0] * (scale / v[0]),
+                        normal.Y / v[1] * (scale / v[1]), 0);
+                }
                 // The curved wall has no planar face center; keep the cursor position.
             }
             else if (Near(hit.X, origin.X - v[0] / 2) || Near(hit.X, origin.X + v[0] / 2))

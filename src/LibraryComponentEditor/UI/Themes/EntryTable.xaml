@@ -69,6 +69,16 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+    <!-- A dropdown is the value cell itself, not a separately framed input. -->
+    <Style x:Key="EntryTableComboBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Height" Value="Auto" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
     <Style x:Key="EntryTableEditor" TargetType="TextBox">
         <Setter Property="Padding" Value="4,0" />
         <Setter Property="BorderThickness" Value="0" />

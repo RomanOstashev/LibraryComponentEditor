@@ -41,7 +41,7 @@
                 <Border Grid.Column="1" Style="{StaticResource PipeHeader}"><TextBlock Text="Значение"/></Border>
                 <Border Grid.Row="1" Style="{StaticResource PipeLabel}"><TextBlock Text="Тип соединения"/></Border>
                 <ComboBox x:Name="ConnectorInput" Grid.Row="1" Grid.Column="1"
-                          BorderThickness="0" Background="Transparent" Height="Auto" MinHeight="0" Margin="0"
+                          Style="{StaticResource EntryTableComboBox}"
                           SelectionChanged="ConnectorChanged" DisplayMemberPath="Label"
                           SelectedValuePath="Id" AutomationProperties.Name="Тип соединения"/>
                 <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource PipeCell}" IsHitTestVisible="False"/>
@@ -49,7 +49,7 @@
                     <TextBlock Text="Номинальный диаметр DN, мм"/>
                 </Border>
                 <ComboBox x:Name="DiameterInput" Grid.Row="2" Grid.Column="1"
-                          BorderThickness="0" Background="Transparent" Height="Auto" MinHeight="0" Margin="0"
+                          Style="{StaticResource EntryTableComboBox}"
                           IsEditable="True" AutomationProperties.Name="Номинальный диаметр DN"
                           SelectionChanged="ValueChanged" LostKeyboardFocus="DiameterFocusLost"
                           PreviewKeyDown="DiameterKeyDown"/>
@@ -59,7 +59,7 @@
                     <TextBlock Text="Типоразмер резьбы"/>
                 </Border>
                 <ComboBox x:Name="ThreadInput" Grid.Row="3" Grid.Column="1" Visibility="Collapsed"
-                          BorderThickness="0" Background="Transparent" Height="Auto" MinHeight="0" Margin="0"
+                          Style="{StaticResource EntryTableComboBox}"
                           DisplayMemberPath="Label" SelectedValuePath="Id"
                           SelectionChanged="ValueChanged" AutomationProperties.Name="Типоразмер резьбы"/>
                 <Border Grid.Row="3" Grid.Column="1" Style="{StaticResource PipeCell}" IsHitTestVisible="False"

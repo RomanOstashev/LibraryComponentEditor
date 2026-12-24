@@ -69,7 +69,8 @@ function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueIn
             $editor.UpdateLayout()
         }
     }
-    $item = $table.Items[$index]
+    $numericRows = @($table.Items | Where-Object { -not $_.IsBaseSelector })
+    $item = $numericRows[$index]
     $column = $table.Columns[1]
     $table.ScrollIntoView($item, $column)
     $editor.UpdateLayout()

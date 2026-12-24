@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
@@ -15,8 +16,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private void RefreshFields()
         {
             var draft = Draft;
+            _baseChoiceRow = null;
             if (draft?.IsPrimitive == true)
-                Fields.ItemsSource = IsPlacementSelected ? draft.Fields.Skip(draft.OriginIndex) : draft.Fields.Take(draft.OriginIndex);
+            {
+                var fields = IsPlacementSelected ? draft.Fields.Skip(draft.OriginIndex) : draft.Fields.Take(draft.OriginIndex);
+                if (!IsPlacementSelected && LuaPrimitiveSignatures.IsCylinder(draft.Operation))
+                {
+                    _baseChoiceRow = new CylinderBaseRow(draft.Operation);
+                    Fields.ItemsSource = new object[] { _baseChoiceRow }.Concat(fields.Cast<object>()).ToArray();
+                }
+                else
+                    Fields.ItemsSource = fields;
+            }
             else if (draft?.IsRotation == true && !ShowsCustomAxis)
                 Fields.ItemsSource = draft.Fields.Skip(6);
             else
