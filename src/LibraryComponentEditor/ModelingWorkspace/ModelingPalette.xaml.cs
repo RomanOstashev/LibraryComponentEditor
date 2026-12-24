@@ -1,7 +1,6 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
-using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
@@ -47,8 +46,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private void RequestSolidAction(object sender, RoutedEventArgs args) =>
             SolidActionRequested?.Invoke((string)((Button)sender).Tag);
 
-        private void RequestBlock(object sender, RoutedEventArgs args) => PrimitiveRequested?.Invoke(LuaPrimitiveSignatures.BlockOperation);
-
-        private void RequestCylinder(object sender, RoutedEventArgs args) => PrimitiveRequested?.Invoke(LuaPrimitiveSignatures.CylinderOperation);
+        private void RequestPrimitive(object sender, RoutedEventArgs args) =>
+            PrimitiveRequested?.Invoke((string)((Button)sender).Tag);
     }
 }

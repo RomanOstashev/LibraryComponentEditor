@@ -9,12 +9,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     internal sealed partial class PrimitivePreview
     {
-        internal PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges, MeshGeometry3D topology = null)
+        internal PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges, MeshGeometry3D topology = null, Point3DCollection selectionEdges = null)
         {
             Mesh = mesh;
             Topology = topology ?? mesh;
             edges.Freeze();
             Edges = edges;
+            SelectionEdges = selectionEdges ?? edges;
+            SelectionEdges.Freeze();
         }
 
         // A valid empty volume is not a failure (null). Freeze so it is safe across WPF dispatchers.
@@ -31,6 +33,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
         // Keep kernel topology intact across chained Booleans; render-only normal splits must not require welding again.
         internal MeshGeometry3D Topology { get; }
         internal Point3DCollection Edges { get; }
+        // Smooth bodies can have a selection guide without introducing visible construction edges.
+        internal Point3DCollection SelectionEdges { get; }
 
         internal static PrimitivePreview FromRecipe(SolidRecipe shape, string extraOperation = null, double[] extraValues = null)
         {
@@ -61,11 +65,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 || values.Take(dimensions).Any(value => value <= 0))
                 return null;
 
+            var origin = new Point3D(values[dimensions], values[dimensions + 1], values[dimensions + 2]);
+            if (LuaPrimitiveSignatures.UsesCenterPoint(operation))
+                return BuildSphere(origin, values[0]);
+
             bool cylinder = operation == LuaPrimitiveSignatures.CylinderOperation;
             double halfX = cylinder ? values[0] : values[0] / 2;
             double halfY = cylinder ? values[0] : values[1] / 2;
             double height = values[dimensions - 1];
-            var origin = new Point3D(values[dimensions], values[dimensions + 1], values[dimensions + 2]);
             double minX = origin.X - halfX, maxX = origin.X + halfX;
             double minY = origin.Y - halfY, maxY = origin.Y + halfY;
             double maxZ = origin.Z + height;

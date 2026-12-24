@@ -20,7 +20,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $PluginDirectory 'LceBooleanNative.d
 $resourceRoot = '/LibraryComponentEditor;component/Resources/Icons'
 $uri = [Uri]::new("$resourceRoot/ActionIcons.xaml", [UriKind]::Relative)
 $icons = [Windows.Application]::LoadComponent($uri)
-$actionIcons = 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Subtract', 'Unite', 'Intersect', 'Apply', 'Cancel' |
+$actionIcons = 'Add', 'Copy', 'Edit', 'Delete', 'Save', 'Open', 'Fit', 'Block', 'Sphere', 'Subtract', 'Unite', 'Intersect', 'Apply', 'Cancel' |
     ForEach-Object { "${_}ActionIcon" }
 $treeIcons = 'ConstructionPlacementIcon', 'ConstructionCodeIcon', 'ConstructionParameterDeclarationIcon', 'ConstructionParameterUseIcon', 'OperandLinkIcon',
     'CollapseTreeIcon', 'ExpandTreeIcon', 'VisibleObjectIcon', 'HiddenObjectIcon', 'MixedObjectIcon'

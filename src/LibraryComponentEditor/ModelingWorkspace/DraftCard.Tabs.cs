@@ -44,6 +44,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private void UpdateDraftTabs(ConstructionDraft draft, IReadOnlyList<ConstructionNode> actions,
             bool hasPlacement, bool placementSelected)
         {
+            _placementTab.Header = ConstructionLabels.Placement(draft?.Operation);
             bool showPlacement = hasPlacement || placementSelected && draft?.IsPrimitive == true;
             bool pendingAction = draft?.IsTransform == true && !draft.TargetId.HasValue;
             if (!_actions.Select(node => node.Id).SequenceEqual(actions.Select(node => node.Id))

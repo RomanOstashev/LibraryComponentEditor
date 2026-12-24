@@ -31,13 +31,18 @@
                               AutomationProperties.Name="Инструменты">
                     <Button x:Name="CreateBlockButton" Style="{StaticResource ModelingButton}"
                             ToolTip="Параллелепипед" AutomationProperties.Name="Параллелепипед"
-                            Click="RequestBlock">
+                            Tag="CreateBlock" Click="RequestPrimitive">
                         <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource BlockActionIcon}" />
                     </Button>
                     <Button x:Name="CreateCylinderButton" Style="{StaticResource ModelingButton}"
                             ToolTip="Цилиндр" AutomationProperties.Name="Цилиндр"
-                            Click="RequestCylinder">
+                            Tag="CreateRightCircularCylinder" Click="RequestPrimitive">
                         <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CylinderActionIcon}" />
+                    </Button>
+                    <Button x:Name="CreateSphereButton" Style="{StaticResource ModelingButton}"
+                            ToolTip="Сфера" AutomationProperties.Name="Сфера"
+                            Tag="CreateSphere" Click="RequestPrimitive">
+                        <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource SphereActionIcon}" />
                     </Button>
                 </UniformGrid>
                 <UniformGrid x:Name="SecondaryTools" Style="{StaticResource ModelingButtonGrid}">

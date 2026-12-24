@@ -198,7 +198,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (hasPlacement)
             {
-                if (!TryReadPlacement(arguments.Expressions[count], out var origin))
+                bool resolved = LuaPrimitiveSignatures.UsesCenterPoint(operation)
+                    ? TryReadTriple(arguments.Expressions[count], "Point3D", out var origin)
+                    : TryReadPlacement(arguments.Expressions[count], out origin);
+                if (!resolved)
                     return false;
                 numbers = numbers.Concat(origin).ToArray();
             }

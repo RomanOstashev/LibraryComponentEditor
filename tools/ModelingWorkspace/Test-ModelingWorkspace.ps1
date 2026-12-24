@@ -12,6 +12,7 @@
 . (Join-Path $PSScriptRoot 'ParameterChoiceChecks.ps1')
 . (Join-Path $PSScriptRoot 'FormulaTrialChecks.ps1')
 . (Join-Path $PSScriptRoot 'CylinderAndPointChecks.ps1')
+. (Join-Path $PSScriptRoot 'SphereChecks.ps1')
 . (Join-Path $PSScriptRoot 'SolidActionChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanActionChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanTreeChecks.ps1')
@@ -25,6 +26,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
     if ($all -or $scenario -eq 'Modeling') {
         Test-ModelingWorkspace $editor $json $lua
         Test-ConstructionCommit $editor $json $lua
+        Test-Sphere $editor $json $lua
         Test-TreeSelectionControls $editor $json $lua
         Test-BooleanUnionWorkspace $editor $json $lua
         Test-BooleanIntersectionWorkspace $editor $json $lua

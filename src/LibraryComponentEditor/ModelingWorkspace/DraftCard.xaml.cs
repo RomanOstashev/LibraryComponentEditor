@@ -49,7 +49,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
                 CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
                 PickPointButton.Visibility = draft != null && !transform && !clone && !boolean ? Visibility.Visible : Visibility.Collapsed;
-                string pointAction = port ? "Указать точку порта в 3D" : "Указать систему координат";
+                string pointAction = port ? "Указать точку порта в 3D"
+                    : LuaPrimitiveSignatures.UsesCenterPoint(draft?.Operation) ? "Указать центр" : "Указать систему координат";
                 PickPointButton.ToolTip = pointAction;
                 System.Windows.Automation.AutomationProperties.SetName(PickPointButton, pointAction);
                 Fields.Visibility = clone || boolean ? Visibility.Collapsed : Visibility.Visible;
