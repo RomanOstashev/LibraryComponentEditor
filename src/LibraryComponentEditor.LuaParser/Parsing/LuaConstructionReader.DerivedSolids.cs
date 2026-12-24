@@ -40,6 +40,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             int[] inputs;
             LuaNumber[] numbers;
             int placementOffset = -1, prismTableOffset = -1, prismTableLength = 0;
+            var placement = PlacementArgument.None;
             if (TryReadClone(expression, out int original))
             {
                 operation = LuaPrimitiveSignatures.CloneOperation;
@@ -49,9 +50,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else
             {
                 if (!TryReadSimpleCall(expression, out operation, out var arguments)
-                    || !TryReadPrimitiveArguments(operation, arguments, out numbers, out placementOffset))
+                    || !TryReadPrimitiveArguments(operation, arguments, out numbers, out placementOffset, out placement))
                     return false;
-                inputs = Dependencies(numbers);
+                inputs = PrimitiveDependencies(numbers, placement);
                 if (operation == LuaPrimitiveSignatures.PrismOperation)
                 {
                     prismTableOffset = arguments.Expressions[0].Span.Start;
@@ -63,7 +64,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 expression.Span.End - local.Span.Start, inputs, numbers, placementOffset: placementOffset,
                 comments: GetInternalComments(expression), parameterScopeOffset: _parameterScopeOffset,
                 primitiveCallOffset: LuaPrimitiveSignatures.HasEditablePlacement(operation) ? expression.Span.Start : -1,
-                prismTableOffset: prismTableOffset, prismTableLength: prismTableLength));
+                prismTableOffset: prismTableOffset, prismTableLength: prismTableLength,
+                placementReference: placement.Reference, placementArgumentOffset: placement.Offset, placementArgumentLength: placement.Length));
             int ordinal = 0;
             foreach (var step in steps)
             {

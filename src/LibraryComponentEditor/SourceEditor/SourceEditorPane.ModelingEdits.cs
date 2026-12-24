@@ -22,7 +22,8 @@ namespace LibraryComponentEditor.SourceEditor
 
             SynchronizeLuaIfChanged(source);
             bool boolean = LuaPrimitiveSignatures.IsBoolean(request.Operation);
-            bool requiresParameterSnapshot = boolean || request.Operation == LuaPrimitiveSignatures.PrismOperation;
+            bool requiresParameterSnapshot = boolean || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
+                request.Operation == LuaPrimitiveSignatures.PlacementOperation || request.PlacementId.HasValue || request.ChangePlacementBinding;
             if (requiresParameterSnapshot)
             {
                 if (!CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))

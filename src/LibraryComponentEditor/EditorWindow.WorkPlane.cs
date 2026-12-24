@@ -10,7 +10,7 @@ namespace LibraryComponentEditor
     public partial class EditorWindow
     {
         private static bool CanPickWorkPlanePoint(ConstructionDraft draft) =>
-            draft != null && LuaPrimitiveSignatures.HasEditablePlacement(draft.Operation) && draft.Fields.Skip(draft.OriginIndex).All(field => !field.IsReadOnly);
+            draft != null && !draft.PlacementId.HasValue && LuaPrimitiveSignatures.HasEditablePlacement(draft.Operation) && draft.Fields.Skip(draft.OriginIndex).All(field => !field.IsReadOnly);
 
         private void ToggleWorkPlanePoint()
         {
@@ -96,7 +96,7 @@ namespace LibraryComponentEditor
 
             var bindings = new StyleParameterOption[current.Values.Length];
             var request = new ConstructionEditRequest(draft.SourceText, draft.Operation, id, current.Values, bindings,
-                forcePlacement: true, parameterSnapshot: draft.PrismParameterSnapshot);
+                forcePlacement: true, parameterSnapshot: draft.ModelParameterSnapshot);
             if (!SourcesPane.TryApplyConstructionEdit(request, out _, out error))
                 return false;
 

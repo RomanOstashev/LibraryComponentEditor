@@ -72,7 +72,7 @@ namespace LibraryComponentEditor
         {
             var draft = ModelingDraft.Draft;
             bool confirm = draft?.IsBoolean == true && draft.HasChanges ||
-                draft?.IsPrism == true && (!draft.TargetId.HasValue || HasDraftChanges);
+                draft?.UsesDeferredEdits == true && (!draft.TargetId.HasValue || HasDraftChanges);
             if (!confirm)
                 return false;
             // Keep the draft and its selection if validation fails; the click has still been
@@ -90,7 +90,7 @@ namespace LibraryComponentEditor
                 return ConfirmationWindow.Confirm(this, "Несохранённое размещение",
                     "Отбросить изменения в параметрах порта?", "Отбросить");
             return ConfirmationWindow.Confirm(this, "Несохранённое построение",
-                "Отбросить изменения в параметрах призмы?", "Отбросить");
+                draft.IsPrism ? "Отбросить изменения в параметрах призмы?" : "Отбросить изменения локальной системы координат?", "Отбросить");
         }
 
         private void OpenModelingDraft(ConstructionDraft draft)
@@ -103,7 +103,7 @@ namespace LibraryComponentEditor
         private void ApplyPrimitiveEdit()
         {
             var draft = ModelingDraft.Draft;
-            if (draft?.TargetId.HasValue == true && !draft.IsTransform && !draft.IsClone && !draft.IsBoolean && !draft.IsPrism && draft.HasChanges)
+            if (draft?.TargetId.HasValue == true && !draft.IsTransform && !draft.IsClone && !draft.IsBoolean && !draft.UsesDeferredEdits && draft.HasChanges)
                 ApplyModelingDraft(keepEditor: true);
         }
 
@@ -129,8 +129,10 @@ namespace LibraryComponentEditor
 
         private bool TryCommitDraft(ConstructionDraft draft, out string error, Point3D? origin = null, bool keepEditor = false)
         {
-            if (BuildDraftPreview(draft, out var values, out error, origin) == null
-                || !SourcesPane.TryApplyConstructionEdit(draft.CreateEdit(values, forcePlacement: origin.HasValue),
+            double[] values;
+            bool valid = draft.IsPlacementBasis ? TryReadBasisDraft(draft, out values, out error)
+                : BuildDraftPreview(draft, out values, out error, origin) != null;
+            if (!valid || !SourcesPane.TryApplyConstructionEdit(draft.CreateEdit(values, forcePlacement: origin.HasValue),
                     out var id, out error))
                 return false;
 
@@ -140,7 +142,7 @@ namespace LibraryComponentEditor
             {
                 ShowModelingDraft(null);
                 RestoreConstructionSelection(id);
-                if ((draft.IsTransform || draft.Operation == LuaPrimitiveSignatures.SubtractOperation) && id.HasValue)
+                if ((draft.IsTransform || draft.IsPlacementBasis || draft.Operation == LuaPrimitiveSignatures.SubtractOperation) && id.HasValue)
                     EditPrimitive(id.Value);
             }
             return true;
@@ -161,8 +163,13 @@ namespace LibraryComponentEditor
         private void ShowModelingDraft(ConstructionDraft draft)
         {
             var previous = ModelingDraft.Draft;
-            if (draft?.IsPrism == true && !ReferenceEquals(draft, previous))
-                draft.CapturePrismParameters(SourcesPane.SavedParameterSnapshot);
+            if (draft != null && !ReferenceEquals(draft, previous))
+            {
+                if (draft.UsesModelParameterSnapshot)
+                    draft.CaptureModelParameters(SourcesPane.SavedParameterSnapshot);
+                if (draft.SupportsNamedPlacement)
+                    draft.ConfigurePlacements(SourcesPane.PlacementChoices(draft.TargetId));
+            }
             var previousTarget = previous?.TargetId;
             bool wasOpen = ModelingDraft.Draft != null;
             bool open = draft != null;

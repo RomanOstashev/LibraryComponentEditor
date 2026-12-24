@@ -6,7 +6,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal readonly struct EditableConstruction
     {
         internal EditableConstruction(double[] values, bool[] readOnly, bool[] bindable,
-            StyleParameterOption[] boundParameters, string[] formulas, string operation, Guid? inputId)
+            StyleParameterOption[] boundParameters, string[] formulas, string operation, Guid? inputId, Guid? placementId = null)
         {
             Values = values;
             ReadOnly = readOnly;
@@ -15,6 +15,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             Formulas = formulas;
             Operation = operation;
             InputId = inputId;
+            PlacementId = placementId;
         }
 
         internal double[] Values { get; }
@@ -24,5 +25,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal string[] Formulas { get; }
         internal string Operation { get; }
         internal Guid? InputId { get; }
+        internal Guid? PlacementId { get; }
     }
 }

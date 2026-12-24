@@ -1,0 +1,68 @@
+﻿function Test-PlacementBasis($editor, [string]$json, [string]$lua) {
+    $originalLua = [IO.File]::ReadAllText($lua)
+    $source = '-- Basis fixture: keep neighbor' + [Environment]::NewLine
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
+    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $palette = $editor.FindName('ModelingTools')
+    $button = $palette.FindName('CreatePlacementButton')
+    $card = $editor.FindName('ModelingDraft')
+    $tree = $editor.FindName('Constructions')
+    $scene = $editor.FindName('Scene')
+    $draft = $scene.FindName('DraftGeometry')
+    $accepted = $scene.FindName('AcceptedGeometry')
+    $axisZ = $scene.FindName('LocalBasisZ')
+    $axisX = $scene.FindName('LocalBasisX')
+    $axisY = $scene.FindName('LocalBasisY')
+    try {
+        [IO.File]::WriteAllText($lua, $source)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open placement fixture.'
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Система координат') 'Basis tool unavailable.'
+        Assert-ActionIcon $button 'ConstructionPlacementIcon' 22
+        Click-ModelingButton $button
+        Assert ($card.FindName('Fields').Items.Count -eq 9 -and $axisX.Points.Count -eq 2 -and
+            $axisY.Points.Count -eq 2 -and $axisZ.Points.Count -eq 2 -and -not $draft.Content) 'Basis not shown as auxiliary axes.'
+        (Get-ModelingField $editor $card 5).Text = '0'
+        Assert ($axisZ.Points.Count -eq 0) 'Zero direction still displayed.'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source -and $card.IsVisible) 'Invalid basis was published.'
+        $card.FindName('BasisPreset').SelectedIndex = 2
+        Assert ($axisZ.Points[1].X -gt $axisZ.Points[0].X -and $axisZ.Points[0].Z -eq $axisZ.Points[1].Z) 'YZ preset did not direct Z along X.'
+        (Get-ModelingField $editor $card 0).Text = '20'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        $saved = [IO.File]::ReadAllText($lua)
+        Assert ($saved.Contains('local placement_1 = Placement3D(Point3D(20, 0, 0), Vector3D(1, 0, 0), Vector3D(0, 1, 0))') -and
+            -not $saved.Contains('AddSolid(placement_1)') -and $saved.Contains('-- Basis fixture: keep neighbor')) 'Basis Lua incorrect or published as body.'
+        Assert ($open.Invoke($editor, $folder)) 'Could not reopen saved basis.'
+        $row = $tree.Items | Where-Object Caption -ceq 'Система координат'
+        Assert ($row.Node.Name -ceq 'placement_1') 'Basis node not restored.'
+        Click-ModelingButton $palette.FindName('CreateCylinderButton')
+        $reference = $card.FindName('PlacementReferenceChoice')
+        Assert ($reference.Items.Count -eq 2) 'Named placement choice missing.'
+        $reference.SelectedIndex = 1
+        (Get-ModelingField $editor $card 0).Text = '20'
+        (Get-ModelingField $editor $card 1).Text = '120'
+        $bounds = $draft.Content.Bounds
+        Assert ([Math]::Abs($bounds.X - 20) -lt 1e-8 -and [Math]::Abs($bounds.SizeX - 120) -lt 1e-8 -and
+            [Math]::Abs($bounds.SizeY - 40) -lt 1e-8 -and [Math]::Abs($bounds.SizeZ - 40) -lt 1e-8) 'Cylinder did not follow local Z along X.'
+        Invoke-ModelingKey (Get-ModelingField $editor $card 1) Enter
+        $savedCylinder = [IO.File]::ReadAllText($lua)
+        Assert ($savedCylinder.Contains('CreateRightCircularCylinder(20, 120, placement_1)') -and
+            $savedCylinder.Contains('AddSolid(cylinder_1)') -and -not $savedCylinder.Contains('AddSolid(placement_1)')) 'Cylinder reference incorrect.'
+        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Named placement body did not reopen.'
+        $bounds = $accepted.Content.Bounds
+        Assert ([Math]::Abs($bounds.X - 20) -lt 1e-8 -and [Math]::Abs($bounds.SizeX - 120) -lt 1e-8) 'Reopened named placement changed orientation.'
+        $row = $tree.Items | Where-Object Caption -ceq 'Система координат'
+        Select-ModelingNode $editor $tree 'placement_1'
+        $origin = Get-ModelingField $editor $card 0
+        $origin.Text = '60'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        Assert ([Math]::Abs($accepted.Content.Bounds.X - 60) -lt 1e-8 -and
+            [IO.File]::ReadAllText($lua).Contains('CreateRightCircularCylinder(20, 120, placement_1)')) 'Editing named basis did not update its cylinder.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $savedCylinder -and [Math]::Abs($accepted.Content.Bounds.X - 20) -lt 1e-8) 'Basis edit was not one Undo step.'
+    } finally {
+        [IO.File]::WriteAllText($lua, $originalLua)
+        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after basis checks.'
+    }
+}

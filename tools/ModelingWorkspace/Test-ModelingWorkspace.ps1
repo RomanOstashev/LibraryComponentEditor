@@ -12,6 +12,7 @@
 . (Join-Path $PSScriptRoot 'ParameterChoiceChecks.ps1')
 . (Join-Path $PSScriptRoot 'FormulaTrialChecks.ps1')
 . (Join-Path $PSScriptRoot 'CylinderAndPointChecks.ps1')
+. (Join-Path $PSScriptRoot 'PlacementBasisChecks.ps1')
 . (Join-Path $PSScriptRoot 'SphereChecks.ps1')
 . (Join-Path $PSScriptRoot 'ConeChecks.ps1')
 . (Join-Path $PSScriptRoot 'PyramidChecks.ps1')
@@ -54,6 +55,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
     }
     if ($all -or $scenario -eq 'Placement') {
         Test-CylinderAndWorkPlane $editor $json $lua
+        Test-PlacementBasis $editor $json $lua
         if (-not $all) { Test-WorkPlaneSnap $editor $lua }
     }
     if ($all -or $scenario -eq 'Transforms') {

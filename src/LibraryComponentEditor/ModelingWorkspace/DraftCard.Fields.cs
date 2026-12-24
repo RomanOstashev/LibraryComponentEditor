@@ -33,6 +33,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             else
                 Fields.ItemsSource = draft?.Fields;
             RefreshPrismTools();
+            RefreshPlacementControls();
         }
 
         internal void SetParameterChoices(StyleParameterValues choices)
@@ -125,7 +126,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             }
             if (Draft?.IsPort == true)
                 PortEditFinished?.Invoke();
-            else if (Draft?.TargetId.HasValue == true && !Draft.IsTransform && !Draft.IsPrism)
+            else if (Draft?.TargetId.HasValue == true && !Draft.IsTransform && !Draft.UsesDeferredEdits)
                 PrimitiveEditFinished?.Invoke();
         }
 
@@ -168,6 +169,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             _editingInput = null;
             CloseCompletion();
             field.Text = input.Text;
+            if (Draft.IsPlacementBasis)
+                RefreshBasisPreset();
             DraftChanged?.Invoke();
         }
     }

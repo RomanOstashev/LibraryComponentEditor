@@ -14,7 +14,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var inverse = world;
             inverse.Invert();
             var hit = inverse.Transform(point);
-            var v = shape.Values;
+            var v = PrimitiveLocalValues(shape);
             bool cylinder = LuaPrimitiveSignatures.IsCylinder(shape.Operation);
             bool cone = shape.Operation == LuaPrimitiveSignatures.ConeOperation;
             if (shape.Operation == LuaPrimitiveSignatures.PrismOperation)

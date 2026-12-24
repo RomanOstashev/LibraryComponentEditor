@@ -68,6 +68,11 @@
                             Click="RequestPort">
                         <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource PortPlacementIcon}" />
                     </Button>
+                    <Button x:Name="CreatePlacementButton" Style="{StaticResource ModelingButton}"
+                            ToolTip="Система координат" AutomationProperties.Name="Система координат"
+                            Tag="Placement3D" Click="RequestPrimitive">
+                        <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ConstructionPlacementIcon}" />
+                    </Button>
                 </UniformGrid>
             </StackPanel>
         </Border>

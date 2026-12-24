@@ -115,6 +115,20 @@
                         <ComboBoxItem Content="Произвольная" />
                     </ComboBox>
                 </DockPanel>
+                <DockPanel x:Name="PlacementReferencePanel" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
+                    <TextBlock DockPanel.Dock="Left" Text="СК" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <ComboBox x:Name="PlacementReferenceChoice" DisplayMemberPath="Name" SelectionChanged="ChoosePlacementReference"
+                              AutomationProperties.Name="Локальная система координат" />
+                </DockPanel>
+                <DockPanel x:Name="BasisPresetPanel" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
+                    <TextBlock DockPanel.Dock="Left" Text="Плоскость" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <ComboBox x:Name="BasisPreset" SelectionChanged="ChooseBasisPreset" AutomationProperties.Name="Базовая плоскость">
+                        <ComboBoxItem Content="XY" />
+                        <ComboBoxItem Content="XZ" />
+                        <ComboBoxItem Content="YZ" />
+                        <ComboBoxItem Content="Произвольная" />
+                    </ComboBox>
+                </DockPanel>
                 <DockPanel x:Name="PrismVertexTools" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button x:Name="AddPrismVertexButton" Style="{StaticResource EntryActionButton}" Focusable="False"

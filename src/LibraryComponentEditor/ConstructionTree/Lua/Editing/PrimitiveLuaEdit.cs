@@ -7,7 +7,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal static partial class PrimitiveLuaEdit
     {
         internal static string Create(string text, LuaPublication publication, IEnumerable<string> results,
-            IEnumerable<string> identifiers, int ordinal, string operation, int dimensionCount, double[] values, string[] references, out string name, bool forcePlacement = false)
+            IEnumerable<string> identifiers, int ordinal, string operation, int dimensionCount, double[] values, string[] references, out string name, bool forcePlacement = false, string placementExpression = null)
         {
             name = null;
             if (publication == null)
@@ -18,7 +18,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             string dimensions = operation == LuaPrimitiveSignatures.PrismOperation
                 ? PrismTable(dimensionCount, i => Argument(values[i], references[i])) + ", " + Argument(values[0], references[0])
                 : string.Join(", ", Enumerable.Range(0, dimensionCount).Select(i => Argument(values[i], references[i])));
-            string solid = $"local {name} = {operation}({dimensions}{Placement(operation, dimensionCount, values, references, forcePlacement)})";
+            string placement = placementExpression == null ? Placement(operation, dimensionCount, values, references, forcePlacement) : ", " + placementExpression;
+            string solid = $"local {name} = {operation}({dimensions}{placement})";
             return Publish(text, publication, results, occupied, solid, name);
         }
 
@@ -64,10 +65,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         internal static string Edit(string text, LuaConstruction entry, int dimensionCount, double[] previous, double[] values,
-            string[] references, bool forcePlacement = false, bool[] literalOverrides = null)
+            string[] references, bool forcePlacement = false, bool[] literalOverrides = null, string placementOverride = null)
         {
             var edits = new List<(int Start, int Length, string Text)>();
-            for (int i = 0; i < entry.Numbers.Length; i++)
+            int editCount = placementOverride == null ? entry.Numbers.Length : entry.DimensionCount;
+            for (int i = 0; i < editCount; i++)
             {
                 var before = entry.Numbers[i];
                 if (!TryArgumentReplacement(before, previous[i], values[i], references[i], literalOverrides?[i] == true, out string replacement))
@@ -76,13 +78,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     edits.Add((before.Start, before.Length, replacement));
             }
 
-            if (entry.PlacementOffset >= 0)
-            {
-                string placement = Placement(entry.Operation, dimensionCount, values, references, forcePlacement);
-                if (placement.Length != 0)
-                    edits.Add((entry.PlacementOffset, 0, placement));
-            }
-
+            if (!AddPlacementEdit(text, entry, dimensionCount, values, references, forcePlacement, placementOverride, edits))
+                return null;
             return LuaTextEdits.Apply(text, edits);
         }
 
@@ -125,7 +122,32 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal static string Argument(double value, string reference) => reference ?? LuaTextEdits.FormatNumber(value);
 
-        private static string Placement(string operation, int dimensionCount, double[] values, string[] references, bool forcePlacement)
+        private static bool AddPlacementEdit(string text, LuaConstruction entry, int dimensions, double[] values,
+            string[] references, bool forcePlacement, string placementOverride, List<(int Start, int Length, string Text)> edits)
+        {
+            if (placementOverride != null)
+            {
+                if (entry.PlacementArgumentLength > 0)
+                {
+                    if (text.Substring(entry.PlacementArgumentOffset, entry.PlacementArgumentLength).Contains("--"))
+                        return false;
+                    edits.Add((entry.PlacementArgumentOffset, entry.PlacementArgumentLength, placementOverride));
+                }
+                else if (entry.PlacementOffset >= 0)
+                    edits.Add((entry.PlacementOffset, 0, ", " + placementOverride));
+                else
+                    return false;
+            }
+            else if (entry.PlacementOffset >= 0)
+            {
+                string placement = Placement(entry.Operation, dimensions, values, references, forcePlacement);
+                if (placement.Length != 0)
+                    edits.Add((entry.PlacementOffset, 0, placement));
+            }
+            return true;
+        }
+
+        internal static string Placement(string operation, int dimensionCount, double[] values, string[] references, bool forcePlacement)
         {
             var coordinates = Enumerable.Range(dimensionCount, 3);
             if (!forcePlacement && coordinates.All(i => values[i] == 0 && references[i] == null))

@@ -34,7 +34,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     .Select(pair => pair.Key).ToArray();
                 int publishAt = _publicationName == null ? _text.Length : _publicationOffset;
                 // Keep old, interleaved declarations in their original order when extending a hand-edited script.
-                bool interleaved = _nodes.Any(node => node.Output == ConstructionOutput.Solid
+                bool interleaved = _nodes.Any(node => (node.Output == ConstructionOutput.Solid || node.Operation == LuaPrimitiveSignatures.PlacementOperation)
                     && node.Start >= _geometryOffset && node.Start < publishAt);
                 int declareAt = _publicationName == null || interleaved ? publishAt : _geometryOffset;
                 return new LuaPublication(publishAt, declareAt, _publicationName, availableSolids, _geometryOffset,

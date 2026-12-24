@@ -21,7 +21,7 @@ namespace LibraryComponentEditor.Scene3D
         internal Func<bool> ConfirmDraftClick { get; set; }
         internal void FocusModelingSurface() => Viewport.Focus();
 
-        private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null || !_operandSelectionBounds.IsEmpty;
+        private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null || !_operandSelectionBounds.IsEmpty || !_localBasisBounds.IsEmpty;
 
         internal void ShowDraft(PrimitivePreview preview)
         {
@@ -174,6 +174,7 @@ namespace LibraryComponentEditor.Scene3D
             if (DraftGeometry.Content != null)
                 bounds.Union(DraftGeometry.Content.Bounds);
             bounds.Union(_operandSelectionBounds);
+            bounds.Union(_localBasisBounds);
             return bounds;
         }
 

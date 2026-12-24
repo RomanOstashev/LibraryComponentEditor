@@ -24,11 +24,11 @@ namespace LibraryComponentEditor
                 double literal = field.DefaultValue;
                 if ((text.Length != 0 && !NumberInput.TryReadReal(text, out literal)) || !field.AcceptsValue(literal))
                     return $"Проверьте значение поля «{field.Label}».";
-                if (draft.IsPrism)
+                if (draft.UsesDeferredEdits)
                 {
                     if (field.IsInputReadOnly)
                         return "Выражение Lua нельзя безопасно заменить.";
-                    ModelingDraft.UpdateDraftAndNotify(() => field.SetPrismLiteral(literal));
+                    ModelingDraft.UpdateDraftAndNotify(() => field.SetDeferredLiteral(literal));
                 }
                 else if (field.IsReadOnly && draft.TargetId is Guid existing)
                 {
@@ -52,7 +52,7 @@ namespace LibraryComponentEditor
 
             string formula = ParameterFormula.ToLua(display, options);
             double[] values;
-            if (draft.TargetId is Guid id && !draft.IsPrism)
+            if (draft.TargetId is Guid id && !draft.UsesDeferredEdits)
             {
                 if (SourcesPane.HasUnsavedLua)
                     return "Перед изменением формулы сохраните правки Lua.";
@@ -71,10 +71,10 @@ namespace LibraryComponentEditor
             var proposed = SourcesPane.PreviewConstructionEdit(request, out string problemFormula);
             if (proposed == null)
                 return problemFormula;
-            if (PreviewGeometry(draft, proposed) == null)
+            if (draft.IsPlacementBasis ? !PlacementBasis.IsValid(proposed) : PreviewGeometry(draft, proposed) == null)
                 return "Габариты выходят за допустимый диапазон.";
 
-            if (!draft.TargetId.HasValue || draft.IsPrism)
+            if (!draft.TargetId.HasValue || draft.UsesDeferredEdits)
                 ModelingDraft.UpdateDraftAndNotify(() => field.ChooseFormula(formula, display, proposed[index]));
             else if (SourcesPane.TryApplyConstructionEdit(request, out var result, out problemFormula))
                 ReloadBoundDraft(draft, result.Value, index);
@@ -100,7 +100,7 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             if (!draft.Fields[index].AcceptsUnit(parameter))
                 return "Единица измерения параметра не подходит для этого поля. В формуле можно использовать отношение величин с одинаковыми единицами.";
-            if (!(draft.TargetId is Guid id) || draft.IsPrism)
+            if (!(draft.TargetId is Guid id) || draft.UsesDeferredEdits)
             {
                 if (!draft.Fields[index].AcceptsValue(parameter.Value))
                     return "Выберите параметр с положительным значением для габарита.";

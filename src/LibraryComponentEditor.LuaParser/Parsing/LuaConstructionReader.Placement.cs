@@ -1,0 +1,56 @@
+using System;
+using System.Linq;
+using Loretta.CodeAnalysis.Lua.Syntax;
+
+namespace LibraryComponentEditor.ConstructionTree.Lua
+{
+    internal sealed partial class LuaConstructionReader
+    {
+        private readonly struct PlacementArgument
+        {
+            internal PlacementArgument(int reference, int offset, int length)
+            { Reference = reference; Offset = offset; Length = length; }
+            internal static PlacementArgument None => new PlacementArgument(-1, -1, 0);
+            internal int Reference { get; }
+            internal int Offset { get; }
+            internal int Length { get; }
+        }
+
+        private bool TryReadBasis(ExpressionSyntax expression, out LuaNumber[] numbers)
+        {
+            numbers = null;
+            if (IsShadowedStdlGlobal(LuaPrimitiveSignatures.PlacementOperation) ||
+                IsShadowedStdlGlobal("Point3D") || IsShadowedStdlGlobal("Vector3D") ||
+                !TryReadCall(expression, LuaPrimitiveSignatures.PlacementOperation, out var args)
+                || !TryReadTriple(args.Expressions[0], "Point3D", out var origin)
+                || !TryReadTriple(args.Expressions[1], "Vector3D", out var z)
+                || !TryReadTriple(args.Expressions[2], "Vector3D", out var x))
+                return false;
+            numbers = origin.Concat(z).Concat(x).ToArray();
+            return true;
+        }
+
+        private bool TryReadPrimitivePlacement(ExpressionSyntax expression, out LuaNumber[] origin, out PlacementArgument placement)
+        {
+            origin = Array.Empty<LuaNumber>();
+            placement = PlacementArgument.None;
+            if (expression is IdentifierNameSyntax name && _bindings.TryGetValue(name.Identifier.ValueText, out int reference)
+                && _nodes[reference].Operation == LuaPrimitiveSignatures.PlacementOperation)
+            {
+                placement = new PlacementArgument(reference, expression.Span.Start, expression.Span.Length);
+                return true;
+            }
+            if (!TryReadPlacement(expression, out origin))
+            {
+                if (expression is IdentifierNameSyntax)
+                    WarnUnsupportedSolid("Ссылка на локальную систему координат не разрешена.");
+                return false;
+            }
+            placement = new PlacementArgument(-1, expression.Span.Start, expression.Span.Length);
+            return true;
+        }
+
+        private static int[] PrimitiveDependencies(LuaNumber[] numbers, PlacementArgument placement) =>
+            placement.Reference < 0 ? Dependencies(numbers) : Dependencies(numbers).Append(placement.Reference).Distinct().ToArray();
+    }
+}

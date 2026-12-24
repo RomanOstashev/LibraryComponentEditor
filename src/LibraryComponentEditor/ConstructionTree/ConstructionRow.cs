@@ -127,6 +127,8 @@ namespace LibraryComponentEditor.ConstructionTree
                 return new ConstructionRow(node, "Цилиндр", "Cylinder", node.Name, inputs);
             switch (node.Operation)
             {
+                case LuaPrimitiveSignatures.PlacementOperation:
+                    return new ConstructionRow(node, "Система координат", "Placement", node.Name, inputs);
                 case LuaPrimitiveSignatures.PrismOperation:
                     return CreatePrimitiveRow("Призма", "Prism");
                 case LuaPrimitiveSignatures.PyramidOperation:
@@ -164,9 +166,12 @@ namespace LibraryComponentEditor.ConstructionTree
 
             var rows = node.Inputs.Select(input => model.GetNode(input.NodeId)).Where(input => !action && input.Output == ConstructionOutput.Solid)
                 .Select(input => CreateConstruction(input, "Исходное тело")).ToList();
-            Guid? editorTarget = LuaPrimitiveSignatures.HasEditablePlacement(node.Operation) ? (Guid?)node.Id : null;
+            Guid? editorTarget = LuaPrimitiveSignatures.HasEditablePlacement(node.Operation) || node.Operation == LuaPrimitiveSignatures.PlacementOperation ? (Guid?)node.Id : null;
             var arguments = CreateArguments(model, node, node.Arguments.Where(argument => !argument.InPlacement), editorTarget, false).ToList();
-            var placement = CreateArguments(model, node, node.Arguments.Where(argument => argument.InPlacement), editorTarget, true).ToArray();
+            var placement = CreateArguments(model, node, node.Arguments.Where(argument => argument.InPlacement), editorTarget, true)
+                .Concat(node.Inputs.Select(input => model.GetNode(input.NodeId))
+                    .Where(input => input.Operation == LuaPrimitiveSignatures.PlacementOperation)
+                    .Select(input => CreateOperandLink(input, "Локальный базис"))).ToArray();
             if (node.HasPlacement)
                 arguments.Add(new ConstructionRow(null, ConstructionLabels.Placement(node.Operation), "Placement",
                     LuaPrimitiveSignatures.UsesCenterPoint(node.Operation) ? "oPoint · Point3D" : "oPlacement · Placement3D", placement, editorTarget, opensPlacement: true));
