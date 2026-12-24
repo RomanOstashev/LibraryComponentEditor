@@ -17,7 +17,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             { "X точки оси", "Y точки оси", "Z точки оси", "X направления", "Y направления", "Z направления", "Угол" };
         private static readonly string[] OriginFields = { "X основания", "Y основания", "Z основания" };
 
-        private static string[] PrimitiveFields(string operation)
+        internal static string[] PrimitiveFields(string operation)
         {
             var dimensions = operation == LuaPrimitiveSignatures.SphereOperation ? SphereFields
                 : operation == LuaPrimitiveSignatures.EllipticalCylinderOperation ? EllipticalCylinderFields

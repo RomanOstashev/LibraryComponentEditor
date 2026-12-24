@@ -102,11 +102,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (TargetId.HasValue || !LuaPrimitiveSignatures.IsCylinder(Operation) ||
                 !LuaPrimitiveSignatures.IsCylinder(operation) || operation == Operation)
                 return false;
-            var newFields = operation == LuaPrimitiveSignatures.EllipticalCylinderOperation
-                ? new[] { Fields[0].WithLabel("Полуось X"), Fields[0].WithLabel("Полуось Y") }.Concat(Fields.Skip(1))
-                : new[] { Fields[0].WithLabel("Радиус") }.Concat(Fields.Skip(2));
+            var newFields = LuaPrimitiveSignatures.CylinderArgumentsForBase(Fields, operation);
+            var labels = ConstructionDraftFactory.PrimitiveFields(operation);
+            for (int i = 0; i < newFields.Length; i++)
+                if (newFields[i].Label != labels[i])
+                    newFields[i] = newFields[i].WithLabel(labels[i]);
             Operation = operation;
-            Fields = Array.AsReadOnly(newFields.ToArray());
+            Fields = Array.AsReadOnly(newFields);
             return true;
         }
 

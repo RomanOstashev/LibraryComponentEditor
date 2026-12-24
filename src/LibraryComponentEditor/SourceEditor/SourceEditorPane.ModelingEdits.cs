@@ -56,7 +56,7 @@ namespace LibraryComponentEditor.SourceEditor
 
         private bool CheckSavedParametersSnapshot(string expected, out string error)
         {
-            error = "Исходники изменились. Сохраните параметры и заново выберите операнды.";
+            error = "Исходники изменились. Сохраните параметры и повторите операцию.";
             try
             {
                 return _template != null && expected != null && !ParametersSource.HasChanges &&
@@ -111,8 +111,10 @@ namespace LibraryComponentEditor.SourceEditor
             if (_luaDocument == null || !LuaSource.IsEditing || HasUnsavedLua || expected != LuaText)
                 return false;
             SynchronizeLuaIfChanged(expected);
-            if (!CheckSavedParametersSnapshot(SavedParameterSnapshot, out error))
+            string parameterSnapshot = SavedParameterSnapshot;
+            if (!CheckSavedParametersSnapshot(parameterSnapshot, out error))
                 return false;
+            RefreshParameterValues();
             var change = _luaDocument.PrepareCylinderBaseChange(expected, id, operation, out error);
             if (change == null)
                 return false;
@@ -124,7 +126,8 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
             }
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
-            if (!TryCommitModelingChange(expected, change, selection, selection, out error))
+            if (!CheckSavedParametersSnapshot(parameterSnapshot, out error) ||
+                !TryCommitModelingChange(expected, change, selection, selection, out error))
                 return false;
             resultId = FindConstruction(change.Name);
             return resultId.HasValue;

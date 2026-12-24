@@ -100,7 +100,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private Guid? FindEditable(LuaConstruction entry) =>
             _editable.TryGetValue(entry.Name, out var match) &&
-                (match.Operation == entry.Operation || LuaPrimitiveSignatures.IsCylinder(match.Operation) && LuaPrimitiveSignatures.IsCylinder(entry.Operation))
+                LuaPrimitiveSignatures.SameConstructionKind(match.Operation, entry.Operation)
                 ? match.Id : (Guid?)null;
     }
 }

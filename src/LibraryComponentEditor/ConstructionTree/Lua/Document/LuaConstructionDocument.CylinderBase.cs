@@ -22,9 +22,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var snapshot = AnalyzeEditedConstruction(text, entry.Name, operation, out int index, ref error);
             if (snapshot == null || !MatchesPublishedResults(snapshot, Model.ResultSolids.Select(node => node.Name)))
                 return null;
-            var expected = operation == LuaPrimitiveSignatures.EllipticalCylinderOperation
-                ? new[] { before[0] }.Concat(before).ToArray()
-                : new[] { before[0] }.Concat(before.Skip(2)).ToArray();
+            var expected = LuaPrimitiveSignatures.CylinderArgumentsForBase(before, operation);
             var actual = snapshot.Values.GetPrimitive(index);
             if (actual == null || !actual.SequenceEqual(expected))
                 return null;

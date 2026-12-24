@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
@@ -32,9 +33,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal static bool UsesCenterPoint(string operation) => operation == SphereOperation;
         internal static bool IsCylinder(string operation) => operation == CylinderOperation || operation == EllipticalCylinderOperation;
+        internal static bool SameConstructionKind(string first, string second) =>
+            first == second || IsCylinder(first) && IsCylinder(second);
+
+        // A circle supplies both semi-axes; collapsing to a circle retains only X.
+        internal static T[] CylinderArgumentsForBase<T>(IReadOnlyList<T> arguments, string operation) =>
+            operation == EllipticalCylinderOperation ? new[] { arguments[0] }.Concat(arguments).ToArray()
+                : new[] { arguments[0] }.Concat(arguments.Skip(2)).ToArray();
+
         internal static bool HasCircularBase(string operation) => operation == CylinderOperation || operation == ConeOperation;
         internal static bool HasEditablePlacement(string operation) =>
-            operation == BlockOperation || HasCircularBase(operation) || IsCylinder(operation) || UsesCenterPoint(operation);
+            operation == BlockOperation || operation == ConeOperation || IsCylinder(operation) || UsesCenterPoint(operation);
 
         private static readonly string[] Block = { "xSize", "ySize", "zSize" };
         private static readonly string[] Sphere = { "radius" };
