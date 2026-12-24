@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
@@ -28,6 +29,47 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return draft;
         }
 
+        internal IReadOnlyList<(Guid Id, string Name)> BooleanChoices { get; private set; } =
+            Array.Empty<(Guid, string)>();
+        internal string BooleanParameterSnapshot { get; private set; }
+        internal Guid[] BooleanOperands { get; private set; } = Array.Empty<Guid>();
+        internal bool IsBoolean => LuaPrimitiveSignatures.IsBoolean(Operation);
+
+        private Guid[] _savedBooleanOperands = Array.Empty<Guid>();
+
+        internal static ConstructionDraft ForBoolean(string source, string operation, IReadOnlyList<(Guid Id, string Name)> choices,
+            string parameterSnapshot, Guid? target = null, Guid[] savedOperands = null)
+        {
+            var operands = savedOperands ?? (operation == LuaPrimitiveSignatures.SubtractOperation
+                ? Array.Empty<Guid>() : choices.Select(choice => choice.Id).ToArray());
+            return new ConstructionDraft(source, operation, target, null)
+            {
+                BooleanChoices = choices,
+                BooleanParameterSnapshot = parameterSnapshot,
+                BooleanOperands = operands.ToArray(),
+                _savedBooleanOperands = target.HasValue ? operands.ToArray() : Array.Empty<Guid>()
+            };
+        }
+
+        internal void ChooseBooleanOperand(int index, Guid id)
+        {
+            if (Operation != LuaPrimitiveSignatures.SubtractOperation || index < 0 || index > 1 ||
+                !BooleanChoices.Any(choice => choice.Id == id))
+                return;
+            if (BooleanOperands.Length == 0)
+            {
+                // In a new subtraction there are exactly two explicitly selected bodies.
+                Guid other = BooleanChoices.Single(choice => choice.Id != id).Id;
+                BooleanOperands = index == 0 ? new[] { id, other } : new[] { other, id };
+                return;
+            }
+            var operands = BooleanOperands.ToArray();
+            if (operands[1 - index] == id)
+                operands[1 - index] = operands[index]; // Swap roles; never allow identical operands.
+            operands[index] = id;
+            BooleanOperands = operands;
+        }
+
         internal string PortName { get; private set; }
         internal bool IsPlacedPort { get; private set; }
         internal bool IsPort => PortName != null;
@@ -47,11 +89,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool IsClone => Operation == LuaPrimitiveSignatures.CloneOperation;
         public string Header => IsPort ? "Параметры порта" : ActionHeader(Operation);
         internal static string ActionHeader(string operation) =>
-            operation == LuaPrimitiveSignatures.RotateOperation ? "Поворот"
-            : operation == LuaPrimitiveSignatures.ShiftOperation ? "Перемещение"
-            : operation == LuaPrimitiveSignatures.CloneOperation ? "Копия тела" : "Параметры тела";
+            ConstructionLabels.Action(operation) ?? "Параметры тела";
         public IReadOnlyList<DraftField> Fields { get; }
-        internal bool HasChanges => Fields.Any(field => field.HasChanges);
+        internal bool HasChanges => IsBoolean
+            ? !TargetId.HasValue || !_savedBooleanOperands.SequenceEqual(BooleanOperands)
+            : Fields.Any(field => field.HasChanges);
         internal int OriginIndex => Fields.Count - 3;
 
         internal void KeepLiteralEdits(ConstructionDraft previous, int editedIndex, int editedCount)
@@ -68,7 +110,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal ConstructionEditRequest CreateEdit(double[] values, bool forcePlacement = false) =>
             new ConstructionEditRequest(SourceText, Operation, TargetId, values, ParameterBindings, Formulas,
-                InputId, forcePlacement);
+                InputId, forcePlacement, BooleanOperands, BooleanParameterSnapshot);
 
         internal bool TryReadValues(StyleParameterValues parameters, out double[] values, out string error, int omit = -1, Point3D? origin = null)
         {

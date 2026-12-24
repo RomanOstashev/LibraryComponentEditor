@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && otherUses[_nodes[i].SolidName].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
                 otherReferences.ToArray(), _style.References, identifiers, offset, ReadLocalReferences(root, parameterLocals), ReadPresentationFeatures(root, _scope),
-                _portPlacements.ToArray(), ReadOtherPortReferences(root), _pipeConnections.ToArray());
+                _portPlacements.ToArray(), ReadOtherPortReferences(root), _pipeConnections.ToArray(), _visualizationDiagnostic);
         }
 
         private int[][] ReadLocalReferences(CompilationUnitSyntax root, HashSet<int> parameterLocals)
@@ -77,6 +77,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (TryReadDeclaration(local))
                     return;
 
+                InspectUnsupportedFragment(statement);
                 if (local.EqualsValues != null && local.EqualsValues.Values.Any(HasEffects))
                     ForgetValues();
                 foreach (var name in local.Names)
@@ -88,6 +89,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             else if (statement is FunctionDeclarationStatementSyntax global && global.Name is SimpleFunctionNameSyntax simple)
             {
+                InspectUnsupportedFragment(statement);
                 Bind(simple.Name.ValueText);
             }
             else if (TryReadPipeConnection(statement) || TryReadPortPlacement(statement) || TryReadGeometryStatement(statement) || statement.Kind() == SyntaxKind.EmptyStatement)
@@ -97,10 +99,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else
             {
                 // Unknown executable statements can change previously read locals and tables.
+                InspectUnsupportedFragment(statement);
                 ForgetValues();
                 if (statement is AssignmentStatementSyntax assignment)
-                    foreach (var name in assignment.Variables.OfType<IdentifierNameSyntax>())
-                        Bind(name.Identifier.ValueText);
+                    foreach (var variable in assignment.Variables.OfType<IdentifierNameSyntax>())
+                        Bind(variable.Identifier.ValueText);
             }
 
             AddNode("Фрагмент Lua", null, ConstructionOutput.Auxiliary, statement,
@@ -118,15 +121,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private static bool HasEffects(ExpressionSyntax expression) =>
             !(expression is LiteralExpressionSyntax) && !(expression is IdentifierNameSyntax);
 
-        private void Bind(string name, int node = -1, int geometryOffset = -1)
+        private void Bind(string name, int node = -1)
         {
             _locals.Add(name);
             _bindings.Remove(name);
-            _geometry.Remove(name);
             if (node >= 0)
                 _bindings.Add(name, node);
-            if (geometryOffset >= 0)
-                _geometry.Add(name, (geometryOffset, new List<int>()));
         }
 
         private bool TryReadDeclaration(LocalVariableDeclarationStatementSyntax local)
@@ -165,8 +165,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
             if (operation == "ModelGeometry" && arguments.Expressions.Count == 0)
             {
-                Bind(name, geometryOffset: local.Span.Start);
-                return true;
+                return BindGeometry(local.Names[0].IdentifierName, local.Span.Start);
             }
 
             if (TryReadPrimitiveArguments(operation, arguments, out var numbers, out int placementOffset))
@@ -175,13 +174,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
-            if ((operation == "Subtract" || operation == "Unite" || operation == "Intersect")
-                && arguments.Expressions.Count == 2
-                && TryReadBody(arguments.Expressions[0], out int left)
-                && TryReadBody(arguments.Expressions[1], out int right) && left != right)
+            if (TryReadBooleanArguments(operation, arguments, out var operands))
             {
                 Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local,
-                    new[] { left, right }, Array.Empty<LuaNumber>(), consumesInputs: true));
+                    operands, Array.Empty<LuaNumber>(), consumesInputs: true, booleanArguments:
+                        operation == LuaPrimitiveSignatures.SubtractOperation ? arguments : null));
                 return true;
             }
             return false;
@@ -216,11 +213,23 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 .Select(value => value.Dependency).Distinct().ToArray();
 
         private int AddNode(string name, string operation, ConstructionOutput output, StatementSyntax statement,
-            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1)
+            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1, ExpressionListFunctionArgumentSyntax booleanArguments = null)
+        {
+            return AppendConstruction(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
+                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset,
+                visibleBodies: booleanArguments == null ? null : _bindings.Values.Where(IsCurrentPhysicalBody).Distinct().ToArray(),
+                operandOffsets: booleanArguments?.Expressions.Select(operand => operand.Span.Start).ToArray(),
+                operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray()));
+        }
+
+        // Every recognized solid, including synthetic inline transform nodes,
+        // participates in the same mutable-body identity tracking.
+        private int AppendConstruction(LuaConstruction node)
         {
             int index = _nodes.Count;
-            _nodes.Add(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
-                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset));
+            _nodes.Add(node);
+            if (node.Output == ConstructionOutput.Solid)
+                RegisterSolid(index);
             return index;
         }
 

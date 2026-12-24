@@ -4,6 +4,8 @@
 . (Join-Path $PSScriptRoot 'ConstructionWorkflowChecks.ps1')
 . (Join-Path $PSScriptRoot 'ConstructionCommandChecks.ps1')
 . (Join-Path $PSScriptRoot 'TreeSelectionChecks.ps1')
+. (Join-Path $PSScriptRoot 'BooleanUnionWorkspaceChecks.ps1')
+. (Join-Path $PSScriptRoot 'BooleanIntersectionWorkspaceChecks.ps1')
 . (Join-Path $PSScriptRoot 'TreeVisibilityChecks.ps1')
 . (Join-Path $PSScriptRoot 'TreeLayoutChecks.ps1')
 . (Join-Path $PSScriptRoot 'TemplateHistoryChecks.ps1')
@@ -11,6 +13,10 @@
 . (Join-Path $PSScriptRoot 'FormulaTrialChecks.ps1')
 . (Join-Path $PSScriptRoot 'CylinderAndPointChecks.ps1')
 . (Join-Path $PSScriptRoot 'SolidActionChecks.ps1')
+. (Join-Path $PSScriptRoot 'BooleanActionChecks.ps1')
+. (Join-Path $PSScriptRoot 'BooleanTreeChecks.ps1')
+. (Join-Path $PSScriptRoot 'BooleanVisualChecks.ps1')
+. (Join-Path $PSScriptRoot 'BooleanOperandSelectionChecks.ps1')
 . (Join-Path $PSScriptRoot 'PortPlacementChecks.ps1')
 . (Join-Path $PSScriptRoot 'PortAxisChecks.ps1')
 
@@ -20,9 +26,16 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
         Test-ModelingWorkspace $editor $json $lua
         Test-ConstructionCommit $editor $json $lua
         Test-TreeSelectionControls $editor $json $lua
+        Test-BooleanUnionWorkspace $editor $json $lua
+        Test-BooleanIntersectionWorkspace $editor $json $lua
         Test-ModelingActions $editor $json $lua
         Test-OpenEmptyStyleTemplate $editor $json $lua
         Test-TemplateUndo $editor $json $lua
+        Test-BooleanSubtraction $editor $json $lua
+        Test-BooleanTree $editor $json $lua
+        Test-BooleanVisualRegression $editor $json $lua
+        Test-BooleanOperandSelection $editor $json $lua
+        Test-TransformedBooleanOperand $editor $json $lua
     }
     if ($all -or $scenario -eq 'Formulas') {
         Test-LuaParameterBindings $editor $json $lua

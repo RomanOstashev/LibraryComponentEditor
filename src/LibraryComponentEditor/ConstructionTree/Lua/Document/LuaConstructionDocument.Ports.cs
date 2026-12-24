@@ -125,9 +125,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             values = null;
             var analysis = _parser.Analyze(text);
             var actual = analysis.PortPlacements.Where(port => port.Name == name).Take(2).ToArray();
-            if (analysis.Diagnostic != null || actual.Length != 1 || HasOtherPortReference(analysis, name))
+            if (analysis.ModelingDiagnostic != null || actual.Length != 1 || HasOtherPortReference(analysis, name))
             {
-                error = analysis.Diagnostic ?? invalidPlacement;
+                error = analysis.ModelingDiagnostic ?? invalidPlacement;
                 return null;
             }
             var snapshot = CreateSnapshot(analysis);

@@ -14,7 +14,7 @@ namespace LibraryComponentEditor.Scene3D
 
         internal event Action<Point3D?> WorkPlanePointRequested;
         internal event Action<Point3D?, Vector3D> PortPointRequested;
-        internal Func<Guid, Point3D, bool, (Point3D Origin, Vector3D Normal)?> ResolvePortSurface;
+        internal Func<Guid, RayMeshGeometry3DHitTestResult, bool, (Point3D Origin, Vector3D Normal)?> ResolvePortSurface;
         internal bool IsPickingWorkPlanePoint { get; private set; }
 
         internal void SetWorkPlanePicking(bool enabled) => SetPointPicking(enabled, preferBody: false);
@@ -52,7 +52,7 @@ namespace LibraryComponentEditor.Scene3D
 
         private (Point3D Origin, Vector3D Normal)? PortFrameAt(Point screen, bool snap)
         {
-            if (HitBody(screen) is ValueTuple<Guid, Point3D> hit)
+            if (HitBody(screen) is ValueTuple<Guid, RayMeshGeometry3DHitTestResult> hit)
                 return ResolvePortSurface?.Invoke(hit.Item1, hit.Item2, snap);
             var position = WorkPlaneHit(screen, snap);
             return position.HasValue ? (position.Value, new Vector3D(0, 0, 1)) : ((Point3D, Vector3D)?)null;
@@ -172,6 +172,7 @@ namespace LibraryComponentEditor.Scene3D
         private void RefreshGuides()
         {
             var projection = GetGuideProjection();
+            RefreshOperandOutline(projection);
             RefreshPortGuide(projection);
             if (projection != null && _snapPoint is Point3D snap && projection.TryProjectLine(snap, snap, out var point, out _))
             {

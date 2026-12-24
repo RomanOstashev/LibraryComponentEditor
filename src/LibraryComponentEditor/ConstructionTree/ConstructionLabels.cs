@@ -1,0 +1,21 @@
+using LibraryComponentEditor.ConstructionTree.Lua;
+
+namespace LibraryComponentEditor.ConstructionTree
+{
+    // Shared presentation vocabulary for the construction tree and modeling card.
+    // The operation signatures remain independent from UI labels.
+    internal static class ConstructionLabels
+    {
+        internal static string Action(string operation) =>
+            operation == LuaPrimitiveSignatures.RotateOperation ? "Поворот"
+            : operation == LuaPrimitiveSignatures.ShiftOperation ? "Перемещение"
+            : operation == LuaPrimitiveSignatures.CloneOperation ? "Копия тела"
+            : operation == LuaPrimitiveSignatures.SubtractOperation ? "Вычитание"
+            : operation == LuaPrimitiveSignatures.UniteOperation ? "Объединение"
+            : operation == LuaPrimitiveSignatures.IntersectOperation ? "Пересечение" : null;
+
+        internal static string BooleanOperand(string operation, int index) =>
+            operation == LuaPrimitiveSignatures.SubtractOperation
+                ? (index == 0 ? "Исходное тело" : "Режущее тело") : $"Операнд {index + 1}";
+    }
+}

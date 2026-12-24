@@ -7,9 +7,8 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $deps = Join-Path $repo '.deps'
 $package = Join-Path $repo 'artifacts/BooleanPrototype'
 $work = Join-Path $deps ('boolean-probe-' + [guid]::NewGuid().ToString('N'))
-$manifold = Join-Path $work 'manifold'
-$nativeBuild = Join-Path $work 'build'
-$pin = '798d83c8d7fabcddd23c1617097b95ba40f2597c' # Manifold v3.3.2
+$nativeOutput = Join-Path $work 'native-output'
+$pin = (Get-Content -LiteralPath "$repo/tools/Build/ManifoldPin.txt" -Raw).Trim() # Manifold v3.3.2
 function Invoke-Checked([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Exe failed ($LASTEXITCODE)." }
@@ -18,13 +17,7 @@ try {
     [IO.Directory]::CreateDirectory($work) | Out-Null
     $sdks = & dotnet --list-sdks
     if ($LASTEXITCODE -ne 0 -or -not $sdks) { throw "A .NET SDK is required." }
-    Invoke-Checked git @('init', '--quiet', $manifold)
-    Invoke-Checked git @('-C', $manifold, 'fetch', '--depth=1', 'https://github.com/elalish/manifold.git', $pin)
-    Invoke-Checked git @('-C', $manifold, 'checkout', '--quiet', '--detach', 'FETCH_HEAD')
-    $actual = & git -C $manifold rev-parse HEAD
-    if ($LASTEXITCODE -ne 0 -or $actual -ne $pin) { throw 'Manifold source pin mismatch.' }
-    Invoke-Checked cmake @('-S', "$PSScriptRoot/Native", '-B', $nativeBuild, '-G', 'Visual Studio 17 2022', '-A', 'x64', "-DMANIFOLD_SOURCE_DIR=$manifold")
-    Invoke-Checked cmake @('--build', $nativeBuild, '--config', 'Release', '--parallel', '2', '--target', 'LceBooleanProbeNative')
+    & "$repo/tools/Build/Build-ManifoldNative.ps1" -Output $nativeOutput -WorkDirectory $work
     & "$repo/tools/Prepare-RengaRuntime.ps1" -Destination $deps -SdkDirectory $SdkDirectory
     Invoke-Checked dotnet @('build', "$PSScriptRoot/BooleanPrototype.csproj", '-c', 'Release')
     if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
@@ -33,9 +26,9 @@ try {
     foreach ($name in @('LceBooleanPrototype.dll','LceBooleanPrototype.rndesc','HelixToolkit.Wpf.dll')) {
         Copy-Item -LiteralPath (Join-Path $output $name) -Destination $package
     }
-    Copy-Item -LiteralPath "$nativeBuild/Release/LceBooleanProbeNative.dll" -Destination $package
-    Copy-Item -LiteralPath "$manifold/LICENSE" -Destination "$package/Manifold.LICENSE.txt"
-    Copy-Item -LiteralPath "$PSScriptRoot/Manifold.THIRD-PARTY-NOTICES.txt" -Destination $package
+    Copy-Item -LiteralPath "$nativeOutput/LceBooleanNative.dll" -Destination "$package/LceBooleanProbeNative.dll"
+    Copy-Item -LiteralPath "$repo/third-party/Manifold.LICENSE.txt" -Destination $package
+    Copy-Item -LiteralPath "$repo/third-party/Manifold.THIRD-PARTY-NOTICES.txt" -Destination $package
     Copy-Item -LiteralPath "$repo/third-party/HelixToolkit.Wpf.LICENSE.txt" -Destination $package
     Copy-Item -LiteralPath "$repo/LICENSE" -Destination $package
     Copy-Item -LiteralPath "$repo/tools/Build/RengaSdkPins.txt" -Destination $package

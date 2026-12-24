@@ -31,7 +31,7 @@
     Assert ($palette.Content.Children[0].Child -eq $toolRows -and $palette.Content.Children[1].Child -eq $actions -and
         $toolRows.Children[0] -eq $tools -and $toolRows.Children[1] -eq $secondary -and
         $secondary.Children.Count -eq 1 -and $secondary.Children[0] -eq $palette.FindName('PlacePortButton') -and
-        $actions.Children.Count -eq 4 -and $actions.Children[3] -eq $palette.FindName('ReversePortAxisButton') -and
+        ($actions.Children.Name -join '|') -ceq 'ShiftButton|RotateButton|CloneButton|SubtractButton|UniteButton|IntersectButton|ReversePortAxisButton' -and
         $tools.Children.Count -eq 2 -and $tools.Children[0] -eq $button -and
         $tools.Children[1] -eq $palette.FindName('CreateCylinderButton') -and
         $tools.Columns -eq 5 -and $actions.Columns -eq 5) 'The port must be in the second row of the creation tools, not the action group.'

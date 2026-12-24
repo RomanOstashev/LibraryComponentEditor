@@ -20,12 +20,29 @@ namespace LibraryComponentEditor.SourceEditor
             }
 
             SynchronizeLuaIfChanged(source);
+            if (LuaPrimitiveSignatures.IsBoolean(request.Operation))
+            {
+                if (!CheckBooleanParameters(request.ParameterSnapshot, out error))
+                    return false;
+                RefreshParameterValues();
+                if (!CanBoolean(request.Operation, request.Operands, request.TargetId))
+                    return false;
+                // Recheck the preview on the same saved parameter values before publishing.
+                var result = PreviewBoolean(request.Operation, request.Operands);
+                if (result.Preview == null)
+                {
+                    error = result.Error;
+                    return false;
+                }
+            }
             if (!CheckParameterBindings(request.Bindings, request.Values, out error))
                 return false;
             var change = _luaDocument.PrepareEdit(request, out error);
             if (change == null)
                 return false;
 
+            if (LuaPrimitiveSignatures.IsBoolean(request.Operation) && !CheckBooleanParameters(request.ParameterSnapshot, out error))
+                return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
             TemplateSelection? previous = request.TargetId.HasValue ? selection : request.InputId.HasValue
                 ? new TemplateSelection(TemplateSelectionKind.Construction, _luaDocument.Model.GetNode(request.InputId.Value).Name)
@@ -35,6 +52,21 @@ namespace LibraryComponentEditor.SourceEditor
 
             resultId = FindConstruction(change.Name);
             return true;
+        }
+
+        private bool CheckBooleanParameters(string expected, out string error)
+        {
+            error = "Исходники изменились. Сохраните параметры и заново выберите операнды.";
+            try
+            {
+                return _template != null && expected != null && !ParametersSource.HasChanges &&
+                    ParametersSource.SavedText == expected && File.ReadAllText(_template.ParametersPath) == expected;
+            }
+            catch (Exception exception) when (FileErrors.IsExpected(exception))
+            {
+                error = "Не удалось проверить параметры стиля. " + exception.Message;
+                return false;
+            }
         }
 
         private bool CheckParameterBindings(StyleParameterOption[] bindings, double[] values, out string error)

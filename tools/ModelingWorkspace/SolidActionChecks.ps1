@@ -138,6 +138,11 @@ Style.SetDetailedGeometry(geometry)
         Set-ModelingInput (Get-ModelingField $editor $card 0) '75'
         Click-ModelingButton $apply
         Assert ($tree.SelectedItem.Node.Operation -ceq 'Shift' -and @($tree.SelectedItem.Inputs).Count -eq 0 -and $card.FindName('Fields').Items.Count -eq 3) 'Literal shift showed unbound inputs or lost editable coordinates.'
+        # Select the actual clone row, rather than picking its transformed mesh.
+        $copyRow = ($tree.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }).Inputs | Where-Object Icon -eq 'Clone'
+        Select-ConstructionRow $tree $copyRow ([Windows.Input.ModifierKeys]::None)
+        Assert ($shift.IsVisible -and $rotate.IsVisible -and $clone.IsVisible -and
+            $shift.IsEnabled -and $rotate.IsEnabled -and $clone.IsEnabled) 'Selecting a transformed clone in the tree lost its action panel.'
         Click-ModelingButton $rotate
         $axes = $card.FindName('AxisPreset')
         $fields = $card.FindName('Fields')
@@ -206,6 +211,11 @@ Style.SetDetailedGeometry(geometry)
         Assert ($switch.Invoke($editor, @($inspector, $true)) -and $inspector.SelectedItem.Header -ceq 'Проверка типоразмера') 'Reverse tab navigation did not wrap to the size trial.'
         Assert ($switch.Invoke($editor, @($inspector, $false)) -and $inspector.SelectedIndex -eq 0) 'Forward tab navigation did not wrap to metadata.'
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen the transformed scene.'
+        $copyRow = ($tree.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }).Inputs | Where-Object Icon -eq 'Clone'
+        Select-ConstructionRow $tree $copyRow ([Windows.Input.ModifierKeys]::None)
+        Assert ($shift.IsEnabled -and $rotate.IsEnabled -and $clone.IsEnabled -and
+            [IO.File]::ReadAllText($lua) -ceq $transformed) 'The reopened clone with two transforms lost its action panel or changed Lua.'
+        Clear-ConstructionSelection $tree
         $trials = $editor.FindName('SizeTrials')
         $editor.FindName('InspectorTabs').SelectedItem = $editor.FindName('SizeTrialTab')
         $trials.FindName('TrialEnabled').IsChecked = $true

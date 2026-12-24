@@ -10,6 +10,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         private readonly LuaDiagnostics _parser;
         private string _parsedText;
+        private string _visualizationSource;
         private StyleParameterValues _parameters;
         private LuaConstructionSnapshot _snapshot =
             new LuaConstructionSnapshot(new LuaAnalysis(null, Array.Empty<LuaConstruction>()));
@@ -19,9 +20,24 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal StyleParameterValues ParameterValues => _parameters;
         internal ConstructionModel Model => _snapshot.Model;
         internal string Status { get; private set; } = "";
+        internal string VisualizationDiagnostic { get; private set; }
 
         internal void Refresh(string text, LuaAnalysis analysis)
         {
+            bool sameUnsupportedSource = IsVisualizationBlocked(text);
+            VisualizationDiagnostic = analysis.VisualizationDiagnostic;
+            _visualizationSource = VisualizationDiagnostic == null ? null : text;
+            if (VisualizationDiagnostic != null)
+            {
+                // A valid Lua script can lie outside the visual editor's supported
+                // subset. Keep manual saving and history available, but never offer
+                // a stale tree or mesh as an editable model for these source bytes.
+                if (!sameUnsupportedSource)
+                    Accept(null, CreateSnapshot(new LuaAnalysis(null, Array.Empty<LuaConstruction>())));
+                Status = "Предпросмотр недоступен. " + VisualizationDiagnostic;
+                return;
+            }
+
             var snapshot = analysis.Diagnostic == null ? CreateSnapshot(analysis) : null;
             string error = analysis.Diagnostic ?? snapshot.Values.FormulaDiagnostic;
             if (error == null)
@@ -57,6 +73,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal bool IsCurrent(string text) => _parsedText != null && text == _parsedText;
 
+        internal bool IsVisualizationBlocked(string text) =>
+            _visualizationSource != null && text == _visualizationSource;
+
         internal IEnumerable<(Guid Id, SolidRecipe Shape)> ResultBodies
         {
             get
@@ -68,8 +87,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
         }
 
-        internal SolidRecipe GetWorkingBody(Guid id) => Model.Nodes.Any(node => node.Id == id)
-            ? _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) : null;
+        internal SolidRecipe GetWorkingBody(Guid id) => GetBody(id, _snapshot.Values);
+
+        internal SolidRecipe GetDisplayedBody(Guid id) => GetBody(id, _trialValues ?? _snapshot.Values);
+
+        private SolidRecipe GetBody(Guid id, LuaConstructionValues values) => Model.Nodes.Any(node => node.Id == id)
+            ? values.GetSolid(_snapshot.IndexOf(id)) : null;
 
         internal EditableConstruction GetEditablePrimitive(string text, Guid id)
         {

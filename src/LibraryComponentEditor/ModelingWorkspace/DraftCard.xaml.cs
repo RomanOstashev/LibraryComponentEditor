@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
@@ -35,19 +37,22 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 bool transform = draft?.IsTransform == true;
                 bool clone = draft?.IsClone == true;
                 bool port = draft?.IsPort == true;
-                BodyTab.ToolTip = draft != null && !port && !transform && !clone && !draft.TargetId.HasValue
+                bool boolean = draft?.IsBoolean == true;
+                ShowBooleanOperands(draft);
+                BodyTab.ToolTip = boolean ? "Enter или щелчок в 3D-виде — применить, Esc — отменить"
+                    : draft != null && !port && !transform && !clone && !draft.TargetId.HasValue
                     ? "Enter — создать тело, Esc — закрыть параметры" : null;
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
                 PortTarget.Visibility = port ? Visibility.Visible : Visibility.Collapsed;
                 if (!port) PortChoice.ItemsSource = null;
-                BodyTab.Header = port ? draft.Header : "Параметры тела";
+                BodyTab.Header = port || boolean ? draft.Header : "Параметры тела";
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
                 CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
-                PickPointButton.Visibility = draft != null && !transform && !clone ? Visibility.Visible : Visibility.Collapsed;
+                PickPointButton.Visibility = draft != null && !transform && !clone && !boolean ? Visibility.Visible : Visibility.Collapsed;
                 string pointAction = port ? "Указать точку порта в 3D" : "Указать систему координат";
                 PickPointButton.ToolTip = pointAction;
                 System.Windows.Automation.AutomationProperties.SetName(PickPointButton, pointAction);
-                Fields.Visibility = clone ? Visibility.Collapsed : Visibility.Visible;
+                Fields.Visibility = clone || boolean ? Visibility.Collapsed : Visibility.Visible;
                 Fields.IsEnabled = draft != null;
                 if (draft?.IsRotation == true)
                     ShowAxisPreset();

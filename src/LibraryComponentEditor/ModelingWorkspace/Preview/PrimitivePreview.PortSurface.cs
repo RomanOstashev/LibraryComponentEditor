@@ -9,7 +9,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         internal static (Point3D Origin, Vector3D Normal)? PortSurfaceAt(SolidRecipe shape, Point3D point, bool snap)
         {
-            if (shape == null || !TryRecipeMatrix(shape, out var world) || !world.HasInverse)
+            if (shape == null || LuaPrimitiveSignatures.IsBoolean(shape.Operation) || !TryRecipeMatrix(shape, out var world) || !world.HasInverse)
                 return null;
             var inverse = world;
             inverse.Invert();

@@ -22,12 +22,30 @@ namespace LibraryComponentEditor.SourceEditor
         internal event Action<ConstructionModel, string> ConstructionsChanged;
         internal string LuaText => LuaSource.Text;
 
+        internal string SavedParameterSnapshot => ParametersSource.SavedText;
         internal bool HasUnsavedLua => LuaSource.HasChanges;
         internal StyleParameterValues ParameterValues => _luaDocument?.ParameterValues;
         internal IEnumerable<(Guid Id, SolidRecipe Shape)> ResultBodies =>
             _luaDocument?.ResultBodies ?? Enumerable.Empty<(Guid, SolidRecipe)>();
 
         internal SolidRecipe GetWorkingBody(Guid id) => _luaDocument?.GetWorkingBody(id);
+
+        internal SolidRecipe GetDisplayedBody(Guid id) => _luaDocument?.GetDisplayedBody(id);
+
+        internal string VisualizationDiagnostic => _luaDocument?.VisualizationDiagnostic;
+
+        internal bool CanBoolean(string operation, IReadOnlyList<Guid> operands, Guid? target = null) =>
+            LuaSource.IsEditing && !HasUnsavedLua && !ParametersSource.HasChanges &&
+            (target.HasValue ? _luaDocument?.CanEditSubtraction(LuaText, target.Value, operands) == true
+                : _luaDocument?.CanBoolean(LuaText, operation, operands) == true);
+
+        internal (ModelingWorkspace.PrimitivePreview Preview, string Error) PreviewBoolean(
+            string operation, IReadOnlyList<Guid> operands) =>
+            ModelingWorkspace.BooleanPreview.Calculate(operation,
+                operands.Select(id => ModelingWorkspace.PrimitivePreview.FromRecipe(GetWorkingBody(id))).ToArray());
+
+        internal Guid[] SubtractionChoices(Guid target) =>
+            _luaDocument?.SubtractionChoices(LuaText, target) ?? Array.Empty<Guid>();
 
         internal bool CanDerive(Guid id, string operation) =>
             !HasUnsavedLua && _luaDocument?.CanDerive(LuaText, id, operation) == true;
@@ -90,7 +108,7 @@ namespace LibraryComponentEditor.SourceEditor
 
         private void SynchronizeLuaIfChanged(string source)
         {
-            if (!_luaDocument.IsCurrent(source))
+            if (!_luaDocument.IsCurrent(source) && !_luaDocument.IsVisualizationBlocked(source))
                 SynchronizeLua();
         }
 

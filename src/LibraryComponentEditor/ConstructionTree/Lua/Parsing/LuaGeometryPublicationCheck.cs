@@ -8,6 +8,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (analysis.Diagnostic != null)
                 return "Не удалось выполнить дополнительную проверку геометрии: " + analysis.Diagnostic;
+            if (analysis.VisualizationDiagnostic != null)
+                return "Ограничение дополнительного визуального анализа LCE (не ошибка RstBuilder): " +
+                    analysis.VisualizationDiagnostic;
 
             // Publication is available only for scripts in the statically understood subset.
             // Unknown effects may publish geometry through aliases, functions or dynamic control flow.

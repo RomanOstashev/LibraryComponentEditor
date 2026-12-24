@@ -9,12 +9,10 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/LibraryComponentEditor;component/Scene3D/ScenePalette.xaml" />
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ViewportTools.xaml" />
-                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ContextMenu.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <system:Double x:Key="AxisThickness">1.5</system:Double>
             <system:Double x:Key="AxisDepthOffset">0.01</system:Double>
             <system:Double x:Key="SolidEdgeThickness">1.25</system:Double>
-            <system:Double x:Key="SolidEdgeDepthOffset">0.000001</system:Double>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -53,14 +51,18 @@
                                  Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
             <ModelVisual3D x:Name="AcceptedGeometry" />
             <helix:LinesVisual3D x:Name="AcceptedEdges" Color="{StaticResource SceneSolidEdgeColor}"
-                                 Thickness="{StaticResource SolidEdgeThickness}" DepthOffset="{StaticResource SolidEdgeDepthOffset}" />
+                                 Thickness="{StaticResource SolidEdgeThickness}" />
             <helix:LinesVisual3D x:Name="SelectedEdges" Color="{StaticResource SceneDraftEdgeColor}"
-                                 Thickness="{StaticResource SolidEdgeThickness}" DepthOffset="{StaticResource SolidEdgeDepthOffset}" />
+                                 Thickness="{StaticResource SolidEdgeThickness}" />
             <ModelVisual3D x:Name="DraftGeometry" />
             <helix:LinesVisual3D x:Name="DraftEdges" Color="{StaticResource SceneDraftEdgeColor}"
-                                 Thickness="{StaticResource SolidEdgeThickness}" DepthOffset="{StaticResource SolidEdgeDepthOffset}" />
+                                 Thickness="{StaticResource SolidEdgeThickness}" />
         </helix:HelixViewport3D>
         <Canvas IsHitTestVisible="False">
+            <Path x:Name="OperandSelectionOutline" StrokeThickness="1.5" StrokeDashArray="4,2"
+                  StrokeLineJoin="Round" IsHitTestVisible="False">
+                <Path.Stroke><SolidColorBrush Color="{StaticResource SceneDraftEdgeColor}" /></Path.Stroke>
+            </Path>
             <Line x:Name="RotationGuide" Stroke="Gold" StrokeThickness="2" StrokeDashArray="5,4" Visibility="Collapsed" />
             <Canvas x:Name="PortMarkersOverlay" />
             <Ellipse x:Name="SnapMarker" Width="8" Height="8" Fill="Black" Visibility="Collapsed" />

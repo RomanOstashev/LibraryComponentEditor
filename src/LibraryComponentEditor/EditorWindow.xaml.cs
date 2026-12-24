@@ -48,8 +48,11 @@ namespace LibraryComponentEditor
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.SelectionRequested += ActivateConstructionSelection;
+            Constructions.PrepareOperationCancellation = CaptureBooleanCancellation;
+            Constructions.OperationMenuGestureEnded += EndScenePresentationInput;
             Scene.SelectionRequested += SelectSceneBody;
             Scene.DraftSelectionToggled += ToggleSceneDraftSelection;
+            Scene.ConfirmDraftClick = TryConfirmBooleanByClick;
         }
 
         protected override void OnActivated(EventArgs args)

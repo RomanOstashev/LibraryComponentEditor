@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using LibraryComponentEditor.Files;
+using LibraryComponentEditor.ConstructionTree.Lua;
 using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using LibraryComponentEditor.ModelingWorkspace;
@@ -54,7 +55,8 @@ namespace LibraryComponentEditor
         private const string TrialPortHint = "Завершите проверку типоразмера, чтобы выбрать точку порта в 3D.";
 
         private void UpdatePortTool() =>
-            ModelingTools.SetPortAction(CanRunModelingAction && !SourcesPane.TrialActive && Ports.SelectedPortName != null);
+            ModelingTools.SetPortAction(CanRunModelingAction && SourcesPane.VisualizationDiagnostic == null &&
+                !SourcesPane.TrialActive && Ports.SelectedPortName != null);
 
         private bool CanReverseSelectedPortAxis() => CanRunModelingAction && !Scene.IsPickingWorkPlanePoint
             && SourcesPane.CanReversePortAxis(Constructions.SelectedPortName);
@@ -167,8 +169,14 @@ namespace LibraryComponentEditor
             UpdateContextActions();
         }
 
-        private (Point3D Origin, Vector3D Normal)? ResolvePortSurface(Guid body, Point3D point, bool snap) =>
-            _portSurfaceSolids.TryGetValue(body, out var recipe) ? PrimitivePreview.PortSurfaceAt(recipe, point, snap) : null;
+        private (Point3D Origin, Vector3D Normal)? ResolvePortSurface(Guid body, RayMeshGeometry3DHitTestResult hit, bool snap)
+        {
+            if (!_portSurfaceSolids.TryGetValue(body, out var recipe))
+                return null;
+            return LuaPrimitiveSignatures.IsBoolean(recipe.Operation)
+                ? BooleanPortSurface.At(hit, snap)
+                : PrimitivePreview.PortSurfaceAt(recipe, hit.PointHit, snap);
+        }
 
         private void ApplyPortPoint(Point3D? point, Vector3D normal)
         {

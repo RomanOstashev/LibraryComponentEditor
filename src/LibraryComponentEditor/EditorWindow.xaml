@@ -20,6 +20,7 @@
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryLists.xaml" />
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ViewportTools.xaml" />
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/WorkspacePanes.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ContextMenu.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>

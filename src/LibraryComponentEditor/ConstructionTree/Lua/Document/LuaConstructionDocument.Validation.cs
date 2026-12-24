@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using LibraryComponentEditor.ParametersJson;
 
@@ -6,6 +7,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed partial class LuaConstructionDocument
     {
+        // Compare the published construction names independently of evaluation order,
+        // retaining their multiplicity instead of collapsing duplicate names into a set.
+        private static bool MatchesPublishedResults(LuaConstructionSnapshot candidate, IEnumerable<string> expectedNames) =>
+            expectedNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(
+                candidate.Model.ResultSolids.Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal));
+
         private static bool HasValidEditArguments(double[] values, StyleParameterOption[] bindings, int expectedCount) =>
             values.Length == expectedCount && bindings.Length == values.Length && values.All(NumericValue.IsFinite);
 
@@ -19,9 +26,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             var analysis = _parser.Analyze(text);
             index = Array.FindIndex(analysis.Constructions, entry => entry.Name == name && entry.Operation == operation);
-            if (analysis.Diagnostic != null || index < 0)
+            if (analysis.ModelingDiagnostic != null || index < 0)
             {
-                error = analysis.Diagnostic ?? missingConstructionError ?? error;
+                error = analysis.ModelingDiagnostic ?? missingConstructionError ?? error;
                 return null;
             }
 

@@ -133,8 +133,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private bool TryReadBody(ExpressionSyntax expression, out int body)
         {
             body = -1;
-            return expression is IdentifierNameSyntax name && _bindings.TryGetValue(name.Identifier.ValueText, out body)
-                && _nodes[body].Output == ConstructionOutput.Solid;
+            if (!(expression is IdentifierNameSyntax name) || !_bindings.TryGetValue(name.Identifier.ValueText, out body)
+                || _nodes[body].Output != ConstructionOutput.Solid)
+                return false;
+            if (!IsCurrentPhysicalBody(body))
+                WarnUnsupportedSolid($"Тело «{name.Identifier.ValueText}» использовано по прежней ссылке после Shift/Rotate. Используйте актуальную ссылку или независимый Clone.");
+            return true;
         }
     }
 }

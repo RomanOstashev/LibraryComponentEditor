@@ -18,8 +18,41 @@ namespace LibraryComponentEditor
             draft.InputId is Guid input ? PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(input), draft.Operation, values)
                 : PrimitivePreview.Build(draft.Operation, values);
 
+        private bool _booleanPreviewActive;
+        private string _booleanGeometryDiagnostic;
+        private string _constructionModelStatus;
+
         private PrimitivePreview BuildDraftPreview(ConstructionDraft draft, out double[] values, out string error, Point3D? origin = null)
         {
+            if (SourcesPane.VisualizationDiagnostic is string warning)
+            {
+                values = null;
+                error = warning;
+                return null;
+            }
+
+            if (draft.IsBoolean)
+            {
+                values = Array.Empty<double>();
+                if (!LuaPrimitiveSignatures.ValidBooleanCount(draft.Operation, draft.BooleanOperands.Length))
+                {
+                    error = "Укажите исходное тело; второе станет режущим.";
+                    return null;
+                }
+                if (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot)
+                {
+                    error = "Операнды или исходники изменились. Откройте построение заново.";
+                    return null;
+                }
+                if (!SourcesPane.CanBoolean(draft.Operation, draft.BooleanOperands, draft.TargetId))
+                {
+                    error = "Выберите разные доступные тела в актуальной геометрии.";
+                    return null;
+                }
+                var result = SourcesPane.PreviewBoolean(draft.Operation, draft.BooleanOperands);
+                error = result.Error;
+                return result.Preview;
+            }
             if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error, origin: origin))
                 return null;
 
@@ -42,9 +75,25 @@ namespace LibraryComponentEditor
         {
             string error = "";
             var draft = ModelingDraft.Draft;
+            bool previousBooleanPreview = _booleanPreviewActive;
+            _booleanPreviewActive = false;
+            if (SourcesPane.VisualizationDiagnostic is string warning)
+            {
+                Scene.SetWorkPlanePicking(false);
+                Scene.ShowDraft(null);
+                SetOperandDraftOutline(null);
+                Scene.ShowRotationAxis(null);
+                ModelingDraft.SetCanPickPoint(false);
+                ModelingDraft.SetCanApply(false);
+                ModelingDraft.ShowError(warning);
+                RefreshPortMarker();
+                UpdateModelingActions();
+                return;
+            }
             if (draft?.IsPort == true)
             {
                 Scene.ShowDraft(null);
+                SetOperandDraftOutline(null);
                 Scene.ShowRotationAxis(null);
                 ModelingDraft.SetCanPickPoint(!SourcesPane.HasUnsavedLua && !SourcesPane.TrialActive);
                 ModelingDraft.ShowError(SourcesPane.TrialActive ? TrialPortHint
@@ -54,7 +103,7 @@ namespace LibraryComponentEditor
                 return;
             }
             double[] values = null;
-            var preview = draft == null || draft.IsClone ? null : BuildDraftPreview(draft, out values, out error);
+            var preview = draft == null || draft.IsClone || draft.IsBoolean && !draft.HasChanges ? null : BuildDraftPreview(draft, out values, out error);
             if (draft?.TargetId is Guid id && draft.SourceText == SourcesPane.LuaText
                 && draft.Fields.Any(field => field.IsReadOnly) && !SourcesPane.HasResolvedPrimitive(id))
             {
@@ -64,7 +113,18 @@ namespace LibraryComponentEditor
             bool hidden = draft?.TargetId is Guid target && (SourcesPane.TrialActive || !IsDraftBodyVisible(target)
                 || !draft.HasChanges && _shownConstructionModel?.GetRole(target) == ConstructionRole.Operand)
                 || draft?.InputId is Guid input && !IsDraftBodyVisible(input);
+            if (draft?.IsBoolean == true)
+            {
+                hidden = false;
+                _booleanPreviewActive = preview != null;
+            }
+            if (previousBooleanPreview || _booleanPreviewActive)
+                RefreshAcceptedGeometry();
+            if (draft?.TargetId is Guid operandTarget && IsBooleanOperandTarget(operandTarget, visibleOnly: false)
+                && !IsBooleanOperandTarget(operandTarget, visibleOnly: true))
+                hidden = true;
             Scene.ShowDraft(hidden ? null : preview);
+            SetOperandDraftOutline(hidden ? null : preview);
             Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);
             ModelingDraft.SetCanPickPoint(CanPickWorkPlanePoint(draft));
             ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
@@ -74,6 +134,7 @@ namespace LibraryComponentEditor
 
         private void ShowConstructionModel(ConstructionModel model, string status)
         {
+            _constructionModelStatus = status;
             var ports = SourcesPane.PlacedPortNames;
             if (!ReferenceEquals(model, _shownConstructionModel) || !_shownPortNames.SequenceEqual(ports))
             {
@@ -86,8 +147,22 @@ namespace LibraryComponentEditor
                 RefreshVisibilityRows();
                 RefreshAcceptedGeometry();
                 RefreshSceneSelection();
+                // Unsupported source has no editable model. Close a clean editor
+                // and keep dirty input isolated; never request another parse to
+                // reload an old construction ID from inside this notification.
                 var draft = ModelingDraft.Draft;
-                if (draft?.TargetId is Guid target && !draft.HasChanges && draft.SourceText != SourcesPane.LuaText)
+                if (SourcesPane.VisualizationDiagnostic != null)
+                {
+                    if (draft != null && !HasDraftChanges)
+                        ShowModelingDraft(null);
+                    draft = null;
+                }
+                if (draft?.IsBoolean == true && draft.TargetId is Guid subtraction && !draft.HasChanges &&
+                    (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot))
+                {
+                    ShowModelingDraft(CreateSavedSubtraction(subtraction));
+                }
+                else if (draft?.TargetId is Guid target && !draft.HasChanges && draft.SourceText != SourcesPane.LuaText)
                 {
                     var block = SourcesPane.GetEditablePrimitive(target);
                     if (block.Values != null)
@@ -104,19 +179,42 @@ namespace LibraryComponentEditor
 
             RefreshPortMarker();
             RefreshTrialOptions();
-            ShowConstructionStatus(status);
+            if (ModelingDraft.Draft?.IsBoolean == true || SourcesPane.VisualizationDiagnostic != null)
+                UpdateDraftPreview();
+            ShowModelGeometryStatus();
             UpdateModelingActions();
         }
 
+        private void ShowModelGeometryStatus() => ShowConstructionStatus(string.Join(" ",
+            new[] { _constructionModelStatus, _booleanGeometryDiagnostic }.Where(message => !string.IsNullOrEmpty(message))));
+
         private void RefreshAcceptedGeometry()
         {
-            var editingId = ModelingDraft.Draft?.TargetId;
             var draft = ModelingDraft.Draft;
+            var editingId = draft?.IsBoolean == true && !_booleanPreviewActive ? null : draft?.TargetId;
             Guid? beingTransformed = draft?.TargetId == null ? draft?.InputId : null;
             var bodies = SourcesPane.ResultBodies.Where(body => IsBodyVisible(body.Id) && (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
-                    && body.Id != beingTransformed).ToArray();
+                    && body.Id != beingTransformed && !(_booleanPreviewActive && draft?.IsBoolean == true && draft.BooleanOperands.Contains(body.Id))).ToArray();
             _portSurfaceSolids = bodies.ToDictionary(body => body.Id, body => body.Shape);
-            Scene.ShowAccepted(bodies.Select(body => new KeyValuePair<Guid, PrimitivePreview>(body.Id, PrimitivePreview.FromRecipe(body.Shape))));
+            var diagnostics = new List<string>();
+            var rendered = bodies.Select(body =>
+            {
+                var preview = PrimitivePreview.FromRecipe(body.Shape);
+                if (LuaPrimitiveSignatures.IsBoolean(body.Shape.Operation))
+                {
+                    string name = _shownConstructionModel?.GetNode(body.Id)?.Name ?? body.Id.ToString();
+                    if (preview == null)
+                        diagnostics.Add($"Не удалось вычислить сетку булева результата «{name}».");
+                    else if (preview.IsEmpty)
+                        diagnostics.Add($"Булев результат «{name}» не содержит объёма.");
+                }
+                return new KeyValuePair<Guid, PrimitivePreview>(body.Id, preview);
+            }).ToArray();
+            _booleanGeometryDiagnostic = string.Join(" ", diagnostics);
+            Scene.ShowAccepted(rendered);
+            RefreshOperandSelection();
+            ShowModelGeometryStatus();
+
         }
     }
 }

@@ -32,7 +32,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             int start = ReadFaceLink(text, port.Start)?.Start ?? port.Start;
             string updated = LuaTextEdits.RemoveStandaloneStatement(text, start, port.Start + port.Length - start);
             var analysis = _parser.Analyze(updated);
-            error = analysis.Diagnostic;
+            error = analysis.ModelingDiagnostic;
             if (error == null && (analysis.PortPlacements.Any(entry => entry.Name == name)
                 || analysis.PipeConnections.Any(entry => entry.Name == name) || HasOtherPortReference(analysis, name)))
                 error = "Не удалось проверить удаление построения порта.";
@@ -81,7 +81,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             string updated = LuaTextEdits.Apply(text, edits);
             var analysis = _parser.Analyze(updated);
-            error = analysis.Diagnostic;
+            error = analysis.ModelingDiagnostic;
             if (error == null && (analysis.PortPlacements.Count(entry => entry.Name == replacement) != 1
                 || analysis.PortPlacements.Any(entry => entry.Name == name)
                 || movesPipe && (analysis.PipeConnections.Count(entry => entry.Name == replacement) != 1
@@ -125,7 +125,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             string updated = LuaTextEdits.Apply(text, references.Select(entry =>
                 (entry.PortNameOffset, entry.PortNameLength, LuaTextEdits.Quote(replacement))));
             var analysis = _parser.Analyze(updated);
-            error = analysis.Diagnostic;
+            error = analysis.ModelingDiagnostic;
             var actual = analysis.PortPlacements.Concat(analysis.PipeConnections);
             if (error == null && (actual.Count(entry => entry.Name == replacement) != references.Length
                 || actual.Any(entry => entry.Name == name)))
@@ -154,10 +154,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             string updated = LuaTextEdits.RemoveStandaloneStatement(text, pipes[0].Start, pipes[0].Length);
             var analysis = _parser.Analyze(updated);
-            if (analysis.Diagnostic != null || analysis.PipeConnections.Any(entry => entry.Name == name)
+            if (analysis.ModelingDiagnostic != null || analysis.PipeConnections.Any(entry => entry.Name == name)
                 || HasOtherPortReference(analysis, name))
             {
-                error = analysis.Diagnostic ?? "Не удалось проверить удаление трубопроводного подключения.";
+                error = analysis.ModelingDiagnostic ?? "Не удалось проверить удаление трубопроводного подключения.";
                 return null;
             }
             var working = new LuaConstructionDocument(_parser) { _parameters = _parameters };

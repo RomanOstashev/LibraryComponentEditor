@@ -15,10 +15,31 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 || !publication.AvailableSolids.Contains(entry.SolidName))
                 return false;
 
-            return Model.GetRole(id) == ConstructionRole.Result
-                && (operation == LuaPrimitiveSignatures.CloneOperation
-                    || LuaPrimitiveSignatures.IsTransform(operation) && _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) != null);
+            bool clone = operation == LuaPrimitiveSignatures.CloneOperation;
+            bool transform = LuaPrimitiveSignatures.IsTransform(operation);
+            var role = Model.GetRole(id);
+            if (role == ConstructionRole.Result)
+                return clone || transform && _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) != null;
+
+            // A consumed body can be copied without modifying it. Moving it
+            // must instead extend its declaration before every Boolean consumer,
+            // not append a newly published version after the operation.
+            return role == ConstructionRole.Operand && IsBooleanOperand(id)
+                && HasAvailableBooleanBinding(id)
+                && (clone || transform && CanTransformOperandInline(id, entry));
         }
+
+        private bool IsBooleanOperand(Guid id) => Model.GetDependents(id).Any(node =>
+            LuaPrimitiveSignatures.IsBoolean(node.Operation) &&
+            node.Inputs.Any(input => input.ConsumesSolid && input.NodeId == id));
+
+        private static bool SupportsInlineTransform(LuaConstruction entry) =>
+            entry.InlineOrdinal > 0 || entry.Operation == LuaPrimitiveSignatures.CloneOperation
+                || LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation);
+
+        private bool CanTransformOperandInline(Guid id, LuaConstruction entry) =>
+            SupportsInlineTransform(entry) &&
+            !_snapshot.Analysis.Additions.Any(add => add.Body == _snapshot.IndexOf(id));
 
         private Change PrepareDerived(ConstructionEditRequest request, out string error)
         {
@@ -71,13 +92,41 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (!id.HasValue)
             {
+                bool operand = Model.GetRole(inputId.Value) == ConstructionRole.Operand;
+                bool clone = operation == LuaPrimitiveSignatures.CloneOperation;
                 var expected = Model.ResultSolids.Select(node => node.Name)
-                    .Where(existing => operation == LuaPrimitiveSignatures.CloneOperation || existing != input).Append(name);
-                if (!expected.OrderBy(value => value, StringComparer.Ordinal).SequenceEqual(
-                    snapshot.Model.ResultSolids.Select(node => node.Name).OrderBy(value => value, StringComparer.Ordinal)))
+                    .Where(existing => clone || existing != input);
+                if (!operand || clone)
+                    expected = expected.Append(name);
+                if (!MatchesPublishedResults(snapshot, expected))
+                    return null;
+                if (operand && !MatchesOperandDerivation(snapshot, inputId.Value, name, clone))
                     return null;
             }
             return new Change(text, snapshot, name, result);
+        }
+
+        private bool MatchesOperandDerivation(LuaConstructionSnapshot candidate, Guid input, string name, bool clone)
+        {
+            // Validate every pre-existing solid and its dependencies. New
+            // parameter locals for the transform are allowed. Appending a
+            // transform redirects the original binding's consumers to the
+            // new terminal, including shared cutters and derived copies.
+            var nodes = candidate.Model.Nodes.Where(node => node.Output == ConstructionOutput.Solid).ToArray();
+            var oldSolids = Model.Nodes.Where(node => node.Output == ConstructionOutput.Solid).ToArray();
+            if (nodes.Length != oldSolids.Length + 1)
+                return false;
+            var byId = nodes.ToDictionary(node => node.Id);
+            foreach (var old in oldSolids)
+            {
+                if (!byId.TryGetValue(old.Id, out var updated) || old.Operation != updated.Operation)
+                    return false;
+                var expected = old.Inputs.Select(reference => !clone && reference.NodeId == input
+                    ? name : Model.GetNode(reference.NodeId).Name);
+                if (!expected.SequenceEqual(updated.Inputs.Select(reference => candidate.Model.GetNode(reference.NodeId).Name)))
+                    return false;
+            }
+            return true;
         }
 
         private string CreateDerived(string source, string operation, Guid inputId, double[] values,
@@ -91,10 +140,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 ? _snapshot.Analysis.Additions.Where(add => add.GeometryOffset == publication.GeometryOffset
                     && add.Body == inputIndex && add.Start < publication.Offset).ToArray()
                 : Array.Empty<LuaSolidAddition>();
-            bool inline = replaces && (sourceBody.InlineOrdinal > 0 || sourceBody.Operation == LuaPrimitiveSignatures.CloneOperation
-                    || LuaPrimitiveSignatures.HasEditablePlacement(sourceBody.Operation))
-                && !_snapshot.Analysis.OtherReferences.Contains(inputIndex)
-                && _snapshot.Analysis.Additions.Count(add => add.Body == inputIndex) == additions.Length;
+            bool inline = replaces && SupportsInlineTransform(sourceBody)
+                && (Model.GetRole(inputId) == ConstructionRole.Operand
+                    ? CanTransformOperandInline(inputId, sourceBody)
+                    : !_snapshot.Analysis.OtherReferences.Contains(inputIndex)
+                        && _snapshot.Analysis.Additions.Count(add => add.Body == inputIndex) == additions.Length);
             int offset = inline ? sourceBody.DeclarationStart : additions.Length > 0
                 ? additions.Min(add => add.Start) : publication.SolidOffset;
             if (!inline && sourceBody.Start + sourceBody.Length > offset)

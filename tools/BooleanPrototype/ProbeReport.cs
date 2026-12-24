@@ -1,3 +1,4 @@
+using LibraryComponentEditor.ModelingWorkspace;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -20,7 +21,7 @@ namespace LceBooleanPrototype
                 "{\"metadata\":{\"defaultName\":\"LCE D01 " + test.Name + "\",\"description\":\"Boolean prototype comparison\",\"version\":\"1.0.0\",\"author\":\"LCE\"},\"styleParameters\":[],\"ports\":[]}", new UTF8Encoding(false));
             File.WriteAllText(Path.Combine(path, "script.lua"), test.Lua, new UTF8Encoding(false));
         }
-        internal static void WriteMesh(string path, ProbeResult mesh)
+        internal static void WriteMesh(string path, NativeBooleanResult mesh)
         {
             using (var file = new StreamWriter(Path.Combine(path, "preview.obj"), false, new UTF8Encoding(false)))
             {
@@ -33,7 +34,7 @@ namespace LceBooleanPrototype
             File.WriteAllText(Path.Combine(path, "top.svg"), Projection(mesh, false));
             File.WriteAllText(Path.Combine(path, "iso.svg"), Projection(mesh, true));
         }
-        private static string Projection(ProbeResult mesh, bool isometric)
+        private static string Projection(NativeBooleanResult mesh, bool isometric)
         {
             var vertices = Enumerable.Range(0, mesh.Info.Vertices).Select(i =>
             {
@@ -50,7 +51,7 @@ namespace LceBooleanPrototype
                 svg.Append("<polygon points=\"").Append(string.Join(" ", t.Select(Point))).Append("\" fill=\"#8cb0c4\" stroke=\"#617c8a\" stroke-width=\"0.35\"/>");
             return svg.Append("</svg>").ToString();
         }
-        internal static string CaseRow(ProbeCase test, ProbeInfo info, bool passed, bool meshValid, double median, double maximum)
+        internal static string CaseRow(ProbeCase test, NativeBooleanInfo info, bool passed, bool meshValid, double median, double maximum)
         {
             string link = test.Lua == null ? "" : $"<br><a href=\"{test.Name}/script.lua\">script.lua</a> · <a href=\"{test.Name}/parameters.json\">parameters.json</a>";
             string image = info.Status == 0 && meshValid ? $"<a href=\"{test.Name}/preview.obj\">OBJ</a><br><img src=\"{test.Name}/top.svg\"><img src=\"{test.Name}/iso.svg\">" : "—";

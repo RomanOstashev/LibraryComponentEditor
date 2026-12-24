@@ -23,7 +23,7 @@ namespace LibraryComponentEditor.ConstructionTree
 
         public int Depth { get; internal set; }
         public ConstructionNode Node { get; }
-        public string Caption { get; }
+        public string Caption { get; private set; }
         public string Icon { get; }
         public string Hint { get; }
         public IReadOnlyList<ConstructionRow> Inputs { get; }
@@ -34,6 +34,7 @@ namespace LibraryComponentEditor.ConstructionTree
             internal set { if (_visibilityState != value) { _visibilityState = value; Notify(nameof(VisibilityState)); } }
         }
         internal bool IsConstruction { get; private set; }
+        internal bool IsOperandLink { get; private set; }
         private bool _isExpanded;
         private bool _isSelectedInSet;
         public bool IsExpanded
@@ -70,8 +71,8 @@ namespace LibraryComponentEditor.ConstructionTree
             }
         }
 
-        internal (Guid? Node, string Caption, string Icon, string Hint) StateKey =>
-            (Node?.Id, Node == null ? Caption : null, Icon, Node == null ? Hint : null);
+        internal (Guid? Node, string Caption, string Icon, string Hint, bool Construction) StateKey =>
+            (Node?.Id, Node == null ? Caption : null, Icon, Node == null ? Hint : null, IsConstruction);
 
         internal static IEnumerable<ConstructionRow> CreateRoots(ConstructionModel model)
         {
@@ -80,19 +81,42 @@ namespace LibraryComponentEditor.ConstructionTree
             if (declarations.Length != 0)
                 yield return new ConstructionRow(null, "Объявление параметра", "ParameterDeclaration", null, declarations);
 
-            foreach (var node in model.Nodes.Where(node => node.DeclaredParameter == null && !ConstructionModel.IsSolidAction(node)))
-                yield return CreateTree(model, node);
+            var projection = new ConstructionTreeProjection(model);
+            foreach (var node in projection.Roots)
+                yield return CreateTree(model, projection, node);
         }
 
-        private static ConstructionRow CreateTree(ConstructionModel model, ConstructionNode node)
+        private static ConstructionRow CreateTree(ConstructionModel model, ConstructionTreeProjection projection,
+            ConstructionNode node, string operandRole = null)
         {
-            var actions = model.GetDependents(node.Id).Where(action =>
-                ConstructionModel.IsSolidAction(action) && action.Inputs[0].NodeId == node.Id)
-                .Select(action => CreateTree(model, action));
-            var row = CreateConstruction(node, RoleLabel(model.GetRole(node.Id)), CreateInputs(model, node).Concat(actions).ToArray());
+            var actions = projection.Actions(node).Select(action => CreateTree(model, projection, action));
+            var inputs = LuaPrimitiveSignatures.IsBoolean(node.Operation)
+                ? CreateBooleanOperands(model, projection, node)
+                : CreateInputs(model, node);
+            if (projection.HasDetachedSource(node))
+                inputs = new[] { CreateOperandLink(model.GetNode(node.Inputs[0].NodeId), "Исходное тело") }
+                    .Concat(inputs).ToArray();
+            var row = CreateConstruction(node, RoleLabel(model.GetRole(node.Id)), inputs.Concat(actions).ToArray());
+            if (operandRole != null)
+                row.Caption += " · " + operandRole;
             row.IsConstruction = true;
             return row;
         }
+
+        private static IReadOnlyList<ConstructionRow> CreateBooleanOperands(ConstructionModel model,
+            ConstructionTreeProjection projection, ConstructionNode node)
+        {
+            return node.Inputs.Select((input, index) =>
+            {
+                string role = ConstructionLabels.BooleanOperand(node.Operation, index);
+                return projection.OwnsOperand(node, index, out var root)
+                    ? CreateTree(model, projection, root, role)
+                    : CreateOperandLink(model.GetNode(input.NodeId), role);
+            }).ToArray();
+        }
+
+        private static ConstructionRow CreateOperandLink(ConstructionNode target, string role) =>
+            new ConstructionRow(target, role + ": " + target.Name, "OperandLink", target.Name) { IsOperandLink = true };
 
         private static ConstructionRow CreateConstruction(ConstructionNode node, string role,
             IReadOnlyList<ConstructionRow> inputs = null)
@@ -101,12 +125,9 @@ namespace LibraryComponentEditor.ConstructionTree
                 return new ConstructionRow(node, "Параллелепипед", "Block", node.Name, inputs);
             if (node.Operation == "CreateRightCircularCylinder")
                 return new ConstructionRow(node, "Цилиндр", "Cylinder", node.Name, inputs);
-            if (node.Operation == "Shift")
-                return new ConstructionRow(node, "Перемещение", "Shift", node.LuaName, inputs);
-            if (node.Operation == "Rotate")
-                return new ConstructionRow(node, "Поворот", "Rotate", node.LuaName, inputs);
-            if (node.Operation == "Clone")
-                return new ConstructionRow(node, "Копия тела", "Clone", node.Name, inputs);
+            if (ConstructionLabels.Action(node.Operation) is string action)
+                return new ConstructionRow(node, action, node.Operation,
+                    LuaPrimitiveSignatures.IsTransform(node.Operation) ? node.LuaName : node.Name, inputs);
             if (node.Operation == null && node.Name == "Фрагмент Lua")
                 return new ConstructionRow(node, node.Name, "Code", null, inputs);
             if (node.DeclaredParameter != null)
@@ -123,7 +144,6 @@ namespace LibraryComponentEditor.ConstructionTree
             {
                 if (action)
                     return Array.Empty<ConstructionRow>();
-                // Operand rows link to existing nodes without repeating the entire subgraph.
                 return node.Inputs.Select(input => CreateConstruction(model.GetNode(input.NodeId),
                     input.ConsumesSolid ? "Операнд" : "Значение")).ToArray();
             }

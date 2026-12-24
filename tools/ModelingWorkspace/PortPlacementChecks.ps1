@@ -244,6 +244,7 @@ Style.SetDetailedGeometry(geometry)
         }
 
         Test-PortTrialAndManualEntry $editor $folder $script $parameters
+        Test-BooleanPortPlacement $editor $folder $parameters
     } finally {
         [IO.Directory]::Delete($folder, $true)
     }
@@ -306,4 +307,113 @@ function Test-PortTrialAndManualEntry($editor, [string]$folder, [string]$script,
     [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
     Click-ModelingButton ($editor.FindName('UndoModelingButton'))
     Assert ([IO.File]::ReadAllText($lua) -ceq $script) 'Undo did not restore the unplaced port.'
+}
+
+function Test-BooleanPortPlacement($editor, [string]$folder, [string]$parameters) {
+    $lua = Join-Path $folder 'script.lua'
+    $json = Join-Path $folder 'parameters.json'
+    $ports = $editor.FindName('Ports')
+    $list = $ports.FindName('PortList')
+    $button = $editor.FindName('ModelingTools').FindName('PlacePortButton')
+    $card = $editor.FindName('ModelingDraft')
+    $scene = $editor.FindName('Scene')
+    $viewport = $scene.FindName('Viewport')
+    $camera = $viewport.Camera
+    $originalPosition = $camera.Position
+    $originalDirection = $camera.LookDirection
+    $originalUp = $camera.UpDirection
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $pick = $scene.GetType().GetMethod('PickWorkPlanePoint', $flags)
+    $picking = $scene.GetType().GetProperty('IsPickingWorkPlanePoint', $flags)
+    $frameAt = $scene.GetType().GetMethod('PortFrameAt', $flags)
+    $accepted = $scene.FindName('AcceptedGeometry')
+    $base = 'local a = CreateBlock(100, 100, 100)' + "`r`n"
+    $publication = "`r`n" + 'local geometry = ModelGeometry()' + "`r`n" +
+        'geometry:AddSolid(result)' + "`r`n" + 'Style.SetDetailedGeometry(geometry)'
+    try {
+        # Through hole: pick the top face, whose actual planar centroid is in the void.
+        $source = $base + 'local b = CreateRightCircularCylinder(20, 100)' + "`r`n" +
+            'local result = Subtract(a, b)' + $publication
+        [IO.File]::WriteAllText($lua, $source)
+        [IO.File]::WriteAllText($json, $parameters)
+        Open-TestStyleTemplate $editor $folder
+        $editor.FindName('InspectorTabs').SelectedIndex = 2
+        $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Control'
+        Click-ModelingButton $button
+        $camera.Position = [Windows.Media.Media3D.Point3D]::new(35, 0, 1200)
+        $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 1, 0)
+        $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, -1200)
+        $editor.UpdateLayout()
+        $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
+        $frame = $frameAt.Invoke($scene, [object[]]@($center, $false))
+        Assert ($null -ne $frame -and [Math]::Abs($frame.Item1.X - 35) -lt 1e-6 -and
+            [Math]::Abs($frame.Item1.Z - 100) -lt 1e-6 -and $frame.Item2.Z -gt 0.999999) 'The Boolean cut did not expose a pickable top surface and normal.'
+        $snapped = $frameAt.Invoke($scene, [object[]]@($center, $true))
+        Assert ($null -ne $snapped -and [Math]::Abs($snapped.Item1.X - 35) -lt 1e-6) 'Shift moved the Boolean port into the through hole.'
+        [void]$pick.Invoke($scene, [object[]]@($center, $true))
+        $saved = [IO.File]::ReadAllText($lua)
+        Assert (-not $picking.GetValue($scene) -and $saved.Contains('Point3D(35, 0, 100), Vector3D(0, 0, 1)') -and
+            $saved.Contains('geometry:AddSolid(result)') -and [IO.File]::ReadAllText($json) -ceq $parameters) 'A Boolean face pick did not persist just the numeric port placement.'
+        Click-ModelingButton ($editor.FindName('UndoModelingButton'))
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Undo did not restore the Boolean template after port placement.'
+        Click-ModelingButton ($editor.FindName('RedoModelingButton'))
+        Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Redo did not restore the Boolean face placement.'
+
+        # Connected coplanar top triangles of a union must snap to the face center, not triangle centers.
+        $offset = 'local b = CreateBlock(100, 100, 100, Placement3D(Point3D(40, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))' + "`r`n"
+        $source = $base + $offset + 'local result = Unite(a, b)' + $publication
+        [IO.File]::WriteAllText($lua, $source)
+        Open-TestStyleTemplate $editor $folder
+        $editor.FindName('InspectorTabs').SelectedIndex = 2
+        $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Control'
+        Click-ModelingButton $button
+        $camera.Position = [Windows.Media.Media3D.Point3D]::new(-20, 20, 1200)
+        $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 1, 0)
+        $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, -1200)
+        $editor.UpdateLayout()
+        $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
+        [void]$pick.Invoke($scene, [object[]]@($center, $true))
+        Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(20, 0, 100), Vector3D(0, 0, 1)')) 'Union face snap did not use the complete planar patch.'
+
+        # Rotation of an intersection: a +Z face becomes +X; the port follows the exact transformed mesh.
+        $source = $base + $offset + 'local overlap = Intersect(a, b)' + "`r`n" +
+            'local result = overlap:Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 1, 0)), math.rad(90))' + $publication
+        [IO.File]::WriteAllText($lua, $source)
+        Open-TestStyleTemplate $editor $folder
+        $editor.FindName('InspectorTabs').SelectedIndex = 2
+        $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Control'
+        Click-ModelingButton $button
+        $camera.Position = [Windows.Media.Media3D.Point3D]::new(1200, 10, -20)
+        $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-1200, 0, 0)
+        $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
+        $editor.UpdateLayout()
+        $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
+        $frame = $frameAt.Invoke($scene, [object[]]@($center, $false))
+        Assert ($null -ne $frame -and [Math]::Abs($frame.Item1.X - 100) -lt 1e-6 -and
+            [Math]::Abs($frame.Item1.Y - 10) -lt 1e-6 -and [Math]::Abs($frame.Item1.Z + 20) -lt 1e-6 -and
+            $frame.Item2.X -gt 0.999999) 'Port on a transformed intersection did not follow its world-space surface.'
+        [void]$pick.Invoke($scene, [object[]]@($center, $false))
+        Assert (-not $picking.GetValue($scene) -and [Math]::Abs([double](Get-ModelingField $editor $card 0).Text - 100) -lt 1e-6 -and
+            [double](Get-ModelingField $editor $card 3).Text -gt 0.999999) 'Could not commit the transformed intersection port.'
+
+        # A valid empty intersection exposes no phantom surface, but ordinary XY placement still works.
+        $source = $base + $offset.Replace('Point3D(40,', 'Point3D(200,') + 'local result = Intersect(a, b)' + $publication
+        [IO.File]::WriteAllText($lua, $source)
+        Open-TestStyleTemplate $editor $folder
+        Assert ($accepted.Content.Children.Count -eq 0) 'Empty Boolean has pickable geometry.'
+        $editor.FindName('InspectorTabs').SelectedIndex = 2
+        $list.SelectedItem = $list.Items | Where-Object Name -ceq 'Control'
+        Click-ModelingButton $button
+        $camera.Position = [Windows.Media.Media3D.Point3D]::new(0, 0, 1200)
+        $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, -1200)
+        $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 1, 0)
+        $editor.UpdateLayout()
+        $center = [Windows.Point]::new($viewport.Viewport.ActualWidth / 2, $viewport.Viewport.ActualHeight / 2)
+        [void]$pick.Invoke($scene, [object[]]@($center, $false))
+        Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(0, 0, 0), Vector3D(0, 0, 1)')) 'Empty result prevented placement on XY.'
+    } finally {
+        $camera.Position = $originalPosition
+        $camera.LookDirection = $originalDirection
+        $camera.UpDirection = $originalUp
+    }
 }

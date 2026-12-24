@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Windows.Media.Media3D;
 using HelixToolkit.Wpf;
 using LibraryComponentEditor.ConstructionTree.Lua;
@@ -8,62 +9,48 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     internal sealed partial class PrimitivePreview
     {
-        private PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges)
+        internal PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges, MeshGeometry3D topology = null)
         {
             Mesh = mesh;
+            Topology = topology ?? mesh;
             edges.Freeze();
             Edges = edges;
         }
 
+        // A valid empty volume is not a failure (null). Freeze so it is safe across WPF dispatchers.
+        internal static PrimitivePreview Empty { get; } = CreateEmpty();
+        internal bool IsEmpty => Mesh.Positions.Count == 0;
+        private static PrimitivePreview CreateEmpty()
+        {
+            var mesh = new MeshGeometry3D();
+            mesh.Freeze();
+            return new PrimitivePreview(mesh, new Point3DCollection());
+        }
+
         internal MeshGeometry3D Mesh { get; }
+        // Keep kernel topology intact across chained Booleans; render-only normal splits must not require welding again.
+        internal MeshGeometry3D Topology { get; }
         internal Point3DCollection Edges { get; }
 
         internal static PrimitivePreview FromRecipe(SolidRecipe shape, string extraOperation = null, double[] extraValues = null)
         {
+            return Evaluate(shape, new Dictionary<SolidRecipe, PrimitivePreview>(), extraOperation, extraValues);
+        }
+
+        private static PrimitivePreview Evaluate(SolidRecipe shape, Dictionary<SolidRecipe, PrimitivePreview> cache,
+            string extraOperation = null, double[] extraValues = null)
+        {
             if (shape == null)
                 return null;
-            var preview = Build(shape.Operation, shape.Values);
-            if (preview == null || shape.Steps.Count == 0 && extraOperation == null)
-                return preview;
-
-            if (!TryRecipeMatrix(shape, out var matrix, extraOperation, extraValues))
-                return null;
-
-            var mesh = preview.Mesh.Clone();
-            mesh.Positions = new Point3DCollection(preview.Mesh.Positions.Select(point => matrix.Transform(point)));
-            if (mesh.Positions.Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z)))
-                return null;
-            mesh.Normals = new Vector3DCollection(preview.Mesh.Normals.Select(normal => matrix.Transform(normal)));
-            mesh.Freeze();
-            return new PrimitivePreview(mesh, new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point))));
-        }
-
-        private static bool TryRecipeMatrix(SolidRecipe shape, out Matrix3D matrix, string extraOperation = null,
-            double[] extraValues = null)
-        {
-            matrix = Matrix3D.Identity;
-            foreach (var step in shape.Steps)
-                if (!AppendTransform(ref matrix, step.Operation, step.Values))
-                    return false;
-            return extraOperation == null || AppendTransform(ref matrix, extraOperation, extraValues);
-        }
-
-        private static bool AppendTransform(ref Matrix3D matrix, string operation, double[] values)
-        {
-            if (operation == LuaPrimitiveSignatures.ShiftOperation)
-            {
-                matrix.Translate(new Vector3D(values[0], values[1], values[2]));
-                return true;
-            }
-
-            var direction = new Vector3D(values[3], values[4], values[5]);
-            double scale = Math.Max(Math.Abs(direction.X), Math.Max(Math.Abs(direction.Y), Math.Abs(direction.Z)));
-            if (scale == 0 || !NumericValue.IsFinite(scale) || !NumericValue.IsFinite(values[6]))
-                return false;
-            direction /= scale;
-            var axis = new Point3D(values[0], values[1], values[2]);
-            matrix.RotateAt(new Quaternion(direction, values[6] % 360), axis);
-            return true;
+            if (extraOperation == null && cache.TryGetValue(shape, out var cached))
+                return cached;
+            var preview = LuaPrimitiveSignatures.IsBoolean(shape.Operation)
+                ? BooleanPreview.Calculate(shape.Operation, shape.Operands.Select(operand => Evaluate(operand, cache)).ToArray()).Preview
+                : Build(shape.Operation, shape.Values);
+            preview = TransformPreview(preview, shape, extraOperation, extraValues);
+            if (extraOperation == null)
+                cache[shape] = preview;
+            return preview;
         }
 
         internal static PrimitivePreview Build(string operation, double[] values)

@@ -1,3 +1,4 @@
+using LibraryComponentEditor.ModelingWorkspace;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -26,7 +27,7 @@ namespace LceBooleanPrototype
                 try
                 {
                     header += $"DLL size: {new FileInfo(nativePath).Length:N0} bytes\n";
-                    using (var native = new NativeProbe(nativePath))
+                    using (var native = new NativeBoolean(nativePath))
                     {
                         foreach (var test in ProbeCases.Create())
                         {

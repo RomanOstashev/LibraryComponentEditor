@@ -32,9 +32,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             string source = prefix + expression;
             var analysis = _parser.Analyze(source);
             var node = analysis.Constructions.Length == 1 ? analysis.Constructions[0] : null;
-            if (analysis.Diagnostic != null || node?.Operation != "number" || node.Start != 0 || node.Length != source.Length)
+            if (analysis.ModelingDiagnostic != null || node?.Operation != "number" || node.Start != 0 || node.Length != source.Length)
             {
-                error = analysis.Diagnostic ?? "В формуле доступны числа, ссылки, арифметика, math.pi, math.min и math.max.";
+                error = analysis.ModelingDiagnostic ?? "В формуле доступны числа, ссылки, арифметика, math.pi, math.min и math.max.";
                 return null;
             }
             if (node.Comments.Length != 0)
@@ -100,9 +100,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 (number.Start, number.Length, LuaTextEdits.FormatNumber(value))
             });
             var analysis = _parser.Analyze(text);
-            if (analysis.Diagnostic != null)
+            if (analysis.ModelingDiagnostic != null)
             {
-                error = analysis.Diagnostic;
+                error = analysis.ModelingDiagnostic;
                 return null;
             }
             var snapshot = CreateSnapshot(analysis);

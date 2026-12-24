@@ -21,7 +21,10 @@ namespace LibraryComponentEditor.LogicChecks
                 ("port axis reversal and formula round-trip", ReversePortAxisRoundTrip),
                 ("copy, shift and rotate", CopyShiftRotate),
                 ("branch with multiple consumers", MultipleConsumers),
+                ("ordered subtraction, publication and shared operands", SubtractionRoundTrip),
                 ("parametric outdoor unit C09", OutdoorUnitRoundTrip),
+                ("group Boolean union and round-trip", UnionRoundTrip),
+                ("Boolean intersection and round-trip", IntersectionRoundTrip),
                 ("template history storage", HistoryStorage)
             };
             int failures = 0;

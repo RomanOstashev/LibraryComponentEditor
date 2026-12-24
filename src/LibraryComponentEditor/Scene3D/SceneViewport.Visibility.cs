@@ -2,11 +2,11 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using System.Windows.Threading;
+using LibraryComponentEditor.UI;
 
 namespace LibraryComponentEditor.Scene3D
 {
@@ -98,37 +98,12 @@ namespace LibraryComponentEditor.Scene3D
         private ContextMenu CreateVisibilityMenu(Guid? body, string port)
         {
             var (canShow, canHide) = VisibilityAvailability(body, port);
-            var menu = new ContextMenu
-            {
-                PlacementTarget = Viewport,
-                Placement = PlacementMode.MousePoint,
-                Style = (Style)FindResource("LceContextMenu")
-            };
-            // A popup lives in its own visual tree. Carry the host palette across its boundary.
-            foreach (string key in new[] { "WindowBackground", "ControlBorder", "Glyph", "SelectedItemBackground", "DisabledForeground" })
-            {
-                string resource = "Renga.WPF.Styles.Brush." + key;
-                menu.Resources[resource] = FindResource(resource);
-            }
-
-            menu.Items.Add(CreateVisibilityCommand("Показать", "Ctrl+Shift+H", "VisibleObjectIcon", canShow, body, port, true));
-            menu.Items.Add(CreateVisibilityCommand("Скрыть", "Ctrl+H", "HiddenObjectIcon", canHide, body, port, false));
+            var menu = ContextCommandMenu.AtMouse(Viewport);
+            ContextCommandMenu.AddCommand(menu, "Показать", "VisibleObjectIcon", canShow,
+                () => VisibilityRequested?.Invoke(body, port, true), "Ctrl+Shift+H");
+            ContextCommandMenu.AddCommand(menu, "Скрыть", "HiddenObjectIcon", canHide,
+                () => VisibilityRequested?.Invoke(body, port, false), "Ctrl+H");
             return menu;
-        }
-
-        private MenuItem CreateVisibilityCommand(string header, string shortcut, string icon, bool enabled,
-            Guid? body, string port, bool show)
-        {
-            var item = new MenuItem
-            {
-                Header = header,
-                InputGestureText = shortcut,
-                IsEnabled = enabled,
-                Style = (Style)FindResource("LceContextCommand"),
-                Icon = new Image { Source = (ImageSource)FindResource(icon), Width = 16, Height = 16 }
-            };
-            item.Click += (sender, args) => VisibilityRequested?.Invoke(body, port, show);
-            return item;
         }
     }
 }

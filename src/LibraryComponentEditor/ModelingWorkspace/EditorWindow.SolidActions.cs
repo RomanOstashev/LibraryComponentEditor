@@ -1,4 +1,7 @@
 using System;
+using System.Linq;
+using System.Collections.Generic;
+using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ParametersJson;
@@ -7,8 +10,19 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
-        private Guid? SelectedSolidActionSource() => !Constructions.HasMultipleSelection && Constructions.SelectedPortName == null &&
-            ModelingDraft.Draft?.IsPort != true ? _pickedSolid ?? Constructions.SelectedEditorNodeId : null;
+        private Guid? SelectedSolidActionSource()
+        {
+            if (_shownConstructionModel == null || Constructions.SelectedRows.Count != 1
+                || Constructions.SelectedPortName != null || ModelingDraft.Draft?.IsPort == true)
+                return null;
+            if (_pickedSolid.HasValue)
+                return _pickedSolid;
+
+            // A copy or primitive row identifies the physical body, not the
+            // pre-transform Lua binding. Apply new actions to its unique terminal.
+            var matches = BodySelectionTargets(Constructions.SelectedRows.Single(), SceneBodyTerminals()).ToArray();
+            return matches.Length == 1 ? (Guid?)matches[0].Id : null;
+        }
 
         private Guid? SolidActionSource() => CanRunModelingAction && ModelingDraft.Draft?.TargetId.HasValue != false
             ? SelectedSolidActionSource() : null;
@@ -16,8 +30,54 @@ namespace LibraryComponentEditor
         private bool CanRunSolidAction(Guid? source, string operation) =>
             source.HasValue && SourcesPane.CanDerive(source.Value, operation);
 
+        private Guid[] SelectedBooleanOperands()
+        {
+            var model = _shownConstructionModel;
+            if (model == null || !Constructions.HasMultipleSelection)
+                return Array.Empty<Guid>();
+            // Membership alone never establishes source/cutter order. Resolve each row to
+            // exactly one physical body, with an explicit role choice in the next step.
+            var terminals = SceneBodyTerminals();
+            var result = new HashSet<Guid>();
+            foreach (var row in Constructions.SelectedRows)
+            {
+                var id = row.SceneSelectionNodeId;
+                var node = id.HasValue ? model.Nodes.FirstOrDefault(candidate => candidate.Id == id.Value) : null;
+                if (node?.Output != ConstructionOutput.Solid || row.PortName != null)
+                    return Array.Empty<Guid>();
+                // Resolve the same terminal that the accepted mesh or operand outline
+                // represents. A root and its transformation row may select the same
+                // body; a root matching several terminal versions is ambiguous.
+                var matching = BodySelectionTargets(row, terminals).ToArray();
+                if (matching.Length > 1)
+                    return Array.Empty<Guid>();
+                result.Add(matching.Length == 1 ? matching[0].Id : node.Id);
+            }
+            return result.OrderBy(id => model.GetNode(id).Name, StringComparer.Ordinal).ToArray();
+        }
+
+        private bool CanRunBooleanAction(string operation, Guid[] operands) =>
+            CanRunModelingAction && ModelingDraft.Draft == null && SourcesPane.CanBoolean(operation, operands);
+
+        private void RequestBooleanAction(string operation)
+        {
+            var operands = SelectedBooleanOperands();
+            if (!CanRunBooleanAction(operation, operands))
+                return;
+            // Opening the draft disables the command button. Transfer keyboard focus before
+            // that happens so WPF cannot move Enter to an unrelated inspector/source control.
+            Scene.FocusModelingSurface();
+            OpenModelingDraft(ConstructionDraft.ForBoolean(SourcesPane.LuaText, operation,
+                operands.Select(id => (id, _shownConstructionModel.GetNode(id).Name)).ToArray(), SourcesPane.SavedParameterSnapshot));
+        }
+
         private void RequestSolidAction(string operation)
         {
+            if (LuaPrimitiveSignatures.IsBoolean(operation))
+            {
+                RequestBooleanAction(operation);
+                return;
+            }
             var selected = SolidActionSource();
             if (!CanRunSolidAction(selected, operation))
                 return;
