@@ -11,7 +11,7 @@ namespace LibraryComponentEditor.Scene3D
 {
     public partial class SceneViewport
     {
-        private readonly Dictionary<Model3D, (Guid Id, Point3DCollection Edges, Point3DCollection Selection)> _bodyIds = new Dictionary<Model3D, (Guid, Point3DCollection)>();
+        private readonly Dictionary<Model3D, (Guid Id, Point3DCollection Edges, Point3DCollection Selection)> _bodyIds = new Dictionary<Model3D, (Guid, Point3DCollection, Point3DCollection)>();
         private readonly HashSet<Guid> _selectedBodies = new HashSet<Guid>();
         internal bool AdditiveSelection { get; private set; }
 
