@@ -59,10 +59,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && arguments?.Expressions.Count == 3 && IsGlobalEnvironmentReceiver(arguments.Expressions[0]);
         }
 
-        private void RecordRawSet(FunctionCallExpressionSyntax call, HashSet<string> writes)
+        private bool RecordRawSet(FunctionCallExpressionSyntax call, HashSet<string> writes)
         {
-            if (TryRawSetEnvironment(call, out var arguments))
-                RecordEnvironmentMemberWrite(LuaLexicalScope.StaticStringValue(arguments.Expressions[1]), writes);
+            if (!TryRawSetEnvironment(call, out var arguments))
+                return false;
+            RecordEnvironmentMemberWrite(LuaLexicalScope.StaticStringValue(arguments.Expressions[1]), writes);
+            return true;
         }
 
         private void RecordEnvironmentEscape(IdentifierNameSyntax name, HashSet<string> writes)
@@ -104,22 +106,30 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 RecordGlobalStdlMemberWrite(receiver, receiver.Name.ValueText, method.Name.ValueText, writes);
         }
 
+        // Shared write classification for executed and potentially executed code.
+        // True means a call could execute user code rather than a known rawset.
+        private bool ObserveStdlWrite(SyntaxNode node, HashSet<string> writes)
+        {
+            if (node is AssignmentStatementSyntax assignment)
+                RecordStdlAssignment(assignment, writes);
+            else if (node is FunctionDeclarationStatementSyntax declaration)
+                RecordStdlFunctionDeclaration(declaration, writes);
+            else if (node is FunctionCallExpressionSyntax call)
+                return !RecordRawSet(call, writes);
+            else if (node is MethodCallExpressionSyntax)
+                return true;
+            else if (node is IdentifierNameSyntax name)
+                RecordEnvironmentEscape(name, writes);
+            return false;
+        }
+
         // The reader does not execute Lua functions. Record possible changes from
         // their bodies separately, and activate them only when an opaque call
         // could execute user code (including indirect calls and aliases).
         private void RecordDeferredStdlWrites(SyntaxNode function)
         {
             foreach (var node in function.DescendantNodes())
-            {
-                if (node is AssignmentStatementSyntax assignment)
-                    RecordStdlAssignment(assignment, _deferredStdlGlobals);
-                else if (node is FunctionDeclarationStatementSyntax declaration)
-                    RecordStdlFunctionDeclaration(declaration, _deferredStdlGlobals);
-                else if (node is FunctionCallExpressionSyntax call)
-                    RecordRawSet(call, _deferredStdlGlobals);
-                else if (node is IdentifierNameSyntax name)
-                    RecordEnvironmentEscape(name, _deferredStdlGlobals);
-            }
+                ObserveStdlWrite(node, _deferredStdlGlobals);
         }
 
         private void ApplyDeferredStdlWrites() => _shadowedStdlGlobals.UnionWith(_deferredStdlGlobals);

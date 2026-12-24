@@ -39,21 +39,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                         ForgetGeometryBinding(name);
                     continue;
                 }
-                if (node is AssignmentStatementSyntax assignment)
-                {
-                    RecordStdlAssignment(assignment, _shadowedStdlGlobals);
+                if (node is AssignmentStatementSyntax)
                     pending.Push((node, true));
-                }
 
-                if (node is FunctionCallExpressionSyntax functionCall)
-                {
-                    RecordRawSet(functionCall, _shadowedStdlGlobals);
-                    mayInvokeUserCode |= !TryRawSetEnvironment(functionCall, out _);
-                }
-                else if (node is MethodCallExpressionSyntax)
-                    mayInvokeUserCode = true;
-                else if (node is IdentifierNameSyntax environment)
-                    RecordEnvironmentEscape(environment, _shadowedStdlGlobals);
+                mayInvokeUserCode |= ObserveStdlWrite(node, _shadowedStdlGlobals);
                 InspectUnsupportedCall(node);
                 foreach (var child in node.ChildNodes().Reverse())
                     pending.Push((child, false));
