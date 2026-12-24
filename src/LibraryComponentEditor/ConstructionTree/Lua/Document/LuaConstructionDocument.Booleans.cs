@@ -77,9 +77,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
 
             var result = snapshot.Analysis.Constructions[index];
-            var expected = remaining.Select(node => node.Name).Append(name).OrderBy(n => n, StringComparer.Ordinal);
+            var expected = remaining.Select(node => node.Name).Append(name);
             if (!result.Inputs.Select(input => snapshot.Analysis.Constructions[input].SolidName).SequenceEqual(names) ||
-                !expected.SequenceEqual(snapshot.Model.ResultSolids.Select(node => node.Name).OrderBy(n => n, StringComparer.Ordinal)) ||
+                !MatchesPublishedResults(snapshot, expected) ||
                 snapshot.Analysis.Additions.Count(add => add.Body == index && add.GeometryOffset == snapshot.Analysis.Publication?.GeometryOffset) != 1)
                 return null;
 

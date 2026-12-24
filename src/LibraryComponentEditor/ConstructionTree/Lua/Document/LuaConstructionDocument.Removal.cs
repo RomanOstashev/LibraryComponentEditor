@@ -81,8 +81,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var expected = Model.ResultSolids.Where(node => node.Id != id).Select(node => node.Id);
             if (Model.GetRole(id) == ConstructionRole.Result)
                 expected = expected.Union(ReleasedInputs(id));
-            return expected.Select(Model.GetNode).Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal)
-                .SequenceEqual(proposed.Model.ResultSolids.Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal));
+            return MatchesPublishedResults(proposed, expected.Select(Model.GetNode).Select(node => node.Name));
         }
 
         private IEnumerable<Guid> ReleasedInputs(Guid id) => Model.GetNode(id).Inputs

@@ -98,8 +98,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     .Where(existing => clone || existing != input);
                 if (!operand || clone)
                     expected = expected.Append(name);
-                if (!expected.OrderBy(value => value, StringComparer.Ordinal).SequenceEqual(
-                    snapshot.Model.ResultSolids.Select(node => node.Name).OrderBy(value => value, StringComparer.Ordinal)))
+                if (!MatchesPublishedResults(snapshot, expected))
                     return null;
                 if (operand && !MatchesOperandDerivation(snapshot, inputId.Value, name, clone))
                     return null;
