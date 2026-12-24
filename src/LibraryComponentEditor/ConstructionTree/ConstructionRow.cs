@@ -126,7 +126,7 @@ namespace LibraryComponentEditor.ConstructionTree
             if (node.Operation == "CreateRightCircularCylinder")
                 return new ConstructionRow(node, "Цилиндр", "Cylinder", node.Name, inputs);
             if (node.Operation == LuaPrimitiveSignatures.SphereOperation)
-                return new ConstructionRow(node, "Сфера", "Sphere", node.Name, inputs);
+                return new ConstructionRow(node, role == "Вне геометрии" ? "Сфера · Вне геометрии" : "Сфера", "Sphere", node.Name, inputs);
             if (ConstructionLabels.Action(node.Operation) is string action)
                 return new ConstructionRow(node, action, node.Operation,
                     LuaPrimitiveSignatures.IsTransform(node.Operation) ? node.LuaName : node.Name, inputs);

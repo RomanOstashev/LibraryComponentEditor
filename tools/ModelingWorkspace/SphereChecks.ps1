@@ -20,8 +20,10 @@
         Click-ModelingButton $button
         $radius = Get-ModelingField $editor $card 0
         Assert ($radius.DataContext.Label -ceq 'Радиус' -and $radius.Text -ceq '100' -and
-            $card.FindName('Fields').Items.Count -eq 1 -and $preview.Content.Bounds.Z -eq -100 -and
-            $preview.Content.Bounds.SizeZ -eq 200) 'The default sphere is not centered.'
+            $card.FindName('Fields').Items.Count -eq 1) "Sphere default fields: label=$($radius.DataContext.Label), text=$($radius.Text), count=$($card.FindName('Fields').Items.Count)."
+        Assert ($null -ne $preview.Content) "No sphere preview: $($card.FindName('DraftError').Text)."
+        $bounds = $preview.Content.Bounds
+        Assert ([Math]::Abs($bounds.Z + 100) -lt 1e-8 -and [Math]::Abs($bounds.SizeZ - 200) -lt 1e-8) "The default sphere is not centered: $bounds."
         $radius.Text = '0'
         Assert (-not $preview.Content -and [IO.File]::ReadAllText($lua) -ceq $source) 'Zero-radius sphere changed the model.'
         $radius.Text = '50'
