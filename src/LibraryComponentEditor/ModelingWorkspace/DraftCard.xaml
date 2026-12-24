@@ -139,6 +139,16 @@
                             </DataGridTextColumn.CellStyle>
                         </DataGridTextColumn>
                         <DataGridTemplateColumn Header="Значение" Width="*" MinWidth="64">
+                            <DataGridTemplateColumn.CellStyle>
+                                <Style TargetType="DataGridCell" BasedOn="{StaticResource EntryTableCell}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsBaseSelector}" Value="True">
+                                            <Setter Property="BorderThickness" Value="0" />
+                                            <Setter Property="Background" Value="Transparent" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGridTemplateColumn.CellStyle>
                             <DataGridTemplateColumn.HeaderStyle>
                                 <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource EntryTableHeader}">
                                     <Setter Property="BorderThickness" Value="0,0,0,1" />
@@ -171,7 +181,7 @@
                                                      AutomationProperties.Name="{Binding Label}" TextChanged="FieldChanged"
                                                      AutomationProperties.HelpText="Ctrl+Пробел открывает список параметров" />
                                         </DockPanel>
-                                        <ComboBox x:Name="CylinderBaseChoice" Visibility="Collapsed"
+                                        <ComboBox x:Name="CylinderBaseChoice" Style="{StaticResource EntryTableComboBox}" Visibility="Collapsed"
                                                   SelectedIndex="{Binding SelectedIndex, Mode=OneWay}" IsSynchronizedWithCurrentItem="False"
                                                   SelectionChanged="ChooseCylinderBase" AutomationProperties.Name="Основание цилиндра"
                                                   ToolTip="При переходе на эллипс обе полуоси наследуют радиус. При переходе на круг сохраняется полуось X.">

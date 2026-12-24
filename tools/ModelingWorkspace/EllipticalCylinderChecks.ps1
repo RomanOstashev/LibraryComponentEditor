@@ -9,6 +9,16 @@
     $cell = $column.GetCellContent($row)
     $choice = $cell.ContentTemplate.FindName('CylinderBaseChoice', $cell)
     Assert ($null -ne $choice -and $choice.IsVisible) 'The cylinder base selector is missing.'
+    $valueCell = $choice
+    while ($null -ne $valueCell -and $valueCell -isnot [Windows.Controls.DataGridCell]) {
+        $valueCell = [Windows.Media.VisualTreeHelper]::GetParent($valueCell)
+    }
+    Assert ($choice.Style -eq $choice.FindResource('EntryTableComboBox') -and
+        $choice.BorderThickness -eq [Windows.Thickness]::new(0) -and $choice.Margin -eq [Windows.Thickness]::new(0) -and
+        $null -ne $valueCell -and $valueCell.BorderThickness -eq [Windows.Thickness]::new(0) -and
+        [Math]::Abs($choice.ActualWidth - $valueCell.ActualWidth) -le 1 -and
+        [Math]::Abs($choice.ActualHeight - $valueCell.ActualHeight) -le 1) 'The base selector is boxed inside the value cell.'
+
     return $choice
 }
 
