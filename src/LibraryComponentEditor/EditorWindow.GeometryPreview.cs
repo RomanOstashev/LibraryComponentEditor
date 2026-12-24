@@ -55,17 +55,8 @@ namespace LibraryComponentEditor
                 error = result.Error;
                 return result.Preview;
             }
-            if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error, origin: origin))
+            if (!TryReadDraftValues(draft, out values, out error, origin))
                 return null;
-
-            if (draft.Formulas.Any(formula => formula != null))
-            {
-                values = SourcesPane.PreviewConstructionEdit(draft.CreateEdit(values), out error);
-                if (values == null)
-                    return null;
-                for (int i = 0; i < values.Length; i++)
-                    draft.Fields[i].SetCalculatedValue(values[i]);
-            }
 
             if (draft.IsPrism && !PrismPolygon.TryCreate(values, out _, out error))
                 return null;
@@ -76,18 +67,24 @@ namespace LibraryComponentEditor
             return geometry;
         }
 
+        private bool TryReadDraftValues(ConstructionDraft draft, out double[] values, out string error, Point3D? origin = null)
+        {
+            if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error, origin: origin))
+                return false;
+            if (!draft.Formulas.Any(formula => formula != null))
+                return true;
+            values = SourcesPane.PreviewConstructionEdit(draft.CreateEdit(values), out error);
+            if (values == null)
+                return false;
+            for (int i = 0; i < values.Length; i++)
+                draft.Fields[i].SetCalculatedValue(values[i]);
+            return true;
+        }
+
         private bool TryReadBasisDraft(ConstructionDraft draft, out double[] values, out string error)
         {
-            if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error))
+            if (!TryReadDraftValues(draft, out values, out error))
                 return false;
-            if (draft.Formulas.Any(formula => formula != null))
-            {
-                values = SourcesPane.PreviewConstructionEdit(draft.CreateEdit(values), out error);
-                if (values == null)
-                    return false;
-                for (int i = 0; i < values.Length; i++)
-                    draft.Fields[i].SetCalculatedValue(values[i]);
-            }
             if (!PlacementBasis.IsValid(values))
             {
                 error = "Задайте ненулевые непараллельные векторы X и Z.";
