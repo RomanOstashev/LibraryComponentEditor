@@ -39,7 +39,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 // The exact rendered apex has no unique normal. Compare in world
                 // space so arbitrary rotations cannot turn inverse-matrix noise
                 // into a seemingly valid radial direction.
-                var apex = world.Transform(origin + new Vector3D(0, 0, height));
+                var apex = world.Transform(ConeApex(origin, height));
                 if ((point - apex).Length <= epsilon)
                     return null;
             }

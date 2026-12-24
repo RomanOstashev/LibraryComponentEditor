@@ -9,7 +9,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private static PrimitivePreview BuildCone(Point3D origin, double radius, double height)
         {
             const int segments = 64;
-            var apex = origin + new Vector3D(0, 0, height);
+            var apex = ConeApex(origin, height);
             // Closed indexed topology with one vertex per rim position, base center
             // and apex. Render normals split the base from the smooth side.
             var topology = new MeshGeometry3D
@@ -80,6 +80,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 indices.Add(c);
             }
         }
+
+        private static Point3D ConeApex(Point3D origin, double height) =>
+            origin + new Vector3D(0, 0, height);
 
         private static Vector3D ConeSideNormal(Vector3D radial, double radius, double height)
         {
