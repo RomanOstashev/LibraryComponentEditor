@@ -41,8 +41,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         private Guid[] ReleasedSubtractionInputs(Guid target, IReadOnlyList<Guid> next) =>
-            Model.GetNode(target).Inputs.Select(input => input.NodeId).Except(next)
-                .Where(id => !Model.HasOtherSolidConsumer(id, target) && Model.GetRole(id) != ConstructionRole.Result).ToArray();
+            ReleasedInputs(target).Except(next)
+                .Where(id => Model.GetRole(id) != ConstructionRole.Result).ToArray();
 
         private Change PrepareSubtractionEdit(ConstructionEditRequest request, out string error)
         {
