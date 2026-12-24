@@ -1,8 +1,8 @@
-﻿function Get-CylinderBaseChoice($editor, $card) {
+﻿function Get-CylinderBaseChoice($editor, $card, [string]$stage = '') {
     $editor.UpdateLayout()
     $table = $card.FindName('Fields')
     $row = $table.Items[0]
-    Assert ($row.IsBaseSelector -and $row.Label -ceq 'Основание') 'Base choice is not the first table parameter.'
+    Assert ($row.IsBaseSelector -and $row.Label -ceq 'Основание') "Base choice is not the first table parameter ($stage): card=$($card.IsVisible); tab=$($card.SelectedItem.Header); rows=$($table.Items.Label -join '|'); error=$($card.FindName('DraftError').Text)."
     $column = $table.Columns[1]
     $table.ScrollIntoView($row, $column)
     $editor.UpdateLayout()
@@ -32,7 +32,7 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
         Assert ($open.Invoke($editor, $folder)) 'Could not open ellipse fixture.'
         Assert ($palette.FindName('Tools').Children.Count -eq 4 -and $button.IsEnabled) 'A separate ellipse command was introduced.'
         Click-ModelingButton $button
-        $choice = Get-CylinderBaseChoice $editor $card
+        $choice = Get-CylinderBaseChoice $editor $card 'initial circle'
         Assert ($choice.SelectedIndex -eq 0 -and ($choice.Items.Content -join '|') -ceq 'Круг|Эллипс') 'Base selector does not default to circle.'
         $radius = Get-ModelingField $editor $card 0
         $radius.Text = '40'
@@ -40,7 +40,7 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
         $circleBounds = $draft.Content.Bounds
         $circleMesh = $draft.Content.Geometry
         $choice.SelectedIndex = 1
-        $choice = Get-CylinderBaseChoice $editor $card
+        $choice = Get-CylinderBaseChoice $editor $card 'new ellipse'
         Assert ($choice.SelectedIndex -eq 1 -and ($card.FindName('Fields').Items.Label -join '|') -ceq 'Основание|Полуось X|Полуось Y|Высота') 'Ellipse did not replace radius with two semi-axes in the same card.'
         Assert ((Get-ModelingField $editor $card 0).Text -ceq '40' -and (Get-ModelingField $editor $card 1).Text -ceq '40' -and
             (Get-ModelingField $editor $card 2).Text -ceq '120') 'Switching to ellipse lost the prior radius or height.'
@@ -73,8 +73,8 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
         Assert ($icon.Source -eq $button.Content.Source) 'Ellipse failed to reuse the cylinder icon.'
         $jsonBefore = [IO.File]::ReadAllText($json)
         $id = $row.Node.Id
-        Select-ModelingNode $editor $tree 'cylinder_1'
-        $choice = Get-CylinderBaseChoice $editor $card
+        [void]$editor.GetType().GetMethod('SelectSceneBody', $flags).Invoke($editor, @($id))
+        $choice = Get-CylinderBaseChoice $editor $card 'select saved ellipse'
         Assert ($choice.SelectedIndex -eq 1) 'Reopened ellipse incorrectly displays a circular base.'
         $choice.SelectedIndex = 0
         $round = [IO.File]::ReadAllText($lua)
@@ -86,8 +86,8 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $round) 'Redo did not restore circle.'
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen circular cylinder.'
-        Select-ModelingNode $editor $tree 'cylinder_1'
-        (Get-CylinderBaseChoice $editor $card).SelectedIndex = 1
+        [void]$editor.GetType().GetMethod('SelectSceneBody', $flags).Invoke($editor, @($tree.Items[0].Node.Id))
+        (Get-CylinderBaseChoice $editor $card 'reopened circle').SelectedIndex = 1
         $equalSource = [IO.File]::ReadAllText($lua)
         Assert ($equalSource.Contains('CreateRightEllipticalCylinder(40, 40, 120') -and
             [IO.File]::ReadAllText($json) -ceq $jsonBefore) 'Saved circle to ellipse conversion did not inherit both radii.'
