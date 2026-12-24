@@ -1,18 +1,28 @@
 #requires -Version 5.1
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Output)
+param(
+    [Parameter(Mandatory)][string]$Output,
+    [string]$WorkDirectory
+)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$deps = Join-Path $repo '.deps'
 $pin = (Get-Content -LiteralPath "$PSScriptRoot/ManifoldPin.txt" -Raw).Trim() # Manifold v3.3.2
-$source = Join-Path $deps "manifold-$pin"
-$build = Join-Path $deps 'manifold-native-build'
+# Preserve both the normal incremental cache and the diagnostic probe's isolated,
+# short paths (Windows build tools can have limited path lengths).
+if ($WorkDirectory) {
+    $source = Join-Path $WorkDirectory 'manifold'
+    $build = Join-Path $WorkDirectory 'build'
+} else {
+    $WorkDirectory = Join-Path $repo '.deps'
+    $source = Join-Path $WorkDirectory "manifold-$pin"
+    $build = Join-Path $WorkDirectory 'manifold-native-build'
+}
 function Invoke-Checked([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Exe failed ($LASTEXITCODE)." }
 }
 if (-not (Test-Path -LiteralPath "$source/.git")) {
-    $staging = Join-Path $deps ('manifold-' + [guid]::NewGuid().ToString('N'))
+    $staging = Join-Path $WorkDirectory ('manifold-' + [guid]::NewGuid().ToString('N'))
     try {
         Invoke-Checked git @('init', '--quiet', $staging)
         Invoke-Checked git @('-C', $staging, 'fetch', '--depth=1', 'https://github.com/elalish/manifold.git', $pin)

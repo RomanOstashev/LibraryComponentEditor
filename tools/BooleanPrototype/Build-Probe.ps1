@@ -7,8 +7,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $deps = Join-Path $repo '.deps'
 $package = Join-Path $repo 'artifacts/BooleanPrototype'
 $work = Join-Path $deps ('boolean-probe-' + [guid]::NewGuid().ToString('N'))
-$manifold = Join-Path $work 'manifold'
-$nativeBuild = Join-Path $work 'build'
+$nativeOutput = Join-Path $work 'native-output'
 $pin = (Get-Content -LiteralPath "$repo/tools/Build/ManifoldPin.txt" -Raw).Trim() # Manifold v3.3.2
 function Invoke-Checked([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
@@ -18,13 +17,7 @@ try {
     [IO.Directory]::CreateDirectory($work) | Out-Null
     $sdks = & dotnet --list-sdks
     if ($LASTEXITCODE -ne 0 -or -not $sdks) { throw "A .NET SDK is required." }
-    Invoke-Checked git @('init', '--quiet', $manifold)
-    Invoke-Checked git @('-C', $manifold, 'fetch', '--depth=1', 'https://github.com/elalish/manifold.git', $pin)
-    Invoke-Checked git @('-C', $manifold, 'checkout', '--quiet', '--detach', 'FETCH_HEAD')
-    $actual = & git -C $manifold rev-parse HEAD
-    if ($LASTEXITCODE -ne 0 -or $actual -ne $pin) { throw 'Manifold source pin mismatch.' }
-    Invoke-Checked cmake @('-S', "$repo/src/LibraryComponentEditor.Native", '-B', $nativeBuild, '-G', 'Visual Studio 17 2022', '-A', 'x64', "-DMANIFOLD_SOURCE_DIR=$manifold")
-    Invoke-Checked cmake @('--build', $nativeBuild, '--config', 'Release', '--parallel', '2', '--target', 'LceBooleanNative')
+    & "$repo/tools/Build/Build-ManifoldNative.ps1" -Output $nativeOutput -WorkDirectory $work
     & "$repo/tools/Prepare-RengaRuntime.ps1" -Destination $deps -SdkDirectory $SdkDirectory
     Invoke-Checked dotnet @('build', "$PSScriptRoot/BooleanPrototype.csproj", '-c', 'Release')
     if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
@@ -33,10 +26,7 @@ try {
     foreach ($name in @('LceBooleanPrototype.dll','LceBooleanPrototype.rndesc','HelixToolkit.Wpf.dll')) {
         Copy-Item -LiteralPath (Join-Path $output $name) -Destination $package
     }
-    Copy-Item -LiteralPath "$nativeBuild/Release/LceBooleanNative.dll" -Destination "$package/LceBooleanProbeNative.dll"
-    if (((Get-Content -LiteralPath "$manifold/LICENSE" -Raw) -replace "`r`n", "`n") -cne ((Get-Content -LiteralPath "$repo/third-party/Manifold.LICENSE.txt" -Raw) -replace "`r`n", "`n")) {
-        throw 'Manifold license differs from the upstream pinned notice.'
-    }
+    Copy-Item -LiteralPath "$nativeOutput/LceBooleanNative.dll" -Destination "$package/LceBooleanProbeNative.dll"
     Copy-Item -LiteralPath "$repo/third-party/Manifold.LICENSE.txt" -Destination $package
     Copy-Item -LiteralPath "$repo/third-party/Manifold.THIRD-PARTY-NOTICES.txt" -Destination $package
     Copy-Item -LiteralPath "$repo/third-party/HelixToolkit.Wpf.LICENSE.txt" -Destination $package

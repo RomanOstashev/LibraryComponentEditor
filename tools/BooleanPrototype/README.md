@@ -38,6 +38,8 @@ powershell.exe -NoProfile -File .\tools\BooleanPrototype\Build-Probe.ps1
 powershell.exe -NoProfile -STA -File .\artifacts\BooleanPrototype\Run-Probe.ps1 -RuntimeDirectory .deps -ReportDirectory .\artifacts\BooleanPrototype\WindowsReport
 ```
 
+Диагностический пакет использует тот же `tools/Build/Build-ManifoldNative.ps1`, что и обычная сборка LCE (единый pin, конфигурация CMake и проверка лицензии). Прогон D01 по-прежнему собирается в отдельной временной папке, удаляемой после сборки, и не использует кэш нативной сборки LCE.
+
 Сценарий GitHub Actions **Boolean prototype (D01)** публикует отдельный артефакт `BooleanPrototype-D01`; `WindowsReport/report.html` содержит численные результаты, проекции и файлы OBJ, исходники STDL для ручного сравнения. В CI RstBuilder 4.4 собирает готовые RST, результат и диагностика хранятся в `WindowsReport/rstbuilder-results.txt`; контакт и разнесение фиксируются отдельно. WPF/нативный DLL прогон в PowerShell не подтверждает работу Renga.
 
 ## Проверка в установленной Renga
