@@ -53,24 +53,46 @@ namespace LibraryComponentEditor
         {
             if (!ModelingDraft.FinishInlineInput() || !CanPickBasisPoint(ModelingDraft.Draft))
                 return;
-            Scene.SetBasisPointPicking();
-            Scene.ShowLocalBasis(null);
+            bool valid = TryReadBasisDraft(ModelingDraft.Draft, out var basis, out _);
+            Scene.SetBasisPointPicking(valid ? basis : null);
+            RefreshLocalBases();
             ModelingDraft.ShowError(BasisPointHint);
             UpdateModelingActions();
         }
 
-        private void ApplyBasisPoint(ConstructionDraft draft, Point3D point, Vector3D normal)
+        private void ApplyBasisPoint(Point3D? point, Vector3D? normal)
         {
-            if (!CanPickBasisPoint(draft))
+            var draft = ModelingDraft.Draft;
+            if (!Scene.IsPickingWorkPlanePoint || !ModelingDraft.FinishInlineInput() || !CanPickBasisPoint(draft))
                 return;
+            if (!point.HasValue)
+            {
+                ModelingDraft.ShowError("Точка недоступна с этого ракурса. Щёлкните по телу или поверните вид к плоскости XY.");
+                return;
+            }
+
+            // The grid determines only the origin; keep the user's preset or
+            // entered axis expressions. Solid placement uses its actual normal.
+            double[] gridFrame = null;
+            if (!normal.HasValue && !TryReadBasisDraft(draft, out gridFrame, out string error))
+            {
+                ModelingDraft.ShowError(error);
+                return;
+            }
+            double[] values = SceneViewport.BasisPointFrameValues(point.Value, normal, gridFrame);
+            if (!PlacementBasis.IsValid(values))
+            {
+                ModelingDraft.ShowError("Проверьте начало и ненулевые непараллельные векторы X и Z.");
+                return;
+            }
             Scene.SetWorkPlanePicking(false);
-            double[] values = SceneViewport.PointFrameValues(point, normal);
             ModelingDraft.UpdateDraftAndNotify(() =>
             {
-                for (int i = 0; i < values.Length; i++)
+                int count = normal.HasValue ? values.Length : 3;
+                for (int i = 0; i < count; i++)
                     draft.Fields[i].SetDeferredLiteral(values[i]);
             });
-            ApplyModelingDraft(keepEditor: draft.TargetId.HasValue);
+            ApplyModelingDraft();
         }
 
         private void StopWorkPlanePicking()

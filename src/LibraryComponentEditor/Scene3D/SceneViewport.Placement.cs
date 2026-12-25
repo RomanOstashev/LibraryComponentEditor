@@ -9,8 +9,6 @@ namespace LibraryComponentEditor.Scene3D
     {
         private Rect3D _localBasisBounds = Rect3D.Empty;
 
-        internal void ShowLocalBasis(double[] values) => ShowLocalBases(new[] { values });
-
         internal void ShowLocalBases(IEnumerable<double[]> bases)
         {
             var xs = new Point3DCollection();
@@ -48,6 +46,19 @@ namespace LibraryComponentEditor.Scene3D
             BasisGhostX.Points = xs;
             BasisGhostY.Points = ys;
             BasisGhostZ.Points = zs;
+        }
+
+        internal static double[] BasisPointFrameValues(Point3D hit, Vector3D? normal, double[] gridFrame)
+        {
+            if (normal.HasValue)
+                return PointFrameValues(hit, normal.Value);
+            if (gridFrame == null)
+                return null;
+            var values = (double[])gridFrame.Clone();
+            values[0] = Math.Round(hit.X, 3);
+            values[1] = Math.Round(hit.Y, 3);
+            values[2] = Math.Round(hit.Z, 3);
+            return values;
         }
 
         internal static double[] PointFrameValues(Point3D hit, Vector3D normal)

@@ -8,6 +8,8 @@
     $palette = $editor.FindName('ModelingTools')
     $button = $palette.FindName('CreatePlacementButton')
     $card = $editor.FindName('ModelingDraft')
+    $lastPreset = $card.GetType().GetProperty('LastBasisPreset', $flags)
+    $originalPreset = $lastPreset.GetValue($card)
     $tree = $editor.FindName('Constructions')
     $scene = $editor.FindName('Scene')
     $draft = $scene.FindName('DraftGeometry')
@@ -126,7 +128,7 @@ Style.SetDetailedGeometry(result)
         $editor.FindName('InspectorTabs').SelectedItem = $editor.FindName('SizeTrialTab')
         $enabled.IsChecked = $true
         Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Смещение') '60'
-        Assert ($axisZ.Points.Count -eq 0) "Trial displayed stale saved axes (points=$($axisZ.Points.Count))."
+        Assert ($axisZ.Points.Count -eq 2 -and $axisZ.Points[0].X -eq 60) "Trial displayed stale saved axes (points=$($axisZ.Points.Count))."
         $trialCylinder = @($accepted.Content.Children | Where-Object { [Math]::Abs($_.Bounds.SizeX - 120) -lt 1e-8 })
         Assert ($trialCylinder.Count -eq 1 -and [Math]::Abs($trialCylinder[0].Bounds.X - 60) -lt 1e-8) "Trial cylinder did not use provisional origin: $($accepted.Content.Children.Bounds); $($trials.FindName('TrialError').Text)"
         Assert ([IO.File]::ReadAllText($lua) -ceq $fixture) 'Trial changed Lua.'
@@ -172,6 +174,7 @@ Style.SetDetailedGeometry(g)
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $late) 'Promoting and binding one basis was not a single undo.'
     } finally {
+        $lastPreset.SetValue($card, $originalPreset)
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $originalLua)
         Assert ($open.Invoke($editor, $folder)) 'Could not restore template after basis checks.'

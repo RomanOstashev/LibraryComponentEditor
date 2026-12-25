@@ -45,7 +45,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
                 PortTarget.Visibility = port ? Visibility.Visible : Visibility.Collapsed;
                 if (!port) PortChoice.ItemsSource = null;
-                BodyTab.Header = port || boolean || draft?.IsPlacementBasis == true ? draft.Header : "Параметры тела";
+                BodyTab.Header = port || boolean || draft?.IsPlacementBasis == true ? draft.Header
+                    : root?.Output == ConstructionOutput.Auxiliary ? ConstructionLabels.Action(root.Operation, root.Output) ?? ConstructionLabels.Placement(root.Operation)
+                    : "Параметры тела";
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
                 CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
                 PickPointButton.Visibility = draft != null && !transform && !clone && !boolean && !draft.IsPlacementBasis ? Visibility.Visible : Visibility.Collapsed;

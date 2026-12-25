@@ -8,6 +8,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         internal double[] GetBasis(Guid id) => IsBasisAction(id) ? _snapshot.Values.GetPlacement(_snapshot.IndexOf(id)) : null;
 
+        internal double[] GetBasisPreview(Guid id) => _snapshot.TryGetIndex(id, out int index) &&
+            _snapshot.Analysis.Constructions[index].Output == ConstructionOutput.Auxiliary
+            ? (_trialValues ?? _snapshot.Values).GetPlacement(index) : null;
+
         internal bool IsBasisAction(Guid? id) => id.HasValue &&
             _snapshot.EditableEntryFor(id.Value)?.Output == ConstructionOutput.Auxiliary &&
             _snapshot.Values.GetPlacement(_snapshot.IndexOf(id.Value)) != null;

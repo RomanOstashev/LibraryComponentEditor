@@ -94,7 +94,8 @@ namespace LibraryComponentEditor.ConstructionTree
                 ? CreateBooleanOperands(model, projection, node)
                 : CreateInputs(model, node);
             if (projection.HasDetachedSource(node))
-                inputs = new[] { CreateOperandLink(model.GetNode(node.Inputs[0].NodeId), "Исходное тело") }
+                inputs = new[] { CreateOperandLink(model.GetNode(node.Inputs[0].NodeId),
+                    node.Output == ConstructionOutput.Auxiliary ? "Исходная система координат" : "Исходное тело") }
                     .Concat(inputs).ToArray();
             var row = CreateConstruction(node, RoleLabel(model.GetRole(node.Id)), inputs.Concat(actions).ToArray());
             if (operandRole != null)
@@ -138,7 +139,7 @@ namespace LibraryComponentEditor.ConstructionTree
                 case LuaPrimitiveSignatures.SphereOperation:
                     return CreatePrimitiveRow("Сфера", "Sphere");
             }
-            if (ConstructionLabels.Action(node.Operation) is string action)
+            if (ConstructionLabels.Action(node.Operation, node.Output) is string action)
                 return new ConstructionRow(node, action, node.Operation,
                     LuaPrimitiveSignatures.IsTransform(node.Operation) ? node.LuaName : node.Name, inputs);
             if (node.Operation == null && node.Name == "Фрагмент Lua")
@@ -176,7 +177,7 @@ namespace LibraryComponentEditor.ConstructionTree
             if (node.HasPlacement)
                 arguments.Add(new ConstructionRow(null, ConstructionLabels.Placement(node.Operation), "Placement",
                     LuaPrimitiveSignatures.UsesCenterPoint(node.Operation) ? "oPoint · Point3D" : "oPlacement · Placement3D", placement, editorTarget, opensPlacement: true));
-            if (LuaPrimitiveSignatures.HasEditablePlacement(node.Operation) && arguments.Count > 0)
+            if (editorTarget.HasValue && arguments.Count > 0)
                 rows.Add(new ConstructionRow(null, "Назначение параметров", null, null, arguments, editorTarget));
             else
                 rows.AddRange(arguments);

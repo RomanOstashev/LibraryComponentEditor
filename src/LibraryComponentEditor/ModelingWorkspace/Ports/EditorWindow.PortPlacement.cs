@@ -177,19 +177,13 @@ namespace LibraryComponentEditor
         private void ApplyPortPoint(Point3D? point, Vector3D normal)
         {
             var draft = ModelingDraft.Draft;
-            if (draft == null || (!draft.IsPort && !draft.IsPlacementBasis)
+            if (draft?.IsPort != true
                 || SourcesPane.TrialActive || !ModelingDraft.FinishInlineInput()
                 || SourcesPane.HasUnsavedLua)
                 return;
             if (!point.HasValue)
             {
                 ModelingDraft.ShowError("Точка недоступна с этого ракурса. Щёлкните по телу или поверните вид к плоскости XY.");
-                return;
-            }
-
-            if (draft.IsPlacementBasis)
-            {
-                ApplyBasisPoint(draft, point.Value, normal);
                 return;
             }
 

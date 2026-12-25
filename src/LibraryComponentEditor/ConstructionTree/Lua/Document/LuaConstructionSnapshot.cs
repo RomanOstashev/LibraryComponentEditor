@@ -89,6 +89,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal string ValueDiagnostic { get; }
         internal ConstructionModel Model { get; }
         internal int IndexOf(Guid id) => _indexes[id];
+        internal bool TryGetIndex(Guid id, out int index) => _indexes.TryGetValue(id, out index);
         internal LuaConstruction EntryFor(Guid id) => Analysis.Constructions[IndexOf(id)];
 
         internal LuaConstruction EditableEntryFor(Guid id)

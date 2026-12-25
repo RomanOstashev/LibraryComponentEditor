@@ -9,6 +9,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
     public partial class DraftCard
     {
         private PlacementChoiceRow _placementChoiceRow;
+        // Remember the last explicit creation preset, not a basis inferred
+        // from selecting an existing node or from picking a solid face.
+        internal int LastBasisPreset { get; private set; }
 
         private void RefreshPlacementControls()
         {
@@ -85,6 +88,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 RefreshBasisPreset();
                 return;
             }
+            if (!Draft.TargetId.HasValue)
+                LastBasisPreset = index;
             UpdateDraftAndNotify(() => Draft.SetBasisPreset(index));
         }
     }

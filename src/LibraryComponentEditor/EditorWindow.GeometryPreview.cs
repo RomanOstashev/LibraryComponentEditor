@@ -100,10 +100,9 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             bool previousBooleanPreview = _booleanPreviewActive;
             _booleanPreviewActive = false;
-            RefreshSelectedLocalBases();
             if (SourcesPane.VisualizationDiagnostic is string warning)
             {
-                Scene.ShowLocalBasis(null);
+                RefreshLocalBases();
                 Scene.SetWorkPlanePicking(false);
                 Scene.ShowDraft(null);
                 SetOperandDraftOutline(null);
@@ -118,10 +117,11 @@ namespace LibraryComponentEditor
             if (draft?.IsPlacementBasis == true)
             {
                 bool valid = TryReadBasisDraft(draft, out var basis, out error);
+                Scene.UpdateBasisPointFrame(valid ? basis : null);
                 Scene.ShowDraft(null);
                 Scene.ShowRotationAxis(null);
                 SetOperandDraftOutline(null);
-                Scene.ShowLocalBasis(valid && !SourcesPane.TrialActive && !Scene.IsPickingWorkPlanePoint
+                RefreshLocalBases(draft.TargetId, valid && !Scene.IsPickingWorkPlanePoint
                     ? (!draft.HasChanges && draft.TargetId is Guid basisId ? SourcesPane.GetBasis(BasisTerminal(basisId)) : basis) : null);
                 ModelingDraft.SetCanPickPoint(false);
                 ModelingDraft.SetCanApply(valid && (!draft.TargetId.HasValue || draft.HasChanges));
@@ -133,7 +133,7 @@ namespace LibraryComponentEditor
             {
                 Scene.ShowDraft(null);
                 Scene.ShowRotationAxis(null);
-                Scene.ShowLocalBasis(SourcesPane.TrialActive ? null : SourcesPane.GetBasis(BasisTerminal(draft.TargetId.Value)));
+                RefreshLocalBases();
                 SetOperandDraftOutline(null);
                 ModelingDraft.SetCanPickPoint(false);
                 ModelingDraft.SetCanApply(false);
@@ -146,7 +146,7 @@ namespace LibraryComponentEditor
                 bool valid = TryReadBasisAction(draft, out var valuesInAction, out var frame, out error);
                 Scene.ShowDraft(null);
                 Scene.ShowRotationAxis(valid && ModelingDraft.ShowsCustomAxis ? valuesInAction : null);
-                Scene.ShowLocalBasis(valid && !SourcesPane.TrialActive ? frame : null);
+                RefreshLocalBases(draft.TargetId ?? draft.InputId, valid ? frame : null);
                 SetOperandDraftOutline(null);
                 ModelingDraft.SetCanPickPoint(false);
                 ModelingDraft.SetCanApply(valid && (!draft.TargetId.HasValue || draft.HasChanges));
@@ -154,6 +154,7 @@ namespace LibraryComponentEditor
                 UpdateModelingActions();
                 return;
             }
+            RefreshLocalBases();
             if (draft?.IsPort == true)
             {
                 Scene.ShowDraft(null);
@@ -192,8 +193,6 @@ namespace LibraryComponentEditor
             {
                 if (Scene.IsPickingWorkPlanePoint)
                     Scene.SetWorkPlanePicking(false);
-                if (!SourcesPane.TrialActive && ModelingDraft.IsPlacementSelected)
-                    Scene.ShowLocalBasis(draft.SelectedPlacement);
             }
             SetOperandDraftOutline(hidden ? null : preview);
             Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);

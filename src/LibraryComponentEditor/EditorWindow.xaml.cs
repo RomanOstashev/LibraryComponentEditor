@@ -46,6 +46,7 @@ namespace LibraryComponentEditor
             SizeTrials.Changed += ApplyTrials;
             ModelingDraft.WorkPlanePointRequested += ToggleWorkPlanePoint;
             Scene.WorkPlanePointRequested += ApplyWorkPlanePoint;
+            Scene.BasisPointRequested += ApplyBasisPoint;
             ModelingDraft.ApplyRequested += ApplyModelingDraft;
             ModelingDraft.CancelRequested += CancelModelingDraft;
             Constructions.SelectionRequested += ActivateConstructionSelection;

@@ -11,6 +11,9 @@ Style.SetDetailedGeometry(result)
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
     $card = $editor.FindName('ModelingDraft')
+    $lastPreset = $card.GetType().GetProperty('LastBasisPreset', $flags)
+    $originalPreset = $lastPreset.GetValue($card)
+    $preset = $card.FindName('BasisPreset')
     $scene = $editor.FindName('Scene')
     $view = $scene.FindName('Viewport')
     $camera = $view.Camera
@@ -44,17 +47,28 @@ Style.SetDetailedGeometry(result)
             $ghostX.Points[1].X -gt $ghostX.Points[0].X -and $ghostY.Points[1].Y -gt $ghostY.Points[0].Y -and
             $ghostZ.Points[1].Z -gt $ghostZ.Points[0].Z -and
             @($scene.FindName('PortMarkersOverlay').Children | Where-Object Visibility -eq 'Visible').Count -eq 0) 'Ghost is not three snapped axes or reused the port arrow.'
+        $preset.SelectedIndex = 2
+        # The ghost updates at the last hover point without waiting for another move.
+        Assert ($picking.GetValue($scene) -and $preset.SelectedIndex -eq 2 -and
+            $ghostZ.Points.Count -eq 2 -and $ghostZ.Points[1].X -gt $ghostZ.Points[0].X -and
+            $ghostZ.Points[1].Z -eq $ghostZ.Points[0].Z -and
+            $ghostX.Points[1].Y -gt $ghostX.Points[0].Y -and
+            $ghostY.Points[1].Z -gt $ghostY.Points[0].Z -and
+            [IO.File]::ReadAllText($lua) -ceq $source) 'YZ preset did not update the active phantom.'
         [void]$pick.Invoke($scene, [object[]]@($center, $true))
         $grid = [IO.File]::ReadAllText($lua)
-        Assert (-not $picking.GetValue($scene) -and $ghostZ.Points.Count -eq 0 -and $grid.Contains('Placement3D(Point3D(600, -200, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0))') -and
-            -not $grid.Contains('AddSolid(placement_1)') -and $grid.Contains('result:AddSolid(a)')) 'Basis grid snap did not save an auxiliary XY basis.'
+        Assert (-not $picking.GetValue($scene) -and $ghostZ.Points.Count -eq 0 -and $grid.Contains('Placement3D(Point3D(600, -200, 0), Vector3D(1, 0, 0), Vector3D(0, 1, 0))') -and
+            -not $grid.Contains('AddSolid(placement_1)') -and $grid.Contains('result:AddSolid(a)')) 'Basis grid snap discarded the selected YZ directions.'
         Click-ModelingButton $button
+        Assert ($preset.SelectedIndex -eq 2) 'Next basis did not remember selected YZ preset.'
         Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
         Assert ($card.IsVisible -and -not $picking.GetValue($scene) -and $ghostZ.Points.Count -eq 0 -and
             [IO.File]::ReadAllText($lua) -ceq $grid) 'Cancel changed the saved basis.'
         Click-ModelingButton $button # Cancel the manual draft, then create another.
         Click-ModelingButton $button
-        Assert ($picking.GetValue($scene)) 'Repeated basis creation did not start picking.'
+        Assert ($picking.GetValue($scene) -and $preset.SelectedIndex -eq 2) 'Repeated basis creation did not remember the selected preset.'
+        $preset.SelectedIndex = 1 # A solid face must override even a different explicit preset.
+
         $camera.Position = [Windows.Media.Media3D.Point3D]::new(1200, 20, 45)
         $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-1200, 0, 0)
         $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
@@ -69,12 +83,14 @@ Style.SetDetailedGeometry(result)
         $face = [IO.File]::ReadAllText($lua)
         Assert ($face.Contains("Placement3D(Point3D($faceX, 20, 45), Vector3D(1, 0, 0), Vector3D(0, 1, 0))")) 'Basis orientation did not follow the side normal.'
         Click-ModelingButton $button
+        Assert ($preset.SelectedIndex -eq 1) 'Face normal overwrote the remembered explicit XZ preset.'
         [void]$pick.Invoke($scene, [object[]]@($center, $true))
         $snap = [IO.File]::ReadAllText($lua)
         Assert ($snap.Contains("Placement3D(Point3D($faceX, 0, 50), Vector3D(1, 0, 0), Vector3D(0, 1, 0))")) 'Shift did not snap basis to the face center.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $face -and [IO.File]::ReadAllText($json) -ceq $originalJson) 'Face placement was not one Undo step.'
     } finally {
+        $lastPreset.SetValue($card, $originalPreset)
         $camera.Position = $oldPosition
         $camera.LookDirection = $oldDirection
         $camera.UpDirection = $oldUp

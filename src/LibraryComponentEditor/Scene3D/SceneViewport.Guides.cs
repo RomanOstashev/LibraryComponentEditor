@@ -11,10 +11,13 @@ namespace LibraryComponentEditor.Scene3D
         private Point3D? _snapPoint;
         private bool _preferBodyPoint;
         private bool _basisPointPicking;
+        private double[] _basisGridFrame;
+        private (Point Screen, bool Snap)? _pointGhostLocation;
         private (Point3D Start, Point3D End)? _rotationAxis;
 
         internal event Action<Point3D?> WorkPlanePointRequested;
         internal event Action<Point3D?, Vector3D> PortPointRequested;
+        internal event Action<Point3D?, Vector3D?> BasisPointRequested;
         internal Func<Guid, RayMeshGeometry3DHitTestResult, bool, (Point3D Origin, Vector3D Normal)?> ResolvePortSurface;
         internal bool IsPickingWorkPlanePoint { get; private set; }
 
@@ -26,11 +29,21 @@ namespace LibraryComponentEditor.Scene3D
             RefreshPointGhost(Mouse.GetPosition(Viewport.Viewport), Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
         }
 
-        internal void SetBasisPointPicking()
+        internal void SetBasisPointPicking(double[] basis)
         {
             SetPointPicking(enabled: true, preferBody: true, basis: true);
+            _basisGridFrame = basis;
             if (Viewport.IsMouseOver)
                 RefreshPointGhost(Mouse.GetPosition(Viewport.Viewport), Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        }
+
+        internal void UpdateBasisPointFrame(double[] basis)
+        {
+            if (!_basisPointPicking)
+                return;
+            _basisGridFrame = basis;
+            if (_pointGhostLocation.HasValue)
+                RefreshPointGhost(_pointGhostLocation.Value.Screen, _pointGhostLocation.Value.Snap);
         }
 
         private void SetPointPicking(bool enabled, bool preferBody, bool basis = false)
@@ -38,6 +51,7 @@ namespace LibraryComponentEditor.Scene3D
             IsPickingWorkPlanePoint = enabled;
             _preferBodyPoint = enabled && preferBody;
             _basisPointPicking = enabled && basis;
+            _basisGridFrame = null;
             ClearPointGhost();
             Viewport.Cursor = enabled ? Cursors.Cross : Cursors.Arrow;
             _snapPoint = null;
@@ -50,7 +64,12 @@ namespace LibraryComponentEditor.Scene3D
         {
             if (!IsPickingWorkPlanePoint)
                 return;
-            if (_preferBodyPoint)
+            if (_basisPointPicking)
+            {
+                var frame = PickingFrameAt(point, snap);
+                BasisPointRequested?.Invoke(frame?.Origin, frame?.Normal);
+            }
+            else if (_preferBodyPoint)
             {
                 var frame = PortFrameAt(point, snap);
                 PortPointRequested?.Invoke(frame?.Origin, frame?.Normal ?? new Vector3D(0, 0, 1));
@@ -61,23 +80,43 @@ namespace LibraryComponentEditor.Scene3D
 
         private (Point3D Origin, Vector3D Normal)? PortFrameAt(Point screen, bool snap)
         {
+            var frame = PickingFrameAt(screen, snap);
+            return frame.HasValue ? (frame.Value.Origin, frame.Value.Normal ?? new Vector3D(0, 0, 1))
+                : ((Point3D, Vector3D)?)null;
+        }
+
+        // A grid hit has no surface normal. Distinguish it from a horizontal
+        // solid face so only the latter overrides the chosen basis directions.
+        private (Point3D Origin, Vector3D? Normal)? PickingFrameAt(Point screen, bool snap)
+        {
             if (HitBody(screen) is ValueTuple<Guid, RayMeshGeometry3DHitTestResult> hit)
-                return ResolvePortSurface?.Invoke(hit.Item1, hit.Item2, snap);
+            {
+                var frame = ResolvePortSurface?.Invoke(hit.Item1, hit.Item2, snap);
+                return frame.HasValue ? (frame.Value.Origin, (Vector3D?)frame.Value.Normal)
+                    : ((Point3D, Vector3D?)?)null;
+            }
             var position = WorkPlaneHit(screen, snap);
-            return position.HasValue ? (position.Value, new Vector3D(0, 0, 1)) : ((Point3D, Vector3D)?)null;
+            return position.HasValue ? (position.Value, (Vector3D?)null) : ((Point3D, Vector3D?)?)null;
         }
 
         private void RefreshPointGhost(Point screen, bool snap)
         {
-            var frame = PortFrameAt(screen, snap);
+            _pointGhostLocation = (screen, snap);
             if (_basisPointPicking)
-                ShowBasisGhost(frame.HasValue ? PointFrameValues(frame.Value.Origin, frame.Value.Normal) : null);
+            {
+                var frame = PickingFrameAt(screen, snap);
+                ShowBasisGhost(frame.HasValue ? BasisPointFrameValues(frame.Value.Origin, frame.Value.Normal, _basisGridFrame) : null);
+            }
             else
+            {
+                var frame = PortFrameAt(screen, snap);
                 ShowPortGhost(frame?.Origin, frame?.Normal);
+            }
         }
 
         private void ClearPointGhost()
         {
+            _pointGhostLocation = null;
             ShowPortGhost(null, null);
             ShowBasisGhost(null);
         }

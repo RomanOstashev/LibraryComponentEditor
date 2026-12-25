@@ -143,20 +143,7 @@ namespace LibraryComponentEditor
             Scene.SelectBodies(SelectedSceneBodies(selected));
             RefreshOperandSelection(selected);
             if (ModelingDraft.Draft == null)
-                RefreshSelectedLocalBases();
-        }
-
-        private void RefreshSelectedLocalBases()
-        {
-            // Auxiliary bases are not scene bodies, but a tree multi-selection
-            // still has to display every selected construction.
-            var ids = Constructions.SelectedRows.Select(row => row.SceneSelectionNodeId)
-                .Where(id => id.HasValue).Select(id => id.Value).Distinct();
-            var bases = SourcesPane.TrialActive || SourcesPane.VisualizationDiagnostic != null || _shownConstructionModel == null
-                ? Enumerable.Empty<double[]>()
-                : ids.Where(id => SourcesPane.IsBasisAction(id))
-                    .Select(id => BasisTerminal(id)).Distinct().Select(id => SourcesPane.GetBasis(id));
-            Scene.ShowLocalBases(bases);
+                RefreshLocalBases();
         }
     }
 }

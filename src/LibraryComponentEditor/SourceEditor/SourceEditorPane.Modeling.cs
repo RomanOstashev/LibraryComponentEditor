@@ -52,6 +52,8 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal double[] GetBasis(Guid id) => _luaDocument?.GetBasis(id);
 
+        internal double[] GetBasisPreview(Guid id) => _luaDocument?.GetBasisPreview(id);
+
         internal bool IsBasisAction(Guid? id) => _luaDocument?.IsBasisAction(id) == true;
 
         internal double[] PreviewBasisAction(ConstructionEditRequest request, out string error)

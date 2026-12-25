@@ -28,7 +28,10 @@ namespace LibraryComponentEditor
 
             if (Constructions.HasMultipleSelection)
                 RestoreConstructionSelection(null, clearSelection: true);
-            OpenModelingDraft(ConstructionDraftFactory.Create(SourcesPane.LuaText, operation));
+            double[] initial = operation == LuaPrimitiveSignatures.PlacementOperation
+                ? new double[3].Concat(PlacementBasis.DirectionsForPreset(ModelingDraft.LastBasisPreset)).ToArray()
+                : null;
+            OpenModelingDraft(ConstructionDraftFactory.Create(SourcesPane.LuaText, operation, initial: initial));
             if (ModelingDraft.Draft?.IsPlacementBasis == true)
                 StartBasisPointPicking();
         }
