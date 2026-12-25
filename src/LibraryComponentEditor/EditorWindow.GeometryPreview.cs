@@ -100,9 +100,10 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             bool previousBooleanPreview = _booleanPreviewActive;
             _booleanPreviewActive = false;
-            Scene.ShowLocalBasis(null);
+            RefreshSelectedLocalBases();
             if (SourcesPane.VisualizationDiagnostic is string warning)
             {
+                Scene.ShowLocalBasis(null);
                 Scene.SetWorkPlanePicking(false);
                 Scene.ShowDraft(null);
                 SetOperandDraftOutline(null);
@@ -121,9 +122,9 @@ namespace LibraryComponentEditor
                 Scene.ShowRotationAxis(null);
                 SetOperandDraftOutline(null);
                 Scene.ShowLocalBasis(valid && !SourcesPane.TrialActive ? basis : null);
-                ModelingDraft.SetCanPickPoint(false);
+                ModelingDraft.SetCanPickPoint(CanPickBasisPoint(draft));
                 ModelingDraft.SetCanApply(valid && (!draft.TargetId.HasValue || draft.HasChanges));
-                ModelingDraft.ShowError(error);
+                ModelingDraft.ShowError(Scene.IsPickingWorkPlanePoint ? PortPointHint : error);
                 UpdateModelingActions();
                 return;
             }
@@ -161,11 +162,16 @@ namespace LibraryComponentEditor
                 && !IsBooleanOperandTarget(operandTarget, visibleOnly: true))
                 hidden = true;
             Scene.ShowDraft(hidden ? null : preview);
-            if (!SourcesPane.TrialActive && draft?.SelectedPlacement != null && ModelingDraft.IsPlacementSelected)
-                Scene.ShowLocalBasis(draft.SelectedPlacement);
+            if (draft?.SelectedPlacement != null)
+            {
+                if (Scene.IsPickingWorkPlanePoint)
+                    Scene.SetWorkPlanePicking(false);
+                if (!SourcesPane.TrialActive && ModelingDraft.IsPlacementSelected)
+                    Scene.ShowLocalBasis(draft.SelectedPlacement);
+            }
             SetOperandDraftOutline(hidden ? null : preview);
             Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);
-            ModelingDraft.SetCanPickPoint(CanPickWorkPlanePoint(draft));
+            ModelingDraft.SetCanPickPoint(draft?.SupportsNamedPlacement == true || CanPickWorkPlanePoint(draft));
             ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
             ModelingDraft.ShowError(draft?.IsClone == true ? "Копия создаётся на месте оригинала. Выберите «Переместить», чтобы разнести тела." : error);
             UpdateModelingActions();

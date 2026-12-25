@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor
 {
@@ -141,7 +142,22 @@ namespace LibraryComponentEditor
             var selected = SelectedBodyTerminals();
             Scene.SelectBodies(SelectedSceneBodies(selected));
             RefreshOperandSelection(selected);
+            if (ModelingDraft.Draft == null)
+                RefreshSelectedLocalBases();
         }
 
+        private void RefreshSelectedLocalBases()
+        {
+            // Auxiliary bases are not scene bodies, but a tree multi-selection
+            // still has to display every selected construction.
+            var ids = Constructions.SelectedRows.Select(row => row.SceneSelectionNodeId)
+                .Where(id => id.HasValue).Select(id => id.Value).Distinct();
+            var bases = SourcesPane.TrialActive || SourcesPane.VisualizationDiagnostic != null || _shownConstructionModel == null
+                ? Enumerable.Empty<double[]>()
+                : ids.Where(id => _shownConstructionModel.Nodes.Any(node => node.Id == id &&
+                        node.Operation == LuaPrimitiveSignatures.PlacementOperation))
+                    .Select(id => SourcesPane.GetEditablePrimitive(id).Values);
+            Scene.ShowLocalBases(bases);
+        }
     }
 }

@@ -13,7 +13,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (PlacementReferencePanel == null)
                 return;
             var draft = Draft;
-            PlacementReferencePanel.Visibility = draft?.SupportsNamedPlacement == true && draft.PlacementChoices.Length > 1
+            PlacementReferencePanel.Visibility = draft?.SupportsNamedPlacement == true && IsPlacementSelected
                 ? Visibility.Visible : Visibility.Collapsed;
             PlacementReferenceChoice.ItemsSource = draft?.PlacementChoices;
             PlacementReferenceChoice.SelectedItem = draft?.PlacementChoices.FirstOrDefault(choice => choice.Id == draft.PlacementId);

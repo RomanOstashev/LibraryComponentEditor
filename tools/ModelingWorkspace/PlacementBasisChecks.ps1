@@ -53,8 +53,11 @@
         Assert ($row.Node.Name -ceq 'placement_1') 'Basis node not restored.'
         Click-ModelingButton $palette.FindName('CreateCylinderButton')
         $reference = $card.FindName('PlacementReferenceChoice')
-        Assert ($reference.Items.Count -eq 2) 'Named placement choice missing.'
+        Assert (-not $reference.IsVisible) 'Shared basis dropdown was shown on body parameters.'
+        Click-ModelingButton $card.FindName('PickPointButton')
+        Assert ($reference.IsVisible -and $reference.Items.Count -eq 2) 'Named placement choice missing from placement tab.'
         $reference.SelectedIndex = 1
+        Assert ($card.FindName('Fields').Visibility -eq [Windows.Visibility]::Collapsed) 'Shared basis still exposed duplicate XYZ fields.'
         (Get-ModelingField $editor $card 0).Text = '20'
         (Get-ModelingField $editor $card 1).Text = '120'
         $bounds = $draft.Content.Bounds
@@ -68,6 +71,14 @@
         $bounds = $accepted.Content.Bounds
         Assert ([Math]::Abs($bounds.X - 20) -lt 1e-8 -and [Math]::Abs($bounds.SizeX - 120) -lt 1e-8) 'Reopened named placement changed orientation.'
         $row = $tree.Items | Where-Object Caption -ceq 'Система координат'
+        $bodyRow = $tree.Items | Where-Object { $_.Node.Name -ceq 'cylinder_1' }
+        $choose = $tree.GetType().GetMethod('ChooseRows', $flags)
+        [void]$choose.Invoke($tree, [object[]]@($row, [Windows.Input.ModifierKeys]::None))
+        [void]$choose.Invoke($tree, [object[]]@($bodyRow, [Windows.Input.ModifierKeys]::Control))
+        Assert ($row.IsSelectedInSet -and $bodyRow.IsSelectedInSet -and
+            $axisZ.Points.Count -eq 2 -and $axisZ.Points[0].X -eq 20 -and $accepted.Content.Children.Count -eq 1) 'Selecting body and basis together lost a selection or its display.'
+        [void]$choose.Invoke($tree, [object[]]@($bodyRow, [Windows.Input.ModifierKeys]::Control))
+        Assert ($row.IsSelectedInSet -and -not $bodyRow.IsSelectedInSet -and $axisZ.Points.Count -eq 2) 'Reducing multiselection lost basis.'
         Select-ModelingNode $editor $tree 'placement_1'
         $origin = Get-ModelingField $editor $card 0
         $origin.Text = '60'
@@ -121,6 +132,7 @@ Style.SetDetailedGeometry(result)
             [IO.File]::ReadAllText($lua) -ceq $fixture) 'Leaving trial did not restore saved axes.'
 
         Select-ModelingNode $editor $tree 'cylinder_1'
+        $card.GetType().GetMethod('ShowPlacement', $flags).Invoke($card, $null)
         $reference.SelectedIndex = 0
         $pointButton = $card.FindName('PickPointButton')
         Assert ($pointButton.IsEnabled) 'Point picker unavailable after explicit detach.'

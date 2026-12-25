@@ -26,13 +26,50 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            if (!ModelingDraft.FinishInlineInput() || !CanPickWorkPlanePoint(ModelingDraft.Draft)
-                || !CanSaveWorkPlanePoint())
+            if (ModelingDraft.Draft?.IsPlacementBasis == true)
+            {
+                StartBasisPointPicking();
+                return;
+            }
+
+            var draft = ModelingDraft.Draft;
+            if (!ModelingDraft.FinishInlineInput() || !CanSaveWorkPlanePoint())
+                return;
+            if (draft?.SupportsNamedPlacement == true)
+                ModelingDraft.ShowPlacement();
+            if (!CanPickWorkPlanePoint(draft))
                 return;
 
             ModelingDraft.ShowPlacement();
             Scene.SetWorkPlanePicking(true);
             ModelingDraft.ShowError("Щёлкните по плоскости XY. Shift — привязка к сетке 100 мм, Esc — выход из выбора точки.");
+        }
+
+        private bool CanPickBasisPoint(ConstructionDraft draft) => draft?.IsPlacementBasis == true
+            && !SourcesPane.TrialActive && !SourcesPane.HasUnsavedLua
+            && draft.Fields.All(field => !field.IsInputReadOnly);
+
+        private void StartBasisPointPicking()
+        {
+            if (!ModelingDraft.FinishInlineInput() || !CanPickBasisPoint(ModelingDraft.Draft))
+                return;
+            Scene.SetPortPointPicking();
+            ModelingDraft.ShowError(PortPointHint);
+            UpdateModelingActions();
+        }
+
+        private void ApplyBasisPoint(ConstructionDraft draft, Point3D point, Vector3D normal)
+        {
+            if (!CanPickBasisPoint(draft))
+                return;
+            Scene.SetWorkPlanePicking(false);
+            double[] values = PointFrameValues(point, normal);
+            ModelingDraft.UpdateDraftAndNotify(() =>
+            {
+                for (int i = 0; i < values.Length; i++)
+                    draft.Fields[i].SetDeferredLiteral(values[i]);
+            });
+            ApplyModelingDraft(keepEditor: draft.TargetId.HasValue);
         }
 
         private void StopWorkPlanePicking()

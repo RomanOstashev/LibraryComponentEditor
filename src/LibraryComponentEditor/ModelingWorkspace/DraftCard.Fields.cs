@@ -19,7 +19,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
             _baseChoiceRow = null;
             if (draft?.IsPrimitive == true)
             {
-                var fields = IsPlacementSelected ? draft.Fields.Skip(draft.OriginIndex) : draft.Fields.Take(draft.OriginIndex);
+                // Shared coordinates belong to the selected basis, not to the body.
+                // Keep own-origin editing for existing inline Placement3D and for spheres.
+                var fields = IsPlacementSelected ? (draft.PlacementId.HasValue
+                    ? Enumerable.Empty<DraftField>() : draft.Fields.Skip(draft.OriginIndex)) : draft.Fields.Take(draft.OriginIndex);
                 if (!IsPlacementSelected && LuaPrimitiveSignatures.IsCylinder(draft.Operation))
                 {
                     _baseChoiceRow = new CylinderBaseRow(draft.Operation);
@@ -32,6 +35,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 Fields.ItemsSource = draft.Fields.Skip(6);
             else
                 Fields.ItemsSource = draft?.Fields;
+            Fields.Visibility = draft == null || draft.IsClone || draft.IsBoolean ||
+                IsPlacementSelected && draft.PlacementId.HasValue ? Visibility.Collapsed : Visibility.Visible;
             RefreshPrismTools();
             RefreshPlacementControls();
         }
