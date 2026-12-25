@@ -193,7 +193,7 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            double[] values = PointFrameValues(point.Value, normal);
+            double[] values = Scene3D.SceneViewport.PointFrameValues(point.Value, normal);
             Scene.SetWorkPlanePicking(false);
             ModelingDraft.UpdateDraftAndNotify(() =>
             {
@@ -201,16 +201,6 @@ namespace LibraryComponentEditor
                     draft.Fields[i].SetLiteral(values[i]);
             });
             ApplyPortDraft(draft);
-        }
-
-        private static double[] PointFrameValues(Point3D hit, Vector3D normal)
-        {
-            // Project a stable world axis onto the tangent plane for the local X direction.
-            var reference = Math.Abs(normal.X) < 0.9 ? new Vector3D(1, 0, 0) : new Vector3D(0, 1, 0);
-            var tangent = reference - Vector3D.DotProduct(reference, normal) * normal;
-            tangent.Normalize();
-            return new[] { Math.Round(hit.X, 3), Math.Round(hit.Y, 3), Math.Round(hit.Z, 3),
-                normal.X, normal.Y, normal.Z, tangent.X, tangent.Y, tangent.Z };
         }
 
         private void QueuePortEdit()

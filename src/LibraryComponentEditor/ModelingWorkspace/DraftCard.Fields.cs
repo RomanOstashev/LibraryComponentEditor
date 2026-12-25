@@ -17,26 +17,31 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             var draft = Draft;
             _baseChoiceRow = null;
+            _placementChoiceRow = null;
             if (draft?.IsPrimitive == true)
             {
-                // Shared coordinates belong to the selected basis, not to the body.
-                // Keep own-origin editing for existing inline Placement3D and for spheres.
-                var fields = IsPlacementSelected ? (draft.PlacementId.HasValue
-                    ? Enumerable.Empty<DraftField>() : draft.Fields.Skip(draft.OriginIndex)) : draft.Fields.Take(draft.OriginIndex);
-                if (!IsPlacementSelected && LuaPrimitiveSignatures.IsCylinder(draft.Operation))
+                if (IsPlacementSelected && draft.SupportsNamedPlacement)
                 {
-                    _baseChoiceRow = new CylinderBaseRow(draft.Operation);
-                    Fields.ItemsSource = new object[] { _baseChoiceRow }.Concat(fields.Cast<object>()).ToArray();
+                    _placementChoiceRow = new PlacementChoiceRow(draft);
+                    Fields.ItemsSource = new[] { _placementChoiceRow };
                 }
                 else
-                    Fields.ItemsSource = fields;
+                {
+                    var fields = IsPlacementSelected ? draft.Fields.Skip(draft.OriginIndex) : draft.Fields.Take(draft.OriginIndex);
+                    if (!IsPlacementSelected && LuaPrimitiveSignatures.IsCylinder(draft.Operation))
+                    {
+                        _baseChoiceRow = new CylinderBaseRow(draft.Operation);
+                        Fields.ItemsSource = new object[] { _baseChoiceRow }.Concat(fields.Cast<object>()).ToArray();
+                    }
+                    else
+                        Fields.ItemsSource = fields;
+                }
             }
             else if (draft?.IsRotation == true && !ShowsCustomAxis)
                 Fields.ItemsSource = draft.Fields.Skip(6);
             else
                 Fields.ItemsSource = draft?.Fields;
-            Fields.Visibility = draft == null || draft.IsClone || draft.IsBoolean ||
-                IsPlacementSelected && draft.PlacementId.HasValue ? Visibility.Collapsed : Visibility.Visible;
+            Fields.Visibility = draft == null || draft.IsClone || draft.IsBoolean ? Visibility.Collapsed : Visibility.Visible;
             RefreshPrismTools();
             RefreshPlacementControls();
         }

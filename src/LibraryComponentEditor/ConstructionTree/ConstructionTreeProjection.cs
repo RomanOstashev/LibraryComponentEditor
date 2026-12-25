@@ -47,7 +47,8 @@ namespace LibraryComponentEditor.ConstructionTree
         // hiding the Boolean result does not accidentally hide that unrelated result.
         internal bool IsDetachedCopy(ConstructionNode node) =>
             node.Operation == LuaPrimitiveSignatures.CloneOperation
-            && !_owners.ContainsKey(node.Id) && _owners.ContainsKey(_bodyRoots[node.Inputs[0].NodeId]);
+            && (node.Output == ConstructionOutput.Auxiliary ||
+                !_owners.ContainsKey(node.Id) && _owners.ContainsKey(_bodyRoots[node.Inputs[0].NodeId]));
 
         internal bool OwnsOperand(ConstructionNode consumer, int index, out ConstructionNode root)
         {

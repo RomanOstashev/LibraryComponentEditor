@@ -4,13 +4,14 @@ using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ModelingWorkspace;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ParametersJson;
+using LibraryComponentEditor.Scene3D;
 
 namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
         private static bool CanPickWorkPlanePoint(ConstructionDraft draft) =>
-            draft != null && !draft.PlacementId.HasValue && LuaPrimitiveSignatures.HasEditablePlacement(draft.Operation) && draft.Fields.Skip(draft.OriginIndex).All(field => !field.IsReadOnly);
+            draft != null && LuaPrimitiveSignatures.UsesCenterPoint(draft.Operation) && draft.Fields.Skip(draft.OriginIndex).All(field => !field.IsReadOnly);
 
         private void ToggleWorkPlanePoint()
         {
@@ -26,17 +27,14 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            if (ModelingDraft.Draft?.IsPlacementBasis == true)
-            {
-                StartBasisPointPicking();
-                return;
-            }
-
             var draft = ModelingDraft.Draft;
             if (!ModelingDraft.FinishInlineInput() || !CanSaveWorkPlanePoint())
                 return;
             if (draft?.SupportsNamedPlacement == true)
+            {
                 ModelingDraft.ShowPlacement();
+                return;
+            }
             if (!CanPickWorkPlanePoint(draft))
                 return;
 
@@ -45,7 +43,9 @@ namespace LibraryComponentEditor
             ModelingDraft.ShowError("Щёлкните по плоскости XY. Shift — привязка к сетке 100 мм, Esc — выход из выбора точки.");
         }
 
-        private bool CanPickBasisPoint(ConstructionDraft draft) => draft?.IsPlacementBasis == true
+        private const string BasisPointHint = "Щёлкните по телу или сетке. Shift — центр плоской грани или узел сетки; Esc — ручной ввод.";
+
+        private bool CanPickBasisPoint(ConstructionDraft draft) => draft?.IsPlacementBasis == true && !draft.TargetId.HasValue
             && !SourcesPane.TrialActive && !SourcesPane.HasUnsavedLua
             && draft.Fields.All(field => !field.IsInputReadOnly);
 
@@ -53,8 +53,9 @@ namespace LibraryComponentEditor
         {
             if (!ModelingDraft.FinishInlineInput() || !CanPickBasisPoint(ModelingDraft.Draft))
                 return;
-            Scene.SetPortPointPicking();
-            ModelingDraft.ShowError(PortPointHint);
+            Scene.SetBasisPointPicking();
+            Scene.ShowLocalBasis(null);
+            ModelingDraft.ShowError(BasisPointHint);
             UpdateModelingActions();
         }
 
@@ -63,7 +64,7 @@ namespace LibraryComponentEditor
             if (!CanPickBasisPoint(draft))
                 return;
             Scene.SetWorkPlanePicking(false);
-            double[] values = PointFrameValues(point, normal);
+            double[] values = SceneViewport.PointFrameValues(point, normal);
             ModelingDraft.UpdateDraftAndNotify(() =>
             {
                 for (int i = 0; i < values.Length; i++)

@@ -121,10 +121,36 @@ namespace LibraryComponentEditor
                 Scene.ShowDraft(null);
                 Scene.ShowRotationAxis(null);
                 SetOperandDraftOutline(null);
-                Scene.ShowLocalBasis(valid && !SourcesPane.TrialActive ? basis : null);
-                ModelingDraft.SetCanPickPoint(CanPickBasisPoint(draft));
+                Scene.ShowLocalBasis(valid && !SourcesPane.TrialActive && !Scene.IsPickingWorkPlanePoint
+                    ? (!draft.HasChanges && draft.TargetId is Guid basisId ? SourcesPane.GetBasis(BasisTerminal(basisId)) : basis) : null);
+                ModelingDraft.SetCanPickPoint(false);
                 ModelingDraft.SetCanApply(valid && (!draft.TargetId.HasValue || draft.HasChanges));
-                ModelingDraft.ShowError(Scene.IsPickingWorkPlanePoint ? PortPointHint : error);
+                ModelingDraft.ShowError(Scene.IsPickingWorkPlanePoint ? BasisPointHint : error);
+                UpdateModelingActions();
+                return;
+            }
+            if (draft?.IsClone == true && SourcesPane.IsBasisAction(draft.TargetId))
+            {
+                Scene.ShowDraft(null);
+                Scene.ShowRotationAxis(null);
+                Scene.ShowLocalBasis(SourcesPane.TrialActive ? null : SourcesPane.GetBasis(BasisTerminal(draft.TargetId.Value)));
+                SetOperandDraftOutline(null);
+                ModelingDraft.SetCanPickPoint(false);
+                ModelingDraft.SetCanApply(false);
+                ModelingDraft.ShowError(null);
+                UpdateModelingActions();
+                return;
+            }
+            if (IsBasisTransformDraft(draft))
+            {
+                bool valid = TryReadBasisAction(draft, out var valuesInAction, out var frame, out error);
+                Scene.ShowDraft(null);
+                Scene.ShowRotationAxis(valid && ModelingDraft.ShowsCustomAxis ? valuesInAction : null);
+                Scene.ShowLocalBasis(valid && !SourcesPane.TrialActive ? frame : null);
+                SetOperandDraftOutline(null);
+                ModelingDraft.SetCanPickPoint(false);
+                ModelingDraft.SetCanApply(valid && (!draft.TargetId.HasValue || draft.HasChanges));
+                ModelingDraft.ShowError(error);
                 UpdateModelingActions();
                 return;
             }

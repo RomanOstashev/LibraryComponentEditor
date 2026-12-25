@@ -32,18 +32,18 @@
     Assert (-not $card.IsVisible -and -not $preview.Content -and $tree.Items.Count -eq 0 -and
         $code.Text -ceq $original) 'Escape left a construction after canceling creation.'
 
+    $firstBasis = New-ModelingBasis $editor $card 0 0 35.25
     Click-ModelingButton $blockButton
     $first = Get-ModelingField $editor $card 0
     $first.Text = '1000'
     (Get-ModelingField $editor $card 1).Text = '300'
     (Get-ModelingField $editor $card 2).Text = '500'
-    $baseZ = Get-ModelingField $editor $card 5
-    $baseZ.Text = '35,25'
-    Invoke-ModelingKey $baseZ Enter
+    Select-ModelingPlacement $editor $card $firstBasis
+    Invoke-ModelingKey (Get-ModelingField $editor $card 2) Enter
     $created = $code.Text
-    Assert ($created -cmatch 'local block_1 = CreateBlock\(1000, 300, 500, Placement3D\(Point3D\(0, 0, 35\.25\)' -and
+    Assert ($created -cmatch 'local block_1 = CreateBlock\(1000, 300, 500, placement_1\)' -and
         $created -match 'detailedGeometry:AddSolid\(block_1\)' -and $created -match 'Style.SetDetailedGeometry\(detailedGeometry\)' -and
-        $tree.Items.Count -eq 1 -and $tree.SelectedItem.Node.Name -ceq 'block_1' -and -not $card.IsVisible -and -not $preview.Content -and
+        $tree.Items.Count -eq 2 -and $tree.SelectedItem.Node.Name -ceq 'block_1' -and -not $card.IsVisible -and -not $preview.Content -and
         $viewport.Content.Children.Count -eq 1 -and $viewport.Content.Bounds.SizeX -eq 1000 -and
         $viewport.Content.Bounds.SizeY -eq 300 -and $viewport.Content.Bounds.SizeZ -eq 500 -and
         $viewport.Content.Bounds.Z -eq 35.25 -and [IO.File]::ReadAllText($lua) -ceq $created) 'Enter did not publish and save the block with a decimal point.'
@@ -51,14 +51,14 @@
         Assert ($created.StartsWith($original)) 'Creating a body moved or removed the object type header.'
     }
     $editor.UpdateLayout()
-    $item = $tree.ItemContainerGenerator.ContainerFromIndex(0)
+    $item = $tree.ItemContainerGenerator.ContainerFromItem(($tree.Items | Where-Object { $_.Node.Name -ceq 'block_1' }))
     $icon = Find-ModelingVisual $item {
         param($element)
         $element -is [Windows.Controls.Image] -and $element.Name -eq 'ToolIcon'
     }
-    Assert ($tree.Items[0].Caption -ceq 'Параллелепипед' -and $icon.IsVisible -and
+    Assert (($tree.Items | Where-Object { $_.Node.Name -ceq 'block_1' }).Caption -ceq 'Параллелепипед' -and $icon.IsVisible -and
         $icon.Source -eq $blockButton.Content.Source -and $icon.Parent.ToolTip -ceq 'block_1') 'The block row does not show the modeling icon and caption.'
-    $id = $tree.Items[0].Node.Id
+    $id = ($tree.Items | Where-Object { $_.Node.Name -ceq 'block_1' }).Node.Id
 
     [void]$edit.Invoke($editor, @($id))
     Assert ($viewport.Content.Children.Count -eq 0 -and $edges.Points.Count -eq 0 -and $selectedEdges.Points.Count -eq 0 -and
@@ -66,7 +66,7 @@
         $draftEdges.Color -eq $draftEdgeColor -and $draftEdges.Points.Count -eq 24) 'Editing shows the accepted body together with its draft.'
     (Get-ModelingField $editor $card 0).Text = '760'
     Close-ModelingCard $editor $card
-    Assert ($tree.Items[0].Node.Id -eq $id -and $tree.SelectedItem.Node.Id -eq $id -and
+    Assert (($tree.Items | Where-Object { $_.Node.Name -ceq 'block_1' }).Node.Id -eq $id -and $tree.SelectedItem.Node.Id -eq $id -and
         $viewport.Content.Bounds.SizeX -eq 1000 -and $code.Text -ceq $created -and [IO.File]::ReadAllText($lua) -ceq $created -and
         $edges.Points.Count -eq 0 -and $selectedEdges.Points.Count -eq 24 -and
         -not $preview.Content -and $draftEdges.Points.Count -eq 0 -and -not $card.IsVisible) 'Cancel did not restore the accepted size, edges and selection.'
@@ -88,12 +88,12 @@
     Submit-ModelingBody $editor $card
     Assert ($card.IsVisible -and $card.FindName('DraftError').Text -match 'Не удалось сохранить' -and
         $code.Text -ceq $newer -and [IO.File]::ReadAllText($lua) -ceq $external -and
-        $preview.Content.Bounds.SizeX -eq 640 -and $tree.Items[0].Node.Id -eq $id) 'A failed save changed the file or lost the draft.'
+        $preview.Content.Bounds.SizeX -eq 640 -and ($tree.Items | Where-Object { $_.Node.Name -ceq 'block_1' }).Node.Id -eq $id) 'A failed save changed the file or lost the draft.'
     [IO.File]::WriteAllText($lua, $created)
     Invoke-ModelingKey (Get-ModelingField $editor $card 0) Enter
     $updated = $newer.Replace('CreateBlock(1000,', 'CreateBlock(640,')
     Assert ($code.Text -ceq $updated -and [IO.File]::ReadAllText($lua) -ceq $updated -and
-        $tree.Items.Count -eq 1 -and $tree.Items[0].Node.Id -eq $id -and
+        $tree.Items.Count -eq 2 -and ($tree.Items | Where-Object { $_.Node.Name -ceq 'block_1' }).Node.Id -eq $id -and
         $viewport.Content.Bounds.SizeX -eq 640 -and $viewport.Content.Bounds.Z -eq 35.25 -and
         $viewport.Content.Children[0].Material.Brush.Color -eq $solidColor -and
         $viewport.Content.Children[0].Material.Brush.Opacity -eq 1 -and -not $preview.Content) 'Enter did not replace the draft with the opaque body or preserve its node and placement.'
@@ -102,8 +102,9 @@
         $selectedEdges.Thickness -eq 1.25 -and $selectedEdges.Thickness -eq $edges.Thickness -and
         $selectedEdges.Thickness -eq $draftEdges.Thickness) 'Enter did not leave a single magenta outline with the standard edge thickness.'
 
+    $secondBasis = New-ModelingBasis $editor $card 2500 0 0
     Click-ModelingButton $blockButton
-    (Get-ModelingField $editor $card 3).Text = '2500'
+    Select-ModelingPlacement $editor $card $secondBasis
     Invoke-ModelingKey $editor.FindName('Constructions') Enter
     Assert ([IO.File]::ReadAllText($lua) -ceq $code.Text -and $code.Text -cmatch 'local block_2 = CreateBlock') 'Apply did not save the second block.'
     Click-ModelingButton $blockButton
@@ -111,7 +112,7 @@
     $final = $code.Text
     $geometry = $final.IndexOf('local detailedGeometry = ModelGeometry()')
     $publication = $final.IndexOf('Style.SetDetailedGeometry(detailedGeometry)')
-    Assert ($tree.Items.Count -eq 3 -and $viewport.Content.Children.Count -eq 3 -and
+    Assert ($tree.Items.Count -eq 5 -and $viewport.Content.Children.Count -eq 3 -and
         $geometry -ge 0 -and @([regex]::Matches($final, 'ModelGeometry\(\)')).Count -eq 1 -and
         @([regex]::Matches($final, 'Style\.SetDetailedGeometry\(')).Count -eq 1) 'The blocks do not share a single publication.'
     Assert ($edges.Points.Count -eq 48 -and $edges.Color -eq $solidEdgeColor -and
@@ -172,7 +173,7 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
     $saved = $code.Text
     $jsonHash = (Get-FileHash -LiteralPath $json).Hash
     $editor.UpdateLayout()
-    $tree.ItemContainerGenerator.ContainerFromIndex(0).IsSelected = $true
+    $tree.ItemContainerGenerator.ContainerFromItem(($tree.Items | Where-Object { $_.Node.Name -ceq 'block_1' })).IsSelected = $true
     Assert ($card.IsVisible -and $inspector.IsVisible -and $draft.Content.Bounds.SizeX -eq 640 -and
         $draftEdges.Points.Count -eq 24 -and $draftEdges.Color -eq $editColor -and
         $outline.Points.Count -eq 0) 'Tree selection did not open the body editor and highlight its preview.'

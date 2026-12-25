@@ -30,6 +30,10 @@ namespace LibraryComponentEditor.LogicChecks
                     !created.Text.Contains("AddSolid(placement_1)") && created.Text.Contains("local unrelated = 17"), "Basis published as body or lost neighbor.");
                 document = fixture.SaveScriptAndReopen(original, created.Text);
                 var id = Id(document, created.Name);
+                Check(document.Model.ResultSolids.All(body => document.PlacementChoices(created.Text, body.Id).Any(choice => choice.Id == id)
+                    || document.Model.GetNode(body.Id).Operation == LuaPrimitiveSignatures.CloneOperation
+                    || LuaPrimitiveSignatures.IsTransform(document.Model.GetNode(body.Id).Operation)),
+                    "New basis was not declared before existing bodies.");
                 Check(document.GetEditablePrimitive(created.Text, id).Values.SequenceEqual(basis), "Basis lost on reopen.");
                 Check(document.PlacementChoices(created.Text, null).Any(choice => choice.Id == id), "Placement is not reusable.");
 

@@ -8,27 +8,45 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     public partial class DraftCard
     {
+        private PlacementChoiceRow _placementChoiceRow;
+
         private void RefreshPlacementControls()
         {
-            if (PlacementReferencePanel == null)
-                return;
-            var draft = Draft;
-            PlacementReferencePanel.Visibility = draft?.SupportsNamedPlacement == true && IsPlacementSelected
-                ? Visibility.Visible : Visibility.Collapsed;
-            PlacementReferenceChoice.ItemsSource = draft?.PlacementChoices;
-            PlacementReferenceChoice.SelectedItem = draft?.PlacementChoices.FirstOrDefault(choice => choice.Id == draft.PlacementId);
-            BasisPresetPanel.Visibility = draft?.IsPlacementBasis == true ? Visibility.Visible : Visibility.Collapsed;
+            BasisPresetPanel.Visibility = Draft?.IsPlacementBasis == true ? Visibility.Visible : Visibility.Collapsed;
             RefreshBasisPreset();
+        }
+
+        private sealed class PlacementChoiceRow
+        {
+            internal PlacementChoiceRow(ConstructionDraft draft)
+            {
+                Choices = draft.PlacementChoices;
+                Selected = draft.CurrentPlacementChoice;
+            }
+            public string Label => "Система координат";
+            public bool IsPlacementSelector => true;
+            public bool IsBaseSelector => false;
+            public bool WrapLabel => false;
+            public bool IsInputReadOnly => true;
+            public bool HasParameter => false;
+            public string ParameterPath => null;
+            public string ValueHint => "";
+            public string Text => "";
+            public int SelectedIndex => -1;
+            public PlacementChoice[] Choices { get; }
+            public PlacementChoice Selected { get; }
         }
 
         private void ChoosePlacementReference(object sender, SelectionChangedEventArgs args)
         {
+            var selector = (ComboBox)sender;
             if (_changingDraft || Draft?.SupportsNamedPlacement != true ||
-                !(PlacementReferenceChoice.SelectedItem is PlacementChoice choice) || choice.Id == Draft.PlacementId)
+                _placementChoiceRow == null || !ReferenceEquals(selector.DataContext, _placementChoiceRow) ||
+                !(selector.SelectedItem is PlacementChoice choice) || choice == Draft.CurrentPlacementChoice)
                 return;
             if (!FinishInlineInput())
             {
-                ChangeDraftState(RefreshPlacementControls);
+                ChangeDraftState(() => selector.SetCurrentValue(ComboBox.SelectedItemProperty, Draft.CurrentPlacementChoice));
                 return;
             }
             UpdateDraftAndNotify(() =>

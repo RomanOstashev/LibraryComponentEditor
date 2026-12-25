@@ -136,7 +136,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal ConstructionEditRequest CreateEdit(double[] values, bool forcePlacement = false,
             StyleParameterOption[] bindings = null, string[] formulas = null) =>
             new ConstructionEditRequest(SourceText, Operation, TargetId, values, bindings ?? ParameterBindings, formulas ?? Formulas,
-                InputId, forcePlacement, BooleanOperands, UsesModelParameterSnapshot ? ModelParameterSnapshot : BooleanParameterSnapshot, PrismEditMap, DeferredLiteralOverrides, PlacementId, HasPlacementBindingChange);
+                InputId, forcePlacement, BooleanOperands, ModelParameterSnapshot ?? BooleanParameterSnapshot, PrismEditMap, DeferredLiteralOverrides, PlacementId, HasPlacementBindingChange);
 
         internal bool TryReadValues(StyleParameterValues parameters, out double[] values, out string error, int omit = -1, Point3D? origin = null)
         {

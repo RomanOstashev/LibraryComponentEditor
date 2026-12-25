@@ -154,6 +154,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (TryReadInlineTransforms(local, name, expression))
                 return true;
 
+            if (TryReadPlacementClone(expression, out int basisInput))
+            {
+                Bind(name, AddNode(name, LuaPrimitiveSignatures.CloneOperation, ConstructionOutput.Auxiliary, local,
+                    new[] { basisInput }, Array.Empty<LuaNumber>()));
+                return true;
+            }
+
             if (TryReadDerivedSolid(expression, out string derivative, out int input, out var argumentsInOperation))
             {
                 var inputs = new[] { input }.Concat(Dependencies(argumentsInOperation)).ToArray();

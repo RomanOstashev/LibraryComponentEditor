@@ -50,6 +50,43 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return end.All(NumericValue.IsFinite) && Enumerable.Range(0, 3).Any(i => end[i] != origin[i]);
         }
 
+        internal static double[] Transform(double[] basis, string operation, double[] args)
+        {
+            if (!IsValid(basis) || args == null)
+                return null;
+            var result = (double[])basis.Clone();
+            if (operation == LuaPrimitiveSignatures.CloneOperation)
+                return result;
+            if (operation == LuaPrimitiveSignatures.ShiftOperation && args.Length == 3)
+                for (int i = 0; i < 3; i++)
+                    result[i] += args[i];
+            else if (operation == LuaPrimitiveSignatures.RotateOperation && args.Length == 7)
+            {
+                var axis = Normalized(args.Skip(3).Take(3).ToArray());
+                if (axis == null)
+                    return null;
+                double radians = args[6] * (Math.PI / 180d);
+                double cos = Math.Cos(radians), sin = Math.Sin(radians);
+                // Keep exact coordinate-axis quarter turns exact, as for Solid meshes.
+                if (axis.Count(v => Math.Abs(v) == 1d) == 1 && axis.Count(v => v == 0d) == 2 && args[6] % 90d == 0)
+                {
+                    int quarter = (int)(((args[6] % 360d) + 360d) % 360d / 90d);
+                    cos = quarter == 0 ? 1 : quarter == 2 ? -1 : 0;
+                    sin = quarter == 1 ? 1 : quarter == 3 ? -1 : 0;
+                }
+                for (int start = 0; start < ValueCount; start += 3)
+                {
+                    var v = Enumerable.Range(0, 3).Select(i => basis[start + i] - (start == 0 ? args[i] : 0)).ToArray();
+                    var cross = Cross(axis, v);
+                    double dot = Enumerable.Range(0, 3).Sum(i => axis[i] * v[i]);
+                    for (int i = 0; i < 3; i++)
+                        result[start + i] = v[i] * cos + cross[i] * sin + axis[i] * dot * (1 - cos) + (start == 0 ? args[i] : 0);
+                }
+            }
+            else return null;
+            return IsValid(result) ? result : null;
+        }
+
         internal static bool IsValid(double[] values) => TryAxes(values, out _, out _, out _);
 
         private static double[] Cross(double[] a, double[] b) =>

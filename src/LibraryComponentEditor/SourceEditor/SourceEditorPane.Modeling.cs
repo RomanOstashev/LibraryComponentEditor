@@ -50,6 +50,17 @@ namespace LibraryComponentEditor.SourceEditor
         internal Guid[] SubtractionChoices(Guid target) =>
             _luaDocument?.SubtractionChoices(LuaText, target) ?? Array.Empty<Guid>();
 
+        internal double[] GetBasis(Guid id) => _luaDocument?.GetBasis(id);
+
+        internal bool IsBasisAction(Guid? id) => _luaDocument?.IsBasisAction(id) == true;
+
+        internal double[] PreviewBasisAction(ConstructionEditRequest request, out string error)
+        {
+            error = "Система координат изменилась. Откройте карточку заново.";
+            return _luaDocument?.IsCurrent(request.Source) == true && request.Source == LuaText
+                ? _luaDocument.GetBasisActionPreview(request, out error) : null;
+        }
+
         internal bool CanDerive(Guid id, string operation) =>
             !HasUnsavedLua && _luaDocument?.CanDerive(LuaText, id, operation) == true;
 

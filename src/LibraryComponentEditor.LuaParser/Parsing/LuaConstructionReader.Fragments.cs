@@ -42,6 +42,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (node is AssignmentStatementSyntax)
                     pending.Push((node, true));
 
+                // An opaque use can retain an alias to this mutable frame.
+                // Do not continue drawing a stale basis after that alias mutates it.
+                if (node is IdentifierNameSyntax basisName && _bindings.TryGetValue(basisName.Identifier.ValueText, out int basisIndex)
+                    && IsPlacement(basisIndex))
+                    WarnUnsupportedSolid("Система координат используется в нераспознанном фрагменте Lua.");
                 mayInvokeUserCode |= ObserveStdlWrite(node, _shadowedStdlGlobals);
                 InspectUnsupportedCall(node);
                 foreach (var child in node.ChildNodes().Reverse())
@@ -71,6 +76,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else
                 return;
 
+            if (receiver is IdentifierNameSyntax basis && _bindings.TryGetValue(basis.Identifier.ValueText, out int index) &&
+                IsPlacement(index) && (LuaPrimitiveSignatures.IsTransform(member) || member == "Scale" || member == LuaPrimitiveSignatures.CloneOperation))
+                WarnUnsupportedSolid("Преобразование системы координат вне объявления. Используйте цепочку методов в объявлении или Clone.");
             WarnUnsupportedBooleanCall(receiver, directCallee, member);
             NoteUnresolvedGeometryCall(receiver, member);
         }

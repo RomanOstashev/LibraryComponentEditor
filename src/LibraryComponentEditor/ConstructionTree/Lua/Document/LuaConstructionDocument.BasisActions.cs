@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace LibraryComponentEditor.ConstructionTree.Lua
+{
+    internal sealed partial class LuaConstructionDocument
+    {
+        internal double[] GetBasis(Guid id) => IsBasisAction(id) ? _snapshot.Values.GetPlacement(_snapshot.IndexOf(id)) : null;
+
+        internal bool IsBasisAction(Guid? id) => id.HasValue &&
+            _snapshot.EditableEntryFor(id.Value)?.Output == ConstructionOutput.Auxiliary &&
+            _snapshot.Values.GetPlacement(_snapshot.IndexOf(id.Value)) != null;
+
+        internal double[] GetBasisActionPreview(ConstructionEditRequest request, out string error)
+        {
+            var change = PrepareEdit(request, out error);
+            var id = change?.Snapshot.FindConstruction(change.Name);
+            var result = id.HasValue ? change.Snapshot.Values.GetPlacement(change.Snapshot.IndexOf(id.Value)) : null;
+            if (result != null)
+                error = null;
+            return result;
+        }
+
+        private bool CanDeriveBasis(Guid id, LuaConstruction entry, string operation)
+        {
+            int index = _snapshot.IndexOf(id);
+            if (!LuaPrimitiveSignatures.IsTransform(operation) && operation != LuaPrimitiveSignatures.CloneOperation ||
+                _snapshot.Values.GetPlacement(index) == null)
+                return false;
+            // A transform must modify the final declaration of the mutable basis,
+            // not append to an intermediate version or to opaque Lua aliases.
+            return !_snapshot.Analysis.Constructions.Any(other => other.Output == ConstructionOutput.Auxiliary &&
+                LuaPrimitiveSignatures.IsTransform(other.Operation) && other.Inputs[0] == index)
+                && _snapshot.Analysis.Publication != null;
+        }
+
+        private Change PrepareBasisAction(ConstructionEditRequest request, out string error)
+        {
+            error = "Не удалось безопасно выполнить действие с системой координат.";
+            string operation = request.Operation;
+            if (!HasValidEditArguments(request.Values, request.Bindings, LuaPrimitiveSignatures.TransformCount(operation)))
+                return null;
+            var id = (request.TargetId ?? request.InputId).Value;
+            var entry = _snapshot.EditableEntryFor(id);
+            if (entry == null)
+                return null;
+            int inputIndex = _snapshot.IndexOf(id);
+            string text, name;
+            int offset = entry.DeclarationStart;
+            if (request.TargetId.HasValue)
+            {
+                if (entry.Operation != operation || !LuaPrimitiveSignatures.IsTransform(operation))
+                    return null;
+                var previous = _snapshot.Values.GetTransform(inputIndex);
+                if (previous == null)
+                    return null;
+                name = entry.Name;
+                var locals = new LuaParameterLocals(_snapshot.Analysis, offset, entry.ParameterScopeOffset);
+                var references = ResolvePrimitiveExpressions(request.Bindings, request.Formulas, locals, offset, ref error, operation);
+                if (references == null)
+                    return null;
+                text = locals.InsertDeclarations(PrimitiveLuaEdit.Edit(request.Source, entry, request.Values.Length, previous, request.Values, references));
+            }
+            else
+            {
+                if (!CanDeriveBasis(id, entry, operation))
+                    return null;
+                int end = entry.Start + entry.Length;
+                if (operation == LuaPrimitiveSignatures.CloneOperation)
+                {
+                    name = LuaTextEdits.GetIndexedName(new HashSet<string>(_snapshot.Analysis.Identifiers, StringComparer.Ordinal), "placement_", 1);
+                    text = LuaTextEdits.InsertLines(request.Source, end, new[] { $"local {name} = {entry.SolidName}:Clone()" });
+                }
+                else
+                {
+                    var locals = new LuaParameterLocals(_snapshot.Analysis, offset, entry.ParameterScopeOffset);
+                    var references = ResolvePrimitiveExpressions(request.Bindings, request.Formulas, locals, offset, ref error, operation);
+                    if (references == null)
+                        return null;
+                    var args = request.Values.Select((value, i) => PrimitiveLuaEdit.Argument(value, references[i])).ToArray();
+                    string method = operation == LuaPrimitiveSignatures.ShiftOperation
+                        ? $":Shift({string.Join(", ", args)})"
+                        : $":Rotate(Axis3D(Point3D({string.Join(", ", args.Take(3))}), Vector3D({string.Join(", ", args.Skip(3).Take(3))})), math.rad({args[6]}))";
+                    name = LuaPrimitiveSignatures.InlineActionName(entry.SolidName, operation, entry.InlineOrdinal + 1);
+                    text = locals.InsertDeclarations(request.Source.Insert(end, method));
+                }
+            }
+
+            var snapshot = AnalyzeEditedConstruction(text, name, operation, out int index, ref error);
+            if (snapshot == null || snapshot.Analysis.Constructions[index].Output != ConstructionOutput.Auxiliary ||
+                snapshot.Values.GetPlacement(index) == null ||
+                !MatchesPublishedResults(snapshot, Model.ResultSolids.Select(node => node.Name)))
+                return null;
+            var values = operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>() : snapshot.Values.GetTransform(index);
+            if (!MatchesEditedArguments(snapshot.Analysis, index, request.Values, values, request.Bindings, request.Formulas))
+                return null;
+            return new Change(text, snapshot, name, values);
+        }
+    }
+}

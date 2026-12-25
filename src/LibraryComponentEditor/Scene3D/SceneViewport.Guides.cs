@@ -10,6 +10,7 @@ namespace LibraryComponentEditor.Scene3D
     {
         private Point3D? _snapPoint;
         private bool _preferBodyPoint;
+        private bool _basisPointPicking;
         private (Point3D Start, Point3D End)? _rotationAxis;
 
         internal event Action<Point3D?> WorkPlanePointRequested;
@@ -22,14 +23,22 @@ namespace LibraryComponentEditor.Scene3D
         internal void SetPortPointPicking()
         {
             SetPointPicking(enabled: true, preferBody: true);
-            RefreshPortGhost(Mouse.GetPosition(Viewport.Viewport), Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+            RefreshPointGhost(Mouse.GetPosition(Viewport.Viewport), Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
         }
 
-        private void SetPointPicking(bool enabled, bool preferBody)
+        internal void SetBasisPointPicking()
+        {
+            SetPointPicking(enabled: true, preferBody: true, basis: true);
+            if (Viewport.IsMouseOver)
+                RefreshPointGhost(Mouse.GetPosition(Viewport.Viewport), Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        }
+
+        private void SetPointPicking(bool enabled, bool preferBody, bool basis = false)
         {
             IsPickingWorkPlanePoint = enabled;
-            _preferBodyPoint = preferBody;
-            ShowPortGhost(null, null);
+            _preferBodyPoint = enabled && preferBody;
+            _basisPointPicking = enabled && basis;
+            ClearPointGhost();
             Viewport.Cursor = enabled ? Cursors.Cross : Cursors.Arrow;
             _snapPoint = null;
             RefreshGuides();
@@ -58,10 +67,19 @@ namespace LibraryComponentEditor.Scene3D
             return position.HasValue ? (position.Value, new Vector3D(0, 0, 1)) : ((Point3D, Vector3D)?)null;
         }
 
-        private void RefreshPortGhost(Point screen, bool snap)
+        private void RefreshPointGhost(Point screen, bool snap)
         {
             var frame = PortFrameAt(screen, snap);
-            ShowPortGhost(frame?.Origin, frame?.Normal);
+            if (_basisPointPicking)
+                ShowBasisGhost(frame.HasValue ? PointFrameValues(frame.Value.Origin, frame.Value.Normal) : null);
+            else
+                ShowPortGhost(frame?.Origin, frame?.Normal);
+        }
+
+        private void ClearPointGhost()
+        {
+            ShowPortGhost(null, null);
+            ShowBasisGhost(null);
         }
 
         private Point3D? WorkPlaneHit(Point screen, bool snap)
@@ -86,9 +104,9 @@ namespace LibraryComponentEditor.Scene3D
             if (_preferBodyPoint)
             {
                 if (navigating)
-                    ShowPortGhost(null, null);
+                    ClearPointGhost();
                 else
-                    RefreshPortGhost(screen, snap);
+                    RefreshPointGhost(screen, snap);
                 return;
             }
             UpdateSnapMarker(screen, snap && !navigating);
@@ -100,7 +118,7 @@ namespace LibraryComponentEditor.Scene3D
             if (_preferBodyPoint)
             {
                 if (Viewport.IsMouseOver)
-                    RefreshPortGhost(point, shift);
+                    RefreshPointGhost(point, shift);
             }
             else
                 UpdateSnapMarker(point, shift && Viewport.IsMouseOver);
@@ -116,7 +134,7 @@ namespace LibraryComponentEditor.Scene3D
         {
             Viewport.ToolTip = null;
             if (_preferBodyPoint)
-                ShowPortGhost(null, null);
+                ClearPointGhost();
             else
                 UpdateSnapMarker(default, false);
         }

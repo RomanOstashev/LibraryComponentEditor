@@ -154,9 +154,8 @@ namespace LibraryComponentEditor
                 .Where(id => id.HasValue).Select(id => id.Value).Distinct();
             var bases = SourcesPane.TrialActive || SourcesPane.VisualizationDiagnostic != null || _shownConstructionModel == null
                 ? Enumerable.Empty<double[]>()
-                : ids.Where(id => _shownConstructionModel.Nodes.Any(node => node.Id == id &&
-                        node.Operation == LuaPrimitiveSignatures.PlacementOperation))
-                    .Select(id => SourcesPane.GetEditablePrimitive(id).Values);
+                : ids.Where(id => SourcesPane.IsBasisAction(id))
+                    .Select(id => BasisTerminal(id)).Distinct().Select(id => SourcesPane.GetBasis(id));
             Scene.ShowLocalBases(bases);
         }
     }

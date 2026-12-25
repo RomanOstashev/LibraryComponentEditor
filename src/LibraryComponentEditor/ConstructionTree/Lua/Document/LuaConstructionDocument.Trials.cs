@@ -33,7 +33,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             var preview = new LuaConstructionValues(_snapshot.Analysis, _parameters, values);
             error = preview.FormulaDiagnostic ?? preview.Diagnostic;
-            if (error == null && Model.Nodes.Any(node => node.Operation == LuaPrimitiveSignatures.PlacementOperation
+            if (error == null && Model.Nodes.Any(node => node.Output == ConstructionOutput.Auxiliary
                 && _snapshot.Values.GetPlacement(_snapshot.IndexOf(node.Id)) != null
                 && preview.GetPlacement(_snapshot.IndexOf(node.Id)) == null))
                 error = "Пробные значения дают недопустимую систему координат.";

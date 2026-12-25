@@ -29,6 +29,8 @@ namespace LibraryComponentEditor
             if (Constructions.HasMultipleSelection)
                 RestoreConstructionSelection(null, clearSelection: true);
             OpenModelingDraft(ConstructionDraftFactory.Create(SourcesPane.LuaText, operation));
+            if (ModelingDraft.Draft?.IsPlacementBasis == true)
+                StartBasisPointPicking();
         }
 
         private void EditPrimitive(Guid id)
@@ -131,6 +133,7 @@ namespace LibraryComponentEditor
         {
             double[] values;
             bool valid = draft.IsPlacementBasis ? TryReadBasisDraft(draft, out values, out error)
+                : IsBasisTransformDraft(draft) ? TryReadBasisAction(draft, out values, out _, out error)
                 : BuildDraftPreview(draft, out values, out error, origin) != null;
             if (!valid || !SourcesPane.TryApplyConstructionEdit(draft.CreateEdit(values, forcePlacement: origin.HasValue),
                     out var id, out error))
@@ -165,7 +168,7 @@ namespace LibraryComponentEditor
             var previous = ModelingDraft.Draft;
             if (draft != null && !ReferenceEquals(draft, previous))
             {
-                if (draft.UsesModelParameterSnapshot)
+                if (draft.UsesModelParameterSnapshot || SourcesPane.IsBasisAction(draft.TargetId ?? draft.InputId))
                     draft.CaptureModelParameters(SourcesPane.SavedParameterSnapshot);
                 if (draft.SupportsNamedPlacement)
                     draft.ConfigurePlacements(SourcesPane.PlacementChoices(draft.TargetId));

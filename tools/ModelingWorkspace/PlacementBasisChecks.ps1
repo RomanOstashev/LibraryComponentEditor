@@ -21,6 +21,8 @@
         Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Система координат') 'Basis tool unavailable.'
         Assert-ActionIcon $button 'ConstructionPlacementIcon' 22
         Click-ModelingButton $button
+        # Escape leaves the immediate picking mode for explicit manual input.
+        Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
         Assert ($card.FindName('Fields').Items.Count -eq 9 -and $axisX.Points.Count -eq 2 -and
             $axisY.Points.Count -eq 2 -and $axisZ.Points.Count -eq 2 -and -not $draft.Content) 'Basis not shown as auxiliary axes.'
         $preset = $card.FindName('BasisPreset')
@@ -52,15 +54,13 @@
         $row = $tree.Items | Where-Object Caption -ceq 'Система координат'
         Assert ($row.Node.Name -ceq 'placement_1') 'Basis node not restored.'
         Click-ModelingButton $palette.FindName('CreateCylinderButton')
-        $reference = $card.FindName('PlacementReferenceChoice')
-        $editor.UpdateLayout()
-        Assert (-not $reference.IsVisible) 'Shared basis dropdown was shown on body parameters.'
+        Assert ($card.FindName('Fields').Items.Label -notcontains 'Система координат') 'Shared basis dropdown was shown on body parameters.'
         Click-ModelingButton $card.FindName('PickPointButton')
-        $editor.UpdateLayout()
-        Assert ($card.SelectedItem.Header -ceq 'Система координат' -and $card.FindName('PlacementReferencePanel').Visibility -eq [Windows.Visibility]::Visible) "Placement tab did not show dropdown: $($card.SelectedItem.Header), $($card.FindName('PlacementReferencePanel').Visibility)."
-        Assert ($reference.Items.Count -eq 2) "Named placement choice missing: $($reference.Items.Count)."
-        $reference.SelectedIndex = 1
-        Assert ($card.FindName('Fields').Visibility -eq [Windows.Visibility]::Collapsed) 'Shared basis still exposed duplicate XYZ fields.'
+        $reference = Get-ModelingPlacementChoice $editor $card
+        Assert ($card.SelectedItem.Header -ceq 'Система координат' -and $reference.Items.Count -eq 2 -and
+            $reference.SelectedItem.Name -ceq 'Глобальные координаты') 'Placement tab did not show global and named bases.'
+        Select-ModelingPlacement $editor $card 'placement_1'
+        Assert ($card.FindName('Fields').Items.Count -eq 1) 'Shared basis still exposed duplicate XYZ fields.'
         (Get-ModelingField $editor $card 0).Text = '20'
         (Get-ModelingField $editor $card 1).Text = '120'
         $bounds = $draft.Content.Bounds
@@ -111,12 +111,11 @@ Style.SetDetailedGeometry(result)
         [IO.File]::WriteAllText($lua, $fixture)
         Assert ($open.Invoke($editor, $folder)) 'Could not open shared origin fixture.'
         Select-ModelingNode $editor $tree 'cylinder_2'
-        $origin = (Get-ModelingField $editor $card 2).Text
-        Assert ($origin -like '=*') 'Own origin formula missing.'
+        Assert ((Get-ModelingPlacementChoice $editor $card).SelectedItem.Name -ceq 'Встроенная СК (Lua)') 'Saved inline placement was labelled global.'
         $beforeBounds = $draft.Content.Bounds
-        $reference.SelectedIndex = 1
-        $reference.SelectedIndex = 0
-        Assert ((Get-ModelingField $editor $card 2).Text -ceq $origin -and
+        Select-ModelingPlacement $editor $card 'placement_1'
+        Select-ModelingPlacement $editor $card 'Встроенная СК (Lua)'
+        Assert ((Get-ModelingPlacementChoice $editor $card).SelectedItem.Name -ceq 'Встроенная СК (Lua)' -and
             $draft.Content.Bounds -eq $beforeBounds -and [IO.File]::ReadAllText($lua) -ceq $fixture) 'Temporary named choice lost original origin/formula.'
         Close-ModelingCard $editor $card
 
@@ -136,18 +135,14 @@ Style.SetDetailedGeometry(result)
             [IO.File]::ReadAllText($lua) -ceq $fixture) 'Leaving trial did not restore saved axes.'
 
         Select-ModelingNode $editor $tree 'cylinder_1'
-        [void]$card.GetType().GetMethod('ShowPlacement', $flags).Invoke($card, $null)
-        $reference.SelectedIndex = 0
-        $pointButton = $card.FindName('PickPointButton')
-        Assert ($pointButton.IsEnabled) 'Point picker unavailable after explicit detach.'
-        Click-ModelingButton $pointButton
-        $apply = $editor.GetType().GetMethod('ApplyWorkPlanePoint', $flags)
-        [void]$apply.Invoke($editor, @([Windows.Media.Media3D.Point3D]::new(120, 80, 0)))
+        Select-ModelingPlacement $editor $card 'Глобальные координаты'
+        Assert ($draft.Content.Bounds.Z -eq 0 -and $draft.Content.Bounds.SizeZ -eq 120) 'Global placement did not restore the world axes.'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
         $detached = [IO.File]::ReadAllText($lua)
-        Assert ($detached.Contains('CreateRightCircularCylinder(20, 120, Placement3D(Point3D(120, 80, 0)') -and
-            $detached.Contains('local placement_1 = Placement3D')) 'Detached body point was not saved atomically.'
+        Assert ($detached.Contains('CreateRightCircularCylinder(20, 120, Placement3D(Point3D(0, 0, 0)') -and
+            $detached.Contains('local placement_1 = Placement3D')) 'Global placement change was not saved atomically.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
-        Assert ([IO.File]::ReadAllText($lua) -ceq $fixture) 'Point selection plus detach was not one Undo step.'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $fixture) 'Global placement was not one Undo step.'
 
         # A stale saved parameter snapshot must stop single-field binding/conversion too.
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen snapshot fixture.'
@@ -159,6 +154,23 @@ Style.SetDetailedGeometry(result)
         Assert ($problem -and [IO.File]::ReadAllText($lua) -ceq $fixture) 'Binding a named-placement body ignored an external JSON change.'
 
 
+        $late = @'
+local body = CreateBlock(100, 100, 100)
+local placement_1 = Placement3D(Point3D(50, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0))
+local g = ModelGeometry()
+g:AddSolid(body)
+Style.SetDetailedGeometry(g)
+'@
+        [IO.File]::WriteAllText($lua, $late)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open prior LCE late basis.'
+        Select-ModelingNode $editor $tree 'body'
+        Select-ModelingPlacement $editor $card 'placement_1'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        $promoted = [IO.File]::ReadAllText($lua)
+        Assert ($promoted.IndexOf('local placement_1') -lt $promoted.IndexOf('local body') -and
+            $promoted.Contains('CreateBlock(100, 100, 100, placement_1)') -and $accepted.Content.Bounds.X -eq 0) 'Late generated basis could not safely bind earlier body.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $late) 'Promoting and binding one basis was not a single undo.'
     } finally {
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $originalLua)

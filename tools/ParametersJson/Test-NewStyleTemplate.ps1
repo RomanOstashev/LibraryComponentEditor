@@ -22,7 +22,7 @@ function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
     $code.Text = $pending
     $open = $editor.FindName('OpenStyleButton')
     Invoke-ConfirmationDialog $editor { Click-ModelingButton $open } 'Несохранённые изменения' 'CancelButton' 'Отбросить'
-    Assert ($code.Text -ceq $pending -and $root.Items.Count -eq 3 -and
+    Assert ($code.Text -ceq $pending -and $root.Items.Count -eq 5 -and
         [IO.File]::ReadAllText($lua) -ceq $written) 'Canceling template change lost unsaved Lua.'
     $code.Text = $written
 
@@ -35,10 +35,10 @@ function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
     } finally {
         [IO.Directory]::Delete($missing, $true)
     }
-    Assert ($code.Text -ceq $written -and $root.Items.Count -eq 3 -and $geometry.Content.Children.Count -eq 3) 'Opening an incomplete template replaced the current model.'
+    Assert ($code.Text -ceq $written -and $root.Items.Count -eq 5 -and $geometry.Content.Children.Count -eq 3) 'Opening an incomplete template replaced the current model.'
 
     Invoke-FolderPicker $editor 1 { Click-ModelingButton $open }
-    Assert ($code.Text -ceq $written -and ($root.Items.Node.Name -join '|') -ceq 'block_1|block_2|block_3' -and
+    Assert ($code.Text -ceq $written -and ($root.Items.Node.Name -join '|') -ceq 'placement_1|placement_2|block_1|block_2|block_3' -and
         $geometry.Content.Children.Count -eq 3 -and $geometry.Content.Children[0].Bounds.Z -eq 35.25 -and
         $geometry.Content.Children[0].Bounds.SizeX -eq 640 -and $geometry.Content.Children[1].Bounds.SizeX -eq 175 -and
         $geometry.Content.Children[1].Bounds.X -eq 2412.5 -and $null -eq $root.SelectedItem) 'Reopening did not restore saved sizes, positions, tree and Lua.'

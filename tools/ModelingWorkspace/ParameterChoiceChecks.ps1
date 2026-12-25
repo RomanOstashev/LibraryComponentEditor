@@ -124,13 +124,21 @@ Style.SetDetailedGeometry(result)
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ($code.Text -ceq $two) 'Redo did not restore the second binding.'
 
+        if ($card.IsVisible) { Close-ModelingCard $editor $card }
+        Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreatePlacementButton')
+        Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
+        Select-DraftParameter $editor $card 0 'Dimensions' 'OriginX' '0' 'Габариты.Координата X'
+        Invoke-ModelingKey (Get-ModelingField $editor $card 0) Enter
+        $basisName = $root.SelectedItem.Node.Name
+        Assert ($code.Text.Contains('local Dimensions_OriginX = Style.GetParameterValues()["Dimensions"]["OriginX"]') -and
+            $code.Text.Contains('Placement3D(Point3D(Dimensions_OriginX, 0, 0)') -and
+            (Get-ModelingField $editor $card 0).Text -ceq '=Габариты.Координата X') 'Zero-valued basis origin did not get a named binding.'
+        Close-ModelingCard $editor $card
         [void]$edit.Invoke($editor, @($id))
-        Select-DraftParameter $editor $card 3 'Dimensions' 'OriginX' '0' 'Габариты.Координата X'
-        $originLocal = 'local Dimensions_OriginX = Style.GetParameterValues()["Dimensions"]["OriginX"]'
-        $placement = 'Placement3D(Point3D(Dimensions_OriginX, 0, 0), Vector3D(0, 0, 1), Vector3D(1, 0, 0))'
-        $bound = $two.Replace($widthLocal + $newline, $widthLocal + $newline + $originLocal + $newline).Replace('300, 500)', "300, 500, $placement)")
-        Assert ($code.Text -ceq $bound -and [IO.File]::ReadAllText($lua) -ceq $bound -and
-            (Get-ModelingField $editor $card 3).Text -ceq '=Габариты.Координата X') 'The zero-valued placement did not get its own named binding.'
+        Select-ModelingPlacement $editor $card $basisName
+        Submit-ModelingBody $editor $card
+        $bound = $code.Text
+        Assert ($bound.Contains("300, 500, $basisName)") -and [IO.File]::ReadAllText($lua) -ceq $bound) 'Body did not bind the named parameterized basis.'
         Assert ($open.Invoke($editor, $folder) -and $geometry.Content.Bounds.SizeX -eq 800) 'Opening the template lost a saved binding.'
         $id = ($root.Items | Where-Object { $_.Node.Name -ceq 'shape' }).Node.Id
         [void]$edit.Invoke($editor, @($id))

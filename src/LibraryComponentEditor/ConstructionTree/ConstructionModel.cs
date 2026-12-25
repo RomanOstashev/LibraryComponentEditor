@@ -82,7 +82,7 @@ namespace LibraryComponentEditor.ConstructionTree
 
         internal ConstructionNode GetActionRoot(ConstructionNode node)
         {
-            while (IsSolidAction(node))
+            while (IsSolidAction(node) && !(node.Output == ConstructionOutput.Auxiliary && node.Operation == LuaPrimitiveSignatures.CloneOperation))
                 node = GetNode(node.Inputs[0].NodeId);
             return node;
         }
@@ -137,7 +137,7 @@ namespace LibraryComponentEditor.ConstructionTree
         }
 
         internal IEnumerable<ConstructionNode> GetActions(Guid rootId) => Nodes
-            .Where(node => IsSolidAction(node) && GetActionRoot(node).Id == rootId);
+            .Where(node => IsSolidAction(node) && node.Id != rootId && GetActionRoot(node).Id == rootId);
 
         internal IEnumerable<ConstructionNode> GetDependents(Guid id) => _dependents[id].Distinct();
 

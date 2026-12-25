@@ -239,9 +239,8 @@ Style.SetDetailedGeometry(geometry)
     }
 }
 
-function Start-WorkPlanePick($editor, $blockTool, $pickButton, $viewport) {
-    Click-ModelingButton $blockTool
-    Click-ModelingButton $pickButton
+function Start-WorkPlanePick($editor, $basisTool, $viewport) {
+    Click-ModelingButton $basisTool
     $editor.UpdateLayout()
     $size = $viewport.Viewport.RenderSize
     return [Windows.Point]::new($size.Width / 2, $size.Height / 2)
@@ -252,7 +251,7 @@ function Test-WorkPlaneSnap($editor, [string]$lua) {
     $card = $editor.FindName('ModelingDraft')
     $scene = $editor.FindName('Scene')
     $viewport = $scene.FindName('Viewport')
-    $snap = $scene.FindName('SnapMarker')
+    $ghostAxis = $scene.FindName('BasisGhostZ')
     $camera = $viewport.Camera
     $oldPosition = $camera.Position
     $oldDirection = $camera.LookDirection
@@ -261,24 +260,23 @@ function Test-WorkPlaneSnap($editor, [string]$lua) {
     $before = [IO.File]::ReadAllText($lua)
 
     try {
-        $camera.Position = [Windows.Media.Media3D.Point3D]::new(1398, -903, 900)
+        $camera.Position = [Windows.Media.Media3D.Point3D]::new(3398, -2903, 900)
         $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-1200, 800, -900)
         $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
-        $blockTool = $palette.FindName('CreateBlockButton')
-        $pickButton = $card.FindName('PickPointButton')
+        $basisTool = $palette.FindName('CreatePlacementButton')
         $pick = $scene.GetType().GetMethod('PickWorkPlanePoint', $flags)
-        $marker = $scene.GetType().GetMethod('UpdateSnapMarker', $flags)
-        $center = (Start-WorkPlanePick $editor $blockTool $pickButton $viewport).PSObject.BaseObject
+        $marker = $scene.GetType().GetMethod('RefreshPointGhost', $flags)
+        $center = (Start-WorkPlanePick $editor $basisTool $viewport).PSObject.BaseObject
         [void]$marker.Invoke($scene, @($center, $true))
-        Assert ($snap.Visibility -eq 'Visible' -and $snap.Fill.Color.ToString() -ceq '#FF000000') 'Holding Shift did not show a black marker.'
+        Assert ($ghostAxis.Points.Count -eq 2 -and $ghostAxis.Points[0] -eq [Windows.Media.Media3D.Point3D]::new(2200, -2100, 0)) 'Holding Shift did not snap the basis ghost.'
         [void]$marker.Invoke($scene, @($center, $false))
-        Assert ($snap.Visibility -eq 'Collapsed' -and [IO.File]::ReadAllText($lua) -ceq $before) 'Releasing Shift left a marker or saved Lua.'
+        Assert ($ghostAxis.Points.Count -eq 2 -and $ghostAxis.Points[0] -eq [Windows.Media.Media3D.Point3D]::new(2198, -2103, 0) -and [IO.File]::ReadAllText($lua) -ceq $before) 'Releasing Shift did not restore the unsnapped ghost or changed Lua.'
         [void]$pick.Invoke($scene, @($center, $true))
-        Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(200, -100, 0)') -and $snap.Visibility -eq 'Collapsed') 'Snap did not round to the nearest grid intersection.'
+        Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(2200, -2100, 0)') -and $ghostAxis.Points.Count -eq 0) 'Snap did not round to the nearest grid intersection.'
 
-        $center = (Start-WorkPlanePick $editor $blockTool $pickButton $viewport).PSObject.BaseObject
+        $center = (Start-WorkPlanePick $editor $basisTool $viewport).PSObject.BaseObject
         [void]$pick.Invoke($scene, @($center, $false))
-        Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(198, -103, 0)')) 'Disabling snap did not preserve the picked coordinates.'
+        Assert ([IO.File]::ReadAllText($lua).Contains('Point3D(2198, -2103, 0)')) 'Disabling snap did not preserve the picked coordinates.'
     } finally {
         $camera.Position = $oldPosition
         $camera.LookDirection = $oldDirection

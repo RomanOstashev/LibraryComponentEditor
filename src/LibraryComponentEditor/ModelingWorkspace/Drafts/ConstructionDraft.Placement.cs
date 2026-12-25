@@ -7,11 +7,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     internal sealed class PlacementChoice
     {
-        internal PlacementChoice(Guid? id, string name, double[] values)
-        { Id = id; Name = name; Values = values; }
+        internal PlacementChoice(Guid? id, string name, double[] values, bool legacy = false)
+        { Id = id; Name = name; Values = values; IsLegacy = legacy; }
         public string Name { get; }
         public Guid? Id { get; }
         internal double[] Values { get; }
+        internal bool IsLegacy { get; }
     }
 
     internal sealed partial class ConstructionDraft
@@ -20,10 +21,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool SupportsNamedPlacement => LuaPrimitiveSignatures.SupportsNamedPlacement(Operation);
         internal Guid? PlacementId { get; private set; }
         private Guid? _initialPlacementId;
-        private DraftField[] _ownOriginFields;
-        internal bool HasPlacementBindingChange => PlacementId != _initialPlacementId;
+        private DraftField[] _legacyOriginFields;
+        private bool _initialLegacyOrigin;
+        private bool _legacyOrigin;
+        internal bool HasPlacementBindingChange => PlacementId != _initialPlacementId || _legacyOrigin != _initialLegacyOrigin;
         internal PlacementChoice[] PlacementChoices { get; private set; } = Array.Empty<PlacementChoice>();
-        internal double[] SelectedPlacement => PlacementChoices.FirstOrDefault(choice => choice.Id.HasValue && choice.Id == PlacementId)?.Values;
+        internal PlacementChoice CurrentPlacementChoice => PlacementChoices.FirstOrDefault(choice =>
+            choice.Id == PlacementId && choice.IsLegacy == _legacyOrigin);
+        internal double[] SelectedPlacement => PlacementId.HasValue ? CurrentPlacementChoice?.Values : null;
 
         internal void SetInitialPlacement(Guid? id) => PlacementId = _initialPlacementId = id;
 
@@ -31,27 +36,34 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             if (!SupportsNamedPlacement)
                 return;
-            PlacementChoices = new[] { new PlacementChoice(null, "Собственное начало", null) }
-                .Concat(choices.Select(choice => new PlacementChoice(choice.Id, choice.Name, choice.Values))).ToArray();
+            // Keep a saved inline Placement3D intact unless the author explicitly
+            // changes its binding. It is not the global basis and must not be labelled as such.
+            _legacyOriginFields = !PlacementId.HasValue && TargetId.HasValue &&
+                Fields.Skip(OriginIndex).Any(field => field.IsReadOnly || !field.TryRead(null, out double value) || value != 0)
+                ? Fields.Skip(OriginIndex).ToArray() : null;
+            _legacyOrigin = _initialLegacyOrigin = _legacyOriginFields != null;
+            var options = new List<PlacementChoice> { new PlacementChoice(null, "Глобальные координаты", null) };
+            if (_legacyOriginFields != null)
+                options.Add(new PlacementChoice(null, "Встроенная СК (Lua)", null, legacy: true));
+            options.AddRange(choices.Select(choice => new PlacementChoice(choice.Id, choice.Name, choice.Values)));
+            PlacementChoices = options.ToArray();
         }
 
         internal bool ChoosePlacement(PlacementChoice choice)
         {
-            if (!SupportsNamedPlacement || choice == null || !PlacementChoices.Contains(choice) || choice.Id == PlacementId)
+            if (!SupportsNamedPlacement || choice == null || !PlacementChoices.Contains(choice) || choice == CurrentPlacementChoice)
                 return false;
-            double[] previous = SelectedPlacement;
             var fields = Fields.ToArray();
-            if (!PlacementId.HasValue)
-                _ownOriginFields = fields.Skip(OriginIndex).ToArray();
             PlacementId = choice.Id;
-            if (!choice.Id.HasValue && _ownOriginFields != null)
-                Array.Copy(_ownOriginFields, 0, fields, OriginIndex, 3);
+            _legacyOrigin = choice.IsLegacy;
+            if (choice.IsLegacy)
+                Array.Copy(_legacyOriginFields, 0, fields, OriginIndex, 3);
             else
                 for (int i = 0; i < 3; i++)
                 {
                     var old = fields[OriginIndex + i];
-                    double value = choice.Values?[i] ?? previous?[i] ?? (old.TryRead(null, out double current) ? current : 0);
-                    fields[OriginIndex + i] = new DraftField(old.Label, value, 0, false, choice.Id.HasValue, !choice.Id.HasValue, null, null);
+                    fields[OriginIndex + i] = new DraftField(old.Label, choice.Values?[i] ?? 0, 0,
+                        false, true, false, null, null);
                 }
             Fields = Array.AsReadOnly(fields);
             return true;

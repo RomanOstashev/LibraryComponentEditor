@@ -107,6 +107,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
             else
                 candidate = PrimitiveLuaEdit.Edit(source, entry, dimensions, before, values, parameterReferences, request.ForcePlacement, request.LiteralOverrides, placementOverride);
+            if (candidate != null && request.ChangePlacementBinding && request.PlacementId.HasValue)
+                candidate = RelocateLatePlacement(request, candidate, entry);
             return candidate == null ? null : parameterLocals.InsertDeclarations(candidate);
         }
 

@@ -16,6 +16,19 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             internal int Length { get; }
         }
 
+        private bool IsPlacement(int index) => _nodes[index].Output == ConstructionOutput.Auxiliary &&
+            (_nodes[index].Operation == LuaPrimitiveSignatures.PlacementOperation ||
+             LuaPrimitiveSignatures.IsTransform(_nodes[index].Operation) ||
+             _nodes[index].Operation == LuaPrimitiveSignatures.CloneOperation);
+
+        private bool TryReadPlacementClone(ExpressionSyntax expression, out int input)
+        {
+            input = -1;
+            return expression is MethodCallExpressionSyntax call && call.Identifier.ValueText == LuaPrimitiveSignatures.CloneOperation &&
+                call.Argument is ExpressionListFunctionArgumentSyntax args && args.Expressions.Count == 0 &&
+                call.Expression is IdentifierNameSyntax name && _bindings.TryGetValue(name.Identifier.ValueText, out input) && IsPlacement(input);
+        }
+
         private bool TryReadBasis(ExpressionSyntax expression, out LuaNumber[] numbers)
         {
             numbers = null;
@@ -29,7 +42,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             numbers = null;
             if (!TryReadCall(expression, LuaPrimitiveSignatures.PlacementOperation, out var args)
-                || !TryReadTriple(args.Expressions[0], "Point3D", out var origin)
+                || args.Expressions.Count != 3 || !TryReadTriple(args.Expressions[0], "Point3D", out var origin)
                 || !TryReadTriple(args.Expressions[1], "Vector3D", out var z)
                 || !TryReadTriple(args.Expressions[2], "Vector3D", out var x))
                 return false;
@@ -42,7 +55,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             origin = Array.Empty<LuaNumber>();
             placement = PlacementArgument.None;
             if (expression is IdentifierNameSyntax name && _bindings.TryGetValue(name.Identifier.ValueText, out int reference)
-                && _nodes[reference].Operation == LuaPrimitiveSignatures.PlacementOperation)
+                && IsPlacement(reference))
             {
                 placement = new PlacementArgument(reference, expression.Span.Start, expression.Span.Length);
                 return true;
@@ -58,7 +71,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         private int[] VisiblePlacementBindings() => _bindings.Values
-            .Where(index => _nodes[index].Operation == LuaPrimitiveSignatures.PlacementOperation).Distinct().ToArray();
+            .Where(IsPlacement).Distinct().ToArray();
 
         private static int[] PrimitiveDependencies(LuaNumber[] numbers, PlacementArgument placement) =>
             placement.Reference < 0 ? Dependencies(numbers) : Dependencies(numbers).Append(placement.Reference).Distinct().ToArray();

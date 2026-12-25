@@ -83,7 +83,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal double[] GetPlacement(int index)
         {
-            if (_analysis.Constructions[index].Operation != LuaPrimitiveSignatures.PlacementOperation)
+            var entry = _analysis.Constructions[index];
+            if (entry.Output != ConstructionOutput.Auxiliary)
+                return null;
+            if (LuaPrimitiveSignatures.IsTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation)
+                return PlacementBasis.Transform(GetPlacement(entry.Inputs[0]), entry.Operation,
+                    entry.Operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>() : GetTransform(index));
+            if (entry.Operation != LuaPrimitiveSignatures.PlacementOperation)
                 return null;
             var args = _values[index];
             if (args.Length != PlacementBasis.ValueCount || args.Take(3).Any(arg => arg.Unit == Unit.Degrees || arg.Unit == Unit.Radians)
@@ -128,6 +134,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             var entry = _analysis.Constructions[index];
             SolidRecipe recipe = null;
+            if (entry.Output != ConstructionOutput.Solid)
+                return null;
             if (LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation))
             {
                 var values = GetPrimitive(index);
@@ -156,7 +164,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal string CheckPrimitive(int index)
         {
             var entry = _analysis.Constructions[index];
-            if (entry.Operation == LuaPrimitiveSignatures.PlacementOperation)
+            if (entry.Output == ConstructionOutput.Auxiliary && (entry.Operation == LuaPrimitiveSignatures.PlacementOperation ||
+                LuaPrimitiveSignatures.IsTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation))
                 return GetPlacement(index) == null ? $"Система координат «{entry.Name}»: проверьте начало и ненулевые непараллельные векторы X и Z." : null;
             if (entry.PlacementReference >= 0 && GetPlacement(entry.PlacementReference) == null)
                 return $"Система координат тела «{entry.Name}» недопустима.";
