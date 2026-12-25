@@ -11,6 +11,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             var entry = IsCurrent(source) ? _snapshot.EditableEntryFor(id) : null;
             var publication = _snapshot.Analysis.Publication;
+            if (entry?.Output == ConstructionOutput.Auxiliary)
+                return CanDeriveBasis(id, entry, operation);
             if (entry?.Output != ConstructionOutput.Solid || publication == null
                 || !publication.AvailableSolids.Contains(entry.SolidName))
                 return false;
@@ -43,6 +45,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private Change PrepareDerived(ConstructionEditRequest request, out string error)
         {
+            var basisId = request.TargetId ?? request.InputId;
+            if (basisId.HasValue && IsCurrent(request.Source) &&
+                _snapshot.EditableEntryFor(basisId.Value)?.Output == ConstructionOutput.Auxiliary)
+                return PrepareBasisAction(request, out error);
             string source = request.Source;
             string operation = request.Operation;
             var id = request.TargetId;

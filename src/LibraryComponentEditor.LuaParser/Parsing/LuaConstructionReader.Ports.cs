@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Loretta.CodeAnalysis.Text;
 using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
@@ -14,13 +13,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private bool TryReadPortPlacement(StatementSyntax statement)
         {
             if (!TryReadPortCall(statement, "SetPlacement", 1, out var port)
-                || !TryReadCall(port.Arguments.Expressions[0], "Placement3D", out var placement)
-                || !TryReadTriple(placement.Expressions[0], "Point3D", out var origin)
-                || !TryReadTriple(placement.Expressions[1], "Vector3D", out var z)
-                || !TryReadTriple(placement.Expressions[2], "Vector3D", out var x))
+                || !TryReadPlacementArguments(port.Arguments.Expressions[0], out var numbers))
                 return false;
 
-            var numbers = origin.Concat(z).Concat(x).ToArray();
             _portPlacements.Add(new LuaConstruction(port.Name, "port", ConstructionOutput.Auxiliary, statement.Span.Start,
                 statement.Span.Length, Dependencies(numbers), numbers, comments: GetInternalComments(statement),
                 portNameOffset: port.NameSpan.Start, portNameLength: port.NameSpan.Length));

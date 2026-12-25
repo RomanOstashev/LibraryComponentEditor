@@ -25,7 +25,7 @@
 function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
     $originalLua = [IO.File]::ReadAllText($lua)
     $originalJson = [IO.File]::ReadAllText($json)
-    $source = '-- Elliptical cylinder fixture: keep neighbor' + [Environment]::NewLine
+    $source = '-- Elliptical cylinder fixture: keep neighbor' + [Environment]::NewLine + 'local placement_1 = Placement3D(Point3D(0, 0, 10), Vector3D(0, 0, 1), Vector3D(1, 0, 0))' + [Environment]::NewLine
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
@@ -66,16 +66,14 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
         $bounds = $draft.Content.Bounds
         Assert ([Math]::Abs($bounds.SizeX - 80) -lt 1e-8 -and [Math]::Abs($bounds.SizeY - 40) -lt 1e-8 -and
             [Math]::Abs($bounds.SizeZ - 120) -lt 1e-8) 'Ellipse base is not 80 by 40 or height changed.'
-        $originZ = Get-ModelingField $editor $card 5
-        Assert (($card.FindName('Fields').Items.Label -join '|') -ceq 'X основания|Y основания|Z основания') 'Base selector leaked into placement fields.'
-        $originZ.Text = '10'
-        Invoke-ModelingKey $originZ Enter
+        Select-ModelingPlacement $editor $card 'placement_1'
+        Invoke-ModelingKey (Get-ModelingField $editor $card 2) Enter
         $saved = [IO.File]::ReadAllText($lua)
-        Assert ($saved.Contains('CreateRightEllipticalCylinder(40, 20, 120, Placement3D(Point3D(0, 0, 10)') -and
+        Assert ($saved.Contains('CreateRightEllipticalCylinder(40, 20, 120, placement_1)') -and
             $saved.Contains('AddSolid(cylinder_1)') -and $saved.Contains('-- Elliptical cylinder fixture: keep neighbor') -and
-            $accepted.Content.Children.Count -eq 1 -and $tree.Items[0].Caption -ceq 'Цилиндр') 'Ellipse generated wrong STDL or a different command.'
+            $accepted.Content.Children.Count -eq 1 -and ($tree.Items | Where-Object Caption -ceq 'Цилиндр').Caption -ceq 'Цилиндр') 'Ellipse generated wrong STDL or a different command.'
         $editor.UpdateLayout()
-        $row = $tree.Items[0]
+        $row = ($tree.Items | Where-Object Caption -ceq 'Цилиндр')
         $item = $tree.ItemContainerGenerator.ContainerFromItem($row)
         $icon = Find-ModelingVisual $item {
             param($element)
@@ -89,15 +87,15 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
         Assert ($choice.SelectedIndex -eq 1) 'Reopened ellipse incorrectly displays a circular base.'
         $choice.SelectedIndex = 0
         $round = [IO.File]::ReadAllText($lua)
-        Assert ($round.Contains('CreateRightCircularCylinder(40, 120, Placement3D(Point3D(0, 0, 10)') -and
-            $tree.Items[0].Node.Id -eq $id -and $tree.Items.Count -eq 1 -and
+        Assert ($round.Contains('CreateRightCircularCylinder(40, 120, placement_1)') -and
+            ($tree.Items | Where-Object Caption -ceq 'Цилиндр').Node.Id -eq $id -and $tree.Items.Count -eq 2 -and
             [IO.File]::ReadAllText($json) -ceq $jsonBefore) 'Saved base conversion lost X radius, identity or changed the JSON.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Undo did not restore the unequal ellipse in one step.'
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $round) 'Redo did not restore circle.'
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen circular cylinder.'
-        [void]$editor.GetType().GetMethod('SelectSceneBody', $flags).Invoke($editor, @($tree.Items[0].Node.Id))
+        [void]$editor.GetType().GetMethod('SelectSceneBody', $flags).Invoke($editor, @(($tree.Items | Where-Object Caption -ceq 'Цилиндр').Node.Id))
         (Get-CylinderBaseChoice $editor $card 'reopened circle').SelectedIndex = 1
         $equalSource = [IO.File]::ReadAllText($lua)
         Assert ($equalSource.Contains('CreateRightEllipticalCylinder(40, 40, 120') -and
@@ -106,7 +104,7 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
         # The curved wall has the gradient of the ellipse, not a circular normal.
         [IO.File]::WriteAllText($lua, $saved)
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen unequal ellipse.'
-        $row = $tree.Items[0]
+        $row = ($tree.Items | Where-Object Caption -ceq 'Цилиндр')
         $src = $editor.FindName('SourcesPane')
         $shape = $src.GetType().GetMethod('GetWorkingBody', $flags).Invoke($src, @($row.Node.Id))
         $previewType = $editor.GetType().Assembly.GetType('LibraryComponentEditor.ModelingWorkspace.PrimitivePreview')

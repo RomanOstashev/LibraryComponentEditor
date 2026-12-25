@@ -13,6 +13,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal const string ConeOperation = "CreateRightCircularCone";
         internal const string PyramidOperation = "CreateRectangularPyramid";
         internal const string PrismOperation = "CreateRightPrism";
+        internal const string PlacementOperation = "Placement3D";
         internal const int MaxPrismVertices = 256;
         internal const string ShiftOperation = "Shift";
         internal const string RotateOperation = "Rotate";
@@ -27,11 +28,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal static string InlineActionName(string owner, string operation, int ordinal) => $"{owner}:{operation}:{ordinal}";
 
-        internal static bool IsRotationExpression(string operation, int index) => operation == RotateOperation && index >= 3;
+        internal static bool IsRotationExpression(string operation, int index) => (operation == RotateOperation || operation == PlacementOperation) && index >= 3;
         internal static bool IsAngle(string operation, int index) => operation == RotateOperation && index == 6;
 
         internal static bool IsTransform(string operation) => operation == ShiftOperation || operation == RotateOperation;
-        internal static bool HasEditableArguments(string operation) => HasEditablePlacement(operation) || IsTransform(operation);
+        internal static bool HasEditableArguments(string operation) => HasEditablePlacement(operation) || IsTransform(operation) || operation == PlacementOperation;
         internal static int TransformCount(string operation) => operation == RotateOperation ? 7 : operation == ShiftOperation ? 3 : 0;
 
         internal static bool UsesCenterPoint(string operation) => operation == SphereOperation;
@@ -45,6 +46,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 : new[] { arguments[0] }.Concat(arguments.Skip(2)).ToArray();
 
         internal static bool HasCircularBase(string operation) => operation == CylinderOperation || operation == ConeOperation;
+        internal static bool SupportsNamedPlacement(string operation) => HasEditablePlacement(operation) && !UsesCenterPoint(operation);
         internal static bool HasEditablePlacement(string operation) => operation == PrismOperation || Dimensions(operation).Count > 0;
 
         // Prism draft/evaluation values: height, ordered XY pairs, origin XYZ.

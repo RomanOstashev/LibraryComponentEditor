@@ -40,7 +40,22 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             int[] inputs;
             LuaNumber[] numbers;
             int placementOffset = -1, prismTableOffset = -1, prismTableLength = 0;
-            if (TryReadClone(expression, out int original))
+            var placement = PlacementArgument.None;
+            ConstructionOutput output = ConstructionOutput.Solid;
+            if (TryReadPlacementClone(expression, out int basisOriginal))
+            {
+                operation = LuaPrimitiveSignatures.CloneOperation;
+                inputs = new[] { basisOriginal };
+                numbers = Array.Empty<LuaNumber>();
+                output = ConstructionOutput.Auxiliary;
+            }
+            else if (TryReadBasis(expression, out numbers))
+            {
+                operation = LuaPrimitiveSignatures.PlacementOperation;
+                inputs = Dependencies(numbers);
+                output = ConstructionOutput.Auxiliary;
+            }
+            else if (TryReadClone(expression, out int original))
             {
                 operation = LuaPrimitiveSignatures.CloneOperation;
                 inputs = new[] { original };
@@ -49,9 +64,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else
             {
                 if (!TryReadSimpleCall(expression, out operation, out var arguments)
-                    || !TryReadPrimitiveArguments(operation, arguments, out numbers, out placementOffset))
+                    || !TryReadPrimitiveArguments(operation, arguments, out numbers, out placementOffset, out placement))
                     return false;
-                inputs = Dependencies(numbers);
+                inputs = PrimitiveDependencies(numbers, placement);
                 if (operation == LuaPrimitiveSignatures.PrismOperation)
                 {
                     prismTableOffset = arguments.Expressions[0].Span.Start;
@@ -59,18 +74,20 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 }
             }
 
-            int previous = AppendConstruction(new LuaConstruction(name, operation, ConstructionOutput.Solid, local.Span.Start,
+            int previous = AppendConstruction(new LuaConstruction(name, operation, output, local.Span.Start,
                 expression.Span.End - local.Span.Start, inputs, numbers, placementOffset: placementOffset,
                 comments: GetInternalComments(expression), parameterScopeOffset: _parameterScopeOffset,
                 primitiveCallOffset: LuaPrimitiveSignatures.HasEditablePlacement(operation) ? expression.Span.Start : -1,
-                prismTableOffset: prismTableOffset, prismTableLength: prismTableLength));
+                prismTableOffset: prismTableOffset, prismTableLength: prismTableLength,
+                placementReference: placement.Reference, placementArgumentOffset: placement.Offset, placementArgumentLength: placement.Length,
+                visiblePlacements: LuaPrimitiveSignatures.SupportsNamedPlacement(operation) ? VisiblePlacementBindings() : null));
             int ordinal = 0;
             foreach (var step in steps)
             {
                 int start = step.Call.Expression.Span.End;
                 int index = AppendConstruction(new LuaConstruction(LuaPrimitiveSignatures.InlineActionName(name, step.Operation, ++ordinal),
-                    step.Operation, ConstructionOutput.Solid, start, step.Call.Span.End - start,
-                    new[] { previous }.Concat(Dependencies(step.Numbers)).ToArray(), step.Numbers, consumesInputs: true,
+                    step.Operation, output, start, step.Call.Span.End - start,
+                    new[] { previous }.Concat(Dependencies(step.Numbers)).ToArray(), step.Numbers, consumesInputs: output == ConstructionOutput.Solid,
                     comments: GetInternalComments(step.Call, start),
                     parameterScopeOffset: _parameterScopeOffset, solidName: name, inlineOrdinal: ordinal,
                     declarationStart: local.Span.Start));

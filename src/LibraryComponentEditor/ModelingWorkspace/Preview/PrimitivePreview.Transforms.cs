@@ -10,7 +10,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private static PrimitivePreview TransformPreview(PrimitivePreview preview, SolidRecipe shape,
             string extraOperation, double[] extraValues)
         {
-            if (preview == null || preview.IsEmpty || shape.Steps.Count == 0 && extraOperation == null)
+            if (preview == null || preview.IsEmpty || shape.Placement == null && shape.Steps.Count == 0 && extraOperation == null)
                 return preview;
 
             if (!TryRecipeMatrix(shape, out var matrix, extraOperation, extraValues))
@@ -44,6 +44,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
             double[] extraValues = null)
         {
             matrix = Matrix3D.Identity;
+            if (shape.Placement != null)
+            {
+                if (!PlacementBasis.TryAxes(shape.Placement, out var x, out var y, out var z))
+                    return false;
+                var origin = shape.Placement;
+                matrix = new Matrix3D(x[0], x[1], x[2], 0, y[0], y[1], y[2], 0,
+                    z[0], z[1], z[2], 0, origin[0], origin[1], origin[2], 1);
+            }
             foreach (var step in shape.Steps)
                 if (!AppendTransform(ref matrix, step.Operation, step.Values))
                     return false;

@@ -25,7 +25,7 @@ namespace LibraryComponentEditor
         private void RefreshVisibilityRows()
         {
             var placed = SourcesPane.PlacedPortNames;
-            _visibility.Refresh(Constructions.Items.Cast<ConstructionRow>(), SourcesPane.ResultBodies.Select(body => body.Id),
+            _visibility.Refresh(Constructions.Items.Cast<ConstructionRow>(), SourcesPane.ResultBodies.Select(body => body.Id).Concat(ResolvedBasisRoots()),
                 placed.Where(name => SourcesPane.GetPortPreview(name)?.Length >= 6),
                 _shownConstructionModel?.Nodes.Select(node => node.Id) ?? Enumerable.Empty<Guid>(), placed);
         }
@@ -42,10 +42,10 @@ namespace LibraryComponentEditor
         }
 
         private HashSet<(Guid? Body, string Port)> SelectedVisibilityScope() =>
-            _visibility.SelectedScope(Constructions.SelectedRows, SelectedSceneBodies());
+            _visibility.SelectedScope(Constructions.SelectedRows, SelectedSceneBodies().Concat(SelectedBasisRoots()));
 
         private HashSet<(Guid? Body, string Port)> SelectedSceneVisibilityScope() =>
-            _visibility.SceneScope(SelectedSceneBodies(), Constructions.SelectedRows.Where(row => row.PortName != null).Select(row => row.PortName));
+            _visibility.SceneScope(SelectedSceneBodies().Concat(SelectedBasisRoots()), Constructions.SelectedRows.Where(row => row.PortName != null).Select(row => row.PortName));
 
         private HashSet<(Guid? Body, string Port)> ContextVisibilityScope(Guid? body, string port) =>
             _visibility.ContextScope(SelectedSceneVisibilityScope(), body, port, !Constructions.HasNoSelection);

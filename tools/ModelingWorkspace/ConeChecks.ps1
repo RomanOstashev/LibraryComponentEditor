@@ -1,6 +1,6 @@
 ﻿function Test-Cone($editor, [string]$json, [string]$lua) {
     $originalLua = [IO.File]::ReadAllText($lua)
-    $source = '-- Cone fixture: keep neighbor' + [Environment]::NewLine
+    $source = '-- Cone fixture: keep neighbor' + [Environment]::NewLine + 'local placement_1 = Placement3D(Point3D(0, 0, 20), Vector3D(0, 0, 1), Vector3D(1, 0, 0))' + [Environment]::NewLine
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
@@ -33,23 +33,21 @@
             [IO.File]::ReadAllText($lua) -ceq $source) 'Zero cone height changed the model or left guides.'
         $height.Text = '120'
         $radius.Text = '30'
-        $originZ = Get-ModelingField $editor $card 4
-        Assert ($card.SelectedItem.Header -ceq 'Система координат') 'Cone has no base placement tab.'
-        $originZ.Text = '20'
+        Select-ModelingPlacement $editor $card 'placement_1'
         $bounds = $draft.Content.Bounds
         Assert ([Math]::Abs($bounds.Z - 20) -lt 1e-8 -and [Math]::Abs($bounds.SizeZ - 120) -lt 1e-8) 'Cone base or height incorrect.'
         $positions = $draft.Content.Geometry.Positions
         $base = [Windows.Media.Media3D.Point3D]::new(0, 0, 20)
         $tip = [Windows.Media.Media3D.Point3D]::new(0, 0, 140)
         Assert ($positions.Contains($base) -and $positions.Contains($tip)) 'Cone has no base center or apex at the expected points.'
-        Invoke-ModelingKey $originZ Enter
+        Invoke-ModelingKey (Get-ModelingField $editor $card 1) Enter
         $saved = [IO.File]::ReadAllText($lua)
-        Assert ($saved.Contains('CreateRightCircularCone(30, 120, Placement3D(Point3D(0, 0, 20)') -and
+        Assert ($saved.Contains('CreateRightCircularCone(30, 120, placement_1)') -and
             $saved.Contains('AddSolid(cone_1)') -and $saved.Contains('-- Cone fixture: keep neighbor') -and
             $accepted.Content.Children.Count -eq 1) 'Cone did not publish the correct STDL call.'
-        Assert ($tree.Items[0].Caption -ceq 'Конус' -and $selectedEdges.Points.Count -eq 136) 'Cone tree row or selected outline missing.'
+        Assert (($tree.Items | Where-Object Caption -ceq 'Конус').Caption -ceq 'Конус' -and $selectedEdges.Points.Count -eq 136) 'Cone tree row or selected outline missing.'
         $editor.UpdateLayout()
-        $item = $tree.ItemContainerGenerator.ContainerFromIndex(0)
+        $item = $tree.ItemContainerGenerator.ContainerFromItem(($tree.Items | Where-Object Caption -ceq 'Конус'))
         $icon = Find-ModelingVisual $item {
             param($element)
             $element -is [Windows.Controls.Image] -and $element.Name -eq 'ToolIcon'
@@ -63,7 +61,7 @@
         $row = $tree.Items | Where-Object Caption -ceq 'Конус'
         [void]$selectScene.Invoke($editor, @($row.Node.Id))
         Assert ($card.IsVisible -and $draftEdges.Points.Count -eq 136 -and
-            (Get-ModelingField $editor $card 1).Text -ceq '120' -and (Get-ModelingField $editor $card 4).Text -ceq '20') 'Cone selection or reopening lost its height, placement or outline.'
+            (Get-ModelingField $editor $card 1).Text -ceq '120' -and (Get-ModelingPlacementChoice $editor $card).SelectedItem.Name -ceq 'placement_1') 'Cone selection or reopening lost its height, placement or outline.'
         [void]$selectScene.Invoke($editor, [object[]]@(,$null))
         Assert ($draftEdges.Points.Count -eq 0 -and $selectedEdges.Points.Count -eq 0 -and $regularEdges.Points.Count -eq 128 -and
             [IO.File]::ReadAllText($lua) -ceq $saved) 'Unselected cone shows fictitious meridians or selection changed Lua.'

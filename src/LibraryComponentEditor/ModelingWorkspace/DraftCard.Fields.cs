@@ -17,22 +17,33 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             var draft = Draft;
             _baseChoiceRow = null;
+            _placementChoiceRow = null;
             if (draft?.IsPrimitive == true)
             {
-                var fields = IsPlacementSelected ? draft.Fields.Skip(draft.OriginIndex) : draft.Fields.Take(draft.OriginIndex);
-                if (!IsPlacementSelected && LuaPrimitiveSignatures.IsCylinder(draft.Operation))
+                if (IsPlacementSelected && draft.SupportsNamedPlacement)
                 {
-                    _baseChoiceRow = new CylinderBaseRow(draft.Operation);
-                    Fields.ItemsSource = new object[] { _baseChoiceRow }.Concat(fields.Cast<object>()).ToArray();
+                    _placementChoiceRow = new PlacementChoiceRow(draft);
+                    Fields.ItemsSource = new[] { _placementChoiceRow };
                 }
                 else
-                    Fields.ItemsSource = fields;
+                {
+                    var fields = IsPlacementSelected ? draft.Fields.Skip(draft.OriginIndex) : draft.Fields.Take(draft.OriginIndex);
+                    if (!IsPlacementSelected && LuaPrimitiveSignatures.IsCylinder(draft.Operation))
+                    {
+                        _baseChoiceRow = new CylinderBaseRow(draft.Operation);
+                        Fields.ItemsSource = new object[] { _baseChoiceRow }.Concat(fields.Cast<object>()).ToArray();
+                    }
+                    else
+                        Fields.ItemsSource = fields;
+                }
             }
             else if (draft?.IsRotation == true && !ShowsCustomAxis)
                 Fields.ItemsSource = draft.Fields.Skip(6);
             else
                 Fields.ItemsSource = draft?.Fields;
+            Fields.Visibility = draft == null || draft.IsClone || draft.IsBoolean ? Visibility.Collapsed : Visibility.Visible;
             RefreshPrismTools();
+            RefreshPlacementControls();
         }
 
         internal void SetParameterChoices(StyleParameterValues choices)
@@ -125,7 +136,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             }
             if (Draft?.IsPort == true)
                 PortEditFinished?.Invoke();
-            else if (Draft?.TargetId.HasValue == true && !Draft.IsTransform && !Draft.IsPrism)
+            else if (Draft?.TargetId.HasValue == true && !Draft.IsTransform && !Draft.UsesDeferredEdits)
                 PrimitiveEditFinished?.Invoke();
         }
 
@@ -141,7 +152,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 {
                     _editingInput = null;
                     CloseCompletion();
-                    DraftChanged?.Invoke();
+                    NotifyDraftChanged();
                 }
                 return;
             }
@@ -161,14 +172,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 _editingInput = input;
                 UpdateCompletion(input, field, args);
                 if (Draft.IsPort)
-                    DraftChanged?.Invoke();
+                    NotifyDraftChanged();
                 return;
             }
 
             _editingInput = null;
             CloseCompletion();
             field.Text = input.Text;
-            DraftChanged?.Invoke();
+            NotifyDraftChanged();
         }
     }
 }

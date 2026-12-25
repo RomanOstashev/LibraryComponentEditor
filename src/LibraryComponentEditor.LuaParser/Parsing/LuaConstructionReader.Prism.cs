@@ -6,10 +6,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed partial class LuaConstructionReader
     {
         private bool TryReadPrismArguments(ExpressionListFunctionArgumentSyntax arguments,
-            out LuaNumber[] numbers, out int placementOffset)
+            out LuaNumber[] numbers, out int placementOffset, out PlacementArgument placement)
         {
             numbers = null;
             placementOffset = -1;
+            placement = PlacementArgument.None;
             if (arguments.Expressions.Count < 2 || arguments.Expressions.Count > 3
                 || !(arguments.Expressions[0] is TableConstructorExpressionSyntax list)
                 || list.Fields.Count < 3 || list.Fields.Count > LuaPrimitiveSignatures.MaxPrismVertices
@@ -30,7 +31,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             if (arguments.Expressions.Count == 3)
             {
-                if (!TryReadPlacement(arguments.Expressions[2], out var origin))
+                if (!TryReadPrimitivePlacement(arguments.Expressions[2], out var origin, out placement))
                     return UnsupportedPrism();
                 values.AddRange(origin);
             }

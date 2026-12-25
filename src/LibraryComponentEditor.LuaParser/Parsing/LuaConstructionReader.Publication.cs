@@ -23,6 +23,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private int _geometryOffset;
         private int _publicationCount;
         private string _publicationName;
+        private readonly Dictionary<int, int[]> _placementsAtGeometry = new Dictionary<int, int[]>();
+        private int[] _placementsAtPublication;
 
         private LuaPublication ReadPublication()
         {
@@ -34,11 +36,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     .Select(pair => pair.Key).ToArray();
                 int publishAt = _publicationName == null ? _text.Length : _publicationOffset;
                 // Keep old, interleaved declarations in their original order when extending a hand-edited script.
-                bool interleaved = _nodes.Any(node => node.Output == ConstructionOutput.Solid
+                bool interleaved = _nodes.Any(node => (node.Output == ConstructionOutput.Solid || node.Operation == LuaPrimitiveSignatures.PlacementOperation ||
+                    node.Output == ConstructionOutput.Auxiliary && (LuaPrimitiveSignatures.IsTransform(node.Operation) || node.Operation == LuaPrimitiveSignatures.CloneOperation))
                     && node.Start >= _geometryOffset && node.Start < publishAt);
                 int declareAt = _publicationName == null || interleaved ? publishAt : _geometryOffset;
+                int[] placements = _publicationName == null ? VisiblePlacementBindings()
+                    : interleaved ? _placementsAtPublication : _placementsAtGeometry[_geometryOffset];
                 return new LuaPublication(publishAt, declareAt, _publicationName, availableSolids, _geometryOffset,
-                    _locals.Concat(_shadowedStdlGlobals).Distinct(StringComparer.Ordinal).ToArray());
+                    _locals.Concat(_shadowedStdlGlobals).Distinct(StringComparer.Ordinal).ToArray(), placements);
             }
             return null;
         }
@@ -48,6 +53,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var binding = _scope.Value.FindVariable(name);
             if (binding == null)
                 return false;
+            _placementsAtGeometry[offset] = VisiblePlacementBindings();
             Bind(name.Identifier.ValueText);
             _geometry[binding] = (offset, new List<int>());
             _knownGeometryBindings.Add(binding);
@@ -129,6 +135,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 _geometryOffset = published.Offset;
                 _publicationName = argument.Identifier.ValueText;
                 _publicationOffset = statement.Span.Start;
+                _placementsAtPublication = VisiblePlacementBindings();
                 return true;
             }
 

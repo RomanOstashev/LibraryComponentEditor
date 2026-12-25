@@ -18,6 +18,11 @@ namespace LibraryComponentEditor
             if (_pickedSolid.HasValue)
                 return _pickedSolid;
 
+            if (Constructions.SelectedRows.Single().SceneSelectionNodeId is Guid basisId && SourcesPane.IsBasisAction(basisId))
+            {
+                return BasisTerminal(basisId);
+            }
+
             // A copy or primitive row identifies the physical body, not the
             // pre-transform Lua binding. Apply new actions to its unique terminal.
             var matches = BodySelectionTargets(Constructions.SelectedRows.Single(), SceneBodyTerminals()).ToArray();
@@ -90,7 +95,7 @@ namespace LibraryComponentEditor
             }
 
             var request = new ConstructionEditRequest(SourcesPane.LuaText, operation, null, Array.Empty<double>(),
-                Array.Empty<StyleParameterOption>(), inputId: selected.Value);
+                Array.Empty<StyleParameterOption>(), inputId: selected.Value, parameterSnapshot: SourcesPane.SavedParameterSnapshot);
             if (!SourcesPane.TryApplyConstructionEdit(request, out var id, out string error))
             {
                 ShowConstructionStatus(error);

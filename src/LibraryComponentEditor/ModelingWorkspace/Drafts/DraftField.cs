@@ -117,7 +117,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         // merely equal to the evaluated expression.
         internal bool HasLiteralOverride { get; private set; }
 
-        internal void SetPrismLiteral(double value)
+        internal void SetDeferredLiteral(double value)
         {
             if (_readOnly)
             {

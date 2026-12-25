@@ -8,7 +8,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal LuaConstruction(string name, string operation, ConstructionOutput output, int start, int length,
             int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1,
             string[] comments = null, int parameterScopeOffset = 0, string solidName = null,
-            int inlineOrdinal = 0, int declarationStart = -1, int portNameOffset = 0, int portNameLength = 0, string pipeThreadSize = null, int pipeConnectorReference = -1, int pipeThreadReference = -1, int[] visibleBodies = null, int[] operandOffsets = null, int[] operandLengths = null, int primitiveCallOffset = -1, int prismTableOffset = -1, int prismTableLength = 0)
+            int inlineOrdinal = 0, int declarationStart = -1, int portNameOffset = 0, int portNameLength = 0, string pipeThreadSize = null, int pipeConnectorReference = -1, int pipeThreadReference = -1, int[] visibleBodies = null, int[] operandOffsets = null, int[] operandLengths = null, int primitiveCallOffset = -1, int prismTableOffset = -1, int prismTableLength = 0, int placementReference = -1, int placementArgumentOffset = -1, int placementArgumentLength = 0, int[] visiblePlacements = null)
         {
             Name = name;
             Operation = operation;
@@ -35,6 +35,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             PrimitiveCallOffset = primitiveCallOffset;
             PrismTableOffset = prismTableOffset;
             PrismTableLength = prismTableLength;
+            PlacementReference = placementReference;
+            PlacementArgumentOffset = placementArgumentOffset;
+            PlacementArgumentLength = placementArgumentLength;
+            VisiblePlacements = visiblePlacements;
         }
 
         [DataMember]
@@ -101,8 +105,20 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         [DataMember]
         public int PrismTableLength { get; private set; }
 
+        [DataMember]
+        public int PlacementReference { get; private set; }
+
+        [DataMember]
+        public int PlacementArgumentOffset { get; private set; }
+
+        [DataMember]
+        public int PlacementArgumentLength { get; private set; }
+
+        [DataMember]
+        public int[] VisiblePlacements { get; private set; }
+
         internal int DimensionCount => LuaPrimitiveSignatures.DimensionCount(Operation,
-            Numbers.Length + (PlacementOffset >= 0 ? 3 : 0));
+            Numbers.Length + (PlacementOffset >= 0 || PlacementReference >= 0 ? 3 : 0));
 
         internal bool IsFragment => Operation == null;
         internal bool IsParameterLocal => Operation == "number" && Numbers[0].ParameterReference >= 0 && !Numbers[0].ToRadians;

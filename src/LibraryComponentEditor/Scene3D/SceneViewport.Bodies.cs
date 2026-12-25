@@ -21,7 +21,7 @@ namespace LibraryComponentEditor.Scene3D
         internal Func<bool> ConfirmDraftClick { get; set; }
         internal void FocusModelingSurface() => Viewport.Focus();
 
-        private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null || !_operandSelectionBounds.IsEmpty;
+        private bool HasVisibleGeometry => _bodyIds.Count != 0 || DraftGeometry.Content != null || !_operandSelectionBounds.IsEmpty || !_localBasisBounds.IsEmpty;
 
         internal void ShowDraft(PrimitivePreview preview)
         {
@@ -174,7 +174,9 @@ namespace LibraryComponentEditor.Scene3D
             if (DraftGeometry.Content != null)
                 bounds.Union(DraftGeometry.Content.Bounds);
             bounds.Union(_operandSelectionBounds);
-            return bounds;
+            // Persistently visible auxiliary guides must not zoom the model
+            // out. If only coordinate systems exist, fit their axes instead.
+            return bounds.IsEmpty ? _localBasisBounds : bounds;
         }
 
         private static DiffuseMaterial CreateMaterial(Color color, double opacity)

@@ -8,6 +8,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal Change PrepareEdit(ConstructionEditRequest request, out string error)
         {
             string operation = request.Operation;
+            if (operation == LuaPrimitiveSignatures.PlacementOperation)
+                return PreparePlacement(request, out error);
             if (LuaPrimitiveSignatures.IsBoolean(operation))
                 return request.TargetId.HasValue ? PrepareSubtractionEdit(request, out error) : PrepareBoolean(request, out error);
             if (LuaPrimitiveSignatures.IsTransform(operation) || operation == LuaPrimitiveSignatures.CloneOperation)
@@ -23,6 +25,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var proposed = snapshot.Values.GetPrimitive(index);
             var analysis = snapshot.Analysis;
             if (!MatchesEditedArguments(analysis, index, request.Values, proposed, request.Bindings, request.Formulas)
+                || !MatchesPlacementBinding(request, analysis, index)
                 || (!request.TargetId.HasValue && (analysis.PublishedSolids == null || !analysis.PublishedSolids.Contains(index))))
             {
                 error = "Построение не удалось связать с Lua. Черновик сохранён.";
@@ -44,7 +47,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (!IsCurrent(source) || !LuaPrimitiveSignatures.HasEditablePlacement(operation)
                 || !HasValidEditArguments(values, request.Bindings, dimensions + 3)
                 || prism && !LuaPrimitiveSignatures.IsPrismDimensionCount(dimensions)
-                || request.LiteralOverrides != null && (!prism || request.LiteralOverrides.Length != values.Length)
+                || request.LiteralOverrides != null && ((!prism && !request.ChangePlacementBinding) || request.LiteralOverrides.Length != values.Length)
                 || values.Where((value, i) => LuaPrimitiveSignatures.IsPositiveDimension(operation, i, dimensions)).Any(value => value <= 0))
                 return null;
 
@@ -59,8 +62,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var references = ResolvePrimitiveExpressions(request.Bindings, request.Formulas, locals, publication.SolidOffset, ref error);
                 if (references == null)
                     return null;
+                string placementExpression = null;
+                if (request.PlacementId.HasValue && !TryPlacementName(request, out placementExpression))
+                    return null;
                 var text = PrimitiveLuaEdit.Create(source, publication, Model.ResultSolids.Select(node => _snapshot.EntryFor(node.Id).SolidName), _snapshot.Analysis.Identifiers,
-                    ordinal, operation, dimensions, values, references, out name, request.ForcePlacement);
+                    ordinal, operation, dimensions, values, references, out name, request.ForcePlacement, placementExpression);
                 return locals.InsertDeclarations(text);
             }
 
@@ -76,18 +82,33 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var parameterReferences = ResolvePrimitiveExpressions(request.Bindings, request.Formulas, parameterLocals, entry.Start, ref error);
             if (parameterReferences == null)
                 return null;
+            string placementOverride = null;
+            if (request.ChangePlacementBinding)
+            {
+                if (!LuaPrimitiveSignatures.SupportsNamedPlacement(operation))
+                    return null;
+                if (request.PlacementId.HasValue)
+                {
+                    if (!TryPlacementName(request, out placementOverride))
+                        return null;
+                }
+                else
+                    placementOverride = PrimitiveLuaEdit.PlacementExpression(operation, dimensions, values, parameterReferences);
+            }
             string candidate;
             if (prism && request.PrismVertexMap != null)
             {
                 candidate = PrimitiveLuaEdit.EditPrismVertices(source, entry, dimensions, before, values, parameterReferences,
-                    request.PrismVertexMap, request.ForcePlacement, request.LiteralOverrides);
+                    request.PrismVertexMap, request.ForcePlacement, request.LiteralOverrides, placementOverride);
                 if (candidate == null)
                     error = "Не удалось безопасно изменить список вершин. Сохраните комментарии и выражения Lua вручную.";
             }
             else if (before.Length != values.Length)
                 return null;
             else
-                candidate = PrimitiveLuaEdit.Edit(source, entry, dimensions, before, values, parameterReferences, request.ForcePlacement, request.LiteralOverrides);
+                candidate = PrimitiveLuaEdit.Edit(source, entry, dimensions, before, values, parameterReferences, request.ForcePlacement, request.LiteralOverrides, placementOverride);
+            if (candidate != null && request.ChangePlacementBinding && request.PlacementId.HasValue)
+                candidate = RelocateLatePlacement(request, candidate, entry);
             return candidate == null ? null : parameterLocals.InsertDeclarations(candidate);
         }
 

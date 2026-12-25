@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor
 {
@@ -141,7 +142,8 @@ namespace LibraryComponentEditor
             var selected = SelectedBodyTerminals();
             Scene.SelectBodies(SelectedSceneBodies(selected));
             RefreshOperandSelection(selected);
+            if (ModelingDraft.Draft == null)
+                RefreshLocalBases();
         }
-
     }
 }

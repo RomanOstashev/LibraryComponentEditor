@@ -39,17 +39,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 bool port = draft?.IsPort == true;
                 bool boolean = draft?.IsBoolean == true;
                 ShowBooleanOperands(draft);
-                BodyTab.ToolTip = boolean || draft?.IsPrism == true ? "Enter или щелчок в 3D-виде — применить, Esc — отменить"
+                BodyTab.ToolTip = boolean || draft?.UsesDeferredEdits == true ? "Enter или щелчок в 3D-виде — применить, Esc — отменить"
                     : draft != null && !port && !transform && !clone && !draft.TargetId.HasValue
                     ? "Enter — создать тело, Esc — закрыть параметры" : null;
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
                 PortTarget.Visibility = port ? Visibility.Visible : Visibility.Collapsed;
                 if (!port) PortChoice.ItemsSource = null;
-                BodyTab.Header = port || boolean ? draft.Header : "Параметры тела";
+                BodyTab.Header = port || boolean || draft?.IsPlacementBasis == true ? draft.Header
+                    : root?.Output == ConstructionOutput.Auxiliary ? ConstructionLabels.Action(root.Operation, root.Output) ?? ConstructionLabels.Placement(root.Operation)
+                    : "Параметры тела";
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
                 CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
-                PickPointButton.Visibility = draft != null && !transform && !clone && !boolean ? Visibility.Visible : Visibility.Collapsed;
+                PickPointButton.Visibility = draft != null && !transform && !clone && !boolean && !draft.IsPlacementBasis ? Visibility.Visible : Visibility.Collapsed;
                 string pointAction = port ? "Указать точку порта в 3D"
+                    : draft?.IsPlacementBasis == true ? "Указать начало системы координат в 3D"
                     : LuaPrimitiveSignatures.UsesCenterPoint(draft?.Operation) ? "Указать центр" : "Указать систему координат";
                 PickPointButton.ToolTip = pointAction;
                 System.Windows.Automation.AutomationProperties.SetName(PickPointButton, pointAction);
@@ -65,7 +68,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal void UpdateDraftAndNotify(Action change)
         {
             ChangeDraftState(change);
+            NotifyDraftChanged();
+        }
+
+        private void NotifyDraftChanged()
+        {
             DraftChanged?.Invoke();
+            RefreshBasisPreset();
         }
 
         private void ChangeDraftState(Action change)

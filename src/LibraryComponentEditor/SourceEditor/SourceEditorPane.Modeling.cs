@@ -28,6 +28,9 @@ namespace LibraryComponentEditor.SourceEditor
         internal IEnumerable<(Guid Id, SolidRecipe Shape)> ResultBodies =>
             _luaDocument?.ResultBodies ?? Enumerable.Empty<(Guid, SolidRecipe)>();
 
+        internal IEnumerable<(Guid Id, string Name, double[] Values)> PlacementChoices(Guid? target) =>
+            _luaDocument?.PlacementChoices(LuaText, target) ?? Enumerable.Empty<(Guid, string, double[])>();
+
         internal SolidRecipe GetWorkingBody(Guid id) => _luaDocument?.GetWorkingBody(id);
 
         internal SolidRecipe GetDisplayedBody(Guid id) => _luaDocument?.GetDisplayedBody(id);
@@ -46,6 +49,19 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal Guid[] SubtractionChoices(Guid target) =>
             _luaDocument?.SubtractionChoices(LuaText, target) ?? Array.Empty<Guid>();
+
+        internal double[] GetBasis(Guid id) => _luaDocument?.GetBasis(id);
+
+        internal double[] GetBasisPreview(Guid id) => _luaDocument?.GetBasisPreview(id);
+
+        internal bool IsBasisAction(Guid? id) => _luaDocument?.IsBasisAction(id) == true;
+
+        internal double[] PreviewBasisAction(ConstructionEditRequest request, out string error)
+        {
+            error = "Система координат изменилась. Откройте карточку заново.";
+            return _luaDocument?.IsCurrent(request.Source) == true && request.Source == LuaText
+                ? _luaDocument.GetBasisActionPreview(request, out error) : null;
+        }
 
         internal bool CanDerive(Guid id, string operation) =>
             !HasUnsavedLua && _luaDocument?.CanDerive(LuaText, id, operation) == true;

@@ -50,11 +50,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return cached;
             var preview = LuaPrimitiveSignatures.IsBoolean(shape.Operation)
                 ? BooleanPreview.Calculate(shape.Operation, shape.Operands.Select(operand => Evaluate(operand, cache)).ToArray()).Preview
-                : Build(shape.Operation, shape.Values);
+                : Build(shape.Operation, PrimitiveLocalValues(shape));
             preview = TransformPreview(preview, shape, extraOperation, extraValues);
             if (extraOperation == null)
                 cache[shape] = preview;
             return preview;
+        }
+
+        private static double[] PrimitiveLocalValues(SolidRecipe shape)
+        {
+            if (shape.Placement == null)
+                return shape.Values;
+            var values = (double[])shape.Values.Clone();
+            Array.Clear(values, values.Length - 3, 3);
+            return values;
         }
 
         internal static PrimitivePreview Build(string operation, double[] values)
