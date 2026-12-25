@@ -44,8 +44,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
                 // An opaque use can retain an alias to this mutable frame.
                 // Do not continue drawing a stale basis after that alias mutates it.
-                if (node is IdentifierNameSyntax basisName && _bindings.TryGetValue(basisName.Identifier.ValueText, out int basisIndex)
-                    && IsPlacement(basisIndex))
+                if (node is IdentifierNameSyntax basisName && IsKnownBasisRead(basisName))
                     WarnUnsupportedSolid("Система координат используется в нераспознанном фрагменте Lua.");
                 mayInvokeUserCode |= ObserveStdlWrite(node, _shadowedStdlGlobals);
                 InspectUnsupportedCall(node);
@@ -54,6 +53,19 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             if (mayInvokeUserCode)
                 ApplyDeferredStdlWrites();
+        }
+
+        private bool IsKnownBasisRead(IdentifierNameSyntax name)
+        {
+            if (!_bindings.TryGetValue(name.Identifier.ValueText, out int index) || !IsPlacement(index))
+                return false;
+            var variable = _scope.Value.FindVariable(name);
+            if (variable == null || !variable.ReadLocations.Any(read => read.Span == name.Span))
+                return false;
+            var entry = _nodes[index];
+            // A same-named local in another lexical scope is not this frame.
+            return variable.WriteLocations.Any(write => write.Span.Start >= entry.DeclarationStart &&
+                write.Span.Start < entry.Start + entry.Length);
         }
 
         private void InspectUnsupportedCall(SyntaxNode node)
@@ -76,8 +88,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else
                 return;
 
-            if (receiver is IdentifierNameSyntax basis && _bindings.TryGetValue(basis.Identifier.ValueText, out int index) &&
-                IsPlacement(index) && (LuaPrimitiveSignatures.IsTransform(member) || member == "Scale" || member == LuaPrimitiveSignatures.CloneOperation))
+            if (receiver is IdentifierNameSyntax basis && IsKnownBasisRead(basis) &&
+                (LuaPrimitiveSignatures.IsTransform(member) || member == "Scale" || member == LuaPrimitiveSignatures.CloneOperation))
                 WarnUnsupportedSolid("Преобразование системы координат вне объявления. Используйте цепочку методов в объявлении или Clone.");
             WarnUnsupportedBooleanCall(receiver, directCallee, member);
             NoteUnresolvedGeometryCall(receiver, member);
