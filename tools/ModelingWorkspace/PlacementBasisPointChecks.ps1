@@ -23,6 +23,7 @@ Style.SetDetailedGeometry(result)
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not open basis point fixture.'
         Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreatePlacementButton')
+        $editor.UpdateLayout()
         $pointButton = $card.FindName('PickPointButton')
         Assert ($pointButton.IsVisible -and $pointButton.IsEnabled) 'Basis point picker unavailable.'
         Click-ModelingButton $pointButton
