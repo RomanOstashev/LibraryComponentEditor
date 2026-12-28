@@ -16,6 +16,7 @@ Style.SetDetailedGeometry(g)
         $button = $editor.FindName('ModelingTools').FindName('TangentEdgesButton')
         $geometry = $scene.FindName('AcceptedGeometry')
         $edges = $scene.FindName('AcceptedEdges')
+        $selectedEdges = $scene.FindName('SelectedEdges')
         $bounds = $geometry.Content.Bounds
         $edgeCount = $edges.Points.Count
         Assert ($edgeCount -gt 0 -and $button.Visibility -eq 'Collapsed') 'Tangent action is available without selection or cylinder rims are missing.'
@@ -24,8 +25,12 @@ Style.SetDetailedGeometry(g)
         Assert-ActionIcon $button 'TangentEdgesActionIcon' 22
         Click-ModelingButton $button
         $hidden = [IO.File]::ReadAllText($lua)
-        Assert ($hidden -ceq $source.Replace('CreateRightCircularCylinder(30,100)', 'CreateRightCircularCylinder(30,100):ShowTangentEdges(false)') -and
-            $geometry.Content.Bounds -eq $bounds -and $edges.Points.Count -eq $edgeCount -and $button.ToolTip -ceq 'Показать касательные рёбра') 'Hidden flag rewrote source, removed sharp rims or changed geometry.'
+        Assert ($hidden -ceq $source.Replace('CreateRightCircularCylinder(30,100)', 'CreateRightCircularCylinder(30,100):ShowTangentEdges(false)')) 'Hidden flag did not save exactly one boolean call.'
+        Assert ($geometry.Content.Bounds -eq $bounds) 'Hidden flag changed cylinder geometry.'
+        # The command selects its action row; the scene moves the highlighted
+        # cylinder's regular rims into SelectedEdges, not AcceptedEdges.
+        Assert ($edges.Points.Count -eq 0 -and $selectedEdges.Points.Count -eq $edgeCount) 'Hidden flag removed or added highlighted cylinder rims.'
+        Assert ($button.ToolTip -ceq 'Показать касательные рёбра') 'Hidden flag did not update the command state.'
         Click-ModelingButton $button
         $shown = [IO.File]::ReadAllText($lua)
         Assert ($shown -ceq $hidden.Replace('ShowTangentEdges(false)', 'ShowTangentEdges(true)')) 'Repeated toggle duplicated the terminal action.'
@@ -36,6 +41,8 @@ Style.SetDetailedGeometry(g)
         Open-TestStyleTemplate $editor $folder
         Select-ModelingNode $editor $tree 'body'
         Assert ($button.ToolTip -ceq 'Скрыть касательные рёбра' -and (Get-FileHash $json).Hash -eq $hash) 'Reopened flag or parameters changed.'
+        Clear-ConstructionSelection $tree
+        Assert ($edges.Points.Count -eq $edgeCount -and $selectedEdges.Points.Count -eq 0 -and $geometry.Content.Bounds -eq $bounds) 'Reopened cylinder lost its normal unselected rims or changed geometry.'
     } finally {
         [IO.File]::WriteAllText($lua,$old)
         Open-TestStyleTemplate $editor $folder
