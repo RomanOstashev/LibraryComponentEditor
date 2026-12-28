@@ -33,6 +33,8 @@ Style.SetDetailedGeometry(geometry)
     $viewport = $scene.FindName('Viewport')
     $snap = $scene.FindName('SnapMarker')
     $guide = $scene.FindName('RotationGuide')
+    $scalePoints = $scene.GetType().GetField('_scalePoints', $flags)
+    $scaleOverlay = $scene.FindName('ScalePointsOverlay')
     $camera = $viewport.Camera
     $oldPosition = $camera.Position
     $oldDirection = $camera.LookDirection
@@ -60,11 +62,14 @@ Style.SetDetailedGeometry(geometry)
         Set-ModelingInput (Get-ModelingField $editor $card 3) '2'
         $bounds = $previewBody.Content.Bounds
         Assert ($bounds.X -eq -120 -and $bounds.SizeX -eq 160 -and $bounds.SizeY -eq 80 -and $bounds.SizeZ -eq 100) 'Scale did not preserve fixed X=40 or other extents.'
+        $points = @($scalePoints.GetValue($scene))
+        Assert ($points.Count -eq 1 -and $points[0].Item1.X -eq 40 -and $scaleOverlay.Children.Count -eq 1) 'Scale draft did not display the fixed point.'
         Click-ModelingButton $apply
         $scaledSource = [IO.File]::ReadAllText($lua)
         Assert-ActionIcon $scale 'ScaleActionIcon' 22
         Assert ($scaledSource -ceq $source.Replace('CreateBlock(80, 80, 100)', 'CreateBlock(80, 80, 100):Scale(Point3D(40, 0, 0), 2, 1, 1)')) 'Scale altered source dimensions or unrelated text.'
         Assert ($card.SelectedItem.Header -ceq 'Масштабирование') 'Scale action card did not open after commit.'
+        Assert (@($scalePoints.GetValue($scene)).Count -eq 1 -and $scaleOverlay.Children.Count -eq 1) 'Saved Scale selection did not display its point.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Undo did not restore scale source.'
         Click-ModelingButton $editor.FindName('RedoModelingButton')
@@ -88,6 +93,34 @@ Style.SetDetailedGeometry(geometry)
         $expected = [Windows.Media.Media3D.Vector3D]::new(1, 2, 0)
         $expected.Normalize()
         Assert ($surface.Item1 -eq $hit -and ($surface.Item2 - $expected).Length -lt 1e-8) 'Nonuniform scale transformed the surface normal as a direction.'
+        # Fixed points are actual Scale arguments, not body-local points that
+        # subsequent Shift or Rotate can carry to a different world coordinate.
+        $chainSource = $source.Replace('CreateBlock(80, 80, 100)', 'CreateBlock(80, 80, 100):Scale(Point3D(radius, 0, 0), 2, 1, 1):Shift(100, 0, 0):Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 0, 1)), math.rad(90)):Scale(Point3D(0, 30, 0), 1, 2, 1)')
+        [IO.File]::WriteAllText($lua, $chainSource)
+        Assert ($open.Invoke($editor, $folder)) 'Could not reopen chained scale fixture.'
+        Clear-ConstructionSelection $root
+        Select-ModelingNode $editor $root 'block'
+        $points = @($scalePoints.GetValue($scene) | ForEach-Object Item1)
+        Assert ($points.Count -eq 2 -and @($points | Where-Object { $_.X -eq 20 -and $_.Y -eq 0 }).Count -eq 1 -and
+            @($points | Where-Object { $_.X -eq 0 -and $_.Y -eq 30 }).Count -eq 1) 'Scale points were transformed, or a chain point was omitted.'
+        $trials = $editor.FindName('SizeTrials')
+        $editor.FindName('InspectorTabs').SelectedItem = $editor.FindName('SizeTrialTab')
+        $trials.FindName('TrialEnabled').IsChecked = $true
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Радиус') '25'
+        $trialPoints = @($scalePoints.GetValue($scene) | ForEach-Object Item1)
+        Assert (@($trialPoints | Where-Object { $_.X -eq 25 -and $_.Y -eq 0 }).Count -eq 1 -and
+            [IO.File]::ReadAllText($lua) -ceq $chainSource) 'Scale marker did not follow trial geometry or changed source.'
+        Click-ModelingButton $trials.FindName('ResetTrialsButton')
+        $trials.FindName('TrialEnabled').IsChecked = $false
+        $blockRow = $root.Items | Where-Object { $_.Node.Name -ceq 'block' }
+        Toggle-ConstructionVisibility $editor $blockRow
+        Assert ($scaleOverlay.Children.Count -eq 0) 'Hidden selected body retained the scale point overlay.'
+        Toggle-ConstructionVisibility $editor $blockRow
+        Assert ($scaleOverlay.Children.Count -eq 2) 'Showing selected body did not restore scale points.'
+        Clear-ConstructionSelection $root
+        Select-ModelingNode $editor $root 'cylinder'
+        Assert ($scaleOverlay.Children.Count -eq 0) 'Scale points persisted after selection changed.'
+
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not restore transform fixture.'
         Select-ModelingNode $editor $root 'block'

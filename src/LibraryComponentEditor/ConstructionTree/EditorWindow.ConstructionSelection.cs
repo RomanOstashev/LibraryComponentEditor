@@ -147,6 +147,7 @@ namespace LibraryComponentEditor
             var selected = SelectedBodyTerminals();
             Scene.SelectBodies(SelectedSceneBodies(selected));
             RefreshOperandSelection(selected);
+            RefreshScalePoints();
             if (ModelingDraft.Draft == null)
                 RefreshLocalBases();
             else

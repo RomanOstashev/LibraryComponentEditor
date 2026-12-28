@@ -72,6 +72,7 @@
                 <Path.Stroke><SolidColorBrush Color="{StaticResource SceneDraftEdgeColor}" /></Path.Stroke>
             </Path>
             <Line x:Name="RotationGuide" Stroke="Gold" StrokeThickness="2" StrokeDashArray="5,4" Visibility="Collapsed" />
+            <Canvas x:Name="ScalePointsOverlay" IsHitTestVisible="False" />
             <Canvas x:Name="PortMarkersOverlay" />
             <Ellipse x:Name="SnapMarker" Width="8" Height="8" Fill="Black" Visibility="Collapsed" />
         </Canvas>
