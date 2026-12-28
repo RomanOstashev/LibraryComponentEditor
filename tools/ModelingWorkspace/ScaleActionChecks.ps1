@@ -27,12 +27,19 @@
     Assert ($bounds.X -eq -120 -and $bounds.SizeX -eq 160 -and $bounds.SizeY -eq 80 -and $bounds.SizeZ -eq 100) 'Scale did not preserve fixed X=40 or other extents.'
     $points = @($scalePoints.GetValue($scene))
     Assert ($points.Count -eq 1 -and $points[0].Item1.X -eq 40 -and $scaleOverlay.Children.Count -eq 1) 'Scale draft did not display the fixed point.'
+    Test-ScaleDraftVisibility $editor $json $lua 40
     Confirm-ModelingDraftAtEmptyPixel $editor $scene
     $scaledSource = [IO.File]::ReadAllText($lua)
     Assert-ActionIcon $scale 'ScaleActionIcon' 22
     Assert ($scaledSource -ceq $source.Replace('CreateBlock(80, 80, 100)', 'CreateBlock(80, 80, 100):Scale(Point3D(40, 0, 0), 2, 1, 1)')) 'Scale altered source dimensions or unrelated text.'
     Assert ($card.SelectedItem.Header -ceq 'Масштабирование') 'Scale action card did not open after commit.'
     Assert (@($scalePoints.GetValue($scene)).Count -eq 1 -and $scaleOverlay.Children.Count -eq 1) 'Saved Scale selection did not display its point.'
+    Set-ModelingInput (Get-ModelingField $editor $card 0) '60'
+    Finish-ModelingInput (Get-ModelingField $editor $card 0)
+    Test-ScaleDraftVisibility $editor $json $lua 60
+    Invoke-ModelingKey $scene Escape
+    Assert ([IO.File]::ReadAllText($lua) -ceq $scaledSource -and
+        @($scalePoints.GetValue($scene)).Count -eq 1 -and $scalePoints.GetValue($scene)[0].Item1.X -eq 40) 'Cancel did not restore the saved scale point.'
     Click-ModelingButton $editor.FindName('UndoModelingButton')
     Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Undo did not restore scale source.'
     Click-ModelingButton $editor.FindName('RedoModelingButton')
@@ -90,6 +97,38 @@
     [IO.File]::WriteAllText($lua, $source)
     Assert ($open.Invoke($editor, $folder)) 'Could not restore transform fixture.'
     Select-ModelingNode $editor $root 'block'
+}
+
+
+function Test-ScaleDraftVisibility($editor, [string]$json, [string]$lua, [double]$fixedX) {
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $tree = $editor.FindName('Constructions')
+    $card = $editor.FindName('ModelingDraft')
+    $scene = $editor.FindName('Scene')
+    $pointsField = $scene.GetType().GetField('_scalePoints', $flags)
+    $overlay = $scene.FindName('ScalePointsOverlay')
+    $draftProperty = $card.GetType().GetProperty('Draft', $flags)
+    $draft = $draftProperty.GetValue($card)
+    $source = [IO.File]::ReadAllText($lua)
+    $parameters = [IO.File]::ReadAllText($json)
+    $ownBody = $tree.Items | Where-Object { $_.Node.Name -ceq 'block' }
+    $otherBody = $tree.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }
+    foreach ($row in @($otherBody, $ownBody)) {
+        Toggle-ConstructionVisibility $editor $row
+        $points = @($pointsField.GetValue($scene))
+        if ($row -eq $ownBody) {
+            Assert ($points.Count -eq 0 -and $overlay.Children.Count -eq 0) 'Hiding the Scale draft body retained its fixed point.'
+        } else {
+            Assert ($points.Count -eq 1 -and $points[0].Item1.X -eq $fixedX -and $points[0].Item2 -and
+                $overlay.Children.Count -eq 1) 'Hiding an unrelated body replaced the uncommitted fixed point.'
+        }
+        Toggle-ConstructionVisibility $editor $row
+        $points = @($pointsField.GetValue($scene))
+        Assert ($points.Count -eq 1 -and $points[0].Item1.X -eq $fixedX -and $points[0].Item2 -and
+            $overlay.Children.Count -eq 1) 'Showing a body did not restore the uncommitted Scale fixed point.'
+        Assert ([object]::ReferenceEquals($draft, $draftProperty.GetValue($card)) -and
+            [IO.File]::ReadAllText($lua) -ceq $source -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Visibility changed the Scale draft or persisted source.'
+    }
 }
 
 
