@@ -90,7 +90,7 @@ function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueIn
             $editor.UpdateLayout()
         }
     }
-    $numericRows = @($table.Items | Where-Object { -not $_.IsBaseSelector })
+    $numericRows = @($table.Items | Where-Object { -not $_.IsBaseSelector -and -not $_.IsPlacementSelector })
     $item = $numericRows[$index]
     $column = $table.Columns[1]
     $table.ScrollIntoView($item, $column)
@@ -99,6 +99,43 @@ function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueIn
     $input = $field.ContentTemplate.FindName($name, $field)
     Assert ($null -ne $input) "Missing editor $name at row $index on $($card.SelectedItem.Header)."
     return $input
+}
+
+# The placement selector shares the ordinary two-column parameter table.
+function Get-ModelingPlacementChoice($editor, $card) {
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    [void]$card.GetType().GetMethod('ShowPlacement', $flags).Invoke($card, $null)
+    $editor.UpdateLayout()
+    $table = $card.FindName('Fields')
+    $row = $table.Items | Where-Object IsPlacementSelector
+    Assert ($null -ne $row -and $table.Items.Count -eq 1) 'Body placement tab did not contain exactly one selector row.'
+    $column = $table.Columns[1]
+    $table.ScrollIntoView($row, $column)
+    $editor.UpdateLayout()
+    $content = $column.GetCellContent($row)
+    $combo = $content.ContentTemplate.FindName('PlacementReferenceChoice', $content)
+    Assert ($null -ne $combo -and $combo.Visibility -eq [Windows.Visibility]::Visible) 'Shared basis dropdown not visible in entry table.'
+    return $combo
+}
+
+function Select-ModelingPlacement($editor, $card, [string]$name) {
+    $combo = Get-ModelingPlacementChoice $editor $card
+    $choice = $combo.Items | Where-Object Name -ceq $name
+    Assert ($null -ne $choice) "Shared basis '$name' missing from list."
+    $combo.SelectedItem = $choice
+    $editor.UpdateLayout()
+}
+
+function New-ModelingBasis($editor, $card, [double]$x, [double]$y, [double]$z) {
+    Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreatePlacementButton')
+    Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
+    (Get-ModelingField $editor $card 0).Text = [string]$x
+    (Get-ModelingField $editor $card 1).Text = [string]$y
+    (Get-ModelingField $editor $card 2).Text = [string]$z
+    Invoke-ModelingKey (Get-ModelingField $editor $card 2) Enter
+    $result = $editor.FindName('Constructions').SelectedItem.Node.Name
+    Close-ModelingCard $editor $card
+    return $result
 }
 
 function Find-ModelingVisual($root, [scriptblock]$matches) {

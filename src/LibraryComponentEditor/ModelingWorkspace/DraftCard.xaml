@@ -115,6 +115,15 @@
                         <ComboBoxItem Content="Произвольная" />
                     </ComboBox>
                 </DockPanel>
+                <DockPanel x:Name="BasisPresetPanel" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
+                    <TextBlock DockPanel.Dock="Left" Text="Плоскость" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <ComboBox x:Name="BasisPreset" SelectionChanged="ChooseBasisPreset" AutomationProperties.Name="Базовая плоскость">
+                        <ComboBoxItem Content="XY" />
+                        <ComboBoxItem Content="XZ" />
+                        <ComboBoxItem Content="YZ" />
+                        <ComboBoxItem Content="Произвольная" />
+                    </ComboBox>
+                </DockPanel>
                 <DockPanel x:Name="PrismVertexTools" DockPanel.Dock="Top" Margin="5,3" Visibility="Collapsed">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button x:Name="AddPrismVertexButton" Style="{StaticResource EntryActionButton}" Focusable="False"
@@ -156,6 +165,10 @@
                                 <Style TargetType="DataGridCell" BasedOn="{StaticResource EntryTableCell}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsBaseSelector}" Value="True">
+                                            <Setter Property="BorderThickness" Value="0" />
+                                            <Setter Property="Background" Value="Transparent" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsPlacementSelector}" Value="True">
                                             <Setter Property="BorderThickness" Value="0" />
                                             <Setter Property="Background" Value="Transparent" />
                                         </DataTrigger>
@@ -201,11 +214,19 @@
                                             <ComboBoxItem Content="Круг" />
                                             <ComboBoxItem Content="Эллипс" />
                                         </ComboBox>
+                                        <ComboBox x:Name="PlacementReferenceChoice" Style="{StaticResource EntryTableComboBox}" Visibility="Collapsed"
+                                                  ItemsSource="{Binding Choices}" DisplayMemberPath="Name" SelectedItem="{Binding Selected, Mode=OneWay}"
+                                                  IsSynchronizedWithCurrentItem="False" SelectionChanged="ChoosePlacementReference"
+                                                  AutomationProperties.Name="Локальная система координат" />
                                     </Grid>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding IsBaseSelector}" Value="True">
                                             <Setter TargetName="NumericField" Property="Visibility" Value="Collapsed" />
                                             <Setter TargetName="CylinderBaseChoice" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsPlacementSelector}" Value="True">
+                                            <Setter TargetName="NumericField" Property="Visibility" Value="Collapsed" />
+                                            <Setter TargetName="PlacementReferenceChoice" Property="Visibility" Value="Visible" />
                                         </DataTrigger>
                                     </DataTemplate.Triggers>
                                 </DataTemplate>

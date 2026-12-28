@@ -13,6 +13,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly IReadOnlyDictionary<(string Group, string Name), double> _trials;
         private readonly Argument[][] _values;
         private readonly SolidRecipe[] _recipes;
+        private readonly double[][] _placements;
+        private int _evaluatedPlacements;
         private int _evaluatedRecipes;
 
         internal LuaConstructionValues(LuaAnalysis analysis, StyleParameterValues parameters,
@@ -23,6 +25,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _trials = trials;
             _values = new Argument[analysis.Constructions.Length][];
             _recipes = new SolidRecipe[_values.Length];
+            _placements = new double[_values.Length][];
             for (int i = 0; i < _values.Length; i++)
             {
                 var entry = analysis.Constructions[i];
@@ -59,7 +62,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var sizes = PaddedPrimitiveValues(index, dimensions);
             if (sizes == null || sizes.Where((value, i) => LuaPrimitiveSignatures.IsPositiveDimension(entry.Operation, i, dimensions)).Any(value => value <= 0))
                 return null;
-            if (entry.Operation == LuaPrimitiveSignatures.PrismOperation && !PrismPolygon.TryCreate(sizes, out _, out _))
+            if (entry.PlacementReference >= 0)
+            {
+                var placement = GetPlacement(entry.PlacementReference);
+                if (placement == null || !PlacementBasis.PreservesPrimitive(entry.Operation, sizes, placement))
+                    return null;
+                Array.Copy(placement, 0, sizes, dimensions, 3);
+            }
+            else if (entry.Operation == LuaPrimitiveSignatures.PrismOperation && !PrismPolygon.TryCreate(sizes, out _, out _))
                 return null;
             return sizes;
         }
@@ -72,6 +82,36 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (values != null)
                 Array.Resize(ref values, dimensions + 3);
             return values;
+        }
+
+        // Like recipes, frames are evaluated once in declaration order. A long
+        // mutable chain must not repeatedly walk its prefixes or consume the call stack.
+        internal double[] GetPlacement(int index)
+        {
+            while (_evaluatedPlacements <= index)
+            {
+                _placements[_evaluatedPlacements] = BuildPlacement(_evaluatedPlacements);
+                _evaluatedPlacements++;
+            }
+            return _placements[index] == null ? null : (double[])_placements[index].Clone();
+        }
+
+        private double[] BuildPlacement(int index)
+        {
+            var entry = _analysis.Constructions[index];
+            if (entry.Output != ConstructionOutput.Auxiliary)
+                return null;
+            if (LuaPrimitiveSignatures.IsTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation)
+                return PlacementBasis.Transform(_placements[entry.Inputs[0]], entry.Operation,
+                    entry.Operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>() : GetTransform(index));
+            if (entry.Operation != LuaPrimitiveSignatures.PlacementOperation)
+                return null;
+            var args = _values[index];
+            if (args.Length != PlacementBasis.ValueCount || args.Take(3).Any(arg => arg.Unit == Unit.Degrees || arg.Unit == Unit.Radians)
+                || args.Skip(3).Any(arg => arg.Unit != Unit.Number))
+                return null;
+            var values = GetValues(index);
+            return PlacementBasis.IsValid(values) ? values : null;
         }
 
         internal double[] GetTransform(int index)
@@ -109,11 +149,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             var entry = _analysis.Constructions[index];
             SolidRecipe recipe = null;
+            if (entry.Output != ConstructionOutput.Solid)
+                return null;
             if (LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation))
             {
                 var values = GetPrimitive(index);
                 if (values != null)
-                    recipe = new SolidRecipe(entry.Operation, values, Array.Empty<(string, double[])>());
+                    recipe = new SolidRecipe(entry.Operation, values, Array.Empty<(string, double[])>(),
+                        placement: entry.PlacementReference >= 0 ? GetPlacement(entry.PlacementReference) : null);
             }
             else if (LuaPrimitiveSignatures.IsBoolean(entry.Operation))
             {
@@ -128,7 +171,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (input != null && values != null)
                     recipe = entry.Operation == LuaPrimitiveSignatures.CloneOperation ? input :
                         new SolidRecipe(input.Operation, input.Values,
-                            input.Steps.Append((entry.Operation, values)).ToArray(), input.Operands);
+                            input.Steps.Append((entry.Operation, values)).ToArray(), input.Operands, input.Placement);
             }
             return recipe;
         }
@@ -136,6 +179,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal string CheckPrimitive(int index)
         {
             var entry = _analysis.Constructions[index];
+            if (entry.IsBasis)
+                return GetPlacement(index) == null ? $"Система координат «{entry.Name}»: проверьте начало и ненулевые непараллельные векторы X и Z." : null;
+            if (entry.PlacementReference >= 0)
+            {
+                if (GetPlacement(entry.PlacementReference) == null)
+                    return $"Система координат тела «{entry.Name}» недопустима.";
+                if (GetPrimitive(index) == null)
+                    return $"Размеры или положение тела «{entry.Name}» приводят к вырождению геометрии.";
+            }
             if (LuaPrimitiveSignatures.IsTransform(entry.Operation) && GetTransform(index) == null)
                 return $"Проверьте величины и направление оси построения «{entry.Name}».";
             int dimensions = entry.DimensionCount;

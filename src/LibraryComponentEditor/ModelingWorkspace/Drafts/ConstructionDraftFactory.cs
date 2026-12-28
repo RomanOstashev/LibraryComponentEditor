@@ -30,9 +30,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return dimensions.Concat(LuaPrimitiveSignatures.UsesCenterPoint(operation) ? CenterFields : OriginFields).ToArray();
         }
 
-        internal static ConstructionDraft FromEditable(string sourceText, Guid targetId, EditableConstruction construction) =>
-            Create(sourceText, construction.Operation, targetId, construction.Values, construction.ReadOnly,
+        internal static ConstructionDraft FromEditable(string sourceText, Guid targetId, EditableConstruction construction)
+        {
+            var draft = Create(sourceText, construction.Operation, targetId, construction.Values, construction.ReadOnly,
                 construction.Bindable, construction.BoundParameters, construction.Formulas, construction.InputId);
+            draft.SetInitialPlacement(construction.PlacementId);
+            return draft;
+        }
 
         internal static ConstructionDraft Create(string sourceText, string operation, Guid? targetId = null,
             double[] initial = null, bool[] readOnly = null, bool[] bindable = null,
@@ -41,20 +45,22 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (operation == LuaPrimitiveSignatures.CloneOperation)
                 return new ConstructionDraft(sourceText, operation, targetId, inputId);
 
+            bool basis = operation == LuaPrimitiveSignatures.PlacementOperation;
             bool rotate = operation == LuaPrimitiveSignatures.RotateOperation;
             bool transform = LuaPrimitiveSignatures.IsTransform(operation);
 
             bool prism = operation == LuaPrimitiveSignatures.PrismOperation;
             int dimensions = prism ? (initial?.Length ?? 10) - 3 : LuaPrimitiveSignatures.Dimensions(operation).Count;
-            var names = rotate ? RotationFields : transform ? ShiftFields : PrimitiveFields(operation, dimensions);
-            var defaults = rotate ? new[] { 0d, 0, 0, 0, 0, 1, 0 }
+            var names = basis ? new[] { "Начало X", "Начало Y", "Начало Z", "Вектор Z · X", "Вектор Z · Y", "Вектор Z · Z", "Вектор X · X", "Вектор X · Y", "Вектор X · Z" }
+                : rotate ? RotationFields : transform ? ShiftFields : PrimitiveFields(operation, dimensions);
+            var defaults = basis ? PlacementBasis.Identity : rotate ? new[] { 0d, 0, 0, 0, 0, 1, 0 }
                 : prism && initial == null ? new[] { 100d, -50, -50, 50, -50, 0, 50, 0, 0, 0 }
                 : names.Select((name, i) => LuaPrimitiveSignatures.IsPositiveDimension(operation, i, dimensions) ? 100d : 0d).ToArray();
             var values = initial ?? defaults;
             var fields = names.Select((name, i) =>
                 new DraftField(name, values[i], defaults[i], LuaPrimitiveSignatures.IsPositiveDimension(operation, i, dimensions),
                     readOnly?[i] == true, (!rotate || LuaPrimitiveSignatures.IsRotationExpression(operation, i)) && bindable?[i] != false, boundParameters?[i], formulas?[i],
-                    rotate && i >= 3 ? (i == 6 ? "°" : "") : "мм")).ToArray();
+                    basis && i >= 3 ? "" : rotate && i >= 3 ? (i == 6 ? "°" : "") : "мм")).ToArray();
             return new ConstructionDraft(sourceText, operation, targetId, inputId, fields);
         }
     }

@@ -177,7 +177,8 @@ namespace LibraryComponentEditor
         private void ApplyPortPoint(Point3D? point, Vector3D normal)
         {
             var draft = ModelingDraft.Draft;
-            if (draft?.IsPort != true || SourcesPane.TrialActive || !ModelingDraft.FinishInlineInput()
+            if (draft?.IsPort != true
+                || SourcesPane.TrialActive || !ModelingDraft.FinishInlineInput()
                 || SourcesPane.HasUnsavedLua)
                 return;
             if (!point.HasValue)
@@ -186,13 +187,7 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            var hit = point.Value;
-            // Project a stable world axis onto the tangent plane for the local X direction.
-            var reference = Math.Abs(normal.X) < 0.9 ? new Vector3D(1, 0, 0) : new Vector3D(0, 1, 0);
-            var tangent = reference - Vector3D.DotProduct(reference, normal) * normal;
-            tangent.Normalize();
-            double[] values = { Math.Round(hit.X, 3), Math.Round(hit.Y, 3), Math.Round(hit.Z, 3),
-                normal.X, normal.Y, normal.Z, tangent.X, tangent.Y, tangent.Z };
+            double[] values = Scene3D.SceneViewport.PointFrameValues(point.Value, normal);
             Scene.SetWorkPlanePicking(false);
             ModelingDraft.UpdateDraftAndNotify(() =>
             {

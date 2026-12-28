@@ -76,7 +76,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return;
             ChangeDraftState(() => SelectEditorTab(BodyTab));
             PlacementTabLeft?.Invoke();
-            DraftChanged?.Invoke();
+            NotifyDraftChanged();
         }
 
         internal void ShowPlacement()
@@ -136,7 +136,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 ChangeDraftState(() => SelectEditorTab(selected));
                 if (!placement)
                     PlacementTabLeft?.Invoke();
-                DraftChanged?.Invoke();
+                NotifyDraftChanged();
                 return;
             }
 

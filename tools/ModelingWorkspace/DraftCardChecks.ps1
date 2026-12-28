@@ -32,7 +32,8 @@
     Assert ($palette.Content.Children[0].Child -eq $toolRows -and $palette.Content.Children[1].Child -eq $actions -and
         $toolRows.Children.Count -eq 3 -and $toolRows.Children[0] -eq $tools -and $toolRows.Children[1] -eq $secondary -and
         $toolRows.Children[2] -eq $ports -and $secondary.Children.Count -eq 1 -and $secondary.Children[0] -eq $palette.FindName('CreatePrismButton') -and
-        $ports.Children.Count -eq 1 -and $ports.Children[0] -eq $palette.FindName('PlacePortButton') -and
+        $ports.Children.Count -eq 2 -and $ports.Children[0] -eq $palette.FindName('PlacePortButton') -and
+        $ports.Children[1] -eq $palette.FindName('CreatePlacementButton') -and
         ($actions.Children.Name -join '|') -ceq 'ShiftButton|RotateButton|CloneButton|SubtractButton|UniteButton|IntersectButton|ReversePortAxisButton' -and
         $tools.Children.Count -eq 5 -and $tools.Children[0] -eq $button -and
         $tools.Children[1] -eq $palette.FindName('CreateCylinderButton') -and

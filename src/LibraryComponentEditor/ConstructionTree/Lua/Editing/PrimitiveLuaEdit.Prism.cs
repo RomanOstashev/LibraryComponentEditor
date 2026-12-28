@@ -11,7 +11,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 .Select(i => $"Point2D({argument(1 + 2 * i)}, {argument(2 + 2 * i)})")) + " }";
 
         internal static string EditPrismVertices(string text, LuaConstruction entry, int dimensions,
-            double[] previous, double[] values, string[] references, int[] map, bool forcePlacement, bool[] literalOverrides = null)
+            double[] previous, double[] values, string[] references, int[] map, bool forcePlacement, bool[] literalOverrides = null, string placementOverride = null)
         {
             int oldDimensions = entry.DimensionCount;
             int oldCount = (oldDimensions - 1) / 2;
@@ -51,16 +51,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             };
             if (!EditNumber(0, 0))
                 return null;
-            if (entry.PlacementOffset >= 0)
-            {
-                string placement = Placement(entry.Operation, dimensions, values, references, forcePlacement);
-                if (placement.Length != 0)
-                    edits.Add((entry.PlacementOffset, 0, placement));
-            }
-            else
+            if (placementOverride == null && entry.PlacementOffset < 0 && entry.PlacementReference < 0)
                 for (int i = 0; i < 3; i++)
                     if (!EditNumber(oldDimensions + i, dimensions + i))
                         return null;
+            if (!AddPlacementEdit(text, entry, dimensions, values, references, forcePlacement, placementOverride, edits))
+                return null;
 
             return LuaTextEdits.Apply(text, edits);
 

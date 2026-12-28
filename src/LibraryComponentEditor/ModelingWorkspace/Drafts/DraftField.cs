@@ -40,6 +40,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         public string Label { get; private set; }
         public bool IsBaseSelector => false;
+        public bool IsPlacementSelector => false;
         public int SelectedIndex => -1;
 
         // A new cylindrical draft can switch bases before being saved; preserve
@@ -112,12 +113,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
             UpdateExpression();
         }
 
-        // Prism edits stay in the draft even when replacing a saved expression.
+        // Deferred edits stay in the draft even when replacing a saved expression.
         // The flag distinguishes a deliberate literal replacement from a value
         // merely equal to the evaluated expression.
         internal bool HasLiteralOverride { get; private set; }
 
-        internal void SetPrismLiteral(double value)
+        internal void SetDeferredLiteral(double value)
         {
             if (_readOnly)
             {

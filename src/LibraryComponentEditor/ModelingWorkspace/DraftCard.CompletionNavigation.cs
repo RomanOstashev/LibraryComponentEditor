@@ -74,7 +74,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var input = _editingInput;
             _editingInput = null;
             input.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
-            DraftChanged?.Invoke();
+            NotifyDraftChanged();
             return true;
         }
 

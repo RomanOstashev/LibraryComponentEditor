@@ -30,6 +30,8 @@ namespace LibraryComponentEditor.LogicChecks
                 ("elliptical cylinder and base conversion", EllipticalCylinderRoundTrip),
                 ("pyramid dimensions, placement, formulas and rotation", PyramidRoundTrip),
                 ("prism polygon, vertex editing and round-trip", PrismRoundTrip),
+                ("local placement basis and reused primitive placement", PlacementRoundTrip),
+                ("local placement actions and independent copy", PlacementActionsRoundTrip),
                 ("template history storage", HistoryStorage)
             };
             int failures = 0;

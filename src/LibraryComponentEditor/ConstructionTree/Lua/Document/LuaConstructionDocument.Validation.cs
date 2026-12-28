@@ -13,6 +13,39 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             expectedNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(
                 candidate.Model.ResultSolids.Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal));
 
+        // A shared frame may feed another frame (Clone or transform) or a
+        // primitive. Keep all previously resolved consumers valid, even if a
+        // copy has no solid attached. A basis edit can add an auxiliary node
+        // but cannot remove an existing construction.
+        private bool PreservesBasisConsumers(LuaConstructionSnapshot candidate, ref string error)
+        {
+            bool IsConsumer(LuaConstruction entry) => entry.IsBasis || entry.PlacementReference >= 0;
+            double[] Resolve(LuaConstructionSnapshot snapshot, int index) =>
+                snapshot.Analysis.Constructions[index].IsBasis
+                    ? snapshot.Values.GetPlacement(index) : snapshot.Values.GetPrimitive(index);
+            var remaining = candidate.Analysis.Constructions.Select((entry, index) => (entry, index))
+                .Where(item => IsConsumer(item.entry)).GroupBy(item => (item.entry.Name, item.entry.Operation))
+                .ToDictionary(group => group.Key, group => new Queue<int>(group.Select(item => item.index)));
+
+            for (int i = 0; i < _snapshot.Analysis.Constructions.Length; i++)
+            {
+                var old = _snapshot.Analysis.Constructions[i];
+                if (!IsConsumer(old))
+                    continue;
+                if (!remaining.TryGetValue((old.Name, old.Operation), out var matches) || matches.Count == 0)
+                    return false;
+                int next = matches.Dequeue();
+                if (Resolve(_snapshot, i) == null || Resolve(candidate, next) != null)
+                    continue;
+                error = old.IsBasis
+                    ? $"Изменение приводит к недопустимой системе координат «{old.Name}»."
+                    : $"Изменение системы координат приводит к вырождению тела «{old.Name}».";
+                return false;
+            }
+            return !remaining.Values.SelectMany(indices => indices)
+                .Any(index => candidate.Analysis.Constructions[index].PlacementReference >= 0);
+        }
+
         private static bool HasValidEditArguments(double[] values, StyleParameterOption[] bindings, int expectedCount) =>
             values.Length == expectedCount && bindings.Length == values.Length && values.All(NumericValue.IsFinite);
 

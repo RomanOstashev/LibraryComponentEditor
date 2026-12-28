@@ -10,7 +10,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private static PrimitivePreview TransformPreview(PrimitivePreview preview, SolidRecipe shape,
             string extraOperation, double[] extraValues)
         {
-            if (preview == null || preview.IsEmpty || shape.Steps.Count == 0 && extraOperation == null)
+            if (preview == null || preview.IsEmpty || shape.Placement == null && shape.Steps.Count == 0 && extraOperation == null)
                 return preview;
 
             if (!TryRecipeMatrix(shape, out var matrix, extraOperation, extraValues))
@@ -18,7 +18,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
             var mesh = preview.Mesh.Clone();
             mesh.Positions = new Point3DCollection(preview.Mesh.Positions.Select(point => matrix.Transform(point)));
-            if (mesh.Positions.Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z)))
+            if (mesh.Positions.Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z))
+                || shape.Placement != null && !HasVolume(mesh.Positions))
                 return null;
             mesh.Normals = new Vector3DCollection(preview.Mesh.Normals.Select(normal => matrix.Transform(normal)));
             mesh.Freeze();
@@ -40,10 +41,50 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return new PrimitivePreview(mesh, edges, topology, selection);
         }
 
+        // A rotated solid can be flat although all three world bounds are
+        // nonzero. Check rank of the actual transformed mesh differences.
+        private static bool HasVolume(Point3DCollection points)
+        {
+            if (points.Count < 4)
+                return false;
+            var origin = points[0];
+            Vector3D Direction(Point3D point)
+            {
+                Vector3D delta = point - origin;
+                double scale = Math.Max(Math.Abs(delta.X), Math.Max(Math.Abs(delta.Y), Math.Abs(delta.Z)));
+                return scale > 0 && NumericValue.IsFinite(scale) ? delta / scale : new Vector3D();
+            }
+            var directions = points.Select(Direction).ToArray();
+            var first = directions.FirstOrDefault(v => v.LengthSquared > 0);
+            if (first.LengthSquared == 0)
+                return false;
+            var normal = new Vector3D();
+            double largest = 0;
+            foreach (var direction in directions)
+            {
+                var cross = Vector3D.CrossProduct(first, direction);
+                double scale = Math.Max(Math.Abs(cross.X), Math.Max(Math.Abs(cross.Y), Math.Abs(cross.Z)));
+                if (scale > largest)
+                {
+                    largest = scale;
+                    normal = cross / scale;
+                }
+            }
+            return largest > 0 && directions.Any(v => Vector3D.DotProduct(normal, v) != 0);
+        }
+
         private static bool TryRecipeMatrix(SolidRecipe shape, out Matrix3D matrix, string extraOperation = null,
             double[] extraValues = null)
         {
             matrix = Matrix3D.Identity;
+            if (shape.Placement != null)
+            {
+                if (!PlacementBasis.TryAxes(shape.Placement, out var x, out var y, out var z))
+                    return false;
+                var origin = shape.Placement;
+                matrix = new Matrix3D(x[0], x[1], x[2], 0, y[0], y[1], y[2], 0,
+                    z[0], z[1], z[2], 0, origin[0], origin[1], origin[2], 1);
+            }
             foreach (var step in shape.Steps)
                 if (!AppendTransform(ref matrix, step.Operation, step.Values))
                     return false;

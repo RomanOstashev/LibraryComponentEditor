@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
@@ -22,7 +23,10 @@ namespace LibraryComponentEditor.SourceEditor
 
             SynchronizeLuaIfChanged(source);
             bool boolean = LuaPrimitiveSignatures.IsBoolean(request.Operation);
-            bool requiresParameterSnapshot = boolean || request.Operation == LuaPrimitiveSignatures.PrismOperation;
+            bool basisEdit = request.Operation == LuaPrimitiveSignatures.PlacementOperation ||
+                _luaDocument.IsBasisAction(request.TargetId ?? request.InputId);
+            bool requiresParameterSnapshot = boolean || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
+                basisEdit || request.PlacementId.HasValue || request.ChangePlacementBinding;
             if (requiresParameterSnapshot)
             {
                 if (!CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
@@ -44,7 +48,7 @@ namespace LibraryComponentEditor.SourceEditor
             if (!CheckParameterBindings(request.Bindings, request.Values, out error))
                 return false;
             var change = _luaDocument.PrepareEdit(request, out error);
-            if (change == null)
+            if (change == null || basisEdit && !PreservesPlacedMeshes(change, out error))
                 return false;
 
             if (requiresParameterSnapshot && !CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
@@ -57,6 +61,36 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
 
             resultId = FindConstruction(change.Name);
+            return true;
+        }
+
+        private bool PreservesPlacedMeshes(LuaConstructionDocument.Change change, out string error)
+        {
+            error = null;
+            // A basis edit preserves solid declaration order, including
+            // unpublished operands and inline transforms. Validate the actual
+            // placed mesh, not merely the auxiliary frame or its source spans.
+            var before = _luaDocument.Model.Nodes.Where(node => node.Output == ConstructionOutput.Solid).ToArray();
+            var after = change.Snapshot.Model.Nodes.Where(node => node.Output == ConstructionOutput.Solid).ToArray();
+            if (before.Length != after.Length)
+            {
+                error = "Не удалось безопасно сохранить тела при изменении системы координат.";
+                return false;
+            }
+            for (int i = 0; i < before.Length; i++)
+            {
+                var old = _luaDocument.GetWorkingBody(before[i].Id);
+                var updated = change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(after[i].Id));
+                if (old?.Placement == null || updated?.Placement == null ||
+                    old.Placement.SequenceEqual(updated.Placement))
+                    continue;
+                if (ModelingWorkspace.PrimitivePreview.FromRecipe(updated) == null &&
+                    ModelingWorkspace.PrimitivePreview.FromRecipe(old) != null)
+                {
+                    error = $"Изменение системы координат приводит к вырождению тела «{after[i].Name}».";
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -110,14 +144,14 @@ namespace LibraryComponentEditor.SourceEditor
             return true;
         }
 
-        internal bool TryChangeCylinderBase(string expected, Guid id, string operation, out Guid? resultId, out string error)
+        internal bool TryChangeCylinderBase(string expected, Guid id, string operation, out Guid? resultId, out string error, string expectedParameterSnapshot = null)
         {
             resultId = null;
             error = "Сохраните Lua и откройте актуальную карточку цилиндра.";
             if (_luaDocument == null || !LuaSource.IsEditing || HasUnsavedLua || expected != LuaText)
                 return false;
             SynchronizeLuaIfChanged(expected);
-            string parameterSnapshot = SavedParameterSnapshot;
+            string parameterSnapshot = expectedParameterSnapshot ?? SavedParameterSnapshot;
             if (!CheckSavedParametersSnapshot(parameterSnapshot, out error))
                 return false;
             RefreshParameterValues();
@@ -192,10 +226,12 @@ namespace LibraryComponentEditor.SourceEditor
             return _luaDocument.PrepareEdit(request, out error)?.PrimitiveValues;
         }
 
-        internal bool TrySetArgumentLiteral(string source, Guid id, int field, double value, out string error)
+        internal bool TrySetArgumentLiteral(string source, Guid id, int field, double value, out string error, string expectedParameterSnapshot = null)
         {
             error = "Перед заменой связи числом сохраните правки Lua.";
             if (_luaDocument == null || source != LuaText || HasUnsavedLua)
+                return false;
+            if (expectedParameterSnapshot != null && !CheckSavedParametersSnapshot(expectedParameterSnapshot, out error))
                 return false;
             var change = _luaDocument.PrepareArgumentLiteral(source, id, field, value, out error);
             if (change == null)
@@ -207,6 +243,8 @@ namespace LibraryComponentEditor.SourceEditor
                 error = "Габариты выходят за допустимый диапазон.";
                 return false;
             }
+            if (expectedParameterSnapshot != null && !CheckSavedParametersSnapshot(expectedParameterSnapshot, out error))
+                return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
             return TryCommitModelingChange(source, change, selection, selection, out error);
         }

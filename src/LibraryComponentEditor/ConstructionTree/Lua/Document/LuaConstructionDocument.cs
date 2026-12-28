@@ -98,7 +98,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             var entry = IsCurrent(text) ? _snapshot.EditableEntryFor(id) : null;
             bool transform = LuaPrimitiveSignatures.IsTransform(entry?.Operation);
+            bool placement = entry?.Operation == LuaPrimitiveSignatures.PlacementOperation;
             var values = transform ? _snapshot.Values.GetTransform(_snapshot.IndexOf(id))
+                : placement ? _snapshot.Values.GetPlacement(_snapshot.IndexOf(id))
                 : IsEditablePrimitive(entry) ? GetPrimitiveValues(id) : null;
             if (values == null)
                 return default;
@@ -109,9 +111,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             for (int i = 0; i < values.Length; i++)
             {
                 var number = i < entry.Numbers.Length ? entry.Numbers[i] : null;
-                readOnly[i] = number != null && !number.CanEditLiteral;
+                bool sharedOrigin = entry.PlacementReference >= 0 && i >= entry.DimensionCount;
+                readOnly[i] = sharedOrigin || number != null && !number.CanEditLiteral;
                 bool rotationExpression = LuaPrimitiveSignatures.IsRotationExpression(entry.Operation, i);
-                bindable[i] = (rotationExpression || entry.Operation != LuaPrimitiveSignatures.RotateOperation) && (number == null || number.Length > 0);
+                bindable[i] = (rotationExpression || entry.Operation != LuaPrimitiveSignatures.RotateOperation) && !sharedOrigin && (number == null || number.Length > 0);
                 var reference = number == null ? null : LuaParameterLocals.FindReference(_snapshot.Analysis, number);
                 if (reference != null)
                     boundParameters[i] = _parameters?.FindOption(reference.Group.Name, reference.Parameter.Name, rotationExpression);
@@ -119,7 +122,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     formulas[i] = DisplayFormula(text, number, rotationExpression);
             }
             return new EditableConstruction(values, readOnly, bindable, boundParameters, formulas, entry.Operation,
-                transform ? (Guid?)Model.Nodes[entry.Inputs[0]].Id : null);
+                transform ? (Guid?)Model.Nodes[entry.Inputs[0]].Id : null,
+                entry.PlacementReference >= 0 ? (Guid?)Model.Nodes[entry.PlacementReference].Id : null);
         }
 
         internal string PrepareParameterReferenceEdit(string text, string group, string parameter, string replacement)

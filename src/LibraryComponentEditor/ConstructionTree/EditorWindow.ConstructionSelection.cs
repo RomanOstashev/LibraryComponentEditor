@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor
 {
@@ -23,19 +24,24 @@ namespace LibraryComponentEditor
         private void SelectSceneBody(Guid? id)
         {
             var model = _shownConstructionModel;
-            var solid = id.HasValue ? model?.Nodes.FirstOrDefault(node => node.Id == id) : null;
-            var primitive = solid == null ? null : model.GetSceneSelectionRoot(solid);
+            var node = id.HasValue ? model?.Nodes.FirstOrDefault(candidate => candidate.Id == id) : null;
+            // Basis halos carry the root identity; resolve its terminal for Ctrl toggling,
+            // but never put an auxiliary node in the accepted-solid selection.
+            bool basis = node?.Output == ConstructionOutput.Auxiliary && SourcesPane.GetBasisPreview(node.Id) != null;
+            if (basis)
+                node = model.GetNode(BasisTerminal(node.Id));
+            var primitive = node == null ? null : model.GetSceneSelectionRoot(node);
             if (Scene.AdditiveSelection)
             {
-                if (solid == null)
+                if (node == null)
                     return;
-                var chain = new HashSet<Guid>(model.SceneSelectionChain(solid).Select(node => node.Id));
+                var chain = new HashSet<Guid>(model.SceneSelectionChain(node).Select(part => part.Id));
                 Constructions.ToggleSceneRows(primitive.Id, null,
                     row => row.SceneSelectionNodeId is Guid nodeId && chain.Contains(nodeId));
                 return;
             }
             Constructions.RestoreSelection(primitive?.Id, clearSelection: primitive == null);
-            ActivateSelection(solid?.Id);
+            ActivateSelection(basis ? null : node?.Id);
         }
 
         private void ToggleSceneDraftSelection()
@@ -141,7 +147,10 @@ namespace LibraryComponentEditor
             var selected = SelectedBodyTerminals();
             Scene.SelectBodies(SelectedSceneBodies(selected));
             RefreshOperandSelection(selected);
+            if (ModelingDraft.Draft == null)
+                RefreshLocalBases();
+            else
+                Scene.SelectLocalBases(SelectedBasisRoots());
         }
-
     }
 }

@@ -1,6 +1,6 @@
 ﻿function Test-Pyramid($editor, [string]$json, [string]$lua) {
     $originalLua = [IO.File]::ReadAllText($lua)
-    $source = '-- Pyramid fixture: keep neighbor' + [Environment]::NewLine
+    $source = '-- Pyramid fixture: keep neighbor' + [Environment]::NewLine + 'local placement_1 = Placement3D(Point3D(0, 0, 20), Vector3D(0, 0, 1), Vector3D(1, 0, 0))' + [Environment]::NewLine
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
@@ -33,8 +33,7 @@
         Assert (-not $draft.Content -and $draftEdges.Points.Count -eq 0 -and
             [IO.File]::ReadAllText($lua) -ceq $source) 'Zero height changed Lua or left invalid geometry.'
         $height.Text = '120'
-        $z = Get-ModelingField $editor $card 5
-        $z.Text = '20'
+        Select-ModelingPlacement $editor $card 'placement_1'
         $bounds = $draft.Content.Bounds
         Assert ($bounds.X -eq -60 -and $bounds.Y -eq -40 -and $bounds.Z -eq 20 -and
             $bounds.SizeX -eq 120 -and $bounds.SizeY -eq 80 -and $bounds.SizeZ -eq 120) 'Pyramid base or apex misplaced.'
@@ -47,14 +46,14 @@
         $positions = $draft.Content.Geometry.Positions
         foreach ($corner in $corners) { Assert ($positions.Contains($corner)) 'Pyramid base vertex wrong.' }
         Assert ($positions.Contains($tip)) 'Pyramid apex wrong.'
-        Invoke-ModelingKey $z Enter
+        Invoke-ModelingKey (Get-ModelingField $editor $card 2) Enter
         $saved = [IO.File]::ReadAllText($lua)
-        Assert ($saved.Contains('CreateRectangularPyramid(120, 80, 120, Placement3D(Point3D(0, 0, 20)') -and
+        Assert ($saved.Contains('CreateRectangularPyramid(120, 80, 120, placement_1)') -and
             $saved.Contains('AddSolid(pyramid_1)') -and $saved.Contains('-- Pyramid fixture: keep neighbor') -and
             $accepted.Content.Children.Count -eq 1) 'Pyramid was not published through the correct STDL call.'
-        Assert ($tree.Items[0].Caption -ceq 'Пирамида' -and $selectedEdges.Points.Count -eq 16) 'Pyramid tree row or selected outline missing.'
+        Assert (($tree.Items | Where-Object Caption -ceq 'Пирамида').Caption -ceq 'Пирамида' -and $selectedEdges.Points.Count -eq 16) 'Pyramid tree row or selected outline missing.'
         $editor.UpdateLayout()
-        $item = $tree.ItemContainerGenerator.ContainerFromIndex(0)
+        $item = $tree.ItemContainerGenerator.ContainerFromItem(($tree.Items | Where-Object Caption -ceq 'Пирамида'))
         $icon = Find-ModelingVisual $item {
             param($element)
             $element -is [Windows.Controls.Image] -and $element.Name -eq 'ToolIcon'
@@ -75,7 +74,7 @@
         Assert ($positions.Contains([Windows.Media.Media3D.Point3D]::new(0, 0, 200))) 'Height edit did not move the apex.'
         Invoke-ModelingKey $height Enter
         $edited = [IO.File]::ReadAllText($lua)
-        Assert ($edited.Contains('CreateRectangularPyramid(120, 80, 180, Placement3D(Point3D(0, 0, 20)')) 'Height edit changed unrelated arguments.'
+        Assert ($edited.Contains('CreateRectangularPyramid(120, 80, 180, placement_1)')) 'Height edit changed unrelated arguments.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Height change was not one undo step.'
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen restored pyramid.'

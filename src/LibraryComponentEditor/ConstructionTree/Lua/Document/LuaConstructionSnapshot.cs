@@ -8,6 +8,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     // One index ties the parser's source positions to the IDs used by the tree and the scene.
     internal sealed class LuaConstructionSnapshot
     {
+        private static readonly string[] PlacementArgumentNames = { "point.x", "point.y", "point.z", "z.x", "z.y", "z.z", "x.x", "x.y", "x.z" };
+
         private readonly Dictionary<Guid, int> _indexes = new Dictionary<Guid, int>();
         private readonly Dictionary<string, (string Operation, Guid Id)> _editable =
             new Dictionary<string, (string, Guid)>(StringComparer.Ordinal);
@@ -61,7 +63,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var value = entry.Numbers[i];
                 bool inPlacement = dimensions.Count > 0 && i >= dimensions.Count;
                 bool shift = entry.Operation == LuaPrimitiveSignatures.ShiftOperation;
-                string name = inPlacement ? LuaPrimitiveSignatures.PlacementPoint[i - dimensions.Count]
+                string name = entry.Operation == LuaPrimitiveSignatures.PlacementOperation
+                    ? PlacementArgumentNames[i]
+                    : inPlacement ? LuaPrimitiveSignatures.PlacementPoint[i - dimensions.Count]
                     : dimensions.Count > 0 ? dimensions[i] : shift ? LuaPrimitiveSignatures.ShiftArguments[i]
                     : LuaPrimitiveSignatures.IsAngle(entry.Operation, i) || value.ToRadians ? "angle" : "Значение";
                 var seen = new HashSet<(Guid? Input, string Path)>();
@@ -69,7 +73,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 {
                     Guid? input = leaf.Dependency < 0 ? (Guid?)null : ids[leaf.Dependency];
                     string path = ParameterPath(LuaParameterLocals.FindReference(analysis, leaf, includeConverted: true));
-                    if (input == null && (path == null || dimensions.Count == 0 && !shift && !LuaPrimitiveSignatures.IsAngle(entry.Operation, i) && !value.ToRadians && !value.IsFormula))
+                    if (input == null && (path == null || dimensions.Count == 0 && entry.Operation != LuaPrimitiveSignatures.PlacementOperation && !shift && !LuaPrimitiveSignatures.IsAngle(entry.Operation, i) && !value.ToRadians && !value.IsFormula))
                         continue;
                     if (seen.Add((input, path)))
                         yield return new ConstructionArgument(name, input, path, inPlacement);
@@ -85,6 +89,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal string ValueDiagnostic { get; }
         internal ConstructionModel Model { get; }
         internal int IndexOf(Guid id) => _indexes[id];
+        internal bool TryGetIndex(Guid id, out int index) => _indexes.TryGetValue(id, out index);
         internal LuaConstruction EntryFor(Guid id) => Analysis.Constructions[IndexOf(id)];
 
         internal LuaConstruction EditableEntryFor(Guid id)

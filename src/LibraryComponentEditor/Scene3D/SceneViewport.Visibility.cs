@@ -34,7 +34,7 @@ namespace LibraryComponentEditor.Scene3D
 
         private void BeginVisibilityClick(object sender, MouseButtonEventArgs args)
         {
-            Viewport.ToolTip = null;
+            ClearGuideHover();
             _visibilityClickStart = args.GetPosition(Viewport.Viewport);
             _visibilityDragged = false;
         }
@@ -43,9 +43,10 @@ namespace LibraryComponentEditor.Scene3D
         {
             if (_visibilityClickStart.HasValue && navigating)
                 _visibilityDragged |= IsDrag(screen);
-            string port = navigating || IsPickingWorkPlanePoint ? null : HitPortMarker(screen);
-            if (!Equals(Viewport.ToolTip, port))
-                Viewport.ToolTip = port;
+            if (navigating || IsPickingWorkPlanePoint)
+                ClearGuideHover();
+            else
+                ShowGuideHover(HitSceneGuide(screen));
         }
 
         private bool IsDrag(Point screen)
@@ -67,8 +68,8 @@ namespace LibraryComponentEditor.Scene3D
             }
 
             // Open after Helix has handled the mouse release; dragging still rotates the camera.
-            string port = HitPortMarker(point);
-            Guid? body = port == null ? SceneBodyHits(point).FirstOrDefault().Id : null;
+            var (basis, port) = HitSceneGuide(point);
+            Guid? body = basis ?? (port == null ? SceneBodyHits(point).FirstOrDefault().Id : null);
             _openingVisibilityMenu = true;
             Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => ShowVisibilityMenu(body, port)));
         }

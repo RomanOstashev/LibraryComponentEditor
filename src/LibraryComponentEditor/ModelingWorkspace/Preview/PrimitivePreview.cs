@@ -48,13 +48,24 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return null;
             if (extraOperation == null && cache.TryGetValue(shape, out var cached))
                 return cached;
+            if (shape.Placement != null && !PlacementBasis.PreservesPrimitive(shape.Operation, shape.Values, shape.Placement))
+                return null;
             var preview = LuaPrimitiveSignatures.IsBoolean(shape.Operation)
                 ? BooleanPreview.Calculate(shape.Operation, shape.Operands.Select(operand => Evaluate(operand, cache)).ToArray()).Preview
-                : Build(shape.Operation, shape.Values);
+                : Build(shape.Operation, PrimitiveLocalValues(shape));
             preview = TransformPreview(preview, shape, extraOperation, extraValues);
             if (extraOperation == null)
                 cache[shape] = preview;
             return preview;
+        }
+
+        private static double[] PrimitiveLocalValues(SolidRecipe shape)
+        {
+            if (shape.Placement == null)
+                return shape.Values;
+            var values = (double[])shape.Values.Clone();
+            Array.Clear(values, values.Length - 3, 3);
+            return values;
         }
 
         internal static PrimitivePreview Build(string operation, double[] values)
@@ -72,10 +83,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (LuaPrimitiveSignatures.UsesCenterPoint(operation))
                 return BuildSphere(origin, values[0]);
 
-            bool circular = LuaPrimitiveSignatures.HasCircularBase(operation);
-            bool elliptical = operation == LuaPrimitiveSignatures.EllipticalCylinderOperation;
-            double halfX = circular || elliptical ? values[0] : values[0] / 2;
-            double halfY = circular ? values[0] : elliptical ? values[1] : values[1] / 2;
+            var (halfX, halfY) = LuaPrimitiveSignatures.BaseHalfExtents(operation, values);
             double height = values[dimensions - 1];
             double minX = origin.X - halfX, maxX = origin.X + halfX;
             double minY = origin.Y - halfY, maxY = origin.Y + halfY;

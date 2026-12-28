@@ -16,7 +16,9 @@ namespace LibraryComponentEditor
 
         private PrimitivePreview PreviewGeometry(ConstructionDraft draft, double[] values) =>
             draft.InputId is Guid input ? PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(input), draft.Operation, values)
-                : PrimitivePreview.Build(draft.Operation, values);
+                : draft.SelectedPlacement is double[] placement
+                    ? PrimitivePreview.FromRecipe(new SolidRecipe(draft.Operation, values, Array.Empty<(string, double[])>(), placement: placement))
+                    : draft.PlacementId.HasValue ? null : PrimitivePreview.Build(draft.Operation, values);
 
         private bool _booleanPreviewActive;
         private string _booleanGeometryDiagnostic;
@@ -53,25 +55,30 @@ namespace LibraryComponentEditor
                 error = result.Error;
                 return result.Preview;
             }
-            if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error, origin: origin))
+            if (!TryReadDraftValues(draft, out values, out error, origin))
                 return null;
 
-            if (draft.Formulas.Any(formula => formula != null))
-            {
-                values = SourcesPane.PreviewConstructionEdit(draft.CreateEdit(values), out error);
-                if (values == null)
-                    return null;
-                for (int i = 0; i < values.Length; i++)
-                    draft.Fields[i].SetCalculatedValue(values[i]);
-            }
-
-            if (draft.IsPrism && !PrismPolygon.TryCreate(values, out _, out error))
+            if (draft.IsPrism && !draft.PlacementId.HasValue && !PrismPolygon.TryCreate(values, out _, out error))
                 return null;
 
             var geometry = PreviewGeometry(draft, values);
             error = geometry == null ? draft.IsRotation ? "Задайте ненулевое направление оси и допустимый угол."
                 : "Проверьте габариты и параметры построения." : null;
             return geometry;
+        }
+
+        private bool TryReadDraftValues(ConstructionDraft draft, out double[] values, out string error, Point3D? origin = null)
+        {
+            if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error, origin: origin))
+                return false;
+            if (!draft.Formulas.Any(formula => formula != null))
+                return true;
+            values = SourcesPane.PreviewConstructionEdit(draft.CreateEdit(values), out error);
+            if (values == null)
+                return false;
+            for (int i = 0; i < values.Length; i++)
+                draft.Fields[i].SetCalculatedValue(values[i]);
+            return true;
         }
 
         private void UpdateDraftPreview()
@@ -82,6 +89,7 @@ namespace LibraryComponentEditor
             _booleanPreviewActive = false;
             if (SourcesPane.VisualizationDiagnostic is string warning)
             {
+                RefreshLocalBases();
                 Scene.SetWorkPlanePicking(false);
                 Scene.ShowDraft(null);
                 SetOperandDraftOutline(null);
@@ -93,6 +101,9 @@ namespace LibraryComponentEditor
                 UpdateModelingActions();
                 return;
             }
+            if (TryShowBasisDraft(draft))
+                return;
+            RefreshLocalBases();
             if (draft?.IsPort == true)
             {
                 Scene.ShowDraft(null);
@@ -127,9 +138,11 @@ namespace LibraryComponentEditor
                 && !IsBooleanOperandTarget(operandTarget, visibleOnly: true))
                 hidden = true;
             Scene.ShowDraft(hidden ? null : preview);
+            if (draft?.SelectedPlacement != null && Scene.IsPickingWorkPlanePoint)
+                Scene.SetWorkPlanePicking(false);
             SetOperandDraftOutline(hidden ? null : preview);
             Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);
-            ModelingDraft.SetCanPickPoint(CanPickWorkPlanePoint(draft));
+            ModelingDraft.SetCanPickPoint(draft?.SupportsNamedPlacement == true || CanPickWorkPlanePoint(draft));
             ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
             ModelingDraft.ShowError(draft?.IsClone == true ? "Копия создаётся на месте оригинала. Выберите «Переместить», чтобы разнести тела." : error);
             UpdateModelingActions();
@@ -139,7 +152,8 @@ namespace LibraryComponentEditor
         {
             _constructionModelStatus = status;
             var ports = SourcesPane.PlacedPortNames;
-            if (!ReferenceEquals(model, _shownConstructionModel) || !_shownPortNames.SequenceEqual(ports))
+            bool modelChanged = !ReferenceEquals(model, _shownConstructionModel) || !_shownPortNames.SequenceEqual(ports);
+            if (modelChanged)
             {
                 _shownConstructionModel = model;
                 _shownPortNames = ports;
@@ -160,8 +174,8 @@ namespace LibraryComponentEditor
                         ShowModelingDraft(null);
                     draft = null;
                 }
-                if (draft?.IsPrism == true)
-                    RefreshPrismDraftFromModel(draft);
+                if (draft?.UsesModelParameterSnapshot == true && (draft.IsPrism || draft.IsPlacementBasis || draft.IsBasisTransform && draft.TargetId.HasValue || draft.PlacementId.HasValue || draft.HasPlacementBindingChange))
+                    RefreshDeferredDraftFromModel(draft);
                 else if (draft?.IsBoolean == true && draft.TargetId is Guid subtraction && !draft.HasChanges &&
                     (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot))
                 {
@@ -185,16 +199,20 @@ namespace LibraryComponentEditor
 
             RefreshPortMarker();
             RefreshTrialOptions();
-            if (ModelingDraft.Draft?.IsBoolean == true || SourcesPane.VisualizationDiagnostic != null)
+            var activeDraft = ModelingDraft.Draft;
+            if (activeDraft?.IsBoolean == true || SourcesPane.VisualizationDiagnostic != null ||
+                modelChanged && (activeDraft?.IsPlacementBasis == true || IsBasisTransformDraft(activeDraft)))
                 UpdateDraftPreview();
+            else if (modelChanged && activeDraft != null)
+                RefreshLocalBases();
             ShowModelGeometryStatus();
             UpdateModelingActions();
         }
 
-        private void RefreshPrismDraftFromModel(ConstructionDraft draft)
+        private void RefreshDeferredDraftFromModel(ConstructionDraft draft)
         {
             if (HasDraftChanges || draft.SourceText == SourcesPane.LuaText &&
-                draft.PrismParameterSnapshot == SourcesPane.SavedParameterSnapshot)
+                draft.ModelParameterSnapshot == SourcesPane.SavedParameterSnapshot)
                 return;
 
             if (draft.TargetId is Guid target)
