@@ -34,29 +34,21 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var draft = Draft;
             _baseChoiceRow = null;
             _placementChoiceRow = null;
-            if (draft?.IsNamedTransform == true)
+            if (draft?.IsNamedTransform == true || draft?.IsPrimitive == true && IsPlacementSelected && draft.SupportsNamedPlacement)
             {
                 _placementChoiceRow = new PlacementChoiceRow(draft);
                 Fields.ItemsSource = new[] { _placementChoiceRow };
             }
             else if (draft?.IsPrimitive == true)
             {
-                if (IsPlacementSelected && draft.SupportsNamedPlacement)
+                var fields = IsPlacementSelected ? draft.Fields.Skip(draft.OriginIndex) : draft.Fields.Take(draft.OriginIndex);
+                if (!IsPlacementSelected && LuaPrimitiveSignatures.IsCylinder(draft.Operation))
                 {
-                    _placementChoiceRow = new PlacementChoiceRow(draft);
-                    Fields.ItemsSource = new[] { _placementChoiceRow };
+                    _baseChoiceRow = new CylinderBaseRow(draft.Operation);
+                    Fields.ItemsSource = new object[] { _baseChoiceRow }.Concat(fields.Cast<object>()).ToArray();
                 }
                 else
-                {
-                    var fields = IsPlacementSelected ? draft.Fields.Skip(draft.OriginIndex) : draft.Fields.Take(draft.OriginIndex);
-                    if (!IsPlacementSelected && LuaPrimitiveSignatures.IsCylinder(draft.Operation))
-                    {
-                        _baseChoiceRow = new CylinderBaseRow(draft.Operation);
-                        Fields.ItemsSource = new object[] { _baseChoiceRow }.Concat(fields.Cast<object>()).ToArray();
-                    }
-                    else
-                        Fields.ItemsSource = fields;
-                }
+                    Fields.ItemsSource = fields;
             }
             else if (draft?.IsRotation == true && !ShowsCustomAxis)
                 Fields.ItemsSource = draft.Fields.Skip(6);

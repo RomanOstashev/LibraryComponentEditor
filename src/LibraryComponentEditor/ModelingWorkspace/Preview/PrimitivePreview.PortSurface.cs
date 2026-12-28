@@ -19,7 +19,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             bool cone = shape.Operation == LuaPrimitiveSignatures.ConeOperation;
             if (shape.Operation == LuaPrimitiveSignatures.PrismOperation)
             {
-                return TransformPortSurface(PrismPortSurface(v, hit, snap), world, point, snap);
+                return TransformPortSurface(PrismPortSurface(v, hit, snap), world, inverse, point, snap);
             }
             int n = LuaPrimitiveSignatures.Dimensions(shape.Operation).Count;
             if (n == 0 || v.Length != n + 3)
@@ -41,7 +41,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (shape.Operation == LuaPrimitiveSignatures.PyramidOperation)
             {
                 return TransformPortSurface(PyramidPortSurface(origin, v[0] / 2, v[1] / 2, height, hit, epsilon, snap),
-                    world, point, snap);
+                    world, inverse, point, snap);
             }
             if (cone)
             {
@@ -102,12 +102,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
         }
 
         private static (Point3D Origin, Vector3D Normal)? TransformPortSurface(
-            (Point3D Origin, Vector3D Normal)? surface, Matrix3D world, Point3D point, bool snap)
+            (Point3D Origin, Vector3D Normal)? surface, Matrix3D world, Matrix3D inverse, Point3D point, bool snap)
         {
             if (!surface.HasValue)
                 return null;
-            var inverse = world;
-            inverse.Invert();
             var normal = TransformNormal(surface.Value.Normal, inverse);
             if (normal.LengthSquared == 0)
                 return null;

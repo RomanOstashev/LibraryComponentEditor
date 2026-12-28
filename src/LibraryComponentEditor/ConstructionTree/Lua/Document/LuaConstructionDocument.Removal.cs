@@ -39,8 +39,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             // Work on an isolated document: neither source nor original snapshot changes
             // until every selected item and dependent has been removed safely.
-            var affected = new HashSet<Guid>(ids.SelectMany(id => Model.GetRemovalOrder(id)).Select(node => node.Id));
-            var order = Model.EvaluationOrder.Reverse().Where(node => affected.Contains(node.Id)).ToArray();
+            var order = Model.GetRemovalOrder(ids).ToArray();
             var working = new LuaConstructionDocument(_parser)
             {
                 _parameters = _parameters,

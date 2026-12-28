@@ -114,12 +114,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return PlacementBasis.IsValid(values) ? values : null;
         }
 
+        private double[] GetTransformFrame(LuaConstruction entry) =>
+            entry.PlacementReference < 0 ? null : GetPlacement(entry.PlacementReference);
+
         internal double[] GetTransform(int index)
         {
             var entry = _analysis.Constructions[index];
             string operation = entry.Operation;
             if (operation == LuaPrimitiveSignatures.TransformOperation)
-                return entry.PlacementReference >= 0 && GetPlacement(entry.PlacementReference) != null ? Array.Empty<double>() : null;
+                return GetTransformFrame(entry) != null ? Array.Empty<double>() : null;
             var arguments = _values[index];
             if (arguments.Length != LuaPrimitiveSignatures.TransformCount(operation))
                 return null;
@@ -174,8 +177,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 var input = _recipes[entry.Inputs[0]];
                 var values = entry.Operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>()
-                    : entry.Operation == LuaPrimitiveSignatures.TransformOperation && entry.PlacementReference >= 0
-                        ? GetPlacement(entry.PlacementReference) : GetTransform(index);
+                    : entry.Operation == LuaPrimitiveSignatures.TransformOperation
+                        ? GetTransformFrame(entry) : GetTransform(index);
                 if (input != null && values != null)
                     recipe = entry.Operation == LuaPrimitiveSignatures.CloneOperation ? input :
                         new SolidRecipe(input.Operation, input.Values,

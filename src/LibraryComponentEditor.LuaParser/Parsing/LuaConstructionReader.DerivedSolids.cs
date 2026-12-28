@@ -42,13 +42,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             // subsequent calls use the same synthetic inline action layout.
             if (TryReadBody(expression, out int existing))
             {
-                var first = steps.Pop();
-                int previousBody = AppendConstruction(new LuaConstruction(name, first.Operation, ConstructionOutput.Solid,
-                    local.Span.Start, first.Call.Span.End - local.Span.Start,
-                    new[] { existing }.Concat(PrimitiveDependencies(first.Numbers, first.Basis)).ToArray(), first.Numbers,
-                    consumesInputs: true, comments: GetInternalComments(first.Call), parameterScopeOffset: _parameterScopeOffset,
-                    placementReference: first.Basis.Reference, placementArgumentOffset: first.Basis.Offset,
-                    placementArgumentLength: first.Basis.Length, visiblePlacements: VisiblePlacementBindings()));
+                int previousBody = AppendTransformStep(local, name, steps.Pop(), existing, ConstructionOutput.Solid, 0);
                 int terminal = AppendInlineSteps(local, name, steps, previousBody, ConstructionOutput.Solid);
                 Bind(name, terminal);
                 return true;
@@ -112,19 +106,26 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             int ordinal = 0;
             foreach (var step in steps)
-            {
-                int start = step.Call.Expression.Span.End;
-                int index = AppendConstruction(new LuaConstruction(LuaPrimitiveSignatures.InlineActionName(name, step.Operation, ++ordinal),
-                    step.Operation, output, start, step.Call.Span.End - start,
-                    new[] { previous }.Concat(PrimitiveDependencies(step.Numbers, step.Basis)).ToArray(), step.Numbers, consumesInputs: output == ConstructionOutput.Solid,
-                    comments: GetInternalComments(step.Call, start),
-                    parameterScopeOffset: _parameterScopeOffset, solidName: name, inlineOrdinal: ordinal,
-                    declarationStart: local.Span.Start, placementReference: step.Basis.Reference,
-                    placementArgumentOffset: step.Basis.Offset, placementArgumentLength: step.Basis.Length,
-                    visiblePlacements: output == ConstructionOutput.Solid ? VisiblePlacementBindings() : null));
-                previous = index;
-            }
+                previous = AppendTransformStep(local, name, step, previous, output, ++ordinal);
             return previous;
+        }
+
+        private int AppendTransformStep(LocalVariableDeclarationStatementSyntax local, string name,
+            (MethodCallExpressionSyntax Call, string Operation, LuaNumber[] Numbers, PlacementArgument Basis) step,
+            int previous, ConstructionOutput output, int ordinal)
+        {
+            // Ordinal zero is a full declaration based on an existing body.
+            // Every later transform occupies only its method-call suffix.
+            int start = ordinal == 0 ? local.Span.Start : step.Call.Expression.Span.End;
+            string nodeName = ordinal == 0 ? name : LuaPrimitiveSignatures.InlineActionName(name, step.Operation, ordinal);
+            return AppendConstruction(new LuaConstruction(nodeName, step.Operation, output, start, step.Call.Span.End - start,
+                new[] { previous }.Concat(PrimitiveDependencies(step.Numbers, step.Basis)).ToArray(), step.Numbers,
+                consumesInputs: output == ConstructionOutput.Solid,
+                comments: ordinal == 0 ? GetInternalComments(step.Call) : GetInternalComments(step.Call, start),
+                parameterScopeOffset: _parameterScopeOffset, solidName: name, inlineOrdinal: ordinal,
+                declarationStart: local.Span.Start, placementReference: step.Basis.Reference,
+                placementArgumentOffset: step.Basis.Offset, placementArgumentLength: step.Basis.Length,
+                visiblePlacements: output == ConstructionOutput.Solid ? VisiblePlacementBindings() : null));
         }
 
         private bool TryReadTransform(MethodCallExpressionSyntax method, out string operation, out LuaNumber[] numbers, out PlacementArgument basis)

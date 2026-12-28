@@ -140,11 +140,12 @@ namespace LibraryComponentEditor.ConstructionTree
             }
         }
 
-        internal IEnumerable<ConstructionNode> GetRemovalOrder(Guid id)
+        internal IEnumerable<ConstructionNode> GetRemovalOrder(Guid id) => GetRemovalOrder(new[] { id });
+
+        internal IEnumerable<ConstructionNode> GetRemovalOrder(IEnumerable<Guid> ids)
         {
             var affected = new HashSet<Guid>();
-            var pending = new Stack<Guid>();
-            pending.Push(id);
+            var pending = new Stack<Guid>(ids);
             while (pending.Count != 0)
             {
                 var current = pending.Pop();

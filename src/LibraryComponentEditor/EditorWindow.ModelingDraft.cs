@@ -95,7 +95,9 @@ namespace LibraryComponentEditor
                 return ConfirmationWindow.Confirm(this, "Несохранённое размещение",
                     "Отбросить изменения в параметрах порта?", "Отбросить");
             return ConfirmationWindow.Confirm(this, "Несохранённое построение",
-                draft.IsPrism ? "Отбросить изменения в параметрах призмы?" : draft.IsScale ? "Отбросить изменения масштаба тела?" : "Отбросить изменения локальной системы координат?", "Отбросить");
+                draft.IsPrism ? "Отбросить изменения в параметрах призмы?" : draft.IsScale ? "Отбросить изменения масштаба тела?"
+                : draft.IsNamedTransform ? "Отбросить изменения преобразования тела по системе координат?"
+                : "Отбросить изменения локальной системы координат?", "Отбросить");
         }
 
         private void OpenModelingDraft(ConstructionDraft draft)

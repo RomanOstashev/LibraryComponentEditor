@@ -73,12 +73,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (previous == null)
                     return null;
                 name = entry.Name;
-                var locals = new LuaParameterLocals(_snapshot.Analysis, offset, entry.ParameterScopeOffset);
-                var references = ResolvePrimitiveExpressions(request.Bindings, request.Formulas, locals, offset, ref error, operation);
-                if (references == null)
+                text = EditTransformArguments(request, entry, previous, ref error);
+                if (text == null)
                     return null;
-                text = locals.InsertDeclarations(PrimitiveLuaEdit.Edit(request.Source, entry, request.Values.Length, previous, request.Values, references,
-                    literalOverrides: request.LiteralOverrides));
             }
             else
             {

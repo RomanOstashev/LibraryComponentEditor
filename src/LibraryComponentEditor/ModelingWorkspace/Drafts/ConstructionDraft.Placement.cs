@@ -20,6 +20,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool IsPlacementBasis => Operation == LuaPrimitiveSignatures.PlacementOperation;
         internal bool IsNamedTransform => Operation == LuaPrimitiveSignatures.TransformOperation;
         internal bool SupportsNamedPlacement => LuaPrimitiveSignatures.SupportsNamedPlacement(Operation);
+        internal bool CanChoosePlacementReference => SupportsNamedPlacement || IsNamedTransform;
         internal Guid? PlacementId { get; private set; }
         private Guid? _initialPlacementId;
         private DraftField[] _legacyOriginFields;
@@ -58,7 +59,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal bool ChoosePlacement(PlacementChoice choice)
         {
-            if (!(SupportsNamedPlacement || IsNamedTransform) || choice == null || !PlacementChoices.Contains(choice) || choice == CurrentPlacementChoice)
+            if (!CanChoosePlacementReference || choice == null || !PlacementChoices.Contains(choice) || choice == CurrentPlacementChoice)
                 return false;
             if (IsNamedTransform)
             {
