@@ -94,8 +94,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 inverse = world;
                 inverse.Invert();
                 hit = inverse.Transform(point);
-                if (FinitePoint(hit) && new[] { inverse.M11, inverse.M12, inverse.M13,
-                    inverse.M21, inverse.M22, inverse.M23, inverse.M31, inverse.M32, inverse.M33 }.All(NumericValue.IsFinite))
+                if (FinitePoint(hit) && FiniteLinear(inverse))
                     return true;
             }
             hit = default;
@@ -106,6 +105,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
             hit = new Point3D(local.X, local.Y, local.Z);
             return FinitePoint(hit);
         }
+
+        private static bool FiniteLinear(Matrix3D matrix) =>
+            NumericValue.IsFinite(matrix.M11) && NumericValue.IsFinite(matrix.M12) && NumericValue.IsFinite(matrix.M13) &&
+            NumericValue.IsFinite(matrix.M21) && NumericValue.IsFinite(matrix.M22) && NumericValue.IsFinite(matrix.M23) &&
+            NumericValue.IsFinite(matrix.M31) && NumericValue.IsFinite(matrix.M32) && NumericValue.IsFinite(matrix.M33);
 
         private static bool FinitePoint(Point3D point) =>
             NumericValue.IsFinite(point.X) && NumericValue.IsFinite(point.Y) && NumericValue.IsFinite(point.Z);

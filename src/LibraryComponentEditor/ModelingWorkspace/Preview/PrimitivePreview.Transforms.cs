@@ -22,7 +22,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return null;
             var mesh = preview.Mesh.Clone();
             mesh.Positions = new Point3DCollection(preview.Mesh.Positions.Select(point => matrix.Transform(point)));
-            if (mesh.Positions.Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z))
+            if (mesh.Positions.Any(point => !FinitePoint(point))
                 || (shape.Placement != null || scaled || shape.Steps.Any(step => step.Operation == LuaPrimitiveSignatures.TransformOperation)
                     || extraOperation == LuaPrimitiveSignatures.TransformOperation) && !HasVolume(mesh.Positions))
                 return null;
@@ -44,14 +44,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     Positions = new Point3DCollection(preview.Topology.Positions.Select(point => matrix.Transform(point))),
                     TriangleIndices = preview.Topology.TriangleIndices
                 };
-                if (topology.Positions.Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z)))
+                if (topology.Positions.Any(point => !FinitePoint(point)))
                     return null;
                 topology.Freeze();
             }
             var edges = new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point)));
             var selection = ReferenceEquals(preview.Edges, preview.SelectionEdges) ? edges
                 : new Point3DCollection(preview.SelectionEdges.Select(point => matrix.Transform(point)));
-            if (scaled && (edges.Concat(selection).Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z))
+            if (scaled && (edges.Concat(selection).Any(point => !FinitePoint(point))
                 || !NumericValue.IsFinite(mesh.Bounds.SizeX) || !NumericValue.IsFinite(mesh.Bounds.SizeY) || !NumericValue.IsFinite(mesh.Bounds.SizeZ)))
                 return null;
             return new PrimitivePreview(mesh, edges, topology, selection);
