@@ -40,7 +40,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 nodes[i] = new ConstructionNode(id, entry.Name, entry.Operation, entry.Output,
                     new LuaSourceRange(entry.Start, entry.Length), DeclaredParameter(analysis, entry),
                     GetArguments(analysis, entry, ids).ToArray(), inputs,
-                    LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation) && entry.PlacementOffset < 0, entry.SolidName);
+                    LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation) && entry.PlacementOffset < 0, entry.SolidName,
+                    tangentEdgesVisible: entry.Operation == LuaPrimitiveSignatures.TangentEdgesOperation ? (bool?)(entry.Numbers[0].Value == 1) : null);
             }
 
             Model = analysis.PublishedSolids == null
@@ -57,6 +58,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private static IEnumerable<ConstructionArgument> GetArguments(LuaAnalysis analysis, LuaConstruction entry, Guid[] ids)
         {
+            if (entry.Operation == LuaPrimitiveSignatures.TangentEdgesOperation)
+                yield break;
             var dimensions = LuaPrimitiveSignatures.Dimensions(entry.Operation, entry.DimensionCount);
             for (int i = 0; i < entry.Numbers.Length; i++)
             {

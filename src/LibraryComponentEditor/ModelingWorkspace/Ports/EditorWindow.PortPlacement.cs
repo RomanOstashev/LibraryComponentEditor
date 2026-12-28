@@ -167,7 +167,7 @@ namespace LibraryComponentEditor
 
         private (Point3D Origin, Vector3D Normal)? ResolvePortSurface(Guid body, RayMeshGeometry3DHitTestResult hit, bool snap)
         {
-            if (!_portSurfaceSolids.TryGetValue(body, out var recipe))
+            if (!_renderedBodyRecipes.TryGetValue(body, out var recipe))
                 return null;
             return LuaPrimitiveSignatures.IsBoolean(recipe.Operation)
                 ? BooleanPortSurface.At(hit, snap)

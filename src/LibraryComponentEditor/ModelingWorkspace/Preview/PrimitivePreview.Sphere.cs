@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 
@@ -63,7 +64,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     selection.Add(CirclePoint(axis, j));
                     selection.Add(CirclePoint(axis, (j + 1) % around));
                 }
-            return new PrimitivePreview(mesh, new Point3DCollection(), selectionEdges: selection);
+            return new PrimitivePreview(mesh, new Point3DCollection(), selectionEdges: selection,
+                surfaceIds: Enumerable.Repeat(1, mesh.TriangleIndices.Count / 3).ToArray());
 
             int Index(int ring, int j) => 1 + (ring - 1) * around + j;
             void AddVertex(Vector3D normal)

@@ -155,6 +155,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private static bool AppendTransform(ref Matrix3D matrix, string operation, double[] values)
         {
+            // The STDL flag affects only displayed junction edges. Surface
+            // provenance and edge visibility are handled by PrimitivePreview;
+            // this operation must not alter the geometry matrix.
+            if (operation == LuaPrimitiveSignatures.TangentEdgesOperation)
+                return true;
             if (operation == LuaPrimitiveSignatures.TransformOperation)
             {
                 if (!TryPlacementMatrix(values, out var frame))

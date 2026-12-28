@@ -233,6 +233,7 @@ namespace LibraryComponentEditor.Scene3D
             RefreshPortGuide(projection);
             RefreshBasisGuides(projection);
             RefreshScalePointGuides(projection);
+            RefreshBodyBounds(projection);
             if (projection != null && _snapPoint is Point3D snap && projection.TryProjectLine(snap, snap, out var point, out _))
             {
                 Canvas.SetLeft(SnapMarker, point.X - SnapMarker.Width / 2);

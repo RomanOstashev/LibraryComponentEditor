@@ -97,6 +97,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal EditableConstruction GetEditablePrimitive(string text, Guid id)
         {
             var entry = IsCurrent(text) ? _snapshot.EditableEntryFor(id) : null;
+            if (entry?.Operation == LuaPrimitiveSignatures.TangentEdgesOperation)
+                return default; // Boolean flag is changed by the dedicated command, not the numerical card.
             bool transform = LuaPrimitiveSignatures.IsTransform(entry?.Operation);
             bool placement = entry?.Operation == LuaPrimitiveSignatures.PlacementOperation;
             var values = transform ? _snapshot.Values.GetTransform(_snapshot.IndexOf(id))

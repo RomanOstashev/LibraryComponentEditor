@@ -19,6 +19,7 @@ namespace LibraryComponentEditor
             ModelingDraft.SetParameterChoices(choices);
             UpdateContextActions();
             UpdatePortTool();
+            UpdateBodyBoundsCommand();
 
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);
@@ -32,6 +33,9 @@ namespace LibraryComponentEditor
             bool visible = selected.HasValue && _shownConstructionModel?.Nodes.Any(node =>
                 node.Id == selected.Value && (node.Output == ConstructionTree.ConstructionOutput.Solid || SourcesPane.IsBasisAction(node.Id))) == true;
             bool bodyActionVisible = visible && !SourcesPane.IsBasisAction(selected);
+            ModelingTools.SetTangentEdgesAction(bodyActionVisible,
+                CanRunSolidAction(source, LuaPrimitiveSignatures.TangentEdgesOperation),
+                TangentEdgesVisible(selected));
             ModelingTools.SetContextActions(
                 solid: visible, port: Constructions.SelectedPortName != null,
                 shift: CanRunSolidAction(source, LuaPrimitiveSignatures.ShiftOperation),

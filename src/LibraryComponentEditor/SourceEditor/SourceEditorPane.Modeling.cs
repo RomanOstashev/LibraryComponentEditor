@@ -70,6 +70,9 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool CanDerive(Guid id, string operation) =>
             !HasUnsavedLua && _luaDocument?.CanDerive(LuaText, id, operation) == true;
 
+        internal bool CanToggleTangentEdges(Guid id) =>
+            !HasUnsavedLua && _luaDocument?.CanToggleTangentEdges(LuaText, id) == true;
+
         private void RefreshParameterValues()
         {
             string json = ParametersSource.SavedText;

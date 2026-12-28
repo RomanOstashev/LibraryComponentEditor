@@ -130,6 +130,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (numbers == null || !numbers.All(NumericValue.IsFinite))
                 return null;
 
+            if (operation == LuaPrimitiveSignatures.TangentEdgesOperation)
+                return arguments[0].Unit == Unit.Number && LuaPrimitiveSignatures.IsTangentVisibilityValue(numbers[0]) ? numbers : null;
             if (operation == LuaPrimitiveSignatures.ShiftOperation)
                 return arguments.All(argument => argument.Unit == Unit.Number || argument.Unit == Unit.Millimeters) ? numbers : null;
             if (operation == LuaPrimitiveSignatures.ScaleOperation)

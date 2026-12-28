@@ -30,16 +30,21 @@ namespace LibraryComponentEditor.ModelingWorkspace
                                 : operation == LuaPrimitiveSignatures.UniteOperation && current.IsEmpty ? next : current;
                             continue;
                         }
-                        var result = native.Calculate(new NativeBooleanMesh(current.Topology), new NativeBooleanMesh(next.Topology),
+                        var result = native.Calculate(new NativeBooleanMesh(current.Topology, surfaceIds: current.SurfaceIds),
+                            new NativeBooleanMesh(next.Topology, surfaceIds: next.SurfaceIds),
                             NativeOperation(operation), repair: true);
                         if (result.Info.Status == 1)
                             current = PrimitivePreview.Empty;
                         else if (result.Info.Status != 0)
                             return (null, "Не удалось вычислить булеву операцию: проверьте геометрию операндов.");
                         else
-                            current = FromMesh(result);
+                            current = FromMesh(result, current, next);
                     }
-                    return (current, current.IsEmpty ? "Булева операция не оставила объёма." : null);
+                    // Even if an empty operand leaves the other mesh intact, this is a
+                    // new result. Only existing seam visibility is inherited, not
+                    // a blanket flag that would hide newly created seams.
+                    var preview = current.TangentSeams.Count == 0 ? current.WithTangentVisibility(true) : current;
+                    return (preview, current.IsEmpty ? "Булева операция не оставила объёма." : null);
                 }
             }
             catch (Exception exception) when (exception is Win32Exception || exception is InvalidOperationException ||
@@ -56,7 +61,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             : operation == LuaPrimitiveSignatures.IntersectOperation ? 2
             : throw new ArgumentException("Неподдерживаемая булева операция.", nameof(operation));
 
-        private static PrimitivePreview FromMesh(NativeBooleanResult result)
+        private static PrimitivePreview FromMesh(NativeBooleanResult result, PrimitivePreview left, PrimitivePreview right)
         {
             var points = Enumerable.Range(0, result.Info.Vertices).Select(index =>
                 new Point3D(result.Points[index * 3], result.Points[index * 3 + 1], result.Points[index * 3 + 2])).ToArray();
@@ -68,8 +73,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 Normals = new Vector3DCollection(),
                 TriangleIndices = new Int32Collection()
             };
-            var creaseEdges = new Dictionary<(int A, int B), Vector3D>();
-            var edges = new Point3DCollection();
+            if (result.SurfaceIds.Length != result.Indices.Length / 3 || result.SurfaceIds.Any(id => id < 0))
+                throw new InvalidOperationException("Некорректные идентификаторы граней.");
+            var boundaries = new BooleanPreviewEdges(result, points, left, right);
             for (int i = 0; i < result.Indices.Length; i += 3)
             {
                 int a = result.Indices[i], b = result.Indices[i + 1], c = result.Indices[i + 2];
@@ -86,14 +92,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     mesh.Positions.Add(points[index]);
                     mesh.Normals.Add(normal);
                 }
-                MarkEdge(a, b, normal);
-                MarkEdge(b, c, normal);
-                MarkEdge(c, a, normal);
-            }
-            foreach (var edge in creaseEdges.Keys)
-            {
-                edges.Add(points[edge.A]);
-                edges.Add(points[edge.B]);
+                int surface = result.SurfaceIds[i / 3];
+                boundaries.AddTriangle(a, b, c, normal, surface);
             }
             if (mesh.TriangleIndices.Count == 0)
                 throw new InvalidOperationException("Пустая сетка результата.");
@@ -104,24 +104,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 TriangleIndices = new Int32Collection(result.Indices)
             };
             topology.Freeze();
-            return new PrimitivePreview(mesh, edges, topology);
-
-            void MarkEdge(int a, int b, Vector3D normal)
-            {
-                var key = (Math.Min(a, b), Math.Max(a, b));
-                if (!creaseEdges.TryGetValue(key, out var previous))
-                    creaseEdges[key] = normal;
-                else
-                {
-                    // Ignore triangulation diagonals and smooth cylinder segments; show creases.
-                    if (Vector3D.DotProduct(previous, normal) < Math.Cos(Math.PI / 18))
-                    {
-                        edges.Add(points[a]);
-                        edges.Add(points[b]);
-                    }
-                    creaseEdges.Remove(key);
-                }
-            }
+            return new PrimitivePreview(mesh, boundaries.CompleteSharpEdges(), topology, surfaceIds: result.SurfaceIds,
+                tangentSeams: boundaries.TangentSeams());
         }
     }
 }

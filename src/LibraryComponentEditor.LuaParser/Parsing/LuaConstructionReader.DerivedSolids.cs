@@ -75,8 +75,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             else
             {
-                if (!TryReadSimpleCall(expression, out operation, out var arguments)
-                    || !TryReadPrimitiveArguments(operation, arguments, out numbers, out placementOffset, out placement))
+                if (!TryReadSimpleCall(expression, out operation, out var arguments))
+                    return false;
+                if (LuaPrimitiveSignatures.IsBoolean(operation))
+                {
+                    if (!TryReadBooleanArguments(operation, arguments, out var operands))
+                        return false;
+                    int boolean = AppendBooleanDeclaration(local, name, operation, arguments, operands, expression.Span.End);
+                    Bind(name, AppendInlineSteps(local, name, steps, boolean, ConstructionOutput.Solid));
+                    return true;
+                }
+                if (!TryReadPrimitiveArguments(operation, arguments, out numbers, out placementOffset, out placement))
                     return false;
                 inputs = PrimitiveDependencies(numbers, placement);
                 if (operation == LuaPrimitiveSignatures.PrismOperation)
@@ -135,6 +144,19 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             basis = PlacementArgument.None;
             if (!(method.Argument is ExpressionListFunctionArgumentSyntax args))
                 return false;
+            if (operation == LuaPrimitiveSignatures.TangentEdgesOperation)
+            {
+                if (args.Expressions.Count != 1)
+                    return false;
+                var flag = args.Expressions[0];
+                // Only an actual Lua boolean literal is supported. Numbers are
+                // internal representation, not an accepted STDL argument.
+                string literal = flag.ToString().Trim();
+                if (literal != "true" && literal != "false")
+                    return false;
+                numbers = new[] { new LuaNumber(literal == "true" ? 1 : 0, flag.Span.Start, flag.Span.Length) };
+                return true;
+            }
             if (operation == LuaPrimitiveSignatures.TransformOperation)
             {
                 if (args.Expressions.Count == 1 && args.Expressions[0] is MethodCallExpressionSyntax matrix
@@ -171,6 +193,30 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
             return false;
+        }
+
+        private bool TryReadTangentEdgesStatement(StatementSyntax statement)
+        {
+            // Official STDL samples also call the flag as a standalone method
+            // before AddSolid. The same lexical binding now denotes its next
+            // version, just as a chained mutating action does.
+            if (!(statement is ExpressionStatementSyntax command)
+                || !(command.Expression is MethodCallExpressionSyntax call)
+                || call.Identifier.ValueText != LuaPrimitiveSignatures.TangentEdgesOperation
+                || !TryReadBody(call.Expression, out int input)
+                || !TryReadTransform(call, out string operation, out var numbers, out _))
+                return false;
+
+            var body = _nodes[input];
+            string prefix = body.SolidName + ":" + operation + ":statement:";
+            int ordinal = _nodes.Count(node => node.Name.StartsWith(prefix, StringComparison.Ordinal)) + 1;
+            var index = AppendConstruction(new LuaConstruction(prefix + ordinal, operation,
+                ConstructionOutput.Solid, statement.Span.Start, statement.Span.Length,
+                new[] { input }, numbers, consumesInputs: true, comments: GetInternalComments(statement),
+                parameterScopeOffset: _parameterScopeOffset, solidName: body.SolidName,
+                declarationStart: body.DeclarationStart, visiblePlacements: VisiblePlacementBindings()));
+            Bind(body.SolidName, index);
+            return true;
         }
 
         private bool TryReadClone(ExpressionSyntax expression, out int input)

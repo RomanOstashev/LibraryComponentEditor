@@ -139,6 +139,9 @@ namespace LibraryComponentEditor.ConstructionTree
                 case LuaPrimitiveSignatures.SphereOperation:
                     return CreatePrimitiveRow("Сфера", "Sphere");
             }
+            if (node.TangentEdgesVisible is bool showTangentEdges)
+                return new ConstructionRow(node, showTangentEdges ? "Показывать касательные рёбра" : "Скрывать касательные рёбра",
+                    node.Operation, node.LuaName, inputs);
             if (ConstructionLabels.Action(node.Operation, node.Output) is string action)
                 return new ConstructionRow(node, action, node.Operation,
                     LuaPrimitiveSignatures.IsTransform(node.Operation) ? node.LuaName : node.Name, inputs);

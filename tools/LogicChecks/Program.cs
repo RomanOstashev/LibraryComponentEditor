@@ -35,6 +35,8 @@ namespace LibraryComponentEditor.LogicChecks
                 ("local placement actions and independent copy", PlacementActionsRoundTrip),
                 ("named frame transform and lexical binding", NamedTransformRoundTrip),
                 ("atomic multi-construction and port deletion", BatchRemoval),
+                ("STDL tangent edge flag and saved source", TangentEdgesRoundTrip),
+                ("inline Boolean method chains and safe editing", BooleanInlineChains),
                 ("template history storage", HistoryStorage)
             };
             int failures = 0;

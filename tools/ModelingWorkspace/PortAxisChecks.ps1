@@ -1,4 +1,4 @@
-function Select-AxisCheckPort($editor) {
+﻿function Select-AxisCheckPort($editor) {
     $editor.UpdateLayout()
     $root = $editor.FindName('Constructions')
     $row = $root.Items | Where-Object Icon -eq 'Port'
@@ -29,13 +29,14 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         $palette = $editor.FindName('ModelingTools')
         $button = $palette.FindName('ReversePortAxisButton')
         $frame = $palette.FindName('ActionsFrame')
-        $solidActions = @('ShiftButton', 'RotateButton', 'CloneButton', 'ScaleButton', 'TransformButton') | ForEach-Object { $palette.FindName($_) }
+        $solidActions = @('ShiftButton', 'RotateButton', 'CloneButton', 'ScaleButton', 'TransformButton', 'TangentEdgesButton') | ForEach-Object { $palette.FindName($_) }
         Assert ($button.Visibility -eq 'Collapsed' -and -not $button.IsEnabled -and $frame.Visibility -eq 'Collapsed') 'Actions are visible without a selected object.'
         Assert-ActionIcon $button 'ReversePortAxisIcon' 22
         $root = $editor.FindName('Constructions')
         Select-AxisCheckPort $editor
         Assert ($button.IsVisible -and $button.IsEnabled -and $frame.IsVisible -and
             @($solidActions | Where-Object Visibility -ne 'Collapsed').Count -eq 0) 'Port selection must show only reversal.'
+        Assert ($editor.FindName('BodyBoundsButton').IsVisible -and $editor.FindName('BodyBoundsButton').IsEnabled) 'Selecting only a port must keep measurement of all visible solids available.'
         Assert-ModelingActionColumns $editor $palette @($button)
 
         $card = $editor.FindName('ModelingDraft')
@@ -63,7 +64,7 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         Assert ([IO.File]::ReadAllText($lua) -ceq $script) 'Redo did not restore the original direction.'
         Select-ModelingNode $editor $root 'block'
         Assert ($button.Visibility -eq 'Collapsed' -and
-            @($solidActions | Where-Object IsVisible).Count -eq 5) 'Switching to a body must hide reversal and show body actions.'
+            @($solidActions | Where-Object IsVisible).Count -eq 6) 'Switching to a body must hide reversal and show body actions.'
         Clear-ConstructionSelection $root
         Assert ($frame.Visibility -eq 'Collapsed') 'Clearing the tree selection must hide the action panel.'
         Open-TestStyleTemplate $editor $folder

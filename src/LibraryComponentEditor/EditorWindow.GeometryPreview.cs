@@ -10,7 +10,19 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
-        private Dictionary<Guid, SolidRecipe> _portSurfaceSolids = new Dictionary<Guid, SolidRecipe>();
+        private Dictionary<Guid, SolidRecipe> _renderedBodyRecipes = new Dictionary<Guid, SolidRecipe>();
+
+        // A missing mesh for a current accepted recipe means the evaluation
+        // failed or is empty; a missing recipe means the body is not currently
+        // rendered (for example it is replaced by the draft).
+        private bool TryGetAcceptedRecipePreview(Guid id, SolidRecipe recipe, out PrimitivePreview preview)
+        {
+            preview = null;
+            if (!_renderedBodyRecipes.TryGetValue(id, out var renderedRecipe) || !ReferenceEquals(recipe, renderedRecipe))
+                return false;
+            preview = Scene.AcceptedBodyPreview(id);
+            return true;
+        }
 
         private PrimitivePreview PreviewGeometry(ConstructionDraft draft, double[] values) =>
             draft.InputId is Guid input ? PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(input), draft.Operation, draft.IsNamedTransform ? draft.SelectedPlacement : values)
@@ -167,7 +179,7 @@ namespace LibraryComponentEditor
             Guid? beingTransformed = draft?.TargetId == null ? draft?.InputId : null;
             var bodies = SourcesPane.ResultBodies.Where(body => IsBodyVisible(body.Id) && (SourcesPane.TrialActive || draft?.IsClone == true || body.Id != editingId)
                     && body.Id != beingTransformed && !(_booleanPreviewActive && draft?.IsBoolean == true && draft.BooleanOperands.Contains(body.Id))).ToArray();
-            _portSurfaceSolids = bodies.ToDictionary(body => body.Id, body => body.Shape);
+            _renderedBodyRecipes = bodies.ToDictionary(body => body.Id, body => body.Shape);
             var diagnostics = new List<string>();
             var rendered = bodies.Select(body =>
             {

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 
@@ -61,7 +62,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 selection.Add(topology.Positions[i]);
                 selection.Add(apex);
             }
-            return new PrimitivePreview(mesh, rim, topology, selection);
+            return new PrimitivePreview(mesh, rim, topology, selection,
+                Enumerable.Range(0, topology.TriangleIndices.Count / 3).Select(i => i % 2 == 0 ? 1 : 0).ToArray());
 
             Vector3D Radial(double i)
             {

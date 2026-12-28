@@ -10,6 +10,7 @@ namespace LibraryComponentEditor.ConstructionTree
             operation == LuaPrimitiveSignatures.RotateOperation ? "Поворот"
             : operation == LuaPrimitiveSignatures.TransformOperation ? "Преобразование по системе координат"
             : operation == LuaPrimitiveSignatures.ShiftOperation ? "Перемещение"
+            : operation == LuaPrimitiveSignatures.TangentEdgesOperation ? "Касательные рёбра"
             : operation == LuaPrimitiveSignatures.ScaleOperation ? "Масштабирование"
             : operation == LuaPrimitiveSignatures.CloneOperation ? (output == ConstructionOutput.Auxiliary ? "Копия системы координат" : "Копия тела")
             : operation == LuaPrimitiveSignatures.SubtractOperation ? "Вычитание"

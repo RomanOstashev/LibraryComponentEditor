@@ -70,6 +70,7 @@ namespace LibraryComponentEditor
 
         private void ShowTemplate(StyleTemplate template)
         {
+            ResetBodyBounds();
             ShowModelingDraft(null);
             ResetSceneVisibility();
             _parametersPath = template.ParametersPath;

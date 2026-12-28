@@ -20,6 +20,16 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 WarnUnsupportedSolid($"Вызов {operation} находится вне поддерживаемого визуального подмножества Lua. Используйте явно указанные доступные тела и незатенённую функцию STDL.");
         }
 
+        // A Boolean is an independent physical body and can be the root of
+        // the same inline method chain as a constructor. Its own source range
+        // ends before the first method; subtraction retains exact operand spans
+        // and the lexical scope at the declaration for later editing.
+        private int AppendBooleanDeclaration(LocalVariableDeclarationStatementSyntax local, string name, string operation,
+            ExpressionListFunctionArgumentSyntax arguments, int[] operands, int end = -1) =>
+            AddNode(name, operation, ConstructionOutput.Solid, local, operands, Array.Empty<LuaNumber>(),
+                consumesInputs: true, booleanArguments: operation == LuaPrimitiveSignatures.SubtractOperation ? arguments : null,
+                end: end);
+
         // Recognize an explicit list of distinct bodies. Keyed/dynamic tables are
         // opaque Lua, never guessed or rewritten as if their members were known.
         private bool TryReadBooleanArguments(string operation, ExpressionListFunctionArgumentSyntax arguments, out int[] inputs)

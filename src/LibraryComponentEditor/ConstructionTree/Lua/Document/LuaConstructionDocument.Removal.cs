@@ -100,7 +100,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             var expected = Model.ResultSolids.Where(node => node.Id != id).Select(node => node.Id);
             if (Model.GetRole(id) == ConstructionRole.Result)
-                expected = expected.Union(ReleasedInputs(id));
+            {
+                // AddSolid references the same binding before and after a
+                // standalone call is deleted, even when its previous version
+                // is also used by an earlier Boolean.
+                var entry = _snapshot.EntryFor(id);
+                expected = expected.Union(entry.IsStandaloneMutation
+                    ? new[] { Model.GetNode(id).Inputs[0].NodeId } : ReleasedInputs(id));
+            }
             return MatchesPublishedResults(proposed, expected.Select(Model.GetNode).Select(node => node.Name));
         }
 

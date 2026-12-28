@@ -234,6 +234,15 @@
         <GeometryDrawing Pen="{StaticResource ActionIconPen}"
                          Geometry="M12.0001 22.08V12" />
     </DrawingGroup>
+    <DrawingImage x:Key="BodyBoundsActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M4 5 L10 1.5 L16 5 L16 12 L10 15.5 L4 12 Z M4 5 L10 8.5 L16 5 M10 8.5 V15.5 M2.5 16 L8 19.2 M3.1 14.9 L1.9 17.1 M8.6 18.1 L7.4 20.3 M12 19.2 L17.5 16 M11.4 18.1 L12.6 20.3 M16.9 14.9 L18.1 17.1 M21 5 V12 M19.8 5 H22.2 M19.8 12 H22.2" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="FitActionIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>
@@ -415,6 +424,23 @@
                 <StaticResource ResourceKey="ActionIconCanvas" />
                 <GeometryDrawing Pen="{StaticResource ActionIconPen}"
                                  Geometry="M12 6.5V3.5 M10 4.5L12 2.5L14 4.5 M21.8285 21.0001L18.0001 17.1716 M2.41425 21.0001L6.24268 17.1716 M21.8284 18.1716L21.8284 21L19 21 M2.41425 18.1716L2.41425 21L5.24268 21 M6.5 10.2692L12 7.5L17.5 10.2692M6.5 10.2692L12 13.0385M6.5 10.2692V16.7308L12 19.5M12 13.0385L17.5 10.2692M12 13.0385V19.5M17.5 10.2692V16.7308L12 19.5" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="TangentEdgesActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M4 10 A8 8 0 0 1 20 10 V18 C20 20.2 16.4 22 12 22 C7.6 22 4 20.2 4 18 Z" />
+                <GeometryDrawing Geometry="M5.5 11.2 C8.5 14.5 15.5 14.5 18.5 11.2">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource ActionIconBrush}" Thickness="2"
+                             StartLineCap="Round" EndLineCap="Round" DashCap="Round" LineJoin="Round">
+                            <Pen.DashStyle><DashStyle Dashes="1.25,1.8" Offset="0.35" /></Pen.DashStyle>
+                        </Pen>
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>

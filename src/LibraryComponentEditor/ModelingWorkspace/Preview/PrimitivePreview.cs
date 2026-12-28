@@ -9,14 +9,40 @@ namespace LibraryComponentEditor.ModelingWorkspace
 {
     internal sealed partial class PrimitivePreview
     {
-        internal PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges, MeshGeometry3D topology = null, Point3DCollection selectionEdges = null)
+        internal PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges, MeshGeometry3D topology = null,
+            Point3DCollection selectionEdges = null, int[] surfaceIds = null, IReadOnlyList<TangentSeam> tangentSeams = null,
+            bool showTangentEdges = true)
         {
             Mesh = mesh;
             Topology = topology ?? mesh;
-            edges.Freeze();
-            Edges = edges;
-            SelectionEdges = selectionEdges ?? edges;
-            SelectionEdges.Freeze();
+            SurfaceIds = surfaceIds ?? Array.Empty<int>();
+            SharpEdges = edges;
+            SharpEdges.Freeze();
+            BaseSelectionEdges = selectionEdges ?? edges;
+            BaseSelectionEdges.Freeze();
+            TangentSeams = tangentSeams ?? Array.Empty<TangentSeam>();
+            DefaultTangentVisibility = showTangentEdges;
+            Edges = VisibleEdges(SharpEdges);
+            SelectionEdges = ReferenceEquals(SharpEdges, BaseSelectionEdges) ? Edges : VisibleEdges(BaseSelectionEdges);
+        }
+
+        private Point3DCollection VisibleEdges(Point3DCollection edges)
+        {
+            if (!TangentSeams.Any(seam => seam.Visible))
+                return edges;
+            var combined = new Point3DCollection(edges.Concat(TangentSeams.Where(seam => seam.Visible).SelectMany(seam => seam.Points)));
+            combined.Freeze();
+            return combined;
+        }
+
+        internal PrimitivePreview WithTangentVisibility(bool show)
+        {
+            if (DefaultTangentVisibility == show && TangentSeams.All(seam => seam.Visible == show))
+                return this;
+            var seams = TangentSeams.GroupBy(seam => seam.Surfaces).Select(group =>
+                group.Count() == 1 ? group.First().WithVisibility(show)
+                : new TangentSeam(group.Key, new Point3DCollection(group.SelectMany(seam => seam.Points)), show)).ToArray();
+            return new PrimitivePreview(Mesh, SharpEdges, Topology, BaseSelectionEdges, SurfaceIds, seams, show);
         }
 
         // A valid empty volume is not a failure (null). Freeze so it is safe across WPF dispatchers.
@@ -32,6 +58,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal MeshGeometry3D Mesh { get; }
         // Keep kernel topology intact across chained Booleans; render-only normal splits must not require welding again.
         internal MeshGeometry3D Topology { get; }
+        // A stable source surface label per topology triangle survives native Boolean remeshing.
+        // Even identifiers are planar; odd identifiers are curved. Within an operand, distinct
+        // identifiers describe distinct source surface patches (not tessellation triangles).
+        internal int[] SurfaceIds { get; }
+        internal Point3DCollection SharpEdges { get; }
+        internal Point3DCollection BaseSelectionEdges { get; }
+        internal IReadOnlyList<TangentSeam> TangentSeams { get; }
+        internal bool DefaultTangentVisibility { get; }
+        // Mixed results toggle to hidden; all-hidden results toggle to visible.
+        // On a body with no identifiable seams retain explicit/default flag behavior.
+        internal bool ShowTangentEdges => TangentSeams.Count == 0 ? DefaultTangentVisibility
+            : TangentSeams.Any(seam => seam.Visible);
         internal Point3DCollection Edges { get; }
         // Smooth bodies can have a selection guide without introducing visible construction edges.
         internal Point3DCollection SelectionEdges { get; }
@@ -54,6 +92,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 ? BooleanPreview.Calculate(shape.Operation, shape.Operands.Select(operand => Evaluate(operand, cache)).ToArray()).Preview
                 : Build(shape.Operation, PrimitiveLocalValues(shape));
             preview = TransformPreview(preview, shape, extraOperation, extraValues);
+            bool? explicitVisibility = extraOperation == LuaPrimitiveSignatures.TangentEdgesOperation
+                ? (bool?)(extraValues[0] != 0) : shape.ExplicitTangentVisibility;
+            if (preview != null && explicitVisibility.HasValue)
+                preview = preview.WithTangentVisibility(explicitVisibility.Value);
             if (extraOperation == null)
                 cache[shape] = preview;
             return preview;
@@ -134,7 +176,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var edges = new Point3DCollection();
             AddRim(edges, origin, radiusX, radiusY, segments);
             AddRim(edges, top, radiusX, radiusY, segments);
-            return new PrimitivePreview(mesh, edges);
+            // Both cylinder caps are planes; the entire side is one curved source surface.
+            var surfaces = Enumerable.Range(0, mesh.TriangleIndices.Count / 3).Select(i =>
+            {
+                double z = mesh.Positions[mesh.TriangleIndices[i * 3]].Z;
+                bool cap = z == mesh.Positions[mesh.TriangleIndices[i * 3 + 1]].Z
+                    && z == mesh.Positions[mesh.TriangleIndices[i * 3 + 2]].Z;
+                return cap ? (z == origin.Z ? 0 : 2) : 1;
+            }).ToArray();
+            return new PrimitivePreview(mesh, edges, surfaceIds: surfaces);
         }
 
         private static PrimitivePreview BuildBox(Point3D origin, double width, double depth, double height)
@@ -144,7 +194,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var geometry = mesh.ToMesh(freeze: true);
             var edges = new Point3DCollection();
             AddBoxEdges(edges, geometry.Bounds);
-            return new PrimitivePreview(geometry, edges);
+            var surfaces = Enumerable.Range(0, geometry.TriangleIndices.Count / 3).Select(i =>
+            {
+                var normal = geometry.Normals[geometry.TriangleIndices[3 * i]];
+                return normal.X != 0 ? (normal.X > 0 ? 0 : 2)
+                    : normal.Y != 0 ? (normal.Y > 0 ? 4 : 6) : (normal.Z > 0 ? 8 : 10);
+            }).ToArray();
+            return new PrimitivePreview(geometry, edges, surfaceIds: surfaces);
         }
 
         private static void AddRim(Point3DCollection edges, Point3D center, double radiusX, double radiusY, int segments)

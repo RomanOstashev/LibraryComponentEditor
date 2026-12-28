@@ -93,7 +93,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 InspectUnsupportedFragment(statement);
                 Bind(simple.Name.ValueText);
             }
-            else if (TryReadPipeConnection(statement) || TryReadPortPlacement(statement) || TryReadGeometryStatement(statement) || statement.Kind() == SyntaxKind.EmptyStatement)
+            else if (TryReadPipeConnection(statement) || TryReadPortPlacement(statement) || TryReadGeometryStatement(statement) || TryReadTangentEdgesStatement(statement) || statement.Kind() == SyntaxKind.EmptyStatement)
             {
                 return;
             }
@@ -194,9 +194,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (TryReadBooleanArguments(operation, arguments, out var operands))
             {
-                Bind(name, AddNode(name, operation, ConstructionOutput.Solid, local,
-                    operands, Array.Empty<LuaNumber>(), consumesInputs: true, booleanArguments:
-                        operation == LuaPrimitiveSignatures.SubtractOperation ? arguments : null));
+                Bind(name, AppendBooleanDeclaration(local, name, operation, arguments, operands));
                 return true;
             }
             return false;
@@ -242,10 +240,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 .Select(value => value.Dependency).Distinct().ToArray();
 
         private int AddNode(string name, string operation, ConstructionOutput output, StatementSyntax statement,
-            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1, ExpressionListFunctionArgumentSyntax booleanArguments = null, int primitiveCallOffset = -1, int prismTableOffset = -1, int prismTableLength = 0, int placementReference = -1, int placementArgumentOffset = -1, int placementArgumentLength = 0)
+            int[] inputs, LuaNumber[] numbers, bool consumesInputs = false, int placementOffset = -1, ExpressionListFunctionArgumentSyntax booleanArguments = null, int primitiveCallOffset = -1, int prismTableOffset = -1, int prismTableLength = 0, int placementReference = -1, int placementArgumentOffset = -1, int placementArgumentLength = 0, int end = -1)
         {
-            return AppendConstruction(new LuaConstruction(name, operation, output, statement.Span.Start, statement.Span.Length,
-                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement), _parameterScopeOffset,
+            int statementEnd = end < 0 ? statement.Span.End : end;
+            return AppendConstruction(new LuaConstruction(name, operation, output, statement.Span.Start, statementEnd - statement.Span.Start,
+                inputs, numbers, consumesInputs, placementOffset, GetInternalComments(statement, end: statementEnd), _parameterScopeOffset,
                 visibleBodies: booleanArguments == null ? null : _bindings.Values.Where(IsCurrentPhysicalBody).Distinct().ToArray(),
                 operandOffsets: booleanArguments?.Expressions.Select(operand => operand.Span.Start).ToArray(),
                 operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray(), primitiveCallOffset: primitiveCallOffset, prismTableOffset: prismTableOffset, prismTableLength: prismTableLength, placementReference: placementReference, placementArgumentOffset: placementArgumentOffset, placementArgumentLength: placementArgumentLength,

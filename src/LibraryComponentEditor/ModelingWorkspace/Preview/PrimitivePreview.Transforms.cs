@@ -48,13 +48,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     return null;
                 topology.Freeze();
             }
-            var edges = new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point)));
-            var selection = ReferenceEquals(preview.Edges, preview.SelectionEdges) ? edges
-                : new Point3DCollection(preview.SelectionEdges.Select(point => matrix.Transform(point)));
-            if (scaled && (edges.Concat(selection).Any(point => !FinitePoint(point))
+            var edges = new Point3DCollection(preview.SharpEdges.Select(point => matrix.Transform(point)));
+            var selection = ReferenceEquals(preview.SharpEdges, preview.BaseSelectionEdges) ? edges
+                : new Point3DCollection(preview.BaseSelectionEdges.Select(point => matrix.Transform(point)));
+            var tangentSeams = preview.TangentSeams.Select(seam => seam.Transform(matrix)).ToArray();
+            if (scaled && (edges.Concat(selection).Concat(tangentSeams.SelectMany(seam => seam.Points)).Any(point => !FinitePoint(point))
                 || !NumericValue.IsFinite(mesh.Bounds.SizeX) || !NumericValue.IsFinite(mesh.Bounds.SizeY) || !NumericValue.IsFinite(mesh.Bounds.SizeZ)))
                 return null;
-            return new PrimitivePreview(mesh, edges, topology, selection);
+            return new PrimitivePreview(mesh, edges, topology, selection, preview.SurfaceIds, tangentSeams, preview.DefaultTangentVisibility);
         }
 
         // A rotated solid can be flat although all three world bounds are
