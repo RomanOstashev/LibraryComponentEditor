@@ -11,11 +11,15 @@ namespace LibraryComponentEditor.Scene3D
     {
         internal const double HitRadius = 9;
 
+        internal static Point? ProjectOrigin(ViewportProjection projection, Point3D? origin) =>
+            projection != null && origin.HasValue &&
+            projection.TryProjectLine(origin.Value, origin.Value, out Point point, out _)
+                ? (Point?)point : null;
+
         internal static Point? Refresh(Ellipse marker, ViewportProjection projection, Point3D? origin)
         {
             marker.Visibility = Visibility.Collapsed;
-            if (projection == null || !origin.HasValue ||
-                !projection.TryProjectLine(origin.Value, origin.Value, out Point point, out _))
+            if (!(ProjectOrigin(projection, origin) is Point point))
                 return null;
 
             Canvas.SetLeft(marker, point.X - marker.Width / 2);

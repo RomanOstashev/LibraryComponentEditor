@@ -49,9 +49,11 @@ Style.SetDetailedGeometry(result)
         $editor.UpdateLayout()
         Assert ($guides.Count -eq 2 -and $outline.Points.Count -eq 0) 'All visible bases need independent, initially unselected halo markers.'
         $guide = $guides[$first.Node.Id]
-        $marker = $guide.GetType().GetField('_marker', $flags).GetValue($guide)
-        Assert ($marker.Visibility -eq 'Visible' -and $marker.Width -eq 18 -and $marker.Height -eq 18) 'Coordinate system halo is not a fixed-size visible marker.'
+        Assert ($null -eq $scene.FindName('BasisMarkersOverlay') -and $null -eq $guide.GetType().GetField('_marker', $flags)) 'A coordinate system must not render a circular marker.'
         $point = Get-BasisHaloPoint $guide $flags
+        $projectedOrigin = $guide.GetType().GetField('_origin', $flags).GetValue($guide)
+        $outside = [Windows.Point]::new($projectedOrigin.X, $projectedOrigin.Y + 10)
+        Assert ($hit.Invoke($scene, @($outside)).Item1 -ne $first.Node.Id) 'Invisible halo exceeded the common 9-pixel hit radius.'
         [void]$hover.Invoke($scene, @($point, $false))
         Assert ($view.ToolTip -ceq 'basis' -and $hit.Invoke($scene, @($point)).Item1 -eq $first.Node.Id) 'Hover/pick of the basis halo did not resolve its semantic identity.'
         [void]$pick.Invoke($scene, @($point))
@@ -62,7 +64,7 @@ Style.SetDetailedGeometry(result)
             $outline.DepthOffset -lt $axisX.DepthOffset -and
             $axisX.Color -eq $scene.FindResource('SceneAxisXColor') -and
             $axisY.Color -eq $scene.FindResource('SceneAxisYColor') -and
-            $axisZ.Color -eq $scene.FindResource('SceneAxisZColor') -and $marker.Stroke.Color -eq $outline.Color) 'Selected basis lost RGB axes or did not use the solid selection color as an outline.'
+            $axisZ.Color -eq $scene.FindResource('SceneAxisZColor')) 'Selected basis lost RGB axes or did not use the solid selection color as an outline.'
 
         # The existing transform row represents the same physical basis.
         Select-ConstructionRow $tree $shift ([Windows.Input.ModifierKeys]::None)
@@ -94,7 +96,7 @@ Style.SetDetailedGeometry(result)
             [Math]::Abs($point.Y - $origin.Y - 7) -lt 0.1 -and $hit.Invoke($scene, @($point)).Item1 -eq $first.Node.Id) 'Camera movement left the halo or its hit location at a stale pixel.'
 
         # Arrange a narrower viewport, exercising the inner viewport SizeChanged
-        # path as well as CameraChanged. The halo must still project at 18 px.
+        # path as well as CameraChanged. The invisible hit area must retain the same radius.
         $pane = $editor.FindName('ConstructionPane')
         $paneWidth = $pane.ActualWidth
         $viewWidth = $view.Viewport.ActualWidth
@@ -104,7 +106,7 @@ Style.SetDetailedGeometry(result)
             $point = Get-BasisHaloPoint $guides[$first.Node.Id] $flags
             $origin = [HelixToolkit.Wpf.Viewport3DHelper]::Point3DtoPoint2D($view.Viewport, [Windows.Media.Media3D.Point3D]::new(50,0,0))
             Assert ([Math]::Abs($point.X - $origin.X) -lt 0.1 -and [Math]::Abs($point.Y - $origin.Y - 7) -lt 0.1 -and
-                $marker.Width -eq 18 -and $hit.Invoke($scene, @($point)).Item1 -eq $first.Node.Id) 'Viewport resize left the halo or its hit location at a stale pixel.'
+                $hit.Invoke($scene, @($point)).Item1 -eq $first.Node.Id) 'Viewport resize left the halo or its hit location at a stale pixel.'
         } finally {
             Move-PaneSplitter $editor 'ConstructionSplitter' ($paneWidth - $pane.ActualWidth) 0
         }

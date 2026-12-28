@@ -29,13 +29,13 @@ namespace LibraryComponentEditor.Scene3D
                 var endX = AddAxis(xs, origin, x);
                 var endY = AddAxis(ys, origin, y);
                 var endZ = AddAxis(zs, origin, z);
-                // The unsaved draft has no semantic identity and no pickable marker.
+                // The unsaved draft has no semantic identity and no pickable origin.
                 if (basis.Root is Guid root)
                 {
                     valid.Add(root);
                     if (!_basisGuides.TryGetValue(root, out var guide))
                     {
-                        guide = new LocalBasisGuide(BasisMarkersOverlay);
+                        guide = new LocalBasisGuide();
                         _basisGuides.Add(root, guide);
                     }
                     guide.SetPlacement(basis.Name, new[] { origin, endX, origin, endY, origin, endZ });
@@ -43,10 +43,7 @@ namespace LibraryComponentEditor.Scene3D
             }
 
             foreach (var id in _basisGuides.Keys.Where(id => !valid.Contains(id)).ToArray())
-            {
-                _basisGuides[id].RemoveFrom(BasisMarkersOverlay);
                 _basisGuides.Remove(id);
-            }
             ClearUnavailableGuideHover();
             LocalBasisX.Points = xs;
             LocalBasisY.Points = ys;
@@ -62,13 +59,9 @@ namespace LibraryComponentEditor.Scene3D
             _selectedBases.UnionWith(selected);
             var outline = new Point3DCollection();
             foreach (var entry in _basisGuides)
-            {
-                bool isSelected = _selectedBases.Contains(entry.Key);
-                entry.Value.SetSelected(GetSelectedGuideBrush(), isSelected);
-                if (isSelected)
+                if (_selectedBases.Contains(entry.Key))
                     foreach (var point in entry.Value.Segments)
                         outline.Add(point);
-            }
             outline.Freeze();
             LocalBasisOutline.Points = outline;
         }
