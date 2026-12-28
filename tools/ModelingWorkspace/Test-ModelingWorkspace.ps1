@@ -26,6 +26,7 @@
 . (Join-Path $PSScriptRoot 'EllipticalCylinderChecks.ps1')
 . (Join-Path $PSScriptRoot 'SolidActionChecks.ps1')
 . (Join-Path $PSScriptRoot 'ScaleActionChecks.ps1')
+. (Join-Path $PSScriptRoot 'TangentEdgesChecks.ps1')
 . (Join-Path $PSScriptRoot 'NamedTransformChecks.ps1')
 . (Join-Path $PSScriptRoot 'CompoundTransformChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanActionChecks.ps1')
@@ -77,6 +78,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
         Test-SolidActionsAndSnap $editor $json $lua -SkipSnap:(-not $all)
         Test-NamedTransform $editor $json $lua
         Test-CompoundTransforms $editor $json $lua
+        Test-TangentEdges $editor $json $lua
     }
 }
 

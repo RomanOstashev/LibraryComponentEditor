@@ -93,7 +93,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 InspectUnsupportedFragment(statement);
                 Bind(simple.Name.ValueText);
             }
-            else if (TryReadPipeConnection(statement) || TryReadPortPlacement(statement) || TryReadGeometryStatement(statement) || statement.Kind() == SyntaxKind.EmptyStatement)
+            else if (TryReadPipeConnection(statement) || TryReadPortPlacement(statement) || TryReadGeometryStatement(statement) || TryReadTangentEdgesStatement(statement) || statement.Kind() == SyntaxKind.EmptyStatement)
             {
                 return;
             }

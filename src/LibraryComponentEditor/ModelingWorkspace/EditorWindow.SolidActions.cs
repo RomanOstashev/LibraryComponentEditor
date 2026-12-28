@@ -76,6 +76,25 @@ namespace LibraryComponentEditor
                 operands.Select(id => (id, _shownConstructionModel.GetNode(id).Name)).ToArray(), SourcesPane.SavedParameterSnapshot));
         }
 
+        private void ToggleTangentEdges(Guid input)
+        {
+            var body = SourcesPane.GetWorkingBody(input);
+            if (body == null)
+                return;
+            string operation = LuaPrimitiveSignatures.TangentEdgesOperation;
+            Guid? target = _shownConstructionModel.GetNode(input).Operation == operation ? (Guid?)input : null;
+            var request = new ConstructionEditRequest(SourcesPane.LuaText, operation, target,
+                new[] { body.ShowTangentEdges ? 0d : 1d }, new StyleParameterOption[1],
+                inputId: target.HasValue ? null : (Guid?)input, parameterSnapshot: SourcesPane.SavedParameterSnapshot);
+            if (!SourcesPane.TryApplyConstructionEdit(request, out var id, out string error))
+            {
+                ShowConstructionStatus(error);
+                return;
+            }
+            ShowModelingDraft(null);
+            RestoreConstructionSelection(id);
+        }
+
         private void RequestSolidAction(string operation)
         {
             if (LuaPrimitiveSignatures.IsBoolean(operation))
@@ -86,6 +105,12 @@ namespace LibraryComponentEditor
             var selected = SolidActionSource();
             if (!CanRunSolidAction(selected, operation))
                 return;
+
+            if (operation == LuaPrimitiveSignatures.TangentEdgesOperation)
+            {
+                ToggleTangentEdges(selected.Value);
+                return;
+            }
 
             if (operation != LuaPrimitiveSignatures.CloneOperation)
             {

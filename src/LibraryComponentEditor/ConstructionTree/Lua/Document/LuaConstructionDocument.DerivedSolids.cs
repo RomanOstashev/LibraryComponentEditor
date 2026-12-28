@@ -63,6 +63,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 || request.LiteralOverrides != null && request.LiteralOverrides.Length != values.Length)
                 return null;
 
+            if (operation == LuaPrimitiveSignatures.TangentEdgesOperation &&
+                ((values[0] != 0 && values[0] != 1) || bindings.Any(binding => binding != null) || formulas?.Any(formula => formula != null) == true))
+                return null;
+
             string text;
             string name;
             string input;
@@ -82,6 +86,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                         return null;
                     text = source.Remove(entry.PlacementArgumentOffset, entry.PlacementArgumentLength)
                         .Insert(entry.PlacementArgumentOffset, placement.SolidName);
+                }
+                else if (operation == LuaPrimitiveSignatures.TangentEdgesOperation)
+                {
+                    var flag = entry.Numbers.Single();
+                    text = source.Remove(flag.Start, flag.Length).Insert(flag.Start, values[0] == 1 ? "true" : "false");
                 }
                 else
                 {

@@ -99,6 +99,10 @@
                         ToolTip="Преобразовать по системе координат" AutomationProperties.Name="Преобразовать по системе координат" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource TransformActionIcon}" />
                 </Button>
+                <Button x:Name="TangentEdgesButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="ShowTangentEdges"
+                        ToolTip="Касательные рёбра" AutomationProperties.Name="Касательные рёбра" Click="RequestSolidAction">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource TangentEdgesActionIcon}" />
+                </Button>
                 <Button x:Name="SubtractButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Subtract"
                         ToolTip="Вычитание" AutomationProperties.Name="Вычитание" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource SubtractActionIcon}" />

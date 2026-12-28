@@ -61,6 +61,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             for (int i = 0; i < entry.Numbers.Length; i++)
             {
                 var value = entry.Numbers[i];
+                if (entry.Operation == LuaPrimitiveSignatures.TangentEdgesOperation)
+                {
+                    yield return new ConstructionArgument(value.Value == 1 ? "Показывать" : "Скрывать", null, null, false);
+                    continue;
+                }
                 bool inPlacement = dimensions.Count > 0 && i >= dimensions.Count;
                 bool shift = entry.Operation == LuaPrimitiveSignatures.ShiftOperation;
                 bool scale = entry.Operation == LuaPrimitiveSignatures.ScaleOperation;

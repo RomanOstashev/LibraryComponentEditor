@@ -1,0 +1,47 @@
+using System.Linq;
+using LibraryComponentEditor.ConstructionTree.Lua;
+using LibraryComponentEditor.ParametersJson;
+
+namespace LibraryComponentEditor.LogicChecks
+{
+    internal static partial class Program
+    {
+        private static void TangentEdgesRoundTrip()
+        {
+            using (var fixture = new Fixture("transforms.lua"))
+            {
+                var document = fixture.Open();
+                string original = fixture.Template.Script;
+                const string operation = LuaPrimitiveSignatures.TangentEdgesOperation;
+                Check(Shape(document, "seed").ShowTangentEdges, "Default tangent visibility is on.");
+                Check(document.PrepareEdit(new ConstructionEditRequest(original, operation, null,
+                    new[] { 2d }, new StyleParameterOption[1], inputId: Id(document, "seed")), out _) == null,
+                    "Non-boolean flag was accepted.");
+                var hidden = Derive(document, original, "seed", operation, 0);
+                Check(hidden.Text.Contains(":ShowTangentEdges(false)") && hidden.Text.Contains("-- keep seed"),
+                    "Boolean flag was not serialized as STDL or neighboring comment was lost.");
+                document = fixture.SaveScriptAndReopen(original, hidden.Text);
+                var shape = Shape(document, hidden.Name);
+                Check(!shape.ShowTangentEdges && shape.Values.Take(3).SequenceEqual(new[] { 10d, 20, 30 }),
+                    "Flag did not round-trip or changed geometry values.");
+                var changed = document.PrepareEdit(new ConstructionEditRequest(hidden.Text, operation,
+                    Id(document, hidden.Name), new[] { 1d }, new StyleParameterOption[1]), out var error);
+                Check(changed != null && changed.Text == hidden.Text.Replace("ShowTangentEdges(false)", "ShowTangentEdges(true)"),
+                    error ?? "Toggle should edit the existing terminal flag without duplicating it.");
+                document = fixture.SaveScriptAndReopen(hidden.Text, changed.Text);
+                Check(Shape(document, changed.Name).ShowTangentEdges, "True flag was not restored.");
+                const string statement = "local a = CreateRightCircularCylinder(30, 50)\na:ShowTangentEdges(false)\nlocal g = ModelGeometry()\ng:AddSolid(a)\nStyle.SetDetailedGeometry(g)\n";
+                document = fixture.SaveScriptAndReopen(changed.Text, statement);
+                Check(!document.ResultBodies.Single().Shape.ShowTangentEdges, "Official standalone call before publication was not retained.");
+                const string mutation = "local a = CreateRightCircularCylinder(30, 50):ShowTangentEdges(false):Shift(1,2,3)\nlocal b=a:Clone():ShowTangentEdges(true)\nlocal g=ModelGeometry()\ng:AddSolid(a)\ng:AddSolid(b)\nStyle.SetDetailedGeometry(g)";
+                document = fixture.SaveScriptAndReopen(statement, mutation);
+                var recipe = document.ResultBodies.Select(entry => entry.Shape).ToArray();
+                Check(recipe.Length == 2 && recipe.Count(item => item.ShowTangentEdges) == 1 &&
+                    recipe.All(item => item.Steps.Any(step => step.Operation == "Shift")),
+                    "Independent copy flag or action order was lost.");
+                var invalid = fixture.Parser.Analyze(mutation.Replace("ShowTangentEdges(false)", "ShowTangentEdges(1)"));
+                Check(invalid.VisualizationDiagnostic != null, "Numeric Lua flag incorrectly accepted as a boolean.");
+            }
+        }
+    }
+}

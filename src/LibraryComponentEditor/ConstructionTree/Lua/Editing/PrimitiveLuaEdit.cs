@@ -126,6 +126,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (operation == LuaPrimitiveSignatures.TransformOperation)
                 return $":Transform({placementName}:GetMatrix())";
+            if (operation == LuaPrimitiveSignatures.TangentEdgesOperation)
+                return values[0] == 1 ? ":ShowTangentEdges(true)" : ":ShowTangentEdges(false)";
             var args = values.Select((value, i) => Argument(value, references[i])).ToArray();
             if (operation == LuaPrimitiveSignatures.ShiftOperation)
                 return $":Shift({string.Join(", ", args)})";

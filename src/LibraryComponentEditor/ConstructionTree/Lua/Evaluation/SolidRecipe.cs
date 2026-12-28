@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
@@ -13,6 +14,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             Operands = operands ?? Array.Empty<SolidRecipe>();
             Placement = placement;
         }
+
+        // STDL defaults to showing all edges; the last explicit flag applies
+        // to the current body version. Clones preserve their input recipe.
+        internal bool ShowTangentEdges => Steps.LastOrDefault(step => step.Operation == LuaPrimitiveSignatures.TangentEdgesOperation).Values is double[] flag
+            ? flag[0] != 0 : true;
 
         internal IReadOnlyList<SolidRecipe> Operands { get; }
         internal string Operation { get; }

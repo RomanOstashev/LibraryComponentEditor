@@ -32,6 +32,9 @@ namespace LibraryComponentEditor
             bool visible = selected.HasValue && _shownConstructionModel?.Nodes.Any(node =>
                 node.Id == selected.Value && (node.Output == ConstructionTree.ConstructionOutput.Solid || SourcesPane.IsBasisAction(node.Id))) == true;
             bool bodyActionVisible = visible && !SourcesPane.IsBasisAction(selected);
+            ModelingTools.SetTangentEdgesAction(bodyActionVisible,
+                CanRunSolidAction(source, LuaPrimitiveSignatures.TangentEdgesOperation),
+                !selected.HasValue || SourcesPane.GetWorkingBody(selected.Value)?.ShowTangentEdges != false);
             ModelingTools.SetContextActions(
                 solid: visible, port: Constructions.SelectedPortName != null,
                 shift: CanRunSolidAction(source, LuaPrimitiveSignatures.ShiftOperation),

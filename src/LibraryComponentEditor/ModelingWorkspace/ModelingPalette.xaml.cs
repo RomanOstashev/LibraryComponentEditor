@@ -35,6 +35,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        internal void SetTangentEdgesAction(bool visible, bool enabled, bool show)
+        {
+            SetAction(TangentEdgesButton, visible, enabled);
+            string caption = show ? "Скрыть касательные рёбра" : "Показать касательные рёбра";
+            TangentEdgesButton.ToolTip = caption;
+            System.Windows.Automation.AutomationProperties.SetName(TangentEdgesButton, caption);
+        }
+
         internal void SetPortAction(bool enabled) => PlacePortButton.IsEnabled = enabled;
 
         private static void SetAction(Button button, bool visible, bool enabled)
