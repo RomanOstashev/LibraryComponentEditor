@@ -76,8 +76,8 @@ namespace LibraryComponentEditor
         private bool TryConfirmDraftByClick()
         {
             var draft = ModelingDraft.Draft;
-            bool confirm = draft?.IsBoolean == true && draft.HasChanges ||
-                draft?.UsesDeferredEdits == true && !draft.IsTransform && (!draft.TargetId.HasValue || HasDraftChanges);
+            bool confirm = draft?.ConfirmsBySceneClick == true && (draft.IsBoolean ? draft.HasChanges
+                : !draft.TargetId.HasValue || HasDraftChanges);
             if (!confirm)
                 return false;
             // Keep the draft and its selection if validation fails; the click has still been

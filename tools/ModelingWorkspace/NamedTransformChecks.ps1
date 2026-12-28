@@ -30,8 +30,15 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $palette.FindName('TransformButton')
         $combo = Get-ModelingPlacementChoice $editor $card
         Assert ($combo.SelectedIndex -eq -1 -and $combo.Items.Count -eq 2) 'Named transform offered implicit global coordinates or preselected basis.'
+        Assert (-not $card.FindName('ApplyButton').IsVisible -and -not $card.FindName('CancelButton').IsVisible) 'Named transform exposes Apply or Cancel buttons.'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        Assert ($card.IsVisible -and [IO.File]::ReadAllText($lua) -ceq $source) 'Click with no frame discarded or saved the draft.'
+        Select-ModelingPlacement $editor $card 'alternate'
+        Invoke-ModelingKey $scene Escape
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Esc saved a canceled named transform.'
+        Click-ModelingButton $palette.FindName('TransformButton')
         Select-ModelingPlacement $editor $card 'frame'
-        Click-ModelingButton $card.FindName('ApplyButton')
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
         $transformed = [IO.File]::ReadAllText($lua)
         Assert ($transformed.Contains(':Transform(frame:GetMatrix())')) 'Transform not saved.'
         Clear-ConstructionSelection $tree

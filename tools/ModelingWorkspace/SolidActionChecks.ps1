@@ -56,15 +56,18 @@ Style.SetDetailedGeometry(geometry)
         Assert ($clone.ToolTip -ceq 'Копировать' -and [Windows.Automation.AutomationProperties]::GetName($clone) -ceq 'Копировать' -and
             $scale.ToolTip -ceq 'Масштабировать' -and [Windows.Automation.AutomationProperties]::GetName($scale) -ceq 'Масштабировать') 'Action labels contain redundant body wording.'
         Click-ModelingButton $scale
+        Assert (-not $apply.IsVisible -and -not $card.FindName('CancelButton').IsVisible) 'Scale exposes Apply or Cancel buttons.'
         Set-ModelingInput (Get-ModelingField $editor $card 0) '40'
         Set-ModelingInput (Get-ModelingField $editor $card 3) '0'
         Assert (-not $apply.IsEnabled -and [IO.File]::ReadAllText($lua) -ceq $source) 'Zero scale was accepted.'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source -and $card.IsVisible -and -not $apply.IsEnabled) 'Invalid Scale click changed source or discarded its draft.'
         Set-ModelingInput (Get-ModelingField $editor $card 3) '2'
         $bounds = $previewBody.Content.Bounds
         Assert ($bounds.X -eq -120 -and $bounds.SizeX -eq 160 -and $bounds.SizeY -eq 80 -and $bounds.SizeZ -eq 100) 'Scale did not preserve fixed X=40 or other extents.'
         $points = @($scalePoints.GetValue($scene))
         Assert ($points.Count -eq 1 -and $points[0].Item1.X -eq 40 -and $scaleOverlay.Children.Count -eq 1) 'Scale draft did not display the fixed point.'
-        Click-ModelingButton $apply
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
         $scaledSource = [IO.File]::ReadAllText($lua)
         Assert-ActionIcon $scale 'ScaleActionIcon' 22
         Assert ($scaledSource -ceq $source.Replace('CreateBlock(80, 80, 100)', 'CreateBlock(80, 80, 100):Scale(Point3D(40, 0, 0), 2, 1, 1)')) 'Scale altered source dimensions or unrelated text.'

@@ -76,6 +76,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool IsPort => PortName != null;
         internal bool IsBasisTransform { get; set; }
         internal bool IsScale => Operation == LuaPrimitiveSignatures.ScaleOperation;
+        internal bool ConfirmsBySceneClick => IsBoolean || UsesDeferredEdits && (!IsTransform || IsScale || IsNamedTransform);
         internal bool UsesDeferredEdits => IsNamedTransform || IsScale || IsPrism || IsPlacementBasis || IsBasisTransform || HasPlacementBindingChange;
         internal bool UsesModelParameterSnapshot => IsScale || IsPrism || IsPlacementBasis || IsBasisTransform || SupportsNamedPlacement || IsNamedTransform;
         internal bool[] DeferredLiteralOverrides => UsesDeferredEdits ? Fields.Select(field => field.HasLiteralOverride).ToArray() : null;
