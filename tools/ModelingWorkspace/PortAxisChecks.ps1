@@ -36,7 +36,7 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         Select-AxisCheckPort $editor
         Assert ($button.IsVisible -and $button.IsEnabled -and $frame.IsVisible -and
             @($solidActions | Where-Object Visibility -ne 'Collapsed').Count -eq 0) 'Port selection must show only reversal.'
-        Assert ($editor.FindName('BodyBoundsButton').IsVisible -and -not $editor.FindName('BodyBoundsButton').IsEnabled) 'A port is not a measurable solid.'
+        Assert ($editor.FindName('BodyBoundsButton').IsVisible -and $editor.FindName('BodyBoundsButton').IsEnabled) 'Selecting only a port must keep measurement of all visible solids available.'
         Assert-ModelingActionColumns $editor $palette @($button)
 
         $card = $editor.FindName('ModelingDraft')

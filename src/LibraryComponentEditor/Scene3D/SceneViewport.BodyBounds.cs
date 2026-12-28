@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
@@ -15,6 +16,14 @@ namespace LibraryComponentEditor.Scene3D
             && NumericValue.IsFinite(bounds.SizeX) && NumericValue.IsFinite(bounds.SizeY) && NumericValue.IsFinite(bounds.SizeZ)
             && NumericValue.IsFinite(bounds.X + bounds.SizeX) && NumericValue.IsFinite(bounds.Y + bounds.SizeY)
             && NumericValue.IsFinite(bounds.Z + bounds.SizeZ);
+
+        internal IReadOnlyDictionary<Guid, Rect3D> AcceptedBodyBounds()
+        {
+            var bounds = new Dictionary<Guid, Rect3D>();
+            foreach (var body in _bodyIds.Values)
+                bounds.Add(body.Id, body.Preview.Mesh.Bounds);
+            return bounds;
+        }
 
         internal void ShowBodyBounds(Rect3D bounds)
         {
