@@ -16,10 +16,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             internal int Length { get; }
         }
 
-        private bool IsPlacement(int index) => _nodes[index].Output == ConstructionOutput.Auxiliary &&
-            (_nodes[index].Operation == LuaPrimitiveSignatures.PlacementOperation ||
-             LuaPrimitiveSignatures.IsTransform(_nodes[index].Operation) ||
-             _nodes[index].Operation == LuaPrimitiveSignatures.CloneOperation);
+        private bool IsPlacement(int index) => _nodes[index].IsBasis;
 
         private bool TryReadPlacementClone(ExpressionSyntax expression, out int input)
         {

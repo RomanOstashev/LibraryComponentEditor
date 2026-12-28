@@ -19,14 +19,23 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal double[] GetBasisActionPreview(ConstructionEditRequest request, out string error)
         {
             var change = PrepareEdit(request, out error);
-            var id = change?.Snapshot.FindConstruction(change.Name);
-            var result = id.HasValue ? change.Snapshot.Values.GetPlacement(change.Snapshot.IndexOf(id.Value)) : null;
+            var snapshot = change?.Snapshot;
+            var id = snapshot?.FindConstruction(change.Name);
+            if (!id.HasValue)
+                return null;
+            var model = snapshot.Model;
+            Guid root = model.GetSceneSelectionRoot(model.GetNode(id.Value)).Id;
+            // Editing a constructor or an earlier transform must preview the
+            // terminal frame that its consumers will receive after the edit.
+            var terminal = model.Nodes.Last(node => node.Output == ConstructionOutput.Auxiliary &&
+                LuaPrimitiveSignatures.IsBasisOperation(node.Operation) && model.GetSceneSelectionRoot(node).Id == root);
+            var result = snapshot.Values.GetPlacement(snapshot.IndexOf(terminal.Id));
             if (result != null)
                 error = null;
             return result;
         }
 
-        private bool CanDeriveBasis(Guid id, LuaConstruction entry, string operation)
+        private bool CanDeriveBasis(Guid id, string operation)
         {
             int index = _snapshot.IndexOf(id);
             if (!LuaPrimitiveSignatures.IsTransform(operation) && operation != LuaPrimitiveSignatures.CloneOperation ||
@@ -68,7 +77,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             else
             {
-                if (!CanDeriveBasis(id, entry, operation))
+                if (!CanDeriveBasis(id, operation))
                     return null;
                 int end = entry.Start + entry.Length;
                 if (operation == LuaPrimitiveSignatures.CloneOperation)
@@ -82,10 +91,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     var references = ResolvePrimitiveExpressions(request.Bindings, request.Formulas, locals, offset, ref error, operation);
                     if (references == null)
                         return null;
-                    var args = request.Values.Select((value, i) => PrimitiveLuaEdit.Argument(value, references[i])).ToArray();
-                    string method = operation == LuaPrimitiveSignatures.ShiftOperation
-                        ? $":Shift({string.Join(", ", args)})"
-                        : $":Rotate(Axis3D(Point3D({string.Join(", ", args.Take(3))}), Vector3D({string.Join(", ", args.Skip(3).Take(3))})), math.rad({args[6]}))";
+                    string method = PrimitiveLuaEdit.ActionMethod(operation, request.Values, references);
                     name = LuaPrimitiveSignatures.InlineActionName(entry.SolidName, operation, entry.InlineOrdinal + 1);
                     text = locals.InsertDeclarations(request.Source.Insert(end, method));
                 }

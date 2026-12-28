@@ -13,6 +13,22 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool ShowsCustomAxis => Draft?.IsRotation == true && AxisPreset.SelectedIndex == 3;
         private StyleParameterValues _parameterChoices;
 
+        // A selector shares the entry table's presentation contract but is
+        // never a numeric field or a source-argument index.
+        private abstract class ChoiceRow
+        {
+            public abstract string Label { get; }
+            public virtual bool IsBaseSelector => false;
+            public virtual bool IsPlacementSelector => false;
+            public bool WrapLabel => false;
+            public bool IsInputReadOnly => true;
+            public bool HasParameter => false;
+            public string ParameterPath => null;
+            public string ValueHint => "";
+            public string Text => "";
+            public virtual int SelectedIndex => -1;
+        }
+
         private void RefreshFields()
         {
             var draft = Draft;

@@ -171,7 +171,7 @@ namespace LibraryComponentEditor.Scene3D
 
         private void ClearWorkPlaneSnap(object sender, MouseEventArgs args)
         {
-            Viewport.ToolTip = null;
+            ClearGuideHover();
             if (_preferBodyPoint)
                 ClearPointGhost();
             else
@@ -231,6 +231,7 @@ namespace LibraryComponentEditor.Scene3D
             var projection = GetGuideProjection();
             RefreshOperandOutline(projection);
             RefreshPortGuide(projection);
+            RefreshBasisGuides(projection);
             if (projection != null && _snapPoint is Point3D snap && projection.TryProjectLine(snap, snap, out var point, out _))
             {
                 Canvas.SetLeft(SnapMarker, point.X - SnapMarker.Width / 2);

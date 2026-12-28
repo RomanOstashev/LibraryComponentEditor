@@ -37,9 +37,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (placement == null || _snapshot.Values.GetPlacement(_snapshot.IndexOf(request.PlacementId.Value)) == null)
                 return false;
             int index = _snapshot.IndexOf(request.PlacementId.Value);
-            if ((!VisiblePlacements(request.TargetId).Contains(index) &&
-                !LatePlacementChoices(request.Source, request.TargetId).Contains(index)) ||
-                _snapshot.Values.GetPlacement(index) == null)
+            if (!VisiblePlacements(request.TargetId).Contains(index) &&
+                !LatePlacementChoices(request.Source, request.TargetId).Contains(index))
                 return false;
             name = placement.SolidName;
             return true;

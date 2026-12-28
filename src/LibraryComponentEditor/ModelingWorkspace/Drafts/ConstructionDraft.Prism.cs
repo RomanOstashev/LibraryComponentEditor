@@ -15,7 +15,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool HasPrismTopologyChanges => IsPrism && !_prismVertexMap.SequenceEqual(Enumerable.Range(0, _originalPrismVertexCount));
         internal int[] PrismEditMap => TargetId.HasValue && HasPrismTopologyChanges ? _prismVertexMap : null;
 
-
         private void InitializePrismVertices()
         {
             if (!IsPrism)

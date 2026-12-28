@@ -37,19 +37,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         // A presentation row only; it is not a number and cannot participate in
         // formulas, dimensions, parameter bindings or source argument indexes.
-        private sealed class CylinderBaseRow
+        private sealed class CylinderBaseRow : ChoiceRow
         {
             internal CylinderBaseRow(string operation) =>
                 SelectedIndex = operation == LuaPrimitiveSignatures.EllipticalCylinderOperation ? 1 : 0;
-            public string Label => "Основание";
-            public bool IsBaseSelector => true;
-            public bool WrapLabel => false;
-            public bool IsInputReadOnly => true;
-            public bool HasParameter => false;
-            public string ParameterPath => null;
-            public string ValueHint => "";
-            public string Text => "";
-            public int SelectedIndex { get; }
+            public override string Label => "Основание";
+            public override bool IsBaseSelector => true;
+            public override int SelectedIndex { get; }
         }
     }
 }

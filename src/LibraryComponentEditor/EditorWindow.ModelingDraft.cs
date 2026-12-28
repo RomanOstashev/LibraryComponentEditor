@@ -135,7 +135,7 @@ namespace LibraryComponentEditor
         private bool TryCommitDraft(ConstructionDraft draft, out string error, Point3D? origin = null, bool keepEditor = false)
         {
             double[] values;
-            bool valid = draft.IsPlacementBasis ? TryReadBasisDraft(draft, out values, out error)
+            bool valid = draft.IsPlacementBasis ? TryReadBasisFrame(draft, out values, out _, out error)
                 : IsBasisTransformDraft(draft) ? TryReadBasisAction(draft, out values, out _, out error)
                 : BuildDraftPreview(draft, out values, out error, origin) != null;
             if (!valid || !SourcesPane.TryApplyConstructionEdit(draft.CreateEdit(values, forcePlacement: origin.HasValue),

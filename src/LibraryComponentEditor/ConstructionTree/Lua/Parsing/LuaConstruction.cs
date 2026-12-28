@@ -120,6 +120,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal int DimensionCount => LuaPrimitiveSignatures.DimensionCount(Operation,
             Numbers.Length + (PlacementOffset >= 0 || PlacementReference >= 0 ? 3 : 0));
 
+        internal bool IsBasis => Output == ConstructionOutput.Auxiliary && LuaPrimitiveSignatures.IsBasisOperation(Operation);
         internal bool IsFragment => Operation == null;
         internal bool IsParameterLocal => Operation == "number" && Numbers[0].ParameterReference >= 0 && !Numbers[0].ToRadians;
     }

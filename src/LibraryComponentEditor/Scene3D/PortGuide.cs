@@ -41,21 +41,13 @@ namespace LibraryComponentEditor.Scene3D
 
         internal void Refresh(ViewportProjection projection)
         {
-            _arrow.Visibility = _marker.Visibility = Visibility.Collapsed;
-            _origin = null;
+            _arrow.Visibility = Visibility.Collapsed;
+            _origin = ProjectedGuideMarker.Refresh(_marker, projection, _position);
             _arrowPoints = null;
             if (projection == null || !_position.HasValue)
                 return;
 
             var origin = _position.Value;
-            if (projection.TryProjectLine(origin, origin, out Point point, out _))
-            {
-                Canvas.SetLeft(_marker, point.X - _marker.Width / 2);
-                Canvas.SetTop(_marker, point.Y - _marker.Height / 2);
-                _marker.Visibility = Visibility.Visible;
-                _origin = point;
-            }
-
             if (!_axis.HasValue || !projection.TryProjectLine(origin, origin + _axis.Value * 140, out Point start, out Point tip))
                 return;
 
@@ -82,7 +74,7 @@ namespace LibraryComponentEditor.Scene3D
 
         internal double DistanceSquared(Point point)
         {
-            double distance = _origin.HasValue ? (point - _origin.Value).LengthSquared : double.PositiveInfinity;
+            double distance = ProjectedGuideMarker.DistanceSquared(point, _origin);
             if (_arrowPoints.HasValue)
             {
                 var (from, tip, left, right) = _arrowPoints.Value;

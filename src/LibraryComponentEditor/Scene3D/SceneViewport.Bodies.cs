@@ -126,9 +126,15 @@ namespace LibraryComponentEditor.Scene3D
                 ConfirmDraftClick?.Invoke() == true)
                 return true;
 
-            if (HitPortMarker(point) is string port && PortSelectionRequested != null)
+            var (basis, port) = HitSceneGuide(point);
+            if (port != null && PortSelectionRequested != null)
             {
                 PortSelectionRequested(port);
+                return false;
+            }
+            if (basis.HasValue)
+            {
+                SelectionRequested?.Invoke(basis.Value);
                 return false;
             }
 

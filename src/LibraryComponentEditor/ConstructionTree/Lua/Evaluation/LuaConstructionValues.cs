@@ -13,6 +13,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly IReadOnlyDictionary<(string Group, string Name), double> _trials;
         private readonly Argument[][] _values;
         private readonly SolidRecipe[] _recipes;
+        private readonly double[][] _placements;
+        private int _evaluatedPlacements;
         private int _evaluatedRecipes;
 
         internal LuaConstructionValues(LuaAnalysis analysis, StyleParameterValues parameters,
@@ -23,6 +25,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _trials = trials;
             _values = new Argument[analysis.Constructions.Length][];
             _recipes = new SolidRecipe[_values.Length];
+            _placements = new double[_values.Length][];
             for (int i = 0; i < _values.Length; i++)
             {
                 var entry = analysis.Constructions[i];
@@ -81,13 +84,25 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return values;
         }
 
+        // Like recipes, frames are evaluated once in declaration order. A long
+        // mutable chain must not repeatedly walk its prefixes or consume the call stack.
         internal double[] GetPlacement(int index)
+        {
+            while (_evaluatedPlacements <= index)
+            {
+                _placements[_evaluatedPlacements] = BuildPlacement(_evaluatedPlacements);
+                _evaluatedPlacements++;
+            }
+            return _placements[index] == null ? null : (double[])_placements[index].Clone();
+        }
+
+        private double[] BuildPlacement(int index)
         {
             var entry = _analysis.Constructions[index];
             if (entry.Output != ConstructionOutput.Auxiliary)
                 return null;
             if (LuaPrimitiveSignatures.IsTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation)
-                return PlacementBasis.Transform(GetPlacement(entry.Inputs[0]), entry.Operation,
+                return PlacementBasis.Transform(_placements[entry.Inputs[0]], entry.Operation,
                     entry.Operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>() : GetTransform(index));
             if (entry.Operation != LuaPrimitiveSignatures.PlacementOperation)
                 return null;
@@ -164,8 +179,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal string CheckPrimitive(int index)
         {
             var entry = _analysis.Constructions[index];
-            if (entry.Output == ConstructionOutput.Auxiliary && (entry.Operation == LuaPrimitiveSignatures.PlacementOperation ||
-                LuaPrimitiveSignatures.IsTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation))
+            if (entry.IsBasis)
                 return GetPlacement(index) == null ? $"Система координат «{entry.Name}»: проверьте начало и ненулевые непараллельные векторы X и Z." : null;
             if (entry.PlacementReference >= 0 && GetPlacement(entry.PlacementReference) == null)
                 return $"Система координат тела «{entry.Name}» недопустима.";

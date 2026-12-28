@@ -171,8 +171,7 @@ namespace LibraryComponentEditor.ConstructionTree
             var arguments = CreateArguments(model, node, node.Arguments.Where(argument => !argument.InPlacement), editorTarget, false).ToList();
             var placement = CreateArguments(model, node, node.Arguments.Where(argument => argument.InPlacement), editorTarget, true)
                 .Concat(node.Inputs.Select(input => model.GetNode(input.NodeId))
-                    .Where(input => input.Output == ConstructionOutput.Auxiliary && (input.Operation == LuaPrimitiveSignatures.PlacementOperation ||
-                        LuaPrimitiveSignatures.IsTransform(input.Operation) || input.Operation == LuaPrimitiveSignatures.CloneOperation))
+                    .Where(input => input.Output == ConstructionOutput.Auxiliary && LuaPrimitiveSignatures.IsBasisOperation(input.Operation))
                     .Select(input => CreateOperandLink(input, "Локальный базис"))).ToArray();
             if (node.HasPlacement)
                 arguments.Add(new ConstructionRow(null, ConstructionLabels.Placement(node.Operation), "Placement",

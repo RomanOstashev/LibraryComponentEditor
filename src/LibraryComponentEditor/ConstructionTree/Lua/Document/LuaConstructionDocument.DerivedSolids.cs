@@ -12,7 +12,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var entry = IsCurrent(source) ? _snapshot.EditableEntryFor(id) : null;
             var publication = _snapshot.Analysis.Publication;
             if (entry?.Output == ConstructionOutput.Auxiliary)
-                return CanDeriveBasis(id, entry, operation);
+                return CanDeriveBasis(id, operation);
             if (entry?.Output != ConstructionOutput.Solid || publication == null
                 || !publication.AvailableSolids.Contains(entry.SolidName))
                 return false;
@@ -165,13 +165,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var references = ResolvePrimitiveExpressions(bindings, formulas, locals, offset, ref error, operation);
             if (references == null)
                 return null;
-            var args = values.Select((value, i) => PrimitiveLuaEdit.Argument(value, references[i])).ToArray();
-            string method = operation == LuaPrimitiveSignatures.ShiftOperation
-                ? $":Shift({string.Join(", ", args)})"
-                : operation == LuaPrimitiveSignatures.RotateOperation
-                    ? $":Rotate(Axis3D(Point3D({string.Join(", ", args.Take(3))}), "
-                        + $"Vector3D({string.Join(", ", args.Skip(3).Take(3))})), math.rad({args[6]}))"
-                    : ":Clone()";
+            string method = PrimitiveLuaEdit.ActionMethod(operation, values, references);
             if (inline)
                 return locals.InsertDeclarations(source.Insert(sourceBody.Start + sourceBody.Length, method));
 

@@ -9,12 +9,10 @@ namespace LibraryComponentEditor.Scene3D
 {
     public partial class SceneViewport
     {
-        private const double PortHitRadius = 9;
         private readonly Dictionary<string, PortGuide> _portGuides = new Dictionary<string, PortGuide>(StringComparer.Ordinal);
         private PortGuide _draftPortGuide;
         private PortGuide _portGhost;
         private readonly HashSet<string> _selectedPorts = new HashSet<string>(StringComparer.Ordinal);
-        private Brush _selectedPortBrush;
 
         internal event Action<string> PortSelectionRequested;
 
@@ -28,8 +26,7 @@ namespace LibraryComponentEditor.Scene3D
                 _portGuides.Remove(name);
             }
 
-            if (Viewport.ToolTip is string hovered && !names.Contains(hovered))
-                Viewport.ToolTip = null;
+            ClearUnavailableGuideHover();
             _selectedPorts.Clear();
             _selectedPorts.UnionWith(selected);
             foreach (var (name, values) in valid)
@@ -42,12 +39,12 @@ namespace LibraryComponentEditor.Scene3D
                 bool isSelected = _selectedPorts.Contains(name);
                 guide.SetPlacement(new Point3D(values[0], values[1], values[2]),
                     new Vector3D(values[3], values[4], values[5]),
-                    isSelected ? GetSelectedPortBrush() : Brushes.DeepSkyBlue, isSelected ? 1 : 0);
+                    isSelected ? GetSelectedGuideBrush() : Brushes.DeepSkyBlue, isSelected ? 1 : 0);
             }
 
             if (draftOrigin.HasValue && _draftPortGuide == null)
                 _draftPortGuide = new PortGuide(PortMarkersOverlay);
-            _draftPortGuide?.SetPlacement(draftOrigin, null, GetSelectedPortBrush(), 2);
+            _draftPortGuide?.SetPlacement(draftOrigin, null, GetSelectedGuideBrush(), 2);
             RefreshGuides();
         }
 
@@ -57,35 +54,8 @@ namespace LibraryComponentEditor.Scene3D
                 _portGhost = new PortGuide(PortMarkersOverlay, opacity: 0.55);
             if (_portGhost == null)
                 return;
-            _portGhost.SetPlacement(origin, axis, GetSelectedPortBrush(), 3);
+            _portGhost.SetPlacement(origin, axis, GetSelectedGuideBrush(), 3);
             _portGhost.Refresh(GetGuideProjection());
-        }
-
-        private string HitPortMarker(Point point)
-        {
-            string nearest = null;
-            double distance = PortHitRadius * PortHitRadius;
-            foreach (var entry in _portGuides)
-            {
-                double candidate = entry.Value.DistanceSquared(point);
-                if (candidate < distance || (candidate == distance && (nearest == null || _selectedPorts.Contains(entry.Key))))
-                {
-                    distance = candidate;
-                    nearest = entry.Key;
-                }
-            }
-            return nearest;
-        }
-
-        private Brush GetSelectedPortBrush()
-        {
-            if (_selectedPortBrush == null)
-            {
-                var brush = new SolidColorBrush(SelectedEdges.Color);
-                brush.Freeze();
-                _selectedPortBrush = brush;
-            }
-            return _selectedPortBrush;
         }
 
         private void RefreshPortGuide(ViewportProjection projection)

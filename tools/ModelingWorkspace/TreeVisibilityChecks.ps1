@@ -99,12 +99,12 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(width/2,0,50),Vector3D
         $guide = $guides['Control']
         $origin = $guide.GetType().GetField('_origin', $flags).GetValue($guide)
         Assert ($null -ne $origin) 'The placed marker has no projection.'
-        $hit = $scene.GetType().GetMethod('HitPortMarker', $flags)
+        $hit = $scene.GetType().GetMethod('HitSceneGuide', $flags)
         $hover = $scene.GetType().GetMethod('UpdateVisibilityHover', $flags)
         [void]$hover.Invoke($scene, @($origin.PSObject.BaseObject, $false))
-        Assert ($scene.FindName('Viewport').ToolTip -ceq 'Control' -and $hit.Invoke($scene, @($origin.PSObject.BaseObject)) -ceq 'Control') 'Hovering the visible marker did not expose its name.'
+        Assert ($scene.FindName('Viewport').ToolTip -ceq 'Control' -and $hit.Invoke($scene, @($origin.PSObject.BaseObject)).Item2 -ceq 'Control') 'Hovering the visible marker did not expose its name.'
         Toggle-ConstructionVisibility $editor $port
-        Assert ($port.VisibilityState -ceq 'Hidden' -and $guides.Count -eq 0 -and $null -eq $hit.Invoke($scene, @($origin.PSObject.BaseObject))) 'A hidden port remained in the marker hit test.'
+        Assert ($port.VisibilityState -ceq 'Hidden' -and $guides.Count -eq 0 -and $null -eq $hit.Invoke($scene, @($origin.PSObject.BaseObject)).Item2) 'A hidden port remained in the marker hit test.'
         [void]$hover.Invoke($scene, @($origin.PSObject.BaseObject, $false))
         Assert ($null -eq $scene.FindName('Viewport').ToolTip) 'Hidden marker still exposes its name.'
         Toggle-ConstructionVisibility $editor $port

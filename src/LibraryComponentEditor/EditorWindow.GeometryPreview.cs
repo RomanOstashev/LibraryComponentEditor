@@ -81,19 +81,6 @@ namespace LibraryComponentEditor
             return true;
         }
 
-        private bool TryReadBasisDraft(ConstructionDraft draft, out double[] values, out string error)
-        {
-            if (!TryReadDraftValues(draft, out values, out error))
-                return false;
-            if (!PlacementBasis.IsValid(values))
-            {
-                error = "Проверьте начало и ненулевые непараллельные векторы X и Z.";
-                return false;
-            }
-            error = null;
-            return true;
-        }
-
         private void UpdateDraftPreview()
         {
             string error = "";
@@ -114,46 +101,8 @@ namespace LibraryComponentEditor
                 UpdateModelingActions();
                 return;
             }
-            if (draft?.IsPlacementBasis == true)
-            {
-                bool valid = TryReadBasisDraft(draft, out var basis, out error);
-                Scene.UpdateBasisPointFrame(valid ? basis : null);
-                Scene.ShowDraft(null);
-                Scene.ShowRotationAxis(null);
-                SetOperandDraftOutline(null);
-                RefreshLocalBases(draft.TargetId, valid && !Scene.IsPickingWorkPlanePoint
-                    ? (!draft.HasChanges && draft.TargetId is Guid basisId ? SourcesPane.GetBasis(BasisTerminal(basisId)) : basis) : null);
-                ModelingDraft.SetCanPickPoint(false);
-                ModelingDraft.SetCanApply(valid && (!draft.TargetId.HasValue || draft.HasChanges));
-                ModelingDraft.ShowError(Scene.IsPickingWorkPlanePoint ? BasisPointHint : error);
-                UpdateModelingActions();
+            if (TryShowBasisDraft(draft))
                 return;
-            }
-            if (draft?.IsClone == true && SourcesPane.IsBasisAction(draft.TargetId))
-            {
-                Scene.ShowDraft(null);
-                Scene.ShowRotationAxis(null);
-                RefreshLocalBases();
-                SetOperandDraftOutline(null);
-                ModelingDraft.SetCanPickPoint(false);
-                ModelingDraft.SetCanApply(false);
-                ModelingDraft.ShowError(null);
-                UpdateModelingActions();
-                return;
-            }
-            if (IsBasisTransformDraft(draft))
-            {
-                bool valid = TryReadBasisAction(draft, out var valuesInAction, out var frame, out error);
-                Scene.ShowDraft(null);
-                Scene.ShowRotationAxis(valid && ModelingDraft.ShowsCustomAxis ? valuesInAction : null);
-                RefreshLocalBases(draft.TargetId ?? draft.InputId, valid ? frame : null);
-                SetOperandDraftOutline(null);
-                ModelingDraft.SetCanPickPoint(false);
-                ModelingDraft.SetCanApply(valid && (!draft.TargetId.HasValue || draft.HasChanges));
-                ModelingDraft.ShowError(error);
-                UpdateModelingActions();
-                return;
-            }
             RefreshLocalBases();
             if (draft?.IsPort == true)
             {
@@ -189,11 +138,8 @@ namespace LibraryComponentEditor
                 && !IsBooleanOperandTarget(operandTarget, visibleOnly: true))
                 hidden = true;
             Scene.ShowDraft(hidden ? null : preview);
-            if (draft?.SelectedPlacement != null)
-            {
-                if (Scene.IsPickingWorkPlanePoint)
-                    Scene.SetWorkPlanePicking(false);
-            }
+            if (draft?.SelectedPlacement != null && Scene.IsPickingWorkPlanePoint)
+                Scene.SetWorkPlanePicking(false);
             SetOperandDraftOutline(hidden ? null : preview);
             Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);
             ModelingDraft.SetCanPickPoint(draft?.SupportsNamedPlacement == true || CanPickWorkPlanePoint(draft));
@@ -206,7 +152,8 @@ namespace LibraryComponentEditor
         {
             _constructionModelStatus = status;
             var ports = SourcesPane.PlacedPortNames;
-            if (!ReferenceEquals(model, _shownConstructionModel) || !_shownPortNames.SequenceEqual(ports))
+            bool modelChanged = !ReferenceEquals(model, _shownConstructionModel) || !_shownPortNames.SequenceEqual(ports);
+            if (modelChanged)
             {
                 _shownConstructionModel = model;
                 _shownPortNames = ports;
@@ -252,8 +199,12 @@ namespace LibraryComponentEditor
 
             RefreshPortMarker();
             RefreshTrialOptions();
-            if (ModelingDraft.Draft?.IsBoolean == true || SourcesPane.VisualizationDiagnostic != null)
+            var activeDraft = ModelingDraft.Draft;
+            if (activeDraft?.IsBoolean == true || SourcesPane.VisualizationDiagnostic != null ||
+                modelChanged && (activeDraft?.IsPlacementBasis == true || IsBasisTransformDraft(activeDraft)))
                 UpdateDraftPreview();
+            else if (modelChanged && activeDraft != null)
+                RefreshLocalBases();
             ShowModelGeometryStatus();
             UpdateModelingActions();
         }

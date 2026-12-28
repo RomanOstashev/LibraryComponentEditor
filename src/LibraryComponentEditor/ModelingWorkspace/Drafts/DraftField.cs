@@ -40,6 +40,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         public string Label { get; private set; }
         public bool IsBaseSelector => false;
+        public bool IsPlacementSelector => false;
         public int SelectedIndex => -1;
 
         // A new cylindrical draft can switch bases before being saved; preserve

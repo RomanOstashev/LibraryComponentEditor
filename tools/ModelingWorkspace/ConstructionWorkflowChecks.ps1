@@ -196,6 +196,13 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
         [IO.File]::ReadAllText($lua) -ceq $saved -and (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Fit changed selection, source text or template files.'
 
     $target = [Windows.Media.Media3D.Point3D]::new(2500, 0, 50)
+    # Fit was checked above. Zoom toward the second body's interior so its
+    # center pixel does not overlap the deliberately pickable basis halo.
+    $offset = [Windows.Media.Media3D.Vector3D]::new(150, -250, 200)
+    $viewport.Camera.Position = [Windows.Media.Media3D.Point3D]::Add($target, $offset)
+    $viewport.Camera.LookDirection = [Windows.Media.Media3D.Vector3D]::Multiply($offset, -1)
+    $viewport.Camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
+    $editor.UpdateLayout()
     $pickPoint = [HelixToolkit.Wpf.Viewport3DHelper]::Point3DtoPoint2D($viewport.Viewport, $target)
     $pick = $scene.GetType().GetMethod('SelectAt', [Reflection.BindingFlags]'Instance, NonPublic')
     [void]$pick.Invoke($scene, @($pickPoint))
@@ -207,10 +214,13 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
         ($selectedX -join '|') -ceq '2450|2550') 'Scene selection did not open the second body for editing directly.'
     # Ctrl-click the currently edited saved body: the hit is on DraftGeometry, not AcceptedGeometry.
     $additive = $scene.GetType().GetProperty('AdditiveSelection', [Reflection.BindingFlags]'Instance, NonPublic').GetSetMethod($true)
+    $pickPoint = [HelixToolkit.Wpf.Viewport3DHelper]::Point3DtoPoint2D($viewport.Viewport, $target)
     [void]$additive.Invoke($scene, @($true))
     try { [void]$pick.Invoke($scene, @($pickPoint)) }
     finally { [void]$additive.Invoke($scene, @($false)) }
     Assert ($null -eq $tree.SelectedItem -and -not $card.IsVisible -and $geometry.Content.Children.Count -eq 3) 'Ctrl-click on the selected body preview did not toggle it off.'
+    $editor.UpdateLayout()
+    $pickPoint = [HelixToolkit.Wpf.Viewport3DHelper]::Point3DtoPoint2D($viewport.Viewport, $target)
     [void]$pick.Invoke($scene, @($pickPoint))
 
     $field = Get-ModelingField $editor $card 0
@@ -221,6 +231,8 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
     Invoke-ModelingKey $field Escape
     Assert ($tree.SelectedItem.Node.Name -ceq 'block_2' -and $code.Text -ceq $pending -and -not $card.IsVisible -and
         (@($geometry.Content.Children | Where-Object { $_.Bounds.X + $_.Bounds.SizeX / 2 -eq 2500 }).Bounds.SizeX -eq 100) -and $outline.Color -eq $editColor) 'Cancel did not restore the selected body and preserve Lua.'
+    $editor.UpdateLayout()
+    $pickPoint = [HelixToolkit.Wpf.Viewport3DHelper]::Point3DtoPoint2D($viewport.Viewport, $target)
     [void]$pick.Invoke($scene, @($pickPoint))
     $width = Get-ModelingField $editor $card 0
     Set-ModelingInput $width '160'

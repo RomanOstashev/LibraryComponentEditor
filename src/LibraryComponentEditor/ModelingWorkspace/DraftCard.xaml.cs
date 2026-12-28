@@ -56,7 +56,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     : LuaPrimitiveSignatures.UsesCenterPoint(draft?.Operation) ? "Указать центр" : "Указать систему координат";
                 PickPointButton.ToolTip = pointAction;
                 System.Windows.Automation.AutomationProperties.SetName(PickPointButton, pointAction);
-                Fields.Visibility = clone || boolean ? Visibility.Collapsed : Visibility.Visible;
                 Fields.IsEnabled = draft != null;
                 if (draft?.IsRotation == true)
                     ShowAxisPreset();

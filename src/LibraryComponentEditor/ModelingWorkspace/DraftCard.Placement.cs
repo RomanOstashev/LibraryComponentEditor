@@ -19,23 +19,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
             RefreshBasisPreset();
         }
 
-        private sealed class PlacementChoiceRow
+        private sealed class PlacementChoiceRow : ChoiceRow
         {
             internal PlacementChoiceRow(ConstructionDraft draft)
             {
                 Choices = draft.PlacementChoices;
                 Selected = draft.CurrentPlacementChoice;
             }
-            public string Label => "Система координат";
-            public bool IsPlacementSelector => true;
-            public bool IsBaseSelector => false;
-            public bool WrapLabel => false;
-            public bool IsInputReadOnly => true;
-            public bool HasParameter => false;
-            public string ParameterPath => null;
-            public string ValueHint => "";
-            public string Text => "";
-            public int SelectedIndex => -1;
+            public override string Label => "Система координат";
+            public override bool IsPlacementSelector => true;
             public PlacementChoice[] Choices { get; }
             public PlacementChoice Selected { get; }
         }

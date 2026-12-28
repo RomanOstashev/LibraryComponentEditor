@@ -31,6 +31,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal static bool IsRotationExpression(string operation, int index) => (operation == RotateOperation || operation == PlacementOperation) && index >= 3;
         internal static bool IsAngle(string operation, int index) => operation == RotateOperation && index == 6;
 
+        // Used together with Auxiliary output; solids share the action names.
+        internal static bool IsBasisOperation(string operation) =>
+            operation == PlacementOperation || IsTransform(operation) || operation == CloneOperation;
+
         internal static bool IsTransform(string operation) => operation == ShiftOperation || operation == RotateOperation;
         internal static bool HasEditableArguments(string operation) => HasEditablePlacement(operation) || IsTransform(operation) || operation == PlacementOperation;
         internal static int TransformCount(string operation) => operation == RotateOperation ? 7 : operation == ShiftOperation ? 3 : 0;

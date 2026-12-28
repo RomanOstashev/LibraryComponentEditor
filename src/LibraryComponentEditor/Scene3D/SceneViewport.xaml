@@ -49,6 +49,8 @@
                                  Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
             <helix:LinesVisual3D x:Name="AxisZ" Points="0,0,0 0,0,1000" Color="{StaticResource SceneAxisZColor}"
                                  Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
+            <!-- Slightly behind the colored axes so the outline does not replace their direction colors. -->
+            <helix:LinesVisual3D x:Name="LocalBasisOutline" Color="{StaticResource SceneDraftEdgeColor}" Thickness="6" DepthOffset="0.009" />
             <helix:LinesVisual3D x:Name="LocalBasisX" Color="{StaticResource SceneAxisXColor}" Thickness="3" DepthOffset="{StaticResource AxisDepthOffset}" />
             <helix:LinesVisual3D x:Name="LocalBasisY" Color="{StaticResource SceneAxisYColor}" Thickness="3" DepthOffset="{StaticResource AxisDepthOffset}" />
             <helix:LinesVisual3D x:Name="LocalBasisZ" Color="{StaticResource SceneAxisZColor}" Thickness="3" DepthOffset="{StaticResource AxisDepthOffset}" />
@@ -70,6 +72,7 @@
                 <Path.Stroke><SolidColorBrush Color="{StaticResource SceneDraftEdgeColor}" /></Path.Stroke>
             </Path>
             <Line x:Name="RotationGuide" Stroke="Gold" StrokeThickness="2" StrokeDashArray="5,4" Visibility="Collapsed" />
+            <Canvas x:Name="BasisMarkersOverlay" />
             <Canvas x:Name="PortMarkersOverlay" />
             <Ellipse x:Name="SnapMarker" Width="8" Height="8" Fill="Black" Visibility="Collapsed" />
         </Canvas>

@@ -65,12 +65,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var axis = Normalized(args.Skip(3).Take(3).ToArray());
                 if (axis == null)
                     return null;
-                double radians = args[6] * (Math.PI / 180d);
+                double angle = args[6] % 360d;
+                double radians = angle * (Math.PI / 180d);
                 double cos = Math.Cos(radians), sin = Math.Sin(radians);
                 // Keep exact coordinate-axis quarter turns exact, as for Solid meshes.
-                if (axis.Count(v => Math.Abs(v) == 1d) == 1 && axis.Count(v => v == 0d) == 2 && args[6] % 90d == 0)
+                if (axis.Count(v => Math.Abs(v) == 1d) == 1 && axis.Count(v => v == 0d) == 2 && angle % 90d == 0)
                 {
-                    int quarter = (int)(((args[6] % 360d) + 360d) % 360d / 90d);
+                    int quarter = (int)((angle + 360d) % 360d / 90d);
                     cos = quarter == 0 ? 1 : quarter == 2 ? -1 : 0;
                     sin = quarter == 1 ? 1 : quarter == 3 ? -1 : 0;
                 }
