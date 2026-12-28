@@ -65,11 +65,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (entry.PlacementReference >= 0)
             {
                 var placement = GetPlacement(entry.PlacementReference);
-                if (placement == null)
+                if (placement == null || !PlacementBasis.PreservesPrimitive(entry.Operation, sizes, placement))
                     return null;
                 Array.Copy(placement, 0, sizes, dimensions, 3);
             }
-            if (entry.Operation == LuaPrimitiveSignatures.PrismOperation && !PrismPolygon.TryCreate(sizes, out _, out _))
+            else if (entry.Operation == LuaPrimitiveSignatures.PrismOperation && !PrismPolygon.TryCreate(sizes, out _, out _))
                 return null;
             return sizes;
         }
@@ -181,8 +181,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var entry = _analysis.Constructions[index];
             if (entry.IsBasis)
                 return GetPlacement(index) == null ? $"Система координат «{entry.Name}»: проверьте начало и ненулевые непараллельные векторы X и Z." : null;
-            if (entry.PlacementReference >= 0 && GetPlacement(entry.PlacementReference) == null)
-                return $"Система координат тела «{entry.Name}» недопустима.";
+            if (entry.PlacementReference >= 0)
+            {
+                if (GetPlacement(entry.PlacementReference) == null)
+                    return $"Система координат тела «{entry.Name}» недопустима.";
+                if (GetPrimitive(index) == null)
+                    return $"Размеры или положение тела «{entry.Name}» приводят к вырождению геометрии.";
+            }
             if (LuaPrimitiveSignatures.IsTransform(entry.Operation) && GetTransform(index) == null)
                 return $"Проверьте величины и направление оси построения «{entry.Name}».";
             int dimensions = entry.DimensionCount;

@@ -125,15 +125,5 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return false;
         }
 
-        // The reader does not execute Lua functions. Record possible changes from
-        // their bodies separately, and activate them only when an opaque call
-        // could execute user code (including indirect calls and aliases).
-        private void RecordDeferredStdlWrites(SyntaxNode function)
-        {
-            foreach (var node in function.DescendantNodes())
-                ObserveStdlWrite(node, _deferredStdlGlobals);
-        }
-
-        private void ApplyDeferredStdlWrites() => _shadowedStdlGlobals.UnionWith(_deferredStdlGlobals);
     }
 }

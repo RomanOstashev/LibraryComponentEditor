@@ -48,6 +48,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return null;
             if (extraOperation == null && cache.TryGetValue(shape, out var cached))
                 return cached;
+            if (shape.Placement != null && !PlacementBasis.PreservesPrimitive(shape.Operation, shape.Values, shape.Placement))
+                return null;
             var preview = LuaPrimitiveSignatures.IsBoolean(shape.Operation)
                 ? BooleanPreview.Calculate(shape.Operation, shape.Operands.Select(operand => Evaluate(operand, cache)).ToArray()).Preview
                 : Build(shape.Operation, PrimitiveLocalValues(shape));

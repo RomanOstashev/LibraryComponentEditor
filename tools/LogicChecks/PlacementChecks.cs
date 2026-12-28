@@ -69,6 +69,65 @@ namespace LibraryComponentEditor.LogicChecks
             }
 
             PlacementScopeChecks();
+            PlacementPrecisionChecks();
+        }
+
+        private static void PlacementPrecisionChecks()
+        {
+            const string operation = LuaPrimitiveSignatures.BlockOperation;
+            var basis = PlacementBasis.Identity;
+            basis[0] = 1e18;
+            Check(PlacementBasis.IsValid(basis), "Precision fixture must have representable axes.");
+            Check(!PlacementBasis.PreservesPrimitive(operation, new[] { 10d, 10, 10, 1e18, 0, 0 }, basis) &&
+                !PlacementBasis.PreservesPrimitive(LuaPrimitiveSignatures.CylinderOperation,
+                    new[] { 10d, 10, 1e18, 0, 0 }, basis), "Visible frame accepted a collapsed body.");
+            Check(PlacementBasis.PreservesPrimitive(operation, new[] { 512d, 10, 10, 1e18, 0, 0 }, basis),
+                "Representable placed body was rejected.");
+            var rotated = new[] { 1e18, 0, 0, 1, 0, 0, 0, 1, 0 };
+            Check(!PlacementBasis.PreservesPrimitive(operation, new[] { 512d, 10, 10, 1e18, 0, 0 }, rotated) &&
+                PlacementBasis.PreservesPrimitive(operation, new[] { 10d, 10, 512, 1e18, 0, 0 }, rotated),
+                "Precision check must follow the actual local axes.");
+            Check(PlacementBasis.PreservesPrimitive(LuaPrimitiveSignatures.PrismOperation,
+                new[] { 512d, 0, 0, 10, 0, 0, 10, 1e18, 0, 0 }, rotated),
+                "A rotated prism must not validate its local XY polygon as a world XY translation.");
+            Check(PlacementBasis.PreservesPrimitive(operation, new[] { 1e-100, 1e-100, 1e-100, 0d, 0, 0 }, PlacementBasis.Identity),
+                "An absolute volume tolerance rejected a representable tiny solid.");
+
+            using (var fixture = new Fixture("transforms.lua"))
+            {
+                const string publish = "\nlocal result = ModelGeometry()\nresult:AddSolid(body)\nStyle.SetDetailedGeometry(result)";
+                const string frame = "local basis = Placement3D(Point3D(0,0,0), Vector3D(0,0,1), Vector3D(1,0,0))\n";
+                string source = frame + "local body = CreateBlock(10,10,10,basis)" + publish;
+                fixture.Open();
+                var document = fixture.SaveScriptAndReopen(fixture.Template.Script, source);
+                var basisId = Id(document, "basis");
+                var edit = document.PrepareEdit(new ConstructionEditRequest(source, LuaPrimitiveSignatures.PlacementOperation,
+                    basisId, basis, new StyleParameterOption[9]), out var error);
+                Check(edit == null && !string.IsNullOrEmpty(error) && document.IsCurrent(source) &&
+                    Shape(document, "body").Placement[0] == 0, "Invalid dependent body was accepted by basis editor.");
+                var shift = document.PrepareEdit(new ConstructionEditRequest(source, LuaPrimitiveSignatures.ShiftOperation,
+                    null, new[] {1e18, 0d, 0}, new StyleParameterOption[3], inputId: basisId), out error);
+                Check(shift == null && document.IsCurrent(source), "Moving a shared basis collapsed its dependent body.");
+
+                string unbound = frame.Replace("Point3D(0,0,0)", "Point3D(1e18,0,0)") + "local body = CreateBlock(10,10,10)" + publish;
+                document = fixture.SaveScriptAndReopen(source, unbound);
+                foreach (Guid? target in new Guid?[] { null, Id(document, "body") })
+                    Check(document.PrepareEdit(new ConstructionEditRequest(unbound, operation, target,
+                        new[] { 10d, 10, 10, 1e18, 0, 0 }, new StyleParameterOption[6],
+                        placementId: Id(document, "basis"), changePlacementBinding: true), out _) == null &&
+                        document.IsCurrent(unbound), "Creation or binding accepted a collapsed placed body.");
+
+                string invalidSource = unbound.Replace("CreateBlock(10,10,10)", "CreateBlock(10,10,10,basis)");
+                document = fixture.SaveScriptAndReopen(unbound, invalidSource);
+                Check(document.GetWorkingBody(Id(document, "body")) == null, "Manual Lua displayed a collapsed placed body.");
+
+                string trial = "local width = Style.GetParameterValues()[\"Dimensions\"][\"Width\"]\n" +
+                    frame.Replace("Point3D(0,0,0)", "Point3D((width-200)*5e15,0,0)") + "local body = CreateBlock(10,10,10,basis)" + publish;
+                document = fixture.SaveScriptAndReopen(invalidSource, trial);
+                Check(!document.TrySetTrials(new System.Collections.Generic.Dictionary<(string Group, string Name), double>
+                    { [("Dimensions", "Width")] = 400d }, out error) && !document.TrialActive &&
+                    Shape(document, "body").Placement[0] == 0, "A trial moved a valid body into a collapsed placement.");
+            }
         }
 
         private static void PlacementScopeChecks()

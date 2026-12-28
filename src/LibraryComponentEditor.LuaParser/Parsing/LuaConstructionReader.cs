@@ -85,7 +85,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             else if (statement is LocalFunctionDeclarationStatementSyntax function)
             {
-                RecordDeferredStdlWrites(function);
+                RecordDeferredEffects(function);
                 Bind(function.Name.Identifier.ValueText);
             }
             else if (statement is FunctionDeclarationStatementSyntax global && global.Name is SimpleFunctionNameSyntax simple)
@@ -259,6 +259,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _nodes.Add(node);
             if (node.Output == ConstructionOutput.Solid)
                 RegisterSolid(index);
+            else if (node.IsBasis && node.InlineOrdinal == 0)
+                RegisterBasisDeclaration(node);
             return index;
         }
 

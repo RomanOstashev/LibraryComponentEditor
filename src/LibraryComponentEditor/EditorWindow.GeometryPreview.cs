@@ -58,7 +58,7 @@ namespace LibraryComponentEditor
             if (!TryReadDraftValues(draft, out values, out error, origin))
                 return null;
 
-            if (draft.IsPrism && !PrismPolygon.TryCreate(values, out _, out error))
+            if (draft.IsPrism && !draft.PlacementId.HasValue && !PrismPolygon.TryCreate(values, out _, out error))
                 return null;
 
             var geometry = PreviewGeometry(draft, values);

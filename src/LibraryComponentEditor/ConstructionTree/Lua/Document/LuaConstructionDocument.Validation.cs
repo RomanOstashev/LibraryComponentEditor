@@ -13,6 +13,31 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             expectedNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(
                 candidate.Model.ResultSolids.Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal));
 
+        // Moving a shared frame affects all its consumers, even unpublished
+        // Boolean operands. Compare declarations in order: basis edits do not
+        // add, remove, or reorder primitive declarations.
+        private bool PreservesPlacedPrimitives(LuaConstructionSnapshot candidate, ref string error)
+        {
+            int[] Placed(LuaConstructionSnapshot snapshot) =>
+                Enumerable.Range(0, snapshot.Analysis.Constructions.Length)
+                .Where(i => snapshot.Analysis.Constructions[i].PlacementReference >= 0).ToArray();
+
+            var before = Placed(_snapshot);
+            var after = Placed(candidate);
+            if (before.Length != after.Length)
+                return false;
+            for (int i = 0; i < before.Length; i++)
+            {
+                if (_snapshot.Values.GetPrimitive(before[i]) != null &&
+                    candidate.Values.GetPrimitive(after[i]) == null)
+                {
+                    error = $"Изменение системы координат приводит к вырождению тела «{candidate.Analysis.Constructions[after[i]].Name}».";
+                    return false;
+                }
+            }
+            return true;
+        }
+
         private static bool HasValidEditArguments(double[] values, StyleParameterOption[] bindings, int expectedCount) =>
             values.Length == expectedCount && bindings.Length == values.Length && values.All(NumericValue.IsFinite);
 

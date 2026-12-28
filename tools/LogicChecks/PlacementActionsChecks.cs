@@ -108,6 +108,33 @@ namespace LibraryComponentEditor.LogicChecks
 
                 string opaque = source.Replace("local body", "local alias = basis\nalias:Shift(20,0,0)\nlocal body");
                 Check(fixture.Parser.Analyze(opaque).VisualizationDiagnostic != null, "Unknown mutable basis alias was previewed silently.");
+
+                // A captured frame can be mutated through a call after the
+                // geometry is published, even though its declaration is intact.
+                foreach (string closure in new[] {
+                    "local function move() basis:Shift(250,0,0) end; move()",
+                    "local function move() local alias = basis; alias:Shift(250,0,0) end; local invoke = move; invoke()",
+                    "local move = function() basis:Shift(250,0,0) end; move()",
+                    "do end; local function move() basis:Shift(250,0,0) end; move()",
+                    "(function() basis:Shift(250,0,0) end)()"
+                })
+                {
+                    var mutation = fixture.Parser.Analyze(source + "\n;" + closure);
+                    Check(mutation.Diagnostic == null && mutation.VisualizationDiagnostic != null,
+                        "Opaque closure mutation of a captured basis was previewed silently: " + closure);
+                }
+
+                foreach (string harmless in new[] {
+                    "local function move() basis:Shift(250,0,0) end",
+                    "local move = function() basis:Shift(250,0,0) end",
+                    "local function move() local basis = 'unrelated'; return basis end; move()",
+                    "local function move(basis) return basis end; move(17)"
+                })
+                {
+                    var unmodified = fixture.Parser.Analyze(source + "\n;" + harmless);
+                    Check(unmodified.Diagnostic == null && unmodified.VisualizationDiagnostic == null,
+                        "An uncalled closure or unrelated lexical variable disabled valid basis preview: " + harmless);
+                }
             }
         }
     }
