@@ -42,6 +42,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal int[] SurfaceIds { get; }
         // (operand, input surface id) pairs indexed by output surface id / 2.
         internal int[] SurfaceOrigins { get; }
+
+        internal (int Operand, int Surface) SurfaceOrigin(int label)
+        {
+            int offset = label & ~1;
+            return (SurfaceOrigins[offset], SurfaceOrigins[offset + 1]);
+        }
     }
 
     internal sealed class NativeBoolean : IDisposable

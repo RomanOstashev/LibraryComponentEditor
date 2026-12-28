@@ -41,8 +41,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal static bool IsBasisTransform(string operation) => operation == ShiftOperation || operation == RotateOperation;
         internal static bool IsSolidOnlyTransform(string operation) => operation == ScaleOperation || operation == TransformOperation || operation == TangentEdgesOperation;
         internal static bool IsTransform(string operation) => IsBasisTransform(operation) || IsSolidOnlyTransform(operation);
-        internal static bool HasEditableArguments(string operation) => HasEditablePlacement(operation) || IsTransform(operation) && operation != TangentEdgesOperation || operation == PlacementOperation;
+        internal static bool HasEditableArguments(string operation) => HasEditablePlacement(operation) || (IsTransform(operation) && operation != TangentEdgesOperation) || operation == PlacementOperation;
         internal static int TransformCount(string operation) => operation == RotateOperation ? 7 : operation == ScaleOperation ? 6 : operation == ShiftOperation ? 3 : operation == TangentEdgesOperation ? 1 : 0;
+
+        // A Lua boolean is stored as a numeric argument internally. Keep the
+        // accepted values and literal serialization shared by both edit paths.
+        internal static bool IsTangentVisibilityValue(double value) => value == 0 || value == 1;
+        internal static string TangentVisibilityLiteral(double value) => value == 1 ? "true" : "false";
 
         internal static bool UsesCenterPoint(string operation) => operation == SphereOperation;
         internal static bool IsCylinder(string operation) => operation == CylinderOperation || operation == EllipticalCylinderOperation;

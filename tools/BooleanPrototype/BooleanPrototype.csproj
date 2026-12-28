@@ -21,6 +21,7 @@
                       $(EditorSource)/ConstructionTree/Lua/Evaluation/PlacementBasis.cs;
                       $(EditorSource)/ConstructionTree/Lua/Evaluation/PlacementBasis.PrimitiveValidation.cs;
                       $(EditorSource)/ModelingWorkspace/Preview/BooleanPreview.cs;
+                      $(EditorSource)/ModelingWorkspace/Preview/BooleanPreviewEdges.cs;
                       $(EditorSource)/ModelingWorkspace/Preview/TangentSeam.cs;
                       $(EditorSource)/ModelingWorkspace/Preview/NativeBoolean.cs;
                       $(EditorSource)/ConstructionTree/Lua/Parsing/LuaPrimitiveSignatures.cs;

@@ -65,7 +65,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return null;
 
             if (operation == LuaPrimitiveSignatures.TangentEdgesOperation &&
-                ((values[0] != 0 && values[0] != 1) || bindings.Any(binding => binding != null) || formulas?.Any(formula => formula != null) == true))
+                (!LuaPrimitiveSignatures.IsTangentVisibilityValue(values[0]) || bindings.Any(binding => binding != null) || formulas?.Any(formula => formula != null) == true))
                 return null;
 
             string text;
@@ -91,7 +91,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 else if (operation == LuaPrimitiveSignatures.TangentEdgesOperation)
                 {
                     var flag = entry.Numbers.Single();
-                    text = source.Remove(flag.Start, flag.Length).Insert(flag.Start, values[0] == 1 ? "true" : "false");
+                    text = source.Remove(flag.Start, flag.Length).Insert(flag.Start, LuaPrimitiveSignatures.TangentVisibilityLiteral(values[0]));
                 }
                 else
                 {

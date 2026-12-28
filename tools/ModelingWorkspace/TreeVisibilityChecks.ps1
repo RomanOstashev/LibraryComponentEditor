@@ -72,7 +72,8 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(width/2,0,50),Vector3D
         Assert ($branch.VisibilityState -ceq 'Hidden' -and $copy.VisibilityState -ceq 'Hidden' -and
             $geometry.Content.Children.Count -eq 0) 'Hiding the parent did not hide both result bodies.'
         $modelIds = $scene.GetType().GetField('_bodyIds', $flags).GetValue($scene)
-        Assert ($modelIds.Count -eq 0) 'Hidden bodies are still registered for hit testing.'
+        $accepted = $scene.GetType().GetField('_acceptedBodyPreviews', $flags).GetValue($scene)
+        Assert ($modelIds.Count -eq 0 -and $accepted.Count -eq 0) 'Hidden bodies are still registered for hit testing or accepted preview lookup.'
         Click-ModelingButton $eye
         Assert ($geometry.Content.Children.Count -eq 2) 'Showing the branch did not restore both result bodies.'
 

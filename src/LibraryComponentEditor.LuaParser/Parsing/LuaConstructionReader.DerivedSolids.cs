@@ -208,7 +208,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
 
             var body = _nodes[input];
-            string prefix = body.SolidName + ":ShowTangentEdges:statement:";
+            string prefix = body.SolidName + ":" + operation + ":statement:";
             int ordinal = _nodes.Count(node => node.Name.StartsWith(prefix, StringComparison.Ordinal)) + 1;
             var index = AppendConstruction(new LuaConstruction(prefix + ordinal, operation,
                 ConstructionOutput.Solid, statement.Span.Start, statement.Span.Length,

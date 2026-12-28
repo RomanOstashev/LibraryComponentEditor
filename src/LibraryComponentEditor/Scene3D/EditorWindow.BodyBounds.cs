@@ -34,6 +34,22 @@ namespace LibraryComponentEditor
                 return Rect3D.Empty;
             }
 
+            var fallback = new HashSet<SolidRecipe>();
+            var bounds = Rect3D.Empty;
+            foreach (var body in BodiesForMeasurement(model))
+            {
+                var bodyBounds = BoundsForBody(body.Id, body.Shape, fallback);
+                if (Scene3D.SceneViewport.ValidBodyBounds(bodyBounds))
+                    bounds.Union(bodyBounds);
+            }
+            foreach (var recipe in _fallbackBodyBounds.Keys.Where(recipe => !fallback.Contains(recipe)).ToArray())
+                _fallbackBodyBounds.Remove(recipe);
+
+            return Scene3D.SceneViewport.ValidBodyBounds(bounds) ? bounds : Rect3D.Empty;
+        }
+
+        private IEnumerable<(Guid Id, SolidRecipe Shape)> BodiesForMeasurement(ConstructionModel model)
+        {
             var selected = SelectedBodyTerminals();
             if (!Constructions.HasMultipleSelection && _pickedSolid.HasValue)
             {
@@ -56,32 +72,18 @@ namespace LibraryComponentEditor
                 bodies = bodies.Concat(GetBooleanOperands(visibleOnly: true)
                     .Where(node => selected.Contains(node.Id) && IsBodyVisible(node.Id))
                     .Select(node => (Id: node.Id, Shape: SourcesPane.GetDisplayedBody(node.Id))));
-
-            var accepted = Scene.AcceptedBodyBounds();
-            var fallback = new HashSet<SolidRecipe>();
-            var bounds = Rect3D.Empty;
-            foreach (var body in bodies)
-            {
-                var bodyBounds = BoundsForBody(body.Id, body.Shape, accepted, fallback);
-                if (Scene3D.SceneViewport.ValidBodyBounds(bodyBounds))
-                    bounds.Union(bodyBounds);
-            }
-            foreach (var recipe in _fallbackBodyBounds.Keys.Where(recipe => !fallback.Contains(recipe)).ToArray())
-                _fallbackBodyBounds.Remove(recipe);
-
-            return Scene3D.SceneViewport.ValidBodyBounds(bounds) ? bounds : Rect3D.Empty;
+            return bodies;
         }
 
-        private Rect3D BoundsForBody(Guid id, SolidRecipe recipe, IReadOnlyDictionary<Guid, Rect3D> accepted,
-            HashSet<SolidRecipe> fallback)
+        private Rect3D BoundsForBody(Guid id, SolidRecipe recipe, HashSet<SolidRecipe> fallback)
         {
             if (recipe == null)
                 return Rect3D.Empty;
 
             // Reuse the same evaluated mesh already rendered in the scene. The
             // recipe identity also protects against a stale mesh during refresh.
-            if (_portSurfaceSolids.TryGetValue(id, out var renderedRecipe) && ReferenceEquals(recipe, renderedRecipe))
-                return accepted.TryGetValue(id, out var bounds) ? bounds : Rect3D.Empty;
+            if (TryGetAcceptedRecipePreview(id, recipe, out var rendered))
+                return rendered?.Mesh.Bounds ?? Rect3D.Empty;
 
             if (_operandSelectionCache.TryGetValue(recipe, out var operand))
                 return operand == null || operand.IsEmpty ? Rect3D.Empty : operand.Mesh.Bounds;

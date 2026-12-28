@@ -27,6 +27,7 @@
 . (Join-Path $PSScriptRoot 'SolidActionChecks.ps1')
 . (Join-Path $PSScriptRoot 'ScaleActionChecks.ps1')
 . (Join-Path $PSScriptRoot 'TangentEdgesChecks.ps1')
+. (Join-Path $PSScriptRoot 'TangentInheritanceChecks.ps1')
 . (Join-Path $PSScriptRoot 'NamedTransformChecks.ps1')
 . (Join-Path $PSScriptRoot 'CompoundTransformChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanActionChecks.ps1')

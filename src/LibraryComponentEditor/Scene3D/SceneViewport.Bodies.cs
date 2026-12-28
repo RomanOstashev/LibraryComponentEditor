@@ -11,7 +11,8 @@ namespace LibraryComponentEditor.Scene3D
 {
     public partial class SceneViewport
     {
-        private readonly Dictionary<Model3D, (Guid Id, PrimitivePreview Preview)> _bodyIds = new Dictionary<Model3D, (Guid, PrimitivePreview)>();
+        private readonly Dictionary<Model3D, Guid> _bodyIds = new Dictionary<Model3D, Guid>();
+        private readonly Dictionary<Guid, PrimitivePreview> _acceptedBodyPreviews = new Dictionary<Guid, PrimitivePreview>();
         private readonly HashSet<Guid> _selectedBodies = new HashSet<Guid>();
         internal bool AdditiveSelection { get; private set; }
 
@@ -38,25 +39,22 @@ namespace LibraryComponentEditor.Scene3D
             UpdateFitModelAvailability();
         }
 
-        internal PrimitivePreview AcceptedBodyPreview(Guid id)
-        {
-            foreach (var body in _bodyIds.Values)
-                if (body.Id == id)
-                    return body.Preview;
-            return null;
-        }
+        internal PrimitivePreview AcceptedBodyPreview(Guid id) =>
+            _acceptedBodyPreviews.TryGetValue(id, out var preview) ? preview : null;
 
         internal void ShowAccepted(IEnumerable<KeyValuePair<Guid, PrimitivePreview>> solids)
         {
             var group = new Model3DGroup();
             _bodyIds.Clear();
+            _acceptedBodyPreviews.Clear();
             foreach (var solid in solids)
             {
                 if (solid.Value == null || solid.Value.IsEmpty)
                     continue;
                 var model = new GeometryModel3D(solid.Value.Mesh, _solidMaterial);
                 group.Children.Add(model);
-                _bodyIds.Add(model, (solid.Key, solid.Value));
+                _bodyIds.Add(model, solid.Key);
+                _acceptedBodyPreviews.Add(solid.Key, solid.Value);
             }
 
             group.Freeze();
@@ -85,11 +83,11 @@ namespace LibraryComponentEditor.Scene3D
         {
             var regularEdges = new Point3DCollection();
             var selectedEdges = new Point3DCollection();
-            foreach (var body in _bodyIds.Values)
+            foreach (var body in _acceptedBodyPreviews)
             {
-                bool selected = _selectedBodies.Contains(body.Id);
+                bool selected = _selectedBodies.Contains(body.Key);
                 var target = selected ? selectedEdges : regularEdges;
-                foreach (var point in selected ? body.Preview.SelectionEdges : body.Preview.Edges)
+                foreach (var point in selected ? body.Value.SelectionEdges : body.Value.Edges)
                     target.Add(point);
             }
             regularEdges.Freeze();
@@ -178,7 +176,7 @@ namespace LibraryComponentEditor.Scene3D
                 if (ReferenceEquals(model, DraftGeometry.Content))
                     yield return (null, hit.RayHit);
                 else if (_bodyIds.TryGetValue(model, out var body))
-                    yield return (body.Id, hit.RayHit);
+                    yield return (body, hit.RayHit);
             }
         }
 
