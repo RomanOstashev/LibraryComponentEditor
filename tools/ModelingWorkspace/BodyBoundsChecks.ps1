@@ -38,6 +38,27 @@ Style.SetDetailedGeometry(geometry)
     $ctrl = [Windows.Input.ModifierKeys]::Control
     $pick = $editor.GetType().GetMethod('SelectSceneBody', $flags)
     $additivePick = $scene.GetType().GetProperty('AdditiveSelection', $flags).GetSetMethod($true)
+    $draftProperty = $card.GetType().GetProperty('Draft', $flags)
+    function Assert-BodyBoundsDraft([string]$operation, [bool]$saved) {
+        $draft = $draftProperty.GetValue($card)
+        Assert ($null -ne $draft -and $card.IsVisible) "The $operation measurement scenario has no open modeling card."
+        $actual = $draft.GetType().GetProperty('Operation', $flags).GetValue($draft)
+        $target = $draft.GetType().GetProperty('TargetId', $flags).GetValue($draft)
+        Assert ($actual -ceq $operation -and ($null -ne $target) -eq $saved) "The $operation measurement scenario opened the wrong modeling card."
+    }
+    function Select-BodyForBoundsEdit {
+        # Enter commits and closes the card, but keeps the selected tree row.
+        # A fresh selection must raise the selection event to reopen editing.
+        Clear-ConstructionSelection $tree
+        Select-ModelingNode $editor $tree 'block'
+        Assert-BodyBoundsDraft 'CreateBlock' $true
+    }
+    function Open-BodyBoundsAction([string]$name, [string]$operation) {
+        $action = $palette.FindName($name)
+        Assert ($action.IsVisible -and $action.IsEnabled) "The $name measurement action is unavailable."
+        Click-ModelingButton $action
+        Assert-BodyBoundsDraft $operation $false
+    }
     function Assert-MeasuredBounds([double]$x, [double]$y, [double]$z) {
         $bounds = $boundsField.GetValue($scene)
         Assert ($legend.IsVisible -and -not $outline.IsHitTestVisible -and -not $outline.Data.IsEmpty() -and
@@ -145,7 +166,8 @@ Style.SetDetailedGeometry(geometry)
 '@
         [IO.File]::WriteAllText($lua, $editable)
         Assert ($open.Invoke($editor, $folder)) 'Could not load editable measurement fixture.'
-        Select-ModelingNode $editor $tree 'block'
+        Select-BodyForBoundsEdit
+        Assert ($button.IsEnabled -and -not $legend.IsVisible) 'The editable block cannot be measured or retained another template measurement.'
         Click-ModelingButton $button
         Assert-MeasuredBounds 100 100 100
         (Get-ModelingField $editor $card 0).Text = '200'
@@ -155,29 +177,33 @@ Style.SetDetailedGeometry(geometry)
         $resized = [IO.File]::ReadAllText($lua)
         Assert ($resized.Contains('CreateBlock(200, 100, 100)') -and $undo.IsEnabled) 'Dimension edit was not saved.'
 
-        Select-ModelingNode $editor $tree 'block'
+        Select-BodyForBoundsEdit
+        Assert-MeasuredBounds 200 100 100
         (Get-ModelingField $editor $card 0).Text = '300'
+        Assert (-not $legend.IsVisible -and -not $button.IsEnabled) 'A cancelled size edit showed stale dimensions.'
         Invoke-ModelingKey $scene Escape
         Assert-MeasuredBounds 200 100 100
         Assert ([IO.File]::ReadAllText($lua) -ceq $resized) 'Cancelling dimension edit changed Lua.'
 
-        Clear-ConstructionSelection $tree
-        Select-ModelingNode $editor $tree 'block'
-        Click-ModelingButton $palette.FindName('RotateButton')
+        Select-BodyForBoundsEdit
+        Open-BodyBoundsAction 'RotateButton' 'Rotate'
         $card.FindName('AxisPreset').SelectedIndex = 2
         Set-ModelingInput (Get-ModelingField $editor $card 0) '90'
         Assert (-not $button.IsEnabled -and -not $legend.IsVisible) 'An unfinished rotation showed stale dimensions.'
-        Click-ModelingButton $card.FindName('ApplyButton')
+        $apply = $card.FindName('ApplyButton')
+        Assert ($apply.IsVisible -and $apply.IsEnabled) 'Rotation draft cannot be applied.'
+        Click-ModelingButton $apply
         Assert-MeasuredBounds 100 200 100
         $rotated = [IO.File]::ReadAllText($lua)
         Assert ($rotated.Contains(':Rotate(')) 'Rotation was not saved.'
 
-        Click-ModelingButton $palette.FindName('ShiftButton')
+        Open-BodyBoundsAction 'ShiftButton' 'Shift'
         Set-ModelingInput (Get-ModelingField $editor $card 0) '50'
+        Assert (-not $button.IsEnabled -and -not $legend.IsVisible) 'An unfinished shift showed stale dimensions.'
         Invoke-ModelingKey $scene Escape
         Assert-MeasuredBounds 100 200 100
         Assert ([IO.File]::ReadAllText($lua) -ceq $rotated) 'Cancelling a shift changed Lua.'
-        Click-ModelingButton $palette.FindName('CreateBlockButton')
+        Open-BodyBoundsAction 'CreateBlockButton' 'CreateBlock'
         Assert (-not $button.IsEnabled -and -not $legend.IsVisible) 'A new construction draft retained a stale frame.'
         Invoke-ModelingKey $scene Escape
         Assert-MeasuredBounds 100 200 100
