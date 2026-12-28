@@ -18,6 +18,8 @@ namespace LibraryComponentEditor.ConstructionTree
         private readonly Dictionary<Guid, ConstructionNode> _nodesById = new Dictionary<Guid, ConstructionNode>();
         private readonly Dictionary<Guid, List<ConstructionNode>> _dependents;
         private readonly HashSet<Guid> _consumedSolids = new HashSet<Guid>();
+        private readonly Dictionary<Guid, Guid> _sceneRoots = new Dictionary<Guid, Guid>();
+        private readonly Dictionary<Guid, Guid> _basisTerminals = new Dictionary<Guid, Guid>();
 
         private readonly HashSet<Guid> _publishedSolids;
 
@@ -68,6 +70,17 @@ namespace LibraryComponentEditor.ConstructionTree
             Nodes = Array.AsReadOnly(snapshot);
             EvaluationOrder = GetEvaluationOrder(snapshot, _dependents);
             ResultSolids = Array.AsReadOnly(EvaluationOrder.Where(node => GetRole(node.Id) == ConstructionRole.Result).ToArray());
+            // Canonical identity is shared by the tree, scene, and edit previews.
+            foreach (var node in EvaluationOrder)
+                _sceneRoots.Add(node.Id, LuaPrimitiveSignatures.IsTransform(node.Operation)
+                    ? _sceneRoots[node.Inputs[0].NodeId] : node.Id);
+            // Preserve declaration order, even when dependencies change evaluation order.
+            BasisTerminals = Array.AsReadOnly(Nodes.Where(node => node.Output == ConstructionOutput.Auxiliary &&
+                LuaPrimitiveSignatures.IsBasisOperation(node.Operation))
+                .GroupBy(node => _sceneRoots[node.Id])
+                .Select(group => (Root: group.Key, Terminal: group.Last().Id)).ToArray());
+            foreach (var basis in BasisTerminals)
+                _basisTerminals.Add(basis.Root, basis.Terminal);
         }
 
         public IReadOnlyList<ConstructionNode> Nodes { get; }
@@ -88,7 +101,13 @@ namespace LibraryComponentEditor.ConstructionTree
         }
 
         // A copy is a distinct physical body, even if subsequent transforms are chained.
-        internal ConstructionNode GetSceneSelectionRoot(ConstructionNode node) => SceneSelectionChain(node).Last();
+        internal ConstructionNode GetSceneSelectionRoot(ConstructionNode node) => GetNode(SceneRoot(node.Id));
+
+        internal Guid SceneRoot(Guid id) => _sceneRoots.TryGetValue(id, out var root) ? root : id;
+
+        internal IReadOnlyList<(Guid Root, Guid Terminal)> BasisTerminals { get; }
+
+        internal Guid BasisTerminal(Guid id) => _basisTerminals.TryGetValue(SceneRoot(id), out var terminal) ? terminal : id;
 
         // Distinct Lua bindings and terminal transformations can still refer to
         // the same mutable STDL solid. A Clone starts a new physical body.

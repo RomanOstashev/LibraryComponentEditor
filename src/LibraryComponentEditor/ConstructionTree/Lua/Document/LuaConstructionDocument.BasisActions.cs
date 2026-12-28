@@ -24,13 +24,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var id = snapshot?.FindConstruction(change.Name);
             if (!id.HasValue)
                 return null;
-            var model = snapshot.Model;
-            Guid root = model.GetSceneSelectionRoot(model.GetNode(id.Value)).Id;
             // Editing a constructor or an earlier transform must preview the
             // terminal frame that its consumers will receive after the edit.
-            var terminal = model.Nodes.Last(node => node.Output == ConstructionOutput.Auxiliary &&
-                LuaPrimitiveSignatures.IsBasisOperation(node.Operation) && model.GetSceneSelectionRoot(node).Id == root);
-            var result = snapshot.Values.GetPlacement(snapshot.IndexOf(terminal.Id));
+            var terminal = snapshot.Model.BasisTerminal(id.Value);
+            var result = snapshot.Values.GetPlacement(snapshot.IndexOf(terminal));
             if (result != null)
             {
                 arguments = change.PrimitiveValues;

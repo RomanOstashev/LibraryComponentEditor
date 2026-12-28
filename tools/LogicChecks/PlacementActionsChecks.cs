@@ -30,6 +30,9 @@ namespace LibraryComponentEditor.LogicChecks
                 Number(30, Shape(document, "body").Placement[0], "Body follows shifted basis");
                 var shiftId = Id(document, shift.Name);
                 Check(document.Model.GetNode(shiftId).Output == ConstructionOutput.Auxiliary, "Basis action became a solid.");
+                Check(document.Model.SceneRoot(shiftId) == Id(document, "basis") &&
+                    document.Model.BasisTerminal(Id(document, "basis")) == shiftId,
+                    "Basis constructor and transformation do not share canonical identity.");
                 Check(!document.CanDerive(shift.Text, Id(document, "basis"), LuaPrimitiveSignatures.ShiftOperation), "Intermediate basis selected as terminal.");
                 var preview = document.GetBasisActionPreview(new ConstructionEditRequest(shift.Text,
                     LuaPrimitiveSignatures.PlacementOperation, Id(document, "basis"),
@@ -45,7 +48,13 @@ namespace LibraryComponentEditor.LogicChecks
                 Check(rotation != null && rotation.Text.Contains(":Rotate(Axis3D("), error ?? "Basis rotation did not generate STDL method.");
                 document = fixture.SaveScriptAndReopen(copy.Text, rotation.Text);
                 Number(30, Shape(document, "body").Placement[0], "Independent original origin");
-                var rotated = document.GetBasis(Id(document, rotation.Name));
+                var basisId = Id(document, "basis");
+                var copyId = Id(document, copy.Name);
+                var rotationId = Id(document, rotation.Name);
+                Check(document.Model.BasisTerminals.SequenceEqual(new[] { (basisId, Id(document, shift.Name)), (copyId, rotationId) }) &&
+                    document.Model.SceneRoot(rotationId) == copyId && document.Model.BasisTerminal(basisId) == Id(document, shift.Name),
+                    "Basis terminal index lost declaration order or merged an independent clone.");
+                var rotated = document.GetBasis(rotationId);
                 Check(rotated[0] == 0 && rotated[2] == -30 && rotated[3] == 1 && rotated[5] == 0, "Clone did not rotate correctly.");
                 Check(document.Model.ResultSolids.Count == 1, "Basis action polluted geometry publication.");
                 Check(document.PlacementChoices(rotation.Text, null).Any(choice => choice.Name == copy.Name && choice.Id == Id(document, rotation.Name)), "Rotated basis not offered by actual Lua variable.");

@@ -9,35 +9,15 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
-        private Guid BasisRoot(Guid id)
-        {
-            var node = _shownConstructionModel?.Nodes.FirstOrDefault(candidate => candidate.Id == id);
-            return node == null ? id : _shownConstructionModel.GetSceneSelectionRoot(node).Id;
-        }
-
-        private IEnumerable<(Guid Root, Guid Terminal)> BasisTerminals()
-        {
-            var model = _shownConstructionModel;
-            return model == null ? Enumerable.Empty<(Guid, Guid)>() :
-                model.Nodes.Where(node => node.Output == ConstructionOutput.Auxiliary &&
-                    LuaPrimitiveSignatures.IsBasisOperation(node.Operation))
-                .GroupBy(node => model.GetSceneSelectionRoot(node).Id)
-                .Select(group => (group.Key, group.Last().Id));
-        }
+        private Guid BasisRoot(Guid id) => _shownConstructionModel?.SceneRoot(id) ?? id;
 
         // If a terminal frame is invalid, an earlier valid version is not
         // a substitute for the actual mutable coordinate system.
         private IEnumerable<(Guid Root, Guid Terminal)> ResolvedBasisTerminals() =>
-            BasisTerminals().Where(basis => SourcesPane.GetBasisPreview(basis.Terminal) != null);
+            (_shownConstructionModel?.BasisTerminals ?? Array.Empty<(Guid Root, Guid Terminal)>())
+                .Where(basis => SourcesPane.GetBasisPreview(basis.Terminal) != null);
 
-        private Guid BasisTerminal(Guid id)
-        {
-            Guid root = BasisRoot(id);
-            foreach (var basis in BasisTerminals())
-                if (basis.Root == root)
-                    return basis.Terminal;
-            return id;
-        }
+        private Guid BasisTerminal(Guid id) => _shownConstructionModel?.BasisTerminal(id) ?? id;
 
         private IEnumerable<Guid> ResolvedBasisRoots() => ResolvedBasisTerminals().Select(basis => basis.Root);
 
