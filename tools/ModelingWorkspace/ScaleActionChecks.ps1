@@ -84,6 +84,7 @@
     Select-ModelingNode $editor $root 'cylinder'
     Assert ($scaleOverlay.Children.Count -eq 0) 'Scale points persisted after selection changed.'
 
+    Test-ScaleSnapshotRefresh $editor $json $lua $source
     Test-SmallScaleGeometry $editor $json $lua
 
     [IO.File]::WriteAllText($lua, $source)
@@ -141,5 +142,73 @@ Style.SetDetailedGeometry(geometry)
             $apex = [Windows.Media.Media3D.Point3D]::new(300,0,1e-6)
             Assert ($null -eq $surfaceAt.Invoke($null, @($shape, $apex, $true))) 'Thin cone apex acquired a fictitious normal.'
         }
+    }
+}
+
+
+function Test-ScaleSnapshotRefresh($editor, [string]$json, [string]$lua, [string]$source) {
+    $originalJson = [IO.File]::ReadAllText($json)
+    $fixture = $source.Replace('CreateBlock(80, 80, 100)', 'CreateBlock(80, 80, 100):Scale(Point3D(radius, 0, 0), 2, 1, 1)')
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $folder = [IO.Path]::GetDirectoryName($json)
+    $tree = $editor.FindName('Constructions')
+    $card = $editor.FindName('ModelingDraft')
+    $scene = $editor.FindName('Scene')
+    $palette = $editor.FindName('ModelingTools')
+    $parametersView = $editor.FindName('SourcesPane').FindName('ParametersSource')
+    $draftProperty = $card.GetType().GetProperty('Draft', $flags)
+    $parameters = $originalJson | ConvertFrom-Json
+    $radius = (($parameters.styleParameters | Where-Object name -ceq 'Dimensions').params | Where-Object name -ceq 'Radius')
+    try {
+        [IO.File]::WriteAllText($lua, $fixture)
+        Open-TestStyleTemplate $editor $folder
+        $scaleRow = ($tree.Items | Where-Object { $_.Node.Name -ceq 'block' }).Inputs | Where-Object { $_.Node.Operation -ceq 'Scale' }
+        Select-ModelingNode $editor $tree $scaleRow.Node.Name
+        $draft = $draftProperty.GetValue($card)
+        $target = $draft.GetType().GetProperty('TargetId', $flags)
+        $snapshot = $draft.GetType().GetProperty('ModelParameterSnapshot', $flags)
+        $radius.default = 25
+        $parametersView.FindName('Code').Text = $parameters | ConvertTo-Json -Depth 8
+        Save-Source $parametersView
+        $updated = $draftProperty.GetValue($card)
+        Assert ($target.GetValue($updated) -eq $scaleRow.Node.Id -and
+            $snapshot.GetValue($updated) -ceq [IO.File]::ReadAllText($json) -and
+            [IO.File]::ReadAllText($lua) -ceq $fixture) 'Clean saved Scale card retained a stale parameter snapshot or rewrote Lua.'
+        Set-ModelingInput (Get-ModelingField $editor $card 3) '3'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        $accepted = [IO.File]::ReadAllText($lua)
+        Assert ($accepted.Contains('Scale(Point3D(radius, 0, 0), 3, 1, 1)') -and
+            $editor.FindName('UndoModelingButton').IsEnabled) 'A refreshed Scale card could not apply one edit.'
+
+        Set-ModelingInput (Get-ModelingField $editor $card 3) '4'
+        Finish-ModelingInput (Get-ModelingField $editor $card 3)
+        $dirtyDraft = $draftProperty.GetValue($card)
+        $oldSnapshot = $snapshot.GetValue($dirtyDraft)
+        $radius.default = 30
+        $parametersView.FindName('Code').Text = $parameters | ConvertTo-Json -Depth 8
+        Save-Source $parametersView
+        $savedJson = [IO.File]::ReadAllText($json)
+        Assert ($snapshot.GetValue($draftProperty.GetValue($card)) -ceq $oldSnapshot -and
+            $oldSnapshot -cne $savedJson) 'Dirty Scale draft silently adopted different saved parameters.'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        Assert ([IO.File]::ReadAllText($lua) -ceq $accepted -and [IO.File]::ReadAllText($json) -ceq $savedJson -and
+            $card.IsVisible -and -not $card.FindName('ApplyButton').IsEnabled) 'A stale dirty Scale committed or discarded user input.'
+        Invoke-ModelingKey $scene Escape
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $fixture -and [IO.File]::ReadAllText($json) -ceq $savedJson -and
+            -not $editor.FindName('UndoModelingButton').IsEnabled) 'Rejected stale Scale consumed or inserted a history step.'
+
+        Clear-ConstructionSelection $tree
+        Select-ModelingNode $editor $tree 'block'
+        Click-ModelingButton ($palette.FindName('ScaleButton'))
+        $radius.default = 35
+        $parametersView.FindName('Code').Text = $parameters | ConvertTo-Json -Depth 8
+        Save-Source $parametersView
+        Assert ($null -eq $draftProperty.GetValue($card) -and [IO.File]::ReadAllText($lua) -ceq $fixture -and
+            $palette.FindName('ScaleButton').IsEnabled) 'Clean new Scale became a detached action instead of closing after model refresh.'
+    } finally {
+        [IO.File]::WriteAllText($json, $originalJson)
+        [IO.File]::WriteAllText($lua, $source)
+        Open-TestStyleTemplate $editor $folder
     }
 }

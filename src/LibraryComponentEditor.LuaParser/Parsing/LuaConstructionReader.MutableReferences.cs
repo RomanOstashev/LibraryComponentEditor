@@ -10,6 +10,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly Dictionary<string, List<LuaConstruction>> _mutableDeclarations =
             new Dictionary<string, List<LuaConstruction>>(StringComparer.Ordinal);
         private readonly HashSet<ConstructionOutput> _deferredMutableReads = new HashSet<ConstructionOutput>();
+        private string _opaqueMutableReadDiagnostic;
 
         private void RegisterMutableDeclaration(LuaConstruction node)
         {
@@ -31,7 +32,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             string target = output == ConstructionOutput.Solid ? "Тело используется" : "Система координат используется";
             string fragment = deferred ? "в вызванном нераспознанном фрагменте Lua." : "в нераспознанном фрагменте Lua.";
-            WarnUnsupportedSolid($"{target} {fragment}");
+            // A specific operation/publication diagnostic takes precedence over
+            // this conservative fallback for an opaque object read.
+            if (_opaqueMutableReadDiagnostic == null)
+                _opaqueMutableReadDiagnostic = $"{target} {fragment}";
         }
 
         private ConstructionOutput? KnownMutableRead(IdentifierNameSyntax name)

@@ -62,6 +62,13 @@ namespace LibraryComponentEditor
                 error = "Выберите доступную систему координат в актуальной модели.";
                 return null;
             }
+            if (draft.IsScale && (draft.SourceText != SourcesPane.LuaText ||
+                draft.ModelParameterSnapshot != SourcesPane.SavedParameterSnapshot))
+            {
+                values = null;
+                error = "Исходники изменились. Отмените масштабирование и откройте карточку заново.";
+                return null;
+            }
             if (!TryReadDraftValues(draft, out values, out error, origin))
                 return null;
 
@@ -184,7 +191,7 @@ namespace LibraryComponentEditor
                         ShowModelingDraft(null);
                     draft = null;
                 }
-                if (draft?.UsesModelParameterSnapshot == true && (draft.IsPrism || draft.IsPlacementBasis || draft.IsBasisTransform && draft.TargetId.HasValue || draft.IsNamedTransform || draft.PlacementId.HasValue || draft.HasPlacementBindingChange))
+                if (draft?.UsesModelParameterSnapshot == true && (draft.IsPrism || draft.IsPlacementBasis || draft.IsBasisTransform && draft.TargetId.HasValue || draft.IsScale || draft.IsNamedTransform || draft.PlacementId.HasValue || draft.HasPlacementBindingChange))
                     RefreshDeferredDraftFromModel(draft);
                 else if (draft?.IsBoolean == true && draft.TargetId is Guid subtraction && !draft.HasChanges &&
                     (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot))
@@ -211,7 +218,8 @@ namespace LibraryComponentEditor
             RefreshTrialOptions();
             var activeDraft = ModelingDraft.Draft;
             if (activeDraft?.IsBoolean == true || SourcesPane.VisualizationDiagnostic != null ||
-                modelChanged && (activeDraft?.IsPlacementBasis == true || IsBasisTransformDraft(activeDraft)))
+                modelChanged && (activeDraft?.IsPlacementBasis == true || IsBasisTransformDraft(activeDraft)
+                    || activeDraft?.IsScale == true || activeDraft?.IsNamedTransform == true))
                 UpdateDraftPreview();
             else if (modelChanged && activeDraft != null)
                 RefreshLocalBases();
@@ -232,7 +240,9 @@ namespace LibraryComponentEditor
                 else
                     ShowModelingDraft(null);
             }
-            else if (draft.IsNamedTransform)
+            else if (draft.IsScale || draft.IsNamedTransform)
+                // A new action owns an input body. Do not silently recreate
+                // it as an unrelated draft without the original input.
                 ShowModelingDraft(null);
             else
                 ShowModelingDraft(ConstructionDraftFactory.Create(SourcesPane.LuaText, draft.Operation));
