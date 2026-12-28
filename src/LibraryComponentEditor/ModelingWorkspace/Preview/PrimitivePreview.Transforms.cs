@@ -16,12 +16,25 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (!TryRecipeMatrix(shape, out var matrix, extraOperation, extraValues))
                 return null;
 
+            bool scaled = shape.Steps.Any(step => step.Operation == LuaPrimitiveSignatures.ScaleOperation) || extraOperation == LuaPrimitiveSignatures.ScaleOperation;
+            if (scaled && !matrix.HasInverse)
+                return null;
             var mesh = preview.Mesh.Clone();
             mesh.Positions = new Point3DCollection(preview.Mesh.Positions.Select(point => matrix.Transform(point)));
             if (mesh.Positions.Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z))
-                || shape.Placement != null && !HasVolume(mesh.Positions))
+                || (shape.Placement != null || scaled) && !HasVolume(mesh.Positions))
                 return null;
-            mesh.Normals = new Vector3DCollection(preview.Mesh.Normals.Select(normal => matrix.Transform(normal)));
+            if (scaled)
+            {
+                var inverse = matrix;
+                inverse.Invert();
+                var normals = new Vector3DCollection(preview.Mesh.Normals.Select(normal => TransformNormal(normal, inverse)));
+                if (normals.Any(normal => normal.LengthSquared == 0))
+                    return null;
+                mesh.Normals = normals;
+            }
+            else
+                mesh.Normals = new Vector3DCollection(preview.Mesh.Normals.Select(normal => matrix.Transform(normal)));
             mesh.Freeze();
             var topology = mesh;
             if (!ReferenceEquals(preview.Topology, preview.Mesh))
@@ -38,7 +51,24 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var edges = new Point3DCollection(preview.Edges.Select(point => matrix.Transform(point)));
             var selection = ReferenceEquals(preview.Edges, preview.SelectionEdges) ? edges
                 : new Point3DCollection(preview.SelectionEdges.Select(point => matrix.Transform(point)));
+            if (scaled && (edges.Concat(selection).Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z))
+                || !NumericValue.IsFinite(mesh.Bounds.SizeX) || !NumericValue.IsFinite(mesh.Bounds.SizeY) || !NumericValue.IsFinite(mesh.Bounds.SizeZ)))
+                return null;
             return new PrimitivePreview(mesh, edges, topology, selection);
+        }
+
+        // Normals are covectors: inverse-transpose the linear part (WPF uses row vectors).
+        private static Vector3D TransformNormal(Vector3D normal, Matrix3D inverse)
+        {
+            var value = new Vector3D(normal.X * inverse.M11 + normal.Y * inverse.M12 + normal.Z * inverse.M13,
+                normal.X * inverse.M21 + normal.Y * inverse.M22 + normal.Z * inverse.M23,
+                normal.X * inverse.M31 + normal.Y * inverse.M32 + normal.Z * inverse.M33);
+            double largest = Math.Max(Math.Abs(value.X), Math.Max(Math.Abs(value.Y), Math.Abs(value.Z)));
+            if (largest == 0 || !NumericValue.IsFinite(largest))
+                return new Vector3D();
+            value /= largest;
+            value.Normalize();
+            return value;
         }
 
         // A rotated solid can be flat although all three world bounds are
@@ -98,6 +128,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 matrix.Translate(new Vector3D(values[0], values[1], values[2]));
                 return true;
             }
+
+            if (operation == LuaPrimitiveSignatures.ScaleOperation)
+            {
+                if (values.Length != 6 || !values.All(NumericValue.IsFinite) || values.Skip(3).Any(value => value <= 0))
+                    return false;
+                matrix.ScaleAt(new Vector3D(values[3], values[4], values[5]), new Point3D(values[0], values[1], values[2]));
+                return true;
+            }
+            if (operation != LuaPrimitiveSignatures.RotateOperation)
+                return false;
 
             var direction = new Vector3D(values[3], values[4], values[5]);
             double scale = Math.Max(Math.Abs(direction.X), Math.Max(Math.Abs(direction.Y), Math.Abs(direction.Z)));

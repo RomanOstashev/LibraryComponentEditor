@@ -24,6 +24,7 @@ Style.SetDetailedGeometry(geometry)
     $shift = $palette.FindName('ShiftButton')
     $rotate = $palette.FindName('RotateButton')
     $clone = $palette.FindName('CloneButton')
+    $scale = $palette.FindName('ScaleButton')
     $card = $editor.FindName('ModelingDraft')
     $apply = $card.FindName('ApplyButton')
     $scene = $editor.FindName('Scene')
@@ -48,7 +49,46 @@ Style.SetDetailedGeometry(geometry)
         Assert ($shift.IsVisible -and $rotate.IsVisible -and $clone.IsVisible -and
             $shift.IsEnabled -and $rotate.IsEnabled -and $clone.IsEnabled -and
             $palette.FindName('ReversePortAxisButton').Visibility -eq 'Collapsed') 'Selected solid did not show only solid actions.'
-        Assert-ModelingActionColumns $editor $palette @($shift, $rotate, $clone)
+        Assert-ModelingActionColumns $editor $palette @($shift, $rotate, $clone, $scale)
+        Assert ($scale.IsEnabled -and $scale.IsVisible) 'Body scale action is unavailable.'
+        Click-ModelingButton $scale
+        Set-ModelingInput (Get-ModelingField $editor $card 0) '40'
+        Set-ModelingInput (Get-ModelingField $editor $card 3) '0'
+        Assert (-not $apply.IsEnabled -and [IO.File]::ReadAllText($lua) -ceq $source) 'Zero scale was accepted.'
+        Set-ModelingInput (Get-ModelingField $editor $card 3) '2'
+        $bounds = $previewBody.Content.Bounds
+        Assert ($bounds.X -eq -120 -and $bounds.SizeX -eq 160 -and $bounds.SizeY -eq 80 -and $bounds.SizeZ -eq 100) 'Scale did not preserve fixed X=40 or other extents.'
+        Click-ModelingButton $apply
+        $scaledSource = [IO.File]::ReadAllText($lua)
+        Assert-ActionIcon $scale 'ScaleActionIcon' 22
+        Assert ($scaledSource -ceq $source.Replace('CreateBlock(80, 80, 100)', 'CreateBlock(80, 80, 100):Scale(Point3D(40, 0, 0), 2, 1, 1)')) 'Scale altered source dimensions or unrelated text.'
+        Assert ($card.SelectedItem.Header -ceq 'Масштабирование') 'Scale action card did not open after commit.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Undo did not restore scale source.'
+        Click-ModelingButton $editor.FindName('RedoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $scaledSource) 'Redo did not restore scale.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Select-ModelingNode $editor $root 'block'
+        # Reopen scaled cylinder to check the analytic normal is perpendicular
+        # to its stretched tangent, rather than transformed like a displacement.
+        $cylinderScaled = $source.Replace('Vector3D(1, 0, 0)))', 'Vector3D(1, 0, 0))):Scale(Point3D(0, 300, 0), 2, 1, 1)')
+        [IO.File]::WriteAllText($lua, $cylinderScaled)
+        Assert ($open.Invoke($editor, $folder)) 'Could not reopen scaled cylinder.'
+        $cylinderRow = $root.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }
+        $scaleRow = $cylinderRow.Inputs | Where-Object { $_.Node.Operation -ceq 'Scale' }
+        $src = $editor.FindName('SourcesPane')
+        $shape = $src.GetType().GetMethod('GetWorkingBody', $flags).Invoke($src, @($scaleRow.Node.Id))
+        $previewType = $editor.GetType().Assembly.GetType('LibraryComponentEditor.ModelingWorkspace.PrimitivePreview')
+        $surfaceAt = $previewType.GetMethod('PortSurfaceAt', [Reflection.BindingFlags]'Static, NonPublic')
+        $d = 20 / [Math]::Sqrt(2)
+        $hit = [Windows.Media.Media3D.Point3D]::new(2 * $d, 300 + $d, 30)
+        $surface = $surfaceAt.Invoke($null, @($shape, $hit, $false))
+        $expected = [Windows.Media.Media3D.Vector3D]::new(1, 2, 0)
+        $expected.Normalize()
+        Assert ($surface.Item1 -eq $hit -and ($surface.Item2 - $expected).Length -lt 1e-8) 'Nonuniform scale transformed the surface normal as a direction.'
+        [IO.File]::WriteAllText($lua, $source)
+        Assert ($open.Invoke($editor, $folder)) 'Could not restore transform fixture.'
+        Select-ModelingNode $editor $root 'block'
         Click-ModelingButton $shift
         $field = Get-ModelingField $editor $card 0
         Set-ModelingInput $field '=Габариты.Ширина/2'

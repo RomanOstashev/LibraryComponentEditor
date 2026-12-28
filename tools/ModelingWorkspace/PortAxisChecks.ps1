@@ -29,7 +29,7 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         $palette = $editor.FindName('ModelingTools')
         $button = $palette.FindName('ReversePortAxisButton')
         $frame = $palette.FindName('ActionsFrame')
-        $solidActions = @('ShiftButton', 'RotateButton', 'CloneButton') | ForEach-Object { $palette.FindName($_) }
+        $solidActions = @('ShiftButton', 'RotateButton', 'CloneButton', 'ScaleButton') | ForEach-Object { $palette.FindName($_) }
         Assert ($button.Visibility -eq 'Collapsed' -and -not $button.IsEnabled -and $frame.Visibility -eq 'Collapsed') 'Actions are visible without a selected object.'
         Assert-ActionIcon $button 'ReversePortAxisIcon' 22
         $root = $editor.FindName('Constructions')

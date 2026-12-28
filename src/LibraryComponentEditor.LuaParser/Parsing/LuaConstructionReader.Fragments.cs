@@ -126,7 +126,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return;
 
             if (receiver is IdentifierNameSyntax basis && IsKnownBasisRead(basis) &&
-                (LuaPrimitiveSignatures.IsTransform(member) || member == "Scale" || member == LuaPrimitiveSignatures.CloneOperation))
+                (LuaPrimitiveSignatures.IsTransform(member) || member == LuaPrimitiveSignatures.CloneOperation))
                 WarnUnsupportedSolid("Преобразование системы координат вне объявления. Используйте цепочку методов в объявлении или Clone.");
             WarnUnsupportedBooleanCall(receiver, directCallee, member);
             NoteUnresolvedGeometryCall(receiver, member);

@@ -74,6 +74,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 }
             }
 
+            if (output == ConstructionOutput.Auxiliary && steps.Any(step => !LuaPrimitiveSignatures.IsBasisTransform(step.Operation)))
+                return false;
+
             int previous = AppendConstruction(new LuaConstruction(name, operation, output, local.Span.Start,
                 expression.Span.End - local.Span.Start, inputs, numbers, placementOffset: placementOffset,
                 comments: GetInternalComments(expression), parameterScopeOffset: _parameterScopeOffset,
@@ -107,6 +110,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             {
                 return args.Expressions.Count == 3 && TryReadNumbers(args, 3, out numbers)
                     || args.Expressions.Count == 1 && TryReadTriple(args.Expressions[0], "Vector3D", out numbers);
+            }
+            if (operation == LuaPrimitiveSignatures.ScaleOperation && args.Expressions.Count == 4
+                && TryReadTriple(args.Expressions[0], "Point3D", out var fixedPoint)
+                && TryReadNumber(args.Expressions[1], out var sx) && TryReadNumber(args.Expressions[2], out var sy)
+                && TryReadNumber(args.Expressions[3], out var sz))
+            {
+                numbers = fixedPoint.Concat(new[] { sx, sy, sz }).ToArray();
+                return true;
             }
             if (operation == LuaPrimitiveSignatures.RotateOperation && args.Expressions.Count == 2
                 && TryReadCall(args.Expressions[0], "Axis3D", 2, out var axis)

@@ -101,7 +101,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var entry = _analysis.Constructions[index];
             if (entry.Output != ConstructionOutput.Auxiliary)
                 return null;
-            if (LuaPrimitiveSignatures.IsTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation)
+            if (LuaPrimitiveSignatures.IsBasisTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation)
                 return PlacementBasis.Transform(_placements[entry.Inputs[0]], entry.Operation,
                     entry.Operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>() : GetTransform(index));
             if (entry.Operation != LuaPrimitiveSignatures.PlacementOperation)
@@ -126,6 +126,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (operation == LuaPrimitiveSignatures.ShiftOperation)
                 return arguments.All(argument => argument.Unit == Unit.Number || argument.Unit == Unit.Millimeters) ? numbers : null;
+            if (operation == LuaPrimitiveSignatures.ScaleOperation)
+                return arguments.Take(3).All(argument => argument.Unit == Unit.Number || argument.Unit == Unit.Millimeters)
+                    && arguments.Skip(3).All(argument => argument.Unit == Unit.Number) && numbers.Skip(3).All(value => value > 0) ? numbers : null;
             if (operation != LuaPrimitiveSignatures.RotateOperation
                 || arguments.Take(3).Any(argument => argument.Unit == Unit.Degrees || argument.Unit == Unit.Radians)
                 || arguments.Skip(3).Take(3).Any(argument => argument.Unit != Unit.Number)
@@ -189,7 +192,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return $"Размеры или положение тела «{entry.Name}» приводят к вырождению геометрии.";
             }
             if (LuaPrimitiveSignatures.IsTransform(entry.Operation) && GetTransform(index) == null)
-                return $"Проверьте величины и направление оси построения «{entry.Name}».";
+                return entry.Operation == LuaPrimitiveSignatures.ScaleOperation
+                    ? $"Построение «{entry.Name}»: коэффициенты масштаба должны быть положительными безразмерными числами."
+                    : $"Проверьте величины и направление оси построения «{entry.Name}».";
             int dimensions = entry.DimensionCount;
             if (dimensions == 0)
                 return null;

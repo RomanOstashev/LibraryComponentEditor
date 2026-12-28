@@ -57,7 +57,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var bindings = request.Bindings;
             var formulas = request.Formulas;
             error = "Для этого построения не удалось безопасно записать операцию в Lua.";
-            if (!IsCurrent(source) || !HasValidEditArguments(values, bindings, LuaPrimitiveSignatures.TransformCount(operation)))
+            if (!IsCurrent(source) || !HasValidEditArguments(values, bindings, LuaPrimitiveSignatures.TransformCount(operation))
+                || request.LiteralOverrides != null && request.LiteralOverrides.Length != values.Length)
                 return null;
 
             string text;
@@ -77,7 +78,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var references = ResolvePrimitiveExpressions(bindings, formulas, locals, entry.DeclarationStart, ref error, operation);
                 if (references == null)
                     return null;
-                text = locals.InsertDeclarations(PrimitiveLuaEdit.Edit(source, entry, values.Length, previous, values, references));
+                text = locals.InsertDeclarations(PrimitiveLuaEdit.Edit(source, entry, values.Length, previous, values, references, literalOverrides: request.LiteralOverrides));
             }
             else
             {

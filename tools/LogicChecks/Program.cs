@@ -21,6 +21,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("port axis reversal and formula round-trip", ReversePortAxisRoundTrip),
                 ("copy, shift and rotate", CopyShiftRotate),
                 ("branch with multiple consumers", MultipleConsumers),
+                ("fixed-point scale, identity and Lua round-trip", ScaleRoundTrip),
                 ("ordered subtraction, publication and shared operands", SubtractionRoundTrip),
                 ("parametric outdoor unit C09", OutdoorUnitRoundTrip),
                 ("group Boolean union and round-trip", UnionRoundTrip),

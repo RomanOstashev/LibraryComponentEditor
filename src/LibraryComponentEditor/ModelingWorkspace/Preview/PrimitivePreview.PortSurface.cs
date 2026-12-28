@@ -30,8 +30,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 var radial = hit - origin;
                 if (radial.LengthSquared == 0)
                     return null;
-                radial = world.Transform(radial);
-                radial.Normalize();
+                radial = TransformNormal(radial, inverse);
+                if (radial.LengthSquared == 0)
+                    return null;
                 // No planar face exists: Shift keeps the clicked surface point.
                 return (point, radial);
             }
@@ -94,8 +95,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 center = new Point3D(origin.X, origin.Y + normal.Y * v[1] / 2, origin.Z + height / 2);
             }
             else return null;
-            normal = world.Transform(normal);
-            normal.Normalize();
+            normal = TransformNormal(normal, inverse);
+            if (normal.LengthSquared == 0)
+                return null;
             return (snap ? world.Transform(center) : point, normal);
         }
 
@@ -104,8 +106,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             if (!surface.HasValue)
                 return null;
-            var normal = world.Transform(surface.Value.Normal);
-            normal.Normalize();
+            var inverse = world;
+            inverse.Invert();
+            var normal = TransformNormal(surface.Value.Normal, inverse);
+            if (normal.LengthSquared == 0)
+                return null;
             return (snap ? world.Transform(surface.Value.Origin) : point, normal);
         }
     }

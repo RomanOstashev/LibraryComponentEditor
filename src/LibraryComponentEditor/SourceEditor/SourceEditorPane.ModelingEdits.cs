@@ -25,7 +25,8 @@ namespace LibraryComponentEditor.SourceEditor
             bool boolean = LuaPrimitiveSignatures.IsBoolean(request.Operation);
             bool basisEdit = request.Operation == LuaPrimitiveSignatures.PlacementOperation ||
                 _luaDocument.IsBasisAction(request.TargetId ?? request.InputId);
-            bool requiresParameterSnapshot = boolean || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
+            bool scale = request.Operation == LuaPrimitiveSignatures.ScaleOperation;
+            bool requiresParameterSnapshot = boolean || scale || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
                 basisEdit || request.PlacementId.HasValue || request.ChangePlacementBinding;
             if (requiresParameterSnapshot)
             {
@@ -51,6 +52,8 @@ namespace LibraryComponentEditor.SourceEditor
             if (change == null || basisEdit && !PreservesPlacedMeshes(change, out error))
                 return false;
 
+            if (scale && !PreservesScaledMeshes(change, out error))
+                return false;
             if (requiresParameterSnapshot && !CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
                 return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
@@ -61,6 +64,23 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
 
             resultId = FindConstruction(change.Name);
+            return true;
+        }
+
+        private bool PreservesScaledMeshes(LuaConstructionDocument.Change change, out string error)
+        {
+            error = null;
+            foreach (var node in change.Snapshot.Model.Nodes.Where(node => node.Output == ConstructionOutput.Solid))
+            {
+                var recipe = change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(node.Id));
+                if (ModelingWorkspace.PrimitivePreview.FromRecipe(recipe) != null)
+                    continue;
+                var old = _luaDocument.Model.Nodes.FirstOrDefault(candidate => candidate.Id == node.Id);
+                if (old != null && ModelingWorkspace.PrimitivePreview.FromRecipe(_luaDocument.GetWorkingBody(old.Id)) == null)
+                    continue;
+                error = $"Масштабирование приводит к недопустимой геометрии тела «{node.Name}».";
+                return false;
+            }
             return true;
         }
 

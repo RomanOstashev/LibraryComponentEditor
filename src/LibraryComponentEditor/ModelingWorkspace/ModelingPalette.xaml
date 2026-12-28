@@ -91,6 +91,10 @@
                         ToolTip="Копировать тело" AutomationProperties.Name="Копировать тело" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CopyActionIcon}" />
                 </Button>
+                <Button x:Name="ScaleButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Scale"
+                        ToolTip="Масштабировать тело" AutomationProperties.Name="Масштабировать тело" Click="RequestSolidAction">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ScaleActionIcon}" />
+                </Button>
                 <Button x:Name="SubtractButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Subtract"
                         ToolTip="Вычитание" AutomationProperties.Name="Вычитание" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource SubtractActionIcon}" />
