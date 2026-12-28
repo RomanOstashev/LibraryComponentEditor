@@ -39,14 +39,27 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 _placementChoiceRow == null || !ReferenceEquals(selector.DataContext, _placementChoiceRow) ||
                 !(selector.SelectedItem is PlacementChoice choice) || choice == Draft.CurrentPlacementChoice)
                 return;
+            var originalDraft = Draft;
             if (!FinishInlineInput())
             {
                 ChangeDraftState(() => selector.SetCurrentValue(ComboBox.SelectedItemProperty, Draft.CurrentPlacementChoice));
                 return;
             }
+
+            // Committing a neighboring formula can reload the saved card.
+            // Resolve the selection by its semantic identity in the new
+            // choice list, not by a stale ComboBox item from the old draft.
+            var draft = Draft;
+            if (draft?.CanChoosePlacementReference != true || draft.TargetId != originalDraft.TargetId
+                || draft.Operation != originalDraft.Operation)
+                return;
+            var currentChoice = draft.PlacementChoices.FirstOrDefault(candidate =>
+                candidate.Id == choice.Id && candidate.IsLegacy == choice.IsLegacy);
+            if (currentChoice == null)
+                return;
             UpdateDraftAndNotify(() =>
             {
-                if (Draft.ChoosePlacement(choice))
+                if (draft.ChoosePlacement(currentChoice))
                 {
                     var choices = _parameterChoices;
                     _parameterChoices = null;

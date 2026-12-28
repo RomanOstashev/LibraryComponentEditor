@@ -70,6 +70,26 @@ local alternate = Placement3D(Point3D(0,0,80), Vector3D(0,0,1), Vector3D(1,0,0))
             Assert ([IO.File]::ReadAllText($lua).Contains('Placement3D(Point3D(0, 0, 0)') -and
                 [IO.File]::ReadAllText($json) -ceq $oldJson) "Placement detach changed JSON or failed for $($case.Operation)."
         }
+
+        # Finishing an expression in a saved body can reload the draft while
+        # the placement ComboBox is changing. Its semantic choice must survive.
+        $boundSource = $source + [Environment]::NewLine + @'
+local body = CreateBlock(100, 100, 100)
+local geometry = ModelGeometry()
+geometry:AddSolid(body)
+Style.SetDetailedGeometry(geometry)
+'@
+        [IO.File]::WriteAllText($lua, $boundSource)
+        Open-TestStyleTemplate $editor $folder
+        Select-ModelingNode $editor $tree 'body'
+        $width = Get-ModelingField $editor $card 0
+        $width.Text = '=50+50'
+        Select-ModelingPlacement $editor $card 'alternate'
+        Assert ((Get-ModelingPlacementChoice $editor $card).SelectedItem.Name -ceq 'alternate' -and
+            [Math]::Abs($draft.Content.Bounds.Z - 80) -lt 1e-6) 'Committing a neighboring expression dropped the selected coordinate system.'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        $withFormula = [IO.File]::ReadAllText($lua)
+        Assert ($withFormula.Contains('50+50') -and $withFormula.Contains(', alternate)')) 'Formula or placement was lost on commit.'
     } finally {
         [IO.File]::WriteAllText($lua, $oldLua)
         Open-TestStyleTemplate $editor $folder
