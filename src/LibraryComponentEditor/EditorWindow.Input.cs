@@ -32,6 +32,8 @@ namespace LibraryComponentEditor
             if (args.ChangedButton != MouseButton.Left || Constructions.IsOperationMenuHit(target))
                 return;
             FinishScenePresentationInput(restoreFocus: false);
+            if (ModelingTools.IsBoundsControl(target))
+                return;
             if (!Constructions.IsVisibilityControl(target))
             {
                 _preserveDraftFocusForVisibility = false;

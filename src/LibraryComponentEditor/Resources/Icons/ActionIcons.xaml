@@ -234,6 +234,15 @@
         <GeometryDrawing Pen="{StaticResource ActionIconPen}"
                          Geometry="M12.0001 22.08V12" />
     </DrawingGroup>
+    <DrawingImage x:Key="BodyBoundsActionIcon">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="ActionIconCanvas" />
+                <GeometryDrawing Pen="{StaticResource ActionIconPen}"
+                                 Geometry="M4 6 L11 2 L18 6 L18 14 L11 18 L4 14 Z M4 6 L11 10 L18 6 M11 10 V18 M4 20 V22 M18 20 V22 M4 21 H18 M21 6 H23 M21 14 H23 M22 6 V14" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="FitActionIcon">
         <DrawingImage.Drawing>
             <DrawingGroup>

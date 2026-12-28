@@ -32,6 +32,7 @@
 . (Join-Path $PSScriptRoot 'BooleanActionChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanTreeChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanVisualChecks.ps1')
+. (Join-Path $PSScriptRoot 'BodyBoundsChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanOperandSelectionChecks.ps1')
 . (Join-Path $PSScriptRoot 'PortPlacementChecks.ps1')
 . (Join-Path $PSScriptRoot 'PortAxisChecks.ps1')
@@ -55,6 +56,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
         Test-BooleanSubtraction $editor $json $lua
         Test-BooleanTree $editor $json $lua
         Test-BooleanVisualRegression $editor $json $lua
+        Test-BodyBounds $editor $json $lua
         Test-BooleanOperandSelection $editor $json $lua
         Test-TransformedBooleanOperand $editor $json $lua
     }

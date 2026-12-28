@@ -34,7 +34,7 @@
         $toolRows.Children[2] -eq $ports -and $secondary.Children.Count -eq 1 -and $secondary.Children[0] -eq $palette.FindName('CreatePrismButton') -and
         $ports.Children.Count -eq 2 -and $ports.Children[0] -eq $palette.FindName('PlacePortButton') -and
         $ports.Children[1] -eq $palette.FindName('CreatePlacementButton') -and
-        ($actions.Children.Name -join '|') -ceq 'ShiftButton|RotateButton|CloneButton|ScaleButton|TransformButton|TangentEdgesButton|SubtractButton|UniteButton|IntersectButton|ReversePortAxisButton' -and
+        ($actions.Children.Name -join '|') -ceq 'ShiftButton|RotateButton|CloneButton|ScaleButton|TransformButton|TangentEdgesButton|SubtractButton|UniteButton|IntersectButton|BodyBoundsButton|ReversePortAxisButton' -and
         $tools.Children.Count -eq 5 -and $tools.Children[0] -eq $button -and
         $tools.Children[1] -eq $palette.FindName('CreateCylinderButton') -and
         $tools.Children[2] -eq $palette.FindName('CreateSphereButton') -and

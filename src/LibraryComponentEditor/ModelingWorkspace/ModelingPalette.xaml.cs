@@ -8,6 +8,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         internal event Action<string> PrimitiveRequested;
         internal event Action<string> SolidActionRequested;
+        internal event Action BoundsRequested;
         internal event Action PortRequested;
         internal event Action ReversePortAxisRequested;
 
@@ -42,6 +43,17 @@ namespace LibraryComponentEditor.ModelingWorkspace
             TangentEdgesButton.ToolTip = caption;
             System.Windows.Automation.AutomationProperties.SetName(TangentEdgesButton, caption);
         }
+
+        internal void SetBoundsAction(bool visible, bool enabled, bool active)
+        {
+            SetAction(BodyBoundsButton, visible, enabled);
+            BodyBoundsButton.ToolTip = active ? "Скрыть габариты тела" : "Показать габариты тела";
+        }
+
+        internal bool IsBoundsControl(DependencyObject target) =>
+            ReferenceEquals(target, BodyBoundsButton) || target is System.Windows.Media.Visual && BodyBoundsButton.IsAncestorOf(target);
+
+        private void RequestBounds(object sender, RoutedEventArgs args) => BoundsRequested?.Invoke();
 
         internal void SetPortAction(bool enabled) => PlacePortButton.IsEnabled = enabled;
 

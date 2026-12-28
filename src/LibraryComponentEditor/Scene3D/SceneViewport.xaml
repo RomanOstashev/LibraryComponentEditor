@@ -67,6 +67,8 @@
                                  Thickness="{StaticResource SolidEdgeThickness}" />
         </helix:HelixViewport3D>
         <Canvas IsHitTestVisible="False">
+            <Path x:Name="BodyBoundsOutline" Stroke="#697C8B" StrokeThickness="1.5" StrokeDashArray="5,3"
+                  IsHitTestVisible="False" />
             <Path x:Name="OperandSelectionOutline" StrokeThickness="1.5" StrokeDashArray="4,2"
                   StrokeLineJoin="Round" IsHitTestVisible="False">
                 <Path.Stroke><SolidColorBrush Color="{StaticResource SceneDraftEdgeColor}" /></Path.Stroke>
@@ -76,6 +78,14 @@
             <Canvas x:Name="PortMarkersOverlay" />
             <Ellipse x:Name="SnapMarker" Width="8" Height="8" Fill="Black" Visibility="Collapsed" />
         </Canvas>
+        <Border x:Name="BodyBoundsLegend" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="6" Padding="6,3" Style="{StaticResource ViewportToolFrame}"
+                Visibility="Collapsed" IsHitTestVisible="False">
+            <StackPanel>
+                <TextBlock Text="Габариты по мировым осям" />
+                <TextBlock x:Name="BodyBoundsDimensions" />
+            </StackPanel>
+        </Border>
         <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" Padding="2"
                 Style="{StaticResource ViewportToolFrame}">
             <Button x:Name="FitModelButton" Width="26" Height="26" Padding="1" IsEnabled="False"
