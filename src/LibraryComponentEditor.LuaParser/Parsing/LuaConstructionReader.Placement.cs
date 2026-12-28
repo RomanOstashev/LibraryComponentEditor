@@ -26,20 +26,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 call.Expression is IdentifierNameSyntax name && _bindings.TryGetValue(name.Identifier.ValueText, out input) && IsPlacement(input);
         }
 
-        private bool TryReadBasis(ExpressionSyntax expression, out LuaNumber[] numbers)
-        {
-            numbers = null;
-            if (IsShadowedStdlGlobal(LuaPrimitiveSignatures.PlacementOperation) ||
-                IsShadowedStdlGlobal("Point3D") || IsShadowedStdlGlobal("Vector3D"))
-                return false;
-            return TryReadPlacementArguments(expression, out numbers);
-        }
-
         private bool TryReadPlacementArguments(ExpressionSyntax expression, out LuaNumber[] numbers)
         {
             numbers = null;
-            if (!TryReadCall(expression, LuaPrimitiveSignatures.PlacementOperation, out var args)
-                || args.Expressions.Count != 3 || !TryReadTriple(args.Expressions[0], "Point3D", out var origin)
+            if (!TryReadCall(expression, LuaPrimitiveSignatures.PlacementOperation, 3, out var args)
+                || !TryReadTriple(args.Expressions[0], "Point3D", out var origin)
                 || !TryReadTriple(args.Expressions[1], "Vector3D", out var z)
                 || !TryReadTriple(args.Expressions[2], "Vector3D", out var x))
                 return false;

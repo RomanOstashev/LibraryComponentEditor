@@ -174,7 +174,7 @@ namespace LibraryComponentEditor
                         ShowModelingDraft(null);
                     draft = null;
                 }
-                if (draft?.UsesModelParameterSnapshot == true && (draft.IsPrism || draft.IsPlacementBasis || draft.PlacementId.HasValue || draft.HasPlacementBindingChange))
+                if (draft?.UsesModelParameterSnapshot == true && (draft.IsPrism || draft.IsPlacementBasis || draft.IsBasisTransform && draft.TargetId.HasValue || draft.PlacementId.HasValue || draft.HasPlacementBindingChange))
                     RefreshDeferredDraftFromModel(draft);
                 else if (draft?.IsBoolean == true && draft.TargetId is Guid subtraction && !draft.HasChanges &&
                     (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot))

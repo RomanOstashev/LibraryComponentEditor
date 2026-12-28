@@ -33,7 +33,7 @@ namespace LibraryComponentEditor.LogicChecks
                 Check(!document.CanDerive(shift.Text, Id(document, "basis"), LuaPrimitiveSignatures.ShiftOperation), "Intermediate basis selected as terminal.");
                 var preview = document.GetBasisActionPreview(new ConstructionEditRequest(shift.Text,
                     LuaPrimitiveSignatures.PlacementOperation, Id(document, "basis"),
-                    new[] { 70d, 0, 0, 0, 0, 1, 1, 0, 0 }, new StyleParameterOption[9]), out error);
+                    new[] { 70d, 0, 0, 0, 0, 1, 1, 0, 0 }, new StyleParameterOption[9]), out _, out error);
                 Check(preview != null && preview[0] == 90 && document.IsCurrent(shift.Text),
                     error ?? "Editing base origin did not preview its terminal frame.");
                 var copy = document.PrepareEdit(new ConstructionEditRequest(shift.Text, LuaPrimitiveSignatures.CloneOperation, null,
@@ -60,6 +60,42 @@ namespace LibraryComponentEditor.LogicChecks
                 original[0] = -100;
                 Number(10, document.GetBasis(Id(document, "basis"))[0], "Cached frame not exposed for mutation");
                 Number(74, Shape(document, "body").Placement[0], "Repeated basis chain preview");
+
+                // A named basis must not be interpreted through constructors
+                // which Lua has replaced, including the Axis3D used by Rotate.
+                string rotatedSource = source.Replace("Vector3D(1,0,0))",
+                    "Vector3D(1,0,0)):Rotate(Axis3D(Point3D(0,0,0), Vector3D(0,1,0)), math.rad(90))");
+                string axisOverride = "_G.Axis3D = (function(original) return function(p,d) return original(p, Vector3D(1,0,0)) end end)(Axis3D)";
+                foreach (string shadow in new[] {
+                    axisOverride,
+                    "rawset(_G, 'Axis3D', function(p,d) return nil end)",
+                    "local Axis3D = function(p,d) return nil end",
+                    "_G.Point3D = function(x,y,z) return nil end",
+                    "_G.Vector3D = function(x,y,z) return nil end",
+                    "local function replace() _G.Axis3D = function(p,d) return nil end end; replace()"
+                })
+                {
+                    var rejected = fixture.Parser.Analyze(shadow + "\n" + rotatedSource);
+                    Check(rejected.Diagnostic == null && rejected.VisualizationDiagnostic != null,
+                        "A shadowed basis rotation constructor was treated as STDL: " + shadow);
+                }
+                var supported = fixture.Parser.Analyze(rotatedSource);
+                Check(supported.Diagnostic == null && supported.VisualizationDiagnostic == null &&
+                    supported.Constructions.Any(node => node.IsBasis && node.Operation == LuaPrimitiveSignatures.RotateOperation),
+                    "The standard Axis3D rotation was not recognized.");
+                var unrelated = fixture.Parser.Analyze("do local _G = {}; _G.Axis3D = function() end end\n" + rotatedSource);
+                Check(unrelated.Diagnostic == null && unrelated.VisualizationDiagnostic == null,
+                    "An unrelated local table disabled a valid STDL rotation.");
+
+                // The action writer must also reject the generated candidate
+                // when its insertion scope sees an overridden Axis3D.
+                string protectedSource = axisOverride + "\n" + source;
+                document = fixture.SaveScriptAndReopen(chain, protectedSource);
+                var rejectedRotation = document.PrepareEdit(new ConstructionEditRequest(protectedSource,
+                    LuaPrimitiveSignatures.RotateOperation, null, new[] {0d, 0, 0, 0, 1, 0, 90},
+                    new StyleParameterOption[7], inputId: Id(document, "basis")), out error);
+                Check(rejectedRotation == null && document.IsCurrent(protectedSource),
+                    "Generated basis rotation accepted an overridden Axis3D.");
 
                 string opaque = source.Replace("local body", "local alias = basis\nalias:Shift(20,0,0)\nlocal body");
                 Check(fixture.Parser.Analyze(opaque).VisualizationDiagnostic != null, "Unknown mutable basis alias was previewed silently.");

@@ -16,8 +16,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _snapshot.EditableEntryFor(id.Value)?.Output == ConstructionOutput.Auxiliary &&
             _snapshot.Values.GetPlacement(_snapshot.IndexOf(id.Value)) != null;
 
-        internal double[] GetBasisActionPreview(ConstructionEditRequest request, out string error)
+        internal double[] GetBasisActionPreview(ConstructionEditRequest request, out double[] arguments, out string error)
         {
+            arguments = null;
             var change = PrepareEdit(request, out error);
             var snapshot = change?.Snapshot;
             var id = snapshot?.FindConstruction(change.Name);
@@ -31,7 +32,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 LuaPrimitiveSignatures.IsBasisOperation(node.Operation) && model.GetSceneSelectionRoot(node).Id == root);
             var result = snapshot.Values.GetPlacement(snapshot.IndexOf(terminal.Id));
             if (result != null)
+            {
+                arguments = change.PrimitiveValues;
                 error = null;
+            }
+            else
+                error = "Не удалось вычислить итоговое положение системы координат.";
             return result;
         }
 
@@ -52,7 +58,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             error = "Не удалось безопасно выполнить действие с системой координат.";
             string operation = request.Operation;
-            if (!HasValidEditArguments(request.Values, request.Bindings, LuaPrimitiveSignatures.TransformCount(operation)))
+            if (!HasValidEditArguments(request.Values, request.Bindings, LuaPrimitiveSignatures.TransformCount(operation)) ||
+                request.LiteralOverrides != null && request.LiteralOverrides.Length != request.Values.Length)
                 return null;
             var id = (request.TargetId ?? request.InputId).Value;
             var entry = _snapshot.EditableEntryFor(id);
@@ -73,7 +80,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 var references = ResolvePrimitiveExpressions(request.Bindings, request.Formulas, locals, offset, ref error, operation);
                 if (references == null)
                     return null;
-                text = locals.InsertDeclarations(PrimitiveLuaEdit.Edit(request.Source, entry, request.Values.Length, previous, request.Values, references));
+                text = locals.InsertDeclarations(PrimitiveLuaEdit.Edit(request.Source, entry, request.Values.Length, previous, request.Values, references,
+                    literalOverrides: request.LiteralOverrides));
             }
             else
             {

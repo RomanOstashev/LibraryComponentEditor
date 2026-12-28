@@ -77,7 +77,7 @@ namespace LibraryComponentEditor
         {
             var draft = ModelingDraft.Draft;
             bool confirm = draft?.IsBoolean == true && draft.HasChanges ||
-                draft?.UsesDeferredEdits == true && (!draft.TargetId.HasValue || HasDraftChanges);
+                draft?.UsesDeferredEdits == true && !draft.IsTransform && (!draft.TargetId.HasValue || HasDraftChanges);
             if (!confirm)
                 return false;
             // Keep the draft and its selection if validation fails; the click has still been
@@ -171,6 +171,7 @@ namespace LibraryComponentEditor
             var previous = ModelingDraft.Draft;
             if (draft != null && !ReferenceEquals(draft, previous))
             {
+                draft.IsBasisTransform = draft.IsTransform && SourcesPane.IsBasisAction(draft.TargetId ?? draft.InputId);
                 if (draft.UsesModelParameterSnapshot || SourcesPane.IsBasisAction(draft.TargetId ?? draft.InputId))
                     draft.CaptureModelParameters(SourcesPane.SavedParameterSnapshot);
                 if (draft.SupportsNamedPlacement)

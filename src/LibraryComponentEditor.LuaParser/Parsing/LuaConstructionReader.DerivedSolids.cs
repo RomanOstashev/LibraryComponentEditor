@@ -49,7 +49,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 numbers = Array.Empty<LuaNumber>();
                 output = ConstructionOutput.Auxiliary;
             }
-            else if (TryReadBasis(expression, out numbers))
+            else if (TryReadPlacementArguments(expression, out numbers))
             {
                 operation = LuaPrimitiveSignatures.PlacementOperation;
                 inputs = Dependencies(numbers);
@@ -109,8 +109,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     || args.Expressions.Count == 1 && TryReadTriple(args.Expressions[0], "Vector3D", out numbers);
             }
             if (operation == LuaPrimitiveSignatures.RotateOperation && args.Expressions.Count == 2
-                && TryReadSimpleCall(args.Expressions[0], out string constructor, out var axis)
-                && constructor == "Axis3D" && axis.Expressions.Count == 2
+                && TryReadCall(args.Expressions[0], "Axis3D", 2, out var axis)
                 && TryReadTriple(axis.Expressions[0], "Point3D", out var point)
                 && TryReadTriple(axis.Expressions[1], "Vector3D", out var direction)
                 && _style.TryRadians(args.Expressions[1], out var degrees) && TryReadNumber(degrees, out var angle))

@@ -69,11 +69,21 @@ namespace LibraryComponentEditor
             bindings[index] = null;
             formulas[index] = formula;
             var request = draft.CreateEdit(values, bindings: bindings, formulas: formulas);
-            var proposed = SourcesPane.PreviewConstructionEdit(request, out string problemFormula);
-            if (proposed == null)
-                return problemFormula;
-            if (draft.IsPlacementBasis ? !PlacementBasis.IsValid(proposed) : PreviewGeometry(draft, proposed) == null)
-                return "Габариты выходят за допустимый диапазон.";
+            double[] proposed;
+            string problemFormula;
+            if (draft.IsPlacementBasis || draft.IsBasisTransform)
+            {
+                if (SourcesPane.PreviewBasisAction(request, out proposed, out problemFormula) == null)
+                    return problemFormula ?? "Проверьте итоговое положение системы координат.";
+            }
+            else
+            {
+                proposed = SourcesPane.PreviewConstructionEdit(request, out problemFormula);
+                if (proposed == null)
+                    return problemFormula;
+                if (PreviewGeometry(draft, proposed) == null)
+                    return "Габариты выходят за допустимый диапазон.";
+            }
 
             if (!draft.TargetId.HasValue || draft.UsesDeferredEdits)
                 ModelingDraft.UpdateDraftAndNotify(() => field.ChooseFormula(formula, display, proposed[index]));

@@ -90,15 +90,13 @@ namespace LibraryComponentEditor
 
         private bool TryReadBasisFrame(ConstructionDraft draft, out double[] values, out double[] frame, out string error)
         {
+            if (draft.TargetId.HasValue && draft.HasChanges)
+                return TryReadBasisAction(draft, out values, out frame, out error);
             frame = null;
             if (!TryReadBasisDraft(draft, out values, out error))
                 return false;
-            if (draft.TargetId is Guid target)
-                frame = draft.HasChanges ? SourcesPane.PreviewBasisAction(draft.CreateEdit(values), out error)
-                    : SourcesPane.GetBasis(BasisTerminal(target));
-            else
-                frame = values;
-            if (frame == null && error == null)
+            frame = draft.TargetId is Guid target ? SourcesPane.GetBasis(BasisTerminal(target)) : values;
+            if (frame == null)
                 error = "Не удалось вычислить итоговое положение системы координат.";
             return frame != null;
         }
@@ -135,16 +133,19 @@ namespace LibraryComponentEditor
             return true;
         }
 
-        private bool IsBasisTransformDraft(ConstructionDraft draft) => draft?.IsTransform == true &&
-            SourcesPane.IsBasisAction(draft.TargetId ?? draft.InputId);
+        private static bool IsBasisTransformDraft(ConstructionDraft draft) => draft?.IsBasisTransform == true;
 
         private bool TryReadBasisAction(ConstructionDraft draft, out double[] values, out double[] frame, out string error)
         {
             frame = null;
-            if (!TryReadDraftValues(draft, out values, out error))
+            if (!draft.TryReadValues(SourcesPane.ParameterValues, out values, out error))
                 return false;
-            frame = SourcesPane.PreviewBasisAction(draft.CreateEdit(values), out error);
-            return frame != null;
+            frame = SourcesPane.PreviewBasisAction(draft.CreateEdit(values), out values, out error);
+            if (frame == null)
+                return false;
+            for (int i = 0; i < values.Length; i++)
+                draft.Fields[i].SetCalculatedValue(values[i]);
+            return true;
         }
     }
 }

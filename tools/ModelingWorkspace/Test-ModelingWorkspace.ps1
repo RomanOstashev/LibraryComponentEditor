@@ -16,6 +16,7 @@
 . (Join-Path $PSScriptRoot 'PlacementBasisVisibilityChecks.ps1')
 . (Join-Path $PSScriptRoot 'PlacementBasisSelectionChecks.ps1')
 . (Join-Path $PSScriptRoot 'PlacementBasisActionChecks.ps1')
+. (Join-Path $PSScriptRoot 'PlacementBasisExpressionChecks.ps1')
 . (Join-Path $PSScriptRoot 'PlacementBasisPointChecks.ps1')
 . (Join-Path $PSScriptRoot 'SphereChecks.ps1')
 . (Join-Path $PSScriptRoot 'ConeChecks.ps1')
@@ -63,6 +64,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
         Test-PlacementBasisVisibility $editor $json $lua
         Test-PlacementBasisSelection $editor $json $lua
         Test-PlacementBasisActions $editor $json $lua
+        Test-PlacementBasisExpressions $editor $json $lua
         Test-PlacementBasisPointPicking $editor $json $lua
         if (-not $all) { Test-WorkPlaneSnap $editor $lua }
     }

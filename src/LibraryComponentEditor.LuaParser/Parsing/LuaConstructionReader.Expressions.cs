@@ -11,7 +11,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private bool TryReadPlacement(ExpressionSyntax expression, out LuaNumber[] origin)
         {
             origin = null;
-            return TryReadCall(expression, "Placement3D", out var args) && args.Expressions.Count == 3
+            return TryReadCall(expression, LuaPrimitiveSignatures.PlacementOperation, 3, out var args)
                 && IsAxis(args.Expressions[1], 0, 0, 1)
                 && IsAxis(args.Expressions[2], 1, 0, 0)
                 && TryReadTriple(args.Expressions[0], "Point3D", out origin);
@@ -27,7 +27,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private bool TryReadTriple(ExpressionSyntax expression, string function, out LuaNumber[] numbers)
         {
             numbers = null;
-            return TryReadCall(expression, function, out var args) && TryReadNumbers(args, 3, out numbers);
+            return TryReadCall(expression, function, 3, out var args) && TryReadNumbers(args, 3, out numbers);
         }
 
         private bool TryReadNumbers(ExpressionListFunctionArgumentSyntax args, int count, out LuaNumber[] numbers)
@@ -42,11 +42,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return true;
         }
 
-        private bool TryReadCall(ExpressionSyntax expression, string function, out ExpressionListFunctionArgumentSyntax args)
+        private bool TryReadCall(ExpressionSyntax expression, string function, int argumentCount, out ExpressionListFunctionArgumentSyntax args)
         {
             args = null;
             if (!TryReadSimpleCall(expression, out string name, out var arguments)
-                || name != function || arguments.Expressions.Count != 3)
+                || name != function || arguments.Expressions.Count != argumentCount
+                || IsShadowedStdlGlobal(function))
                 return false;
 
             args = arguments;

@@ -113,7 +113,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             UpdateExpression();
         }
 
-        // Prism edits stay in the draft even when replacing a saved expression.
+        // Deferred edits stay in the draft even when replacing a saved expression.
         // The flag distinguishes a deliberate literal replacement from a value
         // merely equal to the evaluated expression.
         internal bool HasLiteralOverride { get; private set; }

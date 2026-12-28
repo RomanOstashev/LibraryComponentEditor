@@ -56,11 +56,12 @@ namespace LibraryComponentEditor.SourceEditor
 
         internal bool IsBasisAction(Guid? id) => _luaDocument?.IsBasisAction(id) == true;
 
-        internal double[] PreviewBasisAction(ConstructionEditRequest request, out string error)
+        internal double[] PreviewBasisAction(ConstructionEditRequest request, out double[] arguments, out string error)
         {
+            arguments = null;
             error = "Система координат изменилась. Откройте карточку заново.";
             return _luaDocument?.IsCurrent(request.Source) == true && request.Source == LuaText
-                ? _luaDocument.GetBasisActionPreview(request, out error) : null;
+                ? _luaDocument.GetBasisActionPreview(request, out arguments, out error) : null;
         }
 
         internal bool CanDerive(Guid id, string operation) =>

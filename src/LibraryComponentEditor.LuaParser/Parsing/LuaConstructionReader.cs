@@ -176,7 +176,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return BindGeometry(local.Names[0].IdentifierName, local.Span.Start);
             }
 
-            if (operation == LuaPrimitiveSignatures.PlacementOperation && TryReadBasis(expression, out var basis))
+            if (operation == LuaPrimitiveSignatures.PlacementOperation && TryReadPlacementArguments(expression, out var basis))
             {
                 Bind(name, AddNode(name, operation, ConstructionOutput.Auxiliary, local, Dependencies(basis), basis));
                 return true;
