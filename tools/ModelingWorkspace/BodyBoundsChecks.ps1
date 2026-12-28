@@ -22,6 +22,8 @@ Style.SetDetailedGeometry(geometry)
     $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
     $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
     $tree = $editor.FindName('Constructions')
+    $card = $editor.FindName('ModelingDraft')
+    $palette = $editor.FindName('ModelingTools')
     $scene = $editor.FindName('Scene')
     $button = $editor.FindName('BodyBoundsButton')
     $legend = $scene.FindName('BodyBoundsLegend')
@@ -132,6 +134,54 @@ Style.SetDetailedGeometry(geometry)
         Assert ($button.IsEnabled -and -not $legend.IsVisible) 'Reopening a template retained the previous measurement.'
         Select-ModelingNode $editor $tree 'result'
         Assert (-not $button.IsEnabled -and -not $legend.IsVisible) 'An empty Boolean result acquired false dimensions.'
+
+        # A draft temporarily replaces accepted geometry with a ghost. The
+        # active measurement must resume after applying or cancelling it.
+        $editable = @'
+local block = CreateBlock(100, 100, 100)
+local geometry = ModelGeometry()
+geometry:AddSolid(block)
+Style.SetDetailedGeometry(geometry)
+'@
+        [IO.File]::WriteAllText($lua, $editable)
+        Assert ($open.Invoke($editor, $folder)) 'Could not load editable measurement fixture.'
+        Select-ModelingNode $editor $tree 'block'
+        Click-ModelingButton $button
+        Assert-MeasuredBounds 100 100 100
+        (Get-ModelingField $editor $card 0).Text = '200'
+        Assert (-not $legend.IsVisible -and -not $button.IsEnabled) 'A dirty draft showed the old dimensions.'
+        Invoke-ModelingKey (Get-ModelingField $editor $card 0) Enter
+        Assert-MeasuredBounds 200 100 100
+        $resized = [IO.File]::ReadAllText($lua)
+        Assert ($resized.Contains('CreateBlock(200, 100, 100)') -and $undo.IsEnabled) 'Dimension edit was not saved.'
+
+        Select-ModelingNode $editor $tree 'block'
+        (Get-ModelingField $editor $card 0).Text = '300'
+        Invoke-ModelingKey $scene Escape
+        Assert-MeasuredBounds 200 100 100
+        Assert ([IO.File]::ReadAllText($lua) -ceq $resized) 'Cancelling dimension edit changed Lua.'
+
+        Clear-ConstructionSelection $tree
+        Select-ModelingNode $editor $tree 'block'
+        Click-ModelingButton $palette.FindName('RotateButton')
+        $card.FindName('AxisPreset').SelectedIndex = 2
+        Set-ModelingInput (Get-ModelingField $editor $card 0) '90'
+        Assert (-not $button.IsEnabled -and -not $legend.IsVisible) 'An unfinished rotation showed stale dimensions.'
+        Click-ModelingButton $card.FindName('ApplyButton')
+        Assert-MeasuredBounds 100 200 100
+        $rotated = [IO.File]::ReadAllText($lua)
+        Assert ($rotated.Contains(':Rotate(')) 'Rotation was not saved.'
+
+        Click-ModelingButton $palette.FindName('ShiftButton')
+        Set-ModelingInput (Get-ModelingField $editor $card 0) '50'
+        Invoke-ModelingKey $scene Escape
+        Assert-MeasuredBounds 100 200 100
+        Assert ([IO.File]::ReadAllText($lua) -ceq $rotated) 'Cancelling a shift changed Lua.'
+        Click-ModelingButton $palette.FindName('CreateBlockButton')
+        Assert (-not $button.IsEnabled -and -not $legend.IsVisible) 'A new construction draft retained a stale frame.'
+        Invoke-ModelingKey $scene Escape
+        Assert-MeasuredBounds 100 200 100
+        Assert ([IO.File]::ReadAllText($lua) -ceq $rotated -and [IO.File]::ReadAllText($json) -ceq $expectedJson) 'Cancelling drafts or measurement changed source.'
     } finally {
         if ($enabled.IsChecked) { $enabled.IsChecked = $false }
         [IO.File]::WriteAllText($json, $originalJson)

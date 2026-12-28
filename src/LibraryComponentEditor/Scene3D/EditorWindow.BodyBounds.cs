@@ -26,9 +26,7 @@ namespace LibraryComponentEditor
         private Rect3D BoundsForSelection()
         {
             var model = _shownConstructionModel;
-            var draft = ModelingDraft.Draft;
-            if (model == null || !CanRunModelingAction || SourcesPane.VisualizationDiagnostic != null
-                || draft != null && !draft.TargetId.HasValue && !draft.IsPort)
+            if (model == null || SourcesPane.VisualizationDiagnostic != null)
             {
                 _fallbackBodyBounds.Clear();
                 return Rect3D.Empty;
@@ -97,10 +95,22 @@ namespace LibraryComponentEditor
             return result;
         }
 
+        private bool IsBodyBoundsSuspended()
+        {
+            var draft = ModelingDraft.Draft;
+            return !CanRunModelingAction || draft != null && !draft.TargetId.HasValue && !draft.IsPort;
+        }
+
         private void UpdateBodyBoundsCommand()
         {
-            var bounds = BoundsForSelection();
-            if (bounds.IsEmpty)
+            // Editable ghost geometry is not the accepted mesh. Hide stale
+            // measurements while editing, but keep the user's toggle intent
+            // until the applied/cancelled model can be measured again.
+            bool suspended = IsBodyBoundsSuspended();
+            if (suspended)
+                _fallbackBodyBounds.Clear();
+            var bounds = suspended ? Rect3D.Empty : BoundsForSelection();
+            if (!suspended && bounds.IsEmpty)
                 _showBodyBounds = false;
 
             Scene.ShowBodyBounds(_showBodyBounds ? bounds : Rect3D.Empty);
