@@ -75,8 +75,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             else
             {
-                if (!TryReadSimpleCall(expression, out operation, out var arguments)
-                    || !TryReadPrimitiveArguments(operation, arguments, out numbers, out placementOffset, out placement))
+                if (!TryReadSimpleCall(expression, out operation, out var arguments))
+                    return false;
+                if (LuaPrimitiveSignatures.IsBoolean(operation))
+                {
+                    if (!TryReadBooleanArguments(operation, arguments, out var operands))
+                        return false;
+                    int boolean = AppendBooleanDeclaration(local, name, operation, arguments, operands, expression.Span.End);
+                    Bind(name, AppendInlineSteps(local, name, steps, boolean, ConstructionOutput.Solid));
+                    return true;
+                }
+                if (!TryReadPrimitiveArguments(operation, arguments, out numbers, out placementOffset, out placement))
                     return false;
                 inputs = PrimitiveDependencies(numbers, placement);
                 if (operation == LuaPrimitiveSignatures.PrismOperation)

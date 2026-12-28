@@ -39,7 +39,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private static bool SupportsInlineTransform(LuaConstruction entry) =>
             entry.InlineOrdinal > 0 || entry.Operation == LuaPrimitiveSignatures.CloneOperation
-                || LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation);
+                || LuaPrimitiveSignatures.HasEditablePlacement(entry.Operation)
+                || LuaPrimitiveSignatures.IsBoolean(entry.Operation);
 
         private bool CanTransformOperandInline(Guid id, LuaConstruction entry) =>
             SupportsInlineTransform(entry) &&

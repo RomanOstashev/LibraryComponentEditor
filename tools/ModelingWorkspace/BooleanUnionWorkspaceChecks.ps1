@@ -74,6 +74,27 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $committed -and $accepted.Content.Children.Count -eq 1) 'Redo did not restore union.'
         Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Reopening duplicated union bodies.'
+        # A Boolean is itself a solid: extend its declaration, retain the
+        # canonical tree branch and publication, and undo only that action.
+        Select-ModelingNode $editor $tree 'unite_1'
+        $unionRoot = ($tree.Items | Where-Object { $_.Node.Name -ceq 'unite_1' }).Node.Id
+        $tangent = $palette.FindName('TangentEdgesButton')
+        Assert $tangent.IsEnabled 'Tangent flag was not offered for a published Boolean.'
+        Click-ModelingButton $tangent
+        $hidden = $committed.Replace('Unite({a, b, c})', 'Unite({a, b, c}):ShowTangentEdges(false)')
+        $result = $tree.Items | Where-Object { $_.Node.Name -ceq 'unite_1' }
+        $flag = $result.Inputs | Where-Object Icon -ceq 'ShowTangentEdges'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $hidden -and $result.Node.Id -eq $unionRoot -and
+            $flag.Node.Name -ceq 'unite_1:ShowTangentEdges:1' -and $flag.Caption -ceq 'Скрывать касательные рёбра' -and
+            $accepted.Content.Children.Count -eq 1 -and $tree.Items.Count -eq 1) 'Appending an inline Boolean flag lost the declaration or tree root.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $committed) 'Undo did not remove just the inline Boolean flag.'
+        Click-ModelingButton $editor.FindName('RedoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $hidden -and $accepted.Content.Children.Count -eq 1) 'Redo did not restore the inline Boolean flag.'
+        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Reopening the inline Boolean flag did not rebuild the mesh.'
+        Select-ModelingNode $editor $tree 'unite_1:ShowTangentEdges:1'
+        Invoke-ModelingKey $tree Delete
+        Assert ([IO.File]::ReadAllText($lua) -ceq $committed -and $accepted.Content.Children.Count -eq 1) 'Deleting a flag did not retain the original Boolean.'
         # A dynamically supplied operand table is valid Lua but outside the
         # visual subset. The old operands must not appear as published bodies.
         $pane = $editor.FindName('SourcesPane')
