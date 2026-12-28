@@ -112,10 +112,10 @@ namespace LibraryComponentEditor.LogicChecks
                 const string unboundCopy = "local basis = Placement3D(Point3D(0,0,0), Vector3D(0,0,1), Vector3D(1,0,0))\n" +
                     "local copy = basis:Clone():Shift(4e18,0,0)\nlocal body = CreateBlock(10,10,10)\n" +
                     "local result = ModelGeometry()\nresult:AddSolid(body)\nStyle.SetDetailedGeometry(result)";
-                document = fixture.SaveScriptAndReopen(chain, unboundCopy);
+                document = fixture.SaveScriptAndReopen(protectedSource, unboundCopy);
                 var originalId = Id(document, "basis");
-                var copyId = Id(document, "copy");
-                Check(document.GetBasis(document.Model.BasisTerminal(copyId)) != null, "Precision fixture copy was already invalid.");
+                var unboundCopyId = Id(document, "copy");
+                Check(document.GetBasis(document.Model.BasisTerminal(unboundCopyId)) != null, "Precision fixture copy was already invalid.");
                 var movedFrame = PlacementBasis.Identity;
                 movedFrame[0] = 4e18;
                 Check(document.PrepareEdit(new ConstructionEditRequest(unboundCopy, LuaPrimitiveSignatures.PlacementOperation,
