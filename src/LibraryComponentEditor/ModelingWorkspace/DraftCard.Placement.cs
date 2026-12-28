@@ -35,7 +35,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private void ChoosePlacementReference(object sender, SelectionChangedEventArgs args)
         {
             var selector = (ComboBox)sender;
-            if (_changingDraft || Draft?.SupportsNamedPlacement != true ||
+            if (_changingDraft || (Draft?.SupportsNamedPlacement != true && Draft?.IsNamedTransform != true) ||
                 _placementChoiceRow == null || !ReferenceEquals(selector.DataContext, _placementChoiceRow) ||
                 !(selector.SelectedItem is PlacementChoice choice) || choice == Draft.CurrentPlacementChoice)
                 return;

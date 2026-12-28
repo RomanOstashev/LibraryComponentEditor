@@ -18,6 +18,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal const string ShiftOperation = "Shift";
         internal const string RotateOperation = "Rotate";
         internal const string ScaleOperation = "Scale";
+        internal const string TransformOperation = "Transform";
         internal const string CloneOperation = "Clone";
         internal const string SubtractOperation = "Subtract";
         internal const string UniteOperation = "Unite";
@@ -37,7 +38,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             operation == PlacementOperation || IsBasisTransform(operation) || operation == CloneOperation;
 
         internal static bool IsBasisTransform(string operation) => operation == ShiftOperation || operation == RotateOperation;
-        internal static bool IsTransform(string operation) => IsBasisTransform(operation) || operation == ScaleOperation;
+        internal static bool IsTransform(string operation) => IsBasisTransform(operation) || operation == ScaleOperation || operation == TransformOperation;
         internal static bool HasEditableArguments(string operation) => HasEditablePlacement(operation) || IsTransform(operation) || operation == PlacementOperation;
         internal static int TransformCount(string operation) => operation == RotateOperation ? 7 : operation == ScaleOperation ? 6 : operation == ShiftOperation ? 3 : 0;
 

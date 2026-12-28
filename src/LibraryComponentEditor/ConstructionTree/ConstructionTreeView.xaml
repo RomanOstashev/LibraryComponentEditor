@@ -129,6 +129,9 @@
                 <DataTrigger Binding="{Binding Icon}" Value="Scale">
                     <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource ScaleActionIcon}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Icon}" Value="Transform">
+                    <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource TransformActionIcon}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Icon}" Value="Unite">
                     <Setter TargetName="ToolIcon" Property="Source" Value="{DynamicResource UniteActionIcon}" />
                 </DataTrigger>

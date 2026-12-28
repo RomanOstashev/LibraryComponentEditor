@@ -116,7 +116,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal double[] GetTransform(int index)
         {
-            string operation = _analysis.Constructions[index].Operation;
+            var entry = _analysis.Constructions[index];
+            string operation = entry.Operation;
+            if (operation == LuaPrimitiveSignatures.TransformOperation)
+                return entry.PlacementReference >= 0 && GetPlacement(entry.PlacementReference) != null ? Array.Empty<double>() : null;
             var arguments = _values[index];
             if (arguments.Length != LuaPrimitiveSignatures.TransformCount(operation))
                 return null;
@@ -170,7 +173,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else if (LuaPrimitiveSignatures.IsTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation)
             {
                 var input = _recipes[entry.Inputs[0]];
-                var values = entry.Operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>() : GetTransform(index);
+                var values = entry.Operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>()
+                    : entry.Operation == LuaPrimitiveSignatures.TransformOperation && entry.PlacementReference >= 0
+                        ? GetPlacement(entry.PlacementReference) : GetTransform(index);
                 if (input != null && values != null)
                     recipe = entry.Operation == LuaPrimitiveSignatures.CloneOperation ? input :
                         new SolidRecipe(input.Operation, input.Values,
@@ -184,6 +189,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var entry = _analysis.Constructions[index];
             if (entry.IsBasis)
                 return GetPlacement(index) == null ? $"Система координат «{entry.Name}»: проверьте начало и ненулевые непараллельные векторы X и Z." : null;
+            if (entry.Operation == LuaPrimitiveSignatures.TransformOperation)
+                return GetTransform(index) == null ? $"Система координат преобразования «{entry.Name}» недопустима." : null;
             if (entry.PlacementReference >= 0)
             {
                 if (GetPlacement(entry.PlacementReference) == null)

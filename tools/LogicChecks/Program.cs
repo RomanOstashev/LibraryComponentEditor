@@ -33,6 +33,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("prism polygon, vertex editing and round-trip", PrismRoundTrip),
                 ("local placement basis and reused primitive placement", PlacementRoundTrip),
                 ("local placement actions and independent copy", PlacementActionsRoundTrip),
+                ("named frame transform and lexical binding", NamedTransformRoundTrip),
                 ("template history storage", HistoryStorage)
             };
             int failures = 0;

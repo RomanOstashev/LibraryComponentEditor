@@ -128,6 +128,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (receiver is IdentifierNameSyntax basis && IsKnownBasisRead(basis) &&
                 (LuaPrimitiveSignatures.IsTransform(member) || member == LuaPrimitiveSignatures.CloneOperation))
                 WarnUnsupportedSolid("Преобразование системы координат вне объявления. Используйте цепочку методов в объявлении или Clone.");
+            if (member == LuaPrimitiveSignatures.TransformOperation && receiver is IdentifierNameSyntax solid &&
+                _bindings.TryGetValue(solid.Identifier.ValueText, out int index) && IsCurrentPhysicalBody(index))
+            {
+                var variable = _scope.Value.FindVariable(solid);
+                var declaration = _nodes[index];
+                if (variable != null && variable.WriteLocations.Any(write => write.Span.Start >= declaration.DeclarationStart &&
+                    write.Span.Start < declaration.Start + declaration.Length))
+                    WarnUnsupportedSolid("Преобразование тела требует поддерживаемого объявления Transform(placement:GetMatrix()).");
+            }
             WarnUnsupportedBooleanCall(receiver, directCallee, member);
             NoteUnresolvedGeometryCall(receiver, member);
         }

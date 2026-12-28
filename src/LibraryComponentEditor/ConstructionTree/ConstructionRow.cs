@@ -156,6 +156,9 @@ namespace LibraryComponentEditor.ConstructionTree
 
         private static IReadOnlyList<ConstructionRow> CreateInputs(ConstructionModel model, ConstructionNode node)
         {
+            if (node.Operation == LuaPrimitiveSignatures.TransformOperation)
+                return node.Inputs.Skip(1).Select(input => CreateOperandLink(model.GetNode(input.NodeId), "Система координат")).ToArray();
+
             bool action = ConstructionModel.IsSolidAction(node);
             if (node.Arguments.Count == 0 && !node.HasPlacement)
             {

@@ -28,6 +28,9 @@ namespace LibraryComponentEditor.SourceEditor
         internal IEnumerable<(Guid Id, SolidRecipe Shape)> ResultBodies =>
             _luaDocument?.ResultBodies ?? Enumerable.Empty<(Guid, SolidRecipe)>();
 
+        internal IEnumerable<(Guid Id, string Name, double[] Values)> TransformPlacementChoices(Guid? target, Guid? input) =>
+            _luaDocument?.TransformPlacementChoices(LuaText, target, input) ?? Enumerable.Empty<(Guid, string, double[])>();
+
         internal IEnumerable<(Guid Id, string Name, double[] Values)> PlacementChoices(Guid? target) =>
             _luaDocument?.PlacementChoices(LuaText, target) ?? Enumerable.Empty<(Guid, string, double[])>();
 

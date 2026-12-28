@@ -15,7 +15,7 @@ namespace LibraryComponentEditor
         private string[] _shownPortNames = Array.Empty<string>();
 
         private PrimitivePreview PreviewGeometry(ConstructionDraft draft, double[] values) =>
-            draft.InputId is Guid input ? PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(input), draft.Operation, values)
+            draft.InputId is Guid input ? PrimitivePreview.FromRecipe(SourcesPane.GetWorkingBody(input), draft.Operation, draft.IsNamedTransform ? draft.SelectedPlacement : values)
                 : draft.SelectedPlacement is double[] placement
                     ? PrimitivePreview.FromRecipe(new SolidRecipe(draft.Operation, values, Array.Empty<(string, double[])>(), placement: placement))
                     : draft.PlacementId.HasValue ? null : PrimitivePreview.Build(draft.Operation, values);
@@ -54,6 +54,13 @@ namespace LibraryComponentEditor
                 var result = SourcesPane.PreviewBoolean(draft.Operation, draft.BooleanOperands);
                 error = result.Error;
                 return result.Preview;
+            }
+            if (draft.IsNamedTransform && (draft.SelectedPlacement == null || draft.SourceText != SourcesPane.LuaText
+                || draft.ModelParameterSnapshot != SourcesPane.SavedParameterSnapshot))
+            {
+                values = null;
+                error = "Выберите доступную систему координат в актуальной модели.";
+                return null;
             }
             if (!TryReadDraftValues(draft, out values, out error, origin))
                 return null;
@@ -174,7 +181,7 @@ namespace LibraryComponentEditor
                         ShowModelingDraft(null);
                     draft = null;
                 }
-                if (draft?.UsesModelParameterSnapshot == true && (draft.IsPrism || draft.IsPlacementBasis || draft.IsBasisTransform && draft.TargetId.HasValue || draft.PlacementId.HasValue || draft.HasPlacementBindingChange))
+                if (draft?.UsesModelParameterSnapshot == true && (draft.IsPrism || draft.IsPlacementBasis || draft.IsBasisTransform && draft.TargetId.HasValue || draft.IsNamedTransform || draft.PlacementId.HasValue || draft.HasPlacementBindingChange))
                     RefreshDeferredDraftFromModel(draft);
                 else if (draft?.IsBoolean == true && draft.TargetId is Guid subtraction && !draft.HasChanges &&
                     (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot))
@@ -222,6 +229,8 @@ namespace LibraryComponentEditor
                 else
                     ShowModelingDraft(null);
             }
+            else if (draft.IsNamedTransform)
+                ShowModelingDraft(null);
             else
                 ShowModelingDraft(ConstructionDraftFactory.Create(SourcesPane.LuaText, draft.Operation));
         }

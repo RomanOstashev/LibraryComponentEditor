@@ -30,6 +30,7 @@
 | Применить построение | `ApplyActionIcon` | Obra `check` |
 | Отменить построение | `CancelActionIcon` | Obra `close` |
 | Сохранить | `SaveActionIcon` | Значок LCE с пропорциями и обводкой Obra |
+| Преобразовать по системе координат | `TransformActionIcon` | Obra [`cube-on-axis`](https://github.com/Obra-Studio/obra-icons-mr/blob/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs/cube-on-axis.svg) |
 | Система координат в дереве | `ConstructionPlacementIcon` | Obra `axis` |
 | Фрагмент Lua в дереве | `ConstructionCodeIcon` | Obra `code` |
 | Объявление параметра в дереве | `ConstructionParameterDeclarationIcon` | Obra `tag` |

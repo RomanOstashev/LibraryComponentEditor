@@ -18,6 +18,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
     internal sealed partial class ConstructionDraft
     {
         internal bool IsPlacementBasis => Operation == LuaPrimitiveSignatures.PlacementOperation;
+        internal bool IsNamedTransform => Operation == LuaPrimitiveSignatures.TransformOperation;
         internal bool SupportsNamedPlacement => LuaPrimitiveSignatures.SupportsNamedPlacement(Operation);
         internal Guid? PlacementId { get; private set; }
         private Guid? _initialPlacementId;
@@ -34,6 +35,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal void ConfigurePlacements(IEnumerable<(Guid Id, string Name, double[] Values)> choices)
         {
+            if (IsNamedTransform)
+            {
+                PlacementChoices = choices.Select(choice => new PlacementChoice(choice.Id, choice.Name, choice.Values)).ToArray();
+                return;
+            }
             if (!SupportsNamedPlacement)
                 return;
             // Preserve a nontrivial inline frame unless the author changes
@@ -52,8 +58,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal bool ChoosePlacement(PlacementChoice choice)
         {
-            if (!SupportsNamedPlacement || choice == null || !PlacementChoices.Contains(choice) || choice == CurrentPlacementChoice)
+            if (!(SupportsNamedPlacement || IsNamedTransform) || choice == null || !PlacementChoices.Contains(choice) || choice == CurrentPlacementChoice)
                 return false;
+            if (IsNamedTransform)
+            {
+                PlacementId = choice.Id;
+                return true;
+            }
             var fields = Fields.ToArray();
             PlacementId = choice.Id;
             _legacyOrigin = choice.IsLegacy;

@@ -34,7 +34,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var draft = Draft;
             _baseChoiceRow = null;
             _placementChoiceRow = null;
-            if (draft?.IsPrimitive == true)
+            if (draft?.IsNamedTransform == true)
+            {
+                _placementChoiceRow = new PlacementChoiceRow(draft);
+                Fields.ItemsSource = new[] { _placementChoiceRow };
+            }
+            else if (draft?.IsPrimitive == true)
             {
                 if (IsPlacementSelected && draft.SupportsNamedPlacement)
                 {

@@ -43,7 +43,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             double[] initial = null, bool[] readOnly = null, bool[] bindable = null,
             StyleParameterOption[] boundParameters = null, string[] formulas = null, Guid? inputId = null)
         {
-            if (operation == LuaPrimitiveSignatures.CloneOperation)
+            if (operation == LuaPrimitiveSignatures.CloneOperation || operation == LuaPrimitiveSignatures.TransformOperation)
                 return new ConstructionDraft(sourceText, operation, targetId, inputId);
 
             bool basis = operation == LuaPrimitiveSignatures.PlacementOperation;

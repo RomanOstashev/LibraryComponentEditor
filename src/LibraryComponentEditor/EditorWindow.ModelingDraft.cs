@@ -174,7 +174,9 @@ namespace LibraryComponentEditor
                 draft.IsBasisTransform = draft.IsTransform && SourcesPane.IsBasisAction(draft.TargetId ?? draft.InputId);
                 if (draft.UsesModelParameterSnapshot || SourcesPane.IsBasisAction(draft.TargetId ?? draft.InputId))
                     draft.CaptureModelParameters(SourcesPane.SavedParameterSnapshot);
-                if (draft.SupportsNamedPlacement)
+                if (draft.IsNamedTransform)
+                    draft.ConfigurePlacements(SourcesPane.TransformPlacementChoices(draft.TargetId, draft.InputId));
+                else if (draft.SupportsNamedPlacement)
                     draft.ConfigurePlacements(SourcesPane.PlacementChoices(draft.TargetId));
             }
             var previousTarget = previous?.TargetId;

@@ -22,7 +22,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var mesh = preview.Mesh.Clone();
             mesh.Positions = new Point3DCollection(preview.Mesh.Positions.Select(point => matrix.Transform(point)));
             if (mesh.Positions.Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z))
-                || (shape.Placement != null || scaled) && !HasVolume(mesh.Positions))
+                || (shape.Placement != null || scaled || shape.Steps.Any(step => step.Operation == LuaPrimitiveSignatures.TransformOperation)
+                    || extraOperation == LuaPrimitiveSignatures.TransformOperation) && !HasVolume(mesh.Positions))
                 return null;
             if (scaled)
             {
@@ -109,11 +110,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             matrix = Matrix3D.Identity;
             if (shape.Placement != null)
             {
-                if (!PlacementBasis.TryAxes(shape.Placement, out var x, out var y, out var z))
+                if (!TryPlacementMatrix(shape.Placement, out matrix))
                     return false;
-                var origin = shape.Placement;
-                matrix = new Matrix3D(x[0], x[1], x[2], 0, y[0], y[1], y[2], 0,
-                    z[0], z[1], z[2], 0, origin[0], origin[1], origin[2], 1);
             }
             foreach (var step in shape.Steps)
                 if (!AppendTransform(ref matrix, step.Operation, step.Values))
@@ -121,8 +119,25 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return extraOperation == null || AppendTransform(ref matrix, extraOperation, extraValues);
         }
 
+        private static bool TryPlacementMatrix(double[] origin, out Matrix3D matrix)
+        {
+            matrix = Matrix3D.Identity;
+            if (!PlacementBasis.TryAxes(origin, out var x, out var y, out var z))
+                return false;
+            matrix = new Matrix3D(x[0], x[1], x[2], 0, y[0], y[1], y[2], 0,
+                z[0], z[1], z[2], 0, origin[0], origin[1], origin[2], 1);
+            return true;
+        }
+
         private static bool AppendTransform(ref Matrix3D matrix, string operation, double[] values)
         {
+            if (operation == LuaPrimitiveSignatures.TransformOperation)
+            {
+                if (!TryPlacementMatrix(values, out var frame))
+                    return false;
+                matrix.Append(frame);
+                return true;
+            }
             if (operation == LuaPrimitiveSignatures.ShiftOperation)
             {
                 matrix.Translate(new Vector3D(values[0], values[1], values[2]));

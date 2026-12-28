@@ -95,6 +95,10 @@
                         ToolTip="Масштабировать тело" AutomationProperties.Name="Масштабировать тело" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ScaleActionIcon}" />
                 </Button>
+                <Button x:Name="TransformButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Transform"
+                        ToolTip="Преобразовать по системе координат" AutomationProperties.Name="Преобразовать по системе координат" Click="RequestSolidAction">
+                    <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource TransformActionIcon}" />
+                </Button>
                 <Button x:Name="SubtractButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Subtract"
                         ToolTip="Вычитание" AutomationProperties.Name="Вычитание" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource SubtractActionIcon}" />

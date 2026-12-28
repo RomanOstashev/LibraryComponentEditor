@@ -161,11 +161,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
-            if (TryReadDerivedSolid(expression, out string derivative, out int input, out var argumentsInOperation))
+            if (TryReadDerivedSolid(expression, out string derivative, out int input, out var argumentsInOperation, out var transformBasis))
             {
-                var inputs = new[] { input }.Concat(Dependencies(argumentsInOperation)).ToArray();
+                var inputs = new[] { input }.Concat(PrimitiveDependencies(argumentsInOperation, transformBasis)).ToArray();
                 Bind(name, AddNode(name, derivative, ConstructionOutput.Solid, local, inputs, argumentsInOperation,
-                    consumesInputs: LuaPrimitiveSignatures.IsTransform(derivative)));
+                    consumesInputs: LuaPrimitiveSignatures.IsTransform(derivative), placementReference: transformBasis.Reference,
+                    placementArgumentOffset: transformBasis.Offset, placementArgumentLength: transformBasis.Length));
                 return true;
             }
 
@@ -248,7 +249,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 visibleBodies: booleanArguments == null ? null : _bindings.Values.Where(IsCurrentPhysicalBody).Distinct().ToArray(),
                 operandOffsets: booleanArguments?.Expressions.Select(operand => operand.Span.Start).ToArray(),
                 operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray(), primitiveCallOffset: primitiveCallOffset, prismTableOffset: prismTableOffset, prismTableLength: prismTableLength, placementReference: placementReference, placementArgumentOffset: placementArgumentOffset, placementArgumentLength: placementArgumentLength,
-                visiblePlacements: LuaPrimitiveSignatures.SupportsNamedPlacement(operation) ? VisiblePlacementBindings() : null));
+                visiblePlacements: output == ConstructionOutput.Solid ? VisiblePlacementBindings() : null));
         }
 
         // Every recognized solid, including synthetic inline transform nodes,

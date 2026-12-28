@@ -19,6 +19,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             bool clone = operation == LuaPrimitiveSignatures.CloneOperation;
             bool transform = LuaPrimitiveSignatures.IsTransform(operation);
+            if (operation == LuaPrimitiveSignatures.TransformOperation && !TransformPlacementChoices(source, null, id).Any())
+                return false;
             var role = Model.GetRole(id);
             if (role == ConstructionRole.Result)
                 return clone || transform && _snapshot.Values.GetSolid(_snapshot.IndexOf(id)) != null;
@@ -74,18 +76,35 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return null;
                 name = entry.Name;
                 input = _snapshot.Analysis.Constructions[entry.Inputs[0]].Name;
-                var locals = new LuaParameterLocals(_snapshot.Analysis, entry.DeclarationStart, entry.ParameterScopeOffset);
-                var references = ResolvePrimitiveExpressions(bindings, formulas, locals, entry.DeclarationStart, ref error, operation);
-                if (references == null)
-                    return null;
-                text = locals.InsertDeclarations(PrimitiveLuaEdit.Edit(source, entry, values.Length, previous, values, references, literalOverrides: request.LiteralOverrides));
+                if (operation == LuaPrimitiveSignatures.TransformOperation)
+                {
+                    if (!TryTransformPlacement(request, out var placement) || entry.PlacementArgumentLength <= 0)
+                        return null;
+                    text = source.Remove(entry.PlacementArgumentOffset, entry.PlacementArgumentLength)
+                        .Insert(entry.PlacementArgumentOffset, placement.SolidName);
+                }
+                else
+                {
+                    var locals = new LuaParameterLocals(_snapshot.Analysis, entry.DeclarationStart, entry.ParameterScopeOffset);
+                    var references = ResolvePrimitiveExpressions(bindings, formulas, locals, entry.DeclarationStart, ref error, operation);
+                    if (references == null)
+                        return null;
+                    text = locals.InsertDeclarations(PrimitiveLuaEdit.Edit(source, entry, values.Length, previous, values, references, literalOverrides: request.LiteralOverrides));
+                }
             }
             else
             {
                 if (!inputId.HasValue || !CanDerive(source, inputId.Value, operation))
                     return null;
                 input = Model.GetNode(inputId.Value).Name;
-                text = CreateDerived(source, operation, inputId.Value, values, bindings, formulas, out name, ref error);
+                string placementName = null;
+                if (operation == LuaPrimitiveSignatures.TransformOperation)
+                {
+                    if (!TryTransformPlacement(request, out var placement))
+                        return null;
+                    placementName = placement.SolidName;
+                }
+                text = CreateDerived(source, operation, inputId.Value, values, bindings, formulas, out name, ref error, placementName);
             }
             var snapshot = AnalyzeEditedConstruction(text, name, operation, out int index, ref error);
             if (snapshot == null)
@@ -96,6 +115,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (analysis.Constructions[analysis.Constructions[index].Inputs[0]].Name != input
                 || !MatchesEditedArguments(analysis, index, values, result, bindings, formulas))
                 return null;
+
+            if (operation == LuaPrimitiveSignatures.TransformOperation)
+            {
+                int reference = analysis.Constructions[index].PlacementReference;
+                if (reference < 0 || snapshot.Model.Nodes[reference].Id != request.PlacementId
+                    || snapshot.Values.GetSolid(index) == null)
+                    return null;
+            }
 
             if (!id.HasValue)
             {
@@ -136,8 +163,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return true;
         }
 
-        private string CreateDerived(string source, string operation, Guid inputId, double[] values,
-            StyleParameterOption[] bindings, string[] formulas, out string name, ref string error)
+        private (bool Inline, int Offset, LuaSolidAddition[] Additions) DerivedInsertion(Guid inputId, string operation)
         {
             var publication = _snapshot.Analysis.Publication;
             int inputIndex = _snapshot.IndexOf(inputId);
@@ -157,6 +183,61 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (!inline && sourceBody.Start + sourceBody.Length > offset)
                 offset = publication.Offset;
 
+            return (inline, offset, additions);
+        }
+
+        internal IEnumerable<(Guid Id, string Name, double[] Values)> TransformPlacementChoices(string source, Guid? target, Guid? input)
+        {
+            if (!IsCurrent(source))
+                yield break;
+            int[] visible;
+            if (target.HasValue)
+            {
+                var entry = _snapshot.EditableEntryFor(target.Value);
+                if (entry?.Operation != LuaPrimitiveSignatures.TransformOperation)
+                    yield break;
+                visible = entry.VisiblePlacements;
+            }
+            else
+            {
+                if (!input.HasValue || _snapshot.EditableEntryFor(input.Value)?.Output != ConstructionOutput.Solid
+                    || _snapshot.Analysis.Publication == null)
+                    yield break;
+                var entry = _snapshot.EntryFor(input.Value);
+                var (inline, offset, additions) = DerivedInsertion(input.Value, LuaPrimitiveSignatures.TransformOperation);
+                visible = inline ? entry.VisiblePlacements
+                    : additions.FirstOrDefault(add => add.Start == offset)?.VisiblePlacements
+                        ?? (offset == _snapshot.Analysis.Publication.SolidOffset ? _snapshot.Analysis.Publication.VisiblePlacements : null);
+            }
+
+            foreach (int index in visible ?? Array.Empty<int>())
+            {
+                var node = Model.Nodes[index];
+                var values = _snapshot.Values.GetPlacement(index);
+                bool current = target.HasValue && _snapshot.EntryFor(target.Value).PlacementReference == index;
+                if (values != null && (current || _snapshot.EditableEntryFor(node.Id) != null))
+                    yield return (node.Id, _snapshot.Analysis.Constructions[index].SolidName, values);
+            }
+        }
+
+        private bool TryTransformPlacement(ConstructionEditRequest request, out LuaConstruction placement)
+        {
+            placement = null;
+            if (!request.PlacementId.HasValue || !TransformPlacementChoices(request.Source, request.TargetId, request.InputId)
+                .Any(choice => choice.Id == request.PlacementId.Value))
+                return false;
+            placement = _snapshot.EntryFor(request.PlacementId.Value);
+            return true;
+        }
+
+        private string CreateDerived(string source, string operation, Guid inputId, double[] values,
+            StyleParameterOption[] bindings, string[] formulas, out string name, ref string error, string placementName = null)
+        {
+            var publication = _snapshot.Analysis.Publication;
+            var sourceBody = _snapshot.EntryFor(inputId);
+            bool replaces = LuaPrimitiveSignatures.IsTransform(operation);
+            var (inline, offset, additions) = DerivedInsertion(inputId, operation);
+
             var occupied = new HashSet<string>(_snapshot.Analysis.Identifiers, StringComparer.Ordinal);
             name = inline ? LuaPrimitiveSignatures.InlineActionName(sourceBody.SolidName, operation, sourceBody.InlineOrdinal + 1)
                 : LuaTextEdits.GetIndexedName(occupied, operation.ToLowerInvariant() + "_", 1);
@@ -166,7 +247,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var references = ResolvePrimitiveExpressions(bindings, formulas, locals, offset, ref error, operation);
             if (references == null)
                 return null;
-            string method = PrimitiveLuaEdit.ActionMethod(operation, values, references);
+            string method = operation == LuaPrimitiveSignatures.TransformOperation
+                ? $":Transform({placementName}:GetMatrix())" : PrimitiveLuaEdit.ActionMethod(operation, values, references);
             if (inline)
                 return locals.InsertDeclarations(source.Insert(sourceBody.Start + sourceBody.Length, method));
 

@@ -38,6 +38,7 @@ namespace LibraryComponentEditor
                 clone: CanRunSolidAction(source, LuaPrimitiveSignatures.CloneOperation),
                 scaleVisible: visible && !SourcesPane.IsBasisAction(selected),
                 scale: CanRunSolidAction(source, LuaPrimitiveSignatures.ScaleOperation),
+                transform: (visible && !SourcesPane.IsBasisAction(selected), CanRunSolidAction(source, LuaPrimitiveSignatures.TransformOperation)),
                 reverse: CanReverseSelectedPortAxis(),
                 subtraction: BooleanActionState(LuaPrimitiveSignatures.SubtractOperation, operands),
                 union: BooleanActionState(LuaPrimitiveSignatures.UniteOperation, operands),

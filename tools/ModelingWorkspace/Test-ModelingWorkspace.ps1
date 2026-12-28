@@ -25,6 +25,8 @@
 . (Join-Path $PSScriptRoot 'PrismChecks.ps1')
 . (Join-Path $PSScriptRoot 'EllipticalCylinderChecks.ps1')
 . (Join-Path $PSScriptRoot 'SolidActionChecks.ps1')
+. (Join-Path $PSScriptRoot 'NamedTransformChecks.ps1')
+. (Join-Path $PSScriptRoot 'CompoundTransformChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanActionChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanTreeChecks.ps1')
 . (Join-Path $PSScriptRoot 'BooleanVisualChecks.ps1')
@@ -72,6 +74,8 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
     }
     if ($all -or $scenario -eq 'Transforms') {
         Test-SolidActionsAndSnap $editor $json $lua -SkipSnap:(-not $all)
+        Test-NamedTransform $editor $json $lua
+        Test-CompoundTransforms $editor $json $lua
     }
 }
 

@@ -26,7 +26,8 @@ namespace LibraryComponentEditor.SourceEditor
             bool basisEdit = request.Operation == LuaPrimitiveSignatures.PlacementOperation ||
                 _luaDocument.IsBasisAction(request.TargetId ?? request.InputId);
             bool scale = request.Operation == LuaPrimitiveSignatures.ScaleOperation;
-            bool requiresParameterSnapshot = boolean || scale || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
+            bool transform = request.Operation == LuaPrimitiveSignatures.TransformOperation;
+            bool requiresParameterSnapshot = boolean || scale || transform || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
                 basisEdit || request.PlacementId.HasValue || request.ChangePlacementBinding;
             if (requiresParameterSnapshot)
             {
@@ -52,7 +53,7 @@ namespace LibraryComponentEditor.SourceEditor
             if (change == null || basisEdit && !PreservesPlacedMeshes(change, out error))
                 return false;
 
-            if (scale && !PreservesScaledMeshes(change, out error))
+            if ((scale || transform) && !PreservesActionMeshes(change, out error))
                 return false;
             if (requiresParameterSnapshot && !CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
                 return false;
@@ -67,7 +68,7 @@ namespace LibraryComponentEditor.SourceEditor
             return true;
         }
 
-        private bool PreservesScaledMeshes(LuaConstructionDocument.Change change, out string error)
+        private bool PreservesActionMeshes(LuaConstructionDocument.Change change, out string error)
         {
             error = null;
             foreach (var node in change.Snapshot.Model.Nodes.Where(node => node.Output == ConstructionOutput.Solid))
@@ -78,7 +79,7 @@ namespace LibraryComponentEditor.SourceEditor
                 var old = _luaDocument.Model.Nodes.FirstOrDefault(candidate => candidate.Id == node.Id);
                 if (old != null && ModelingWorkspace.PrimitivePreview.FromRecipe(_luaDocument.GetWorkingBody(old.Id)) == null)
                     continue;
-                error = $"Масштабирование приводит к недопустимой геометрии тела «{node.Name}».";
+                error = $"Преобразование приводит к недопустимой геометрии тела «{node.Name}».";
                 return false;
             }
             return true;
@@ -101,8 +102,7 @@ namespace LibraryComponentEditor.SourceEditor
             {
                 var old = _luaDocument.GetWorkingBody(before[i].Id);
                 var updated = change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(after[i].Id));
-                if (old?.Placement == null || updated?.Placement == null ||
-                    old.Placement.SequenceEqual(updated.Placement))
+                if (SameRecipe(old, updated))
                     continue;
                 if (ModelingWorkspace.PrimitivePreview.FromRecipe(updated) == null &&
                     ModelingWorkspace.PrimitivePreview.FromRecipe(old) != null)
@@ -112,6 +112,18 @@ namespace LibraryComponentEditor.SourceEditor
                 }
             }
             return true;
+        }
+
+        private static bool SameRecipe(SolidRecipe before, SolidRecipe after)
+        {
+            if (before == null || after == null)
+                return before == after;
+            return before.Operation == after.Operation && before.Values.SequenceEqual(after.Values)
+                && (before.Placement ?? Array.Empty<double>()).SequenceEqual(after.Placement ?? Array.Empty<double>())
+                && before.Steps.Count == after.Steps.Count && before.Steps.Zip(after.Steps,
+                    (x, y) => x.Operation == y.Operation && x.Values.SequenceEqual(y.Values)).All(equal => equal)
+                && before.Operands.Count == after.Operands.Count &&
+                    before.Operands.Zip(after.Operands, SameRecipe).All(equal => equal);
         }
 
         private bool CheckSavedParametersSnapshot(string expected, out string error)
