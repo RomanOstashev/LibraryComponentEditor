@@ -13,29 +13,37 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             expectedNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(
                 candidate.Model.ResultSolids.Select(node => node.Name).OrderBy(name => name, StringComparer.Ordinal));
 
-        // Moving a shared frame affects all its consumers, even unpublished
-        // Boolean operands. Compare declarations in order: basis edits do not
-        // add, remove, or reorder primitive declarations.
-        private bool PreservesPlacedPrimitives(LuaConstructionSnapshot candidate, ref string error)
+        // A shared frame may feed another frame (Clone or transform) or a
+        // primitive. Keep all previously resolved consumers valid, even if a
+        // copy has no solid attached. A basis edit can add an auxiliary node
+        // but cannot remove an existing construction.
+        private bool PreservesBasisConsumers(LuaConstructionSnapshot candidate, ref string error)
         {
-            int[] Placed(LuaConstructionSnapshot snapshot) =>
-                Enumerable.Range(0, snapshot.Analysis.Constructions.Length)
-                .Where(i => snapshot.Analysis.Constructions[i].PlacementReference >= 0).ToArray();
+            bool IsConsumer(LuaConstruction entry) => entry.IsBasis || entry.PlacementReference >= 0;
+            double[] Resolve(LuaConstructionSnapshot snapshot, int index) =>
+                snapshot.Analysis.Constructions[index].IsBasis
+                    ? snapshot.Values.GetPlacement(index) : snapshot.Values.GetPrimitive(index);
+            var remaining = candidate.Analysis.Constructions.Select((entry, index) => (entry, index))
+                .Where(item => IsConsumer(item.entry)).GroupBy(item => (item.entry.Name, item.entry.Operation))
+                .ToDictionary(group => group.Key, group => new Queue<int>(group.Select(item => item.index)));
 
-            var before = Placed(_snapshot);
-            var after = Placed(candidate);
-            if (before.Length != after.Length)
-                return false;
-            for (int i = 0; i < before.Length; i++)
+            for (int i = 0; i < _snapshot.Analysis.Constructions.Length; i++)
             {
-                if (_snapshot.Values.GetPrimitive(before[i]) != null &&
-                    candidate.Values.GetPrimitive(after[i]) == null)
-                {
-                    error = $"Изменение системы координат приводит к вырождению тела «{candidate.Analysis.Constructions[after[i]].Name}».";
+                var old = _snapshot.Analysis.Constructions[i];
+                if (!IsConsumer(old))
+                    continue;
+                if (!remaining.TryGetValue((old.Name, old.Operation), out var matches) || matches.Count == 0)
                     return false;
-                }
+                int next = matches.Dequeue();
+                if (Resolve(_snapshot, i) == null || Resolve(candidate, next) != null)
+                    continue;
+                error = old.IsBasis
+                    ? $"Изменение приводит к недопустимой системе координат «{old.Name}»."
+                    : $"Изменение системы координат приводит к вырождению тела «{old.Name}».";
+                return false;
             }
-            return true;
+            return !remaining.Values.SelectMany(indices => indices)
+                .Any(index => candidate.Analysis.Constructions[index].PlacementReference >= 0);
         }
 
         private static bool HasValidEditArguments(double[] values, StyleParameterOption[] bindings, int expectedCount) =>

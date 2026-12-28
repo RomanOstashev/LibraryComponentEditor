@@ -146,6 +146,25 @@ Style.SetDetailedGeometry(result)
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $fixture) 'Global placement was not one Undo step.'
 
+        # An explicitly written identity placement is semantically global.
+        # Merely inspecting or editing dimensions must retain its source expression.
+        $identity = @'
+local body = CreateBlock(100,100,100, Placement3D(Point3D(0,0,0), Vector3D(0,0,1), Vector3D(1,0,0)))
+local result = ModelGeometry()
+result:AddSolid(body)
+Style.SetDetailedGeometry(result)
+'@
+        [IO.File]::WriteAllText($lua, $identity)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open inline identity fixture.'
+        Select-ModelingNode $editor $tree 'body'
+        Assert ((Get-ModelingPlacementChoice $editor $card).SelectedItem.Name -ceq 'Глобальные координаты' -and
+            [IO.File]::ReadAllText($lua) -ceq $identity) 'Inline world frame was not recognized without a rewrite.'
+        $field = Get-ModelingField $editor $card 0
+        Set-ModelingInput $field '120'
+        Finish-ModelingInput $field
+        Assert ([IO.File]::ReadAllText($lua).Contains('CreateBlock(120,100,100, Placement3D(Point3D(0,0,0), Vector3D(0,0,1), Vector3D(1,0,0)))')) 'Editing dimensions rewrote explicit global placement.'
+        [IO.File]::WriteAllText($lua, $fixture)
+
         # A stale saved parameter snapshot must stop single-field binding/conversion too.
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen snapshot fixture.'
         Select-ModelingNode $editor $tree 'cylinder_1'

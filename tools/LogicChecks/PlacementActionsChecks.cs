@@ -106,6 +106,25 @@ namespace LibraryComponentEditor.LogicChecks
                 Check(rejectedRotation == null && document.IsCurrent(protectedSource),
                     "Generated basis rotation accepted an overridden Axis3D.");
 
+                // Previously valid auxiliary consumers must remain valid even
+                // if no primitive uses them. 4e18 advances a 300 mm X axis;
+                // 8e18 rounds its endpoint back to the origin.
+                const string unboundCopy = "local basis = Placement3D(Point3D(0,0,0), Vector3D(0,0,1), Vector3D(1,0,0))\n" +
+                    "local copy = basis:Clone():Shift(4e18,0,0)\nlocal body = CreateBlock(10,10,10)\n" +
+                    "local result = ModelGeometry()\nresult:AddSolid(body)\nStyle.SetDetailedGeometry(result)";
+                document = fixture.SaveScriptAndReopen(chain, unboundCopy);
+                var originalId = Id(document, "basis");
+                var copyId = Id(document, "copy");
+                Check(document.GetBasis(document.Model.BasisTerminal(copyId)) != null, "Precision fixture copy was already invalid.");
+                var movedFrame = PlacementBasis.Identity;
+                movedFrame[0] = 4e18;
+                Check(document.PrepareEdit(new ConstructionEditRequest(unboundCopy, LuaPrimitiveSignatures.PlacementOperation,
+                    originalId, movedFrame, new StyleParameterOption[9]), out error) == null && error?.Contains("copy") == true,
+                    "Changing the original saved an invalid unbound coordinate-system copy.");
+                Check(document.PrepareEdit(new ConstructionEditRequest(unboundCopy, LuaPrimitiveSignatures.ShiftOperation,
+                    null, new[] {4e18, 0d, 0}, new StyleParameterOption[3], inputId: originalId), out error) == null &&
+                    error?.Contains("copy") == true && document.IsCurrent(unboundCopy), "Shifting the original saved an invalid unbound copy.");
+
                 string opaque = source.Replace("local body", "local alias = basis\nalias:Shift(20,0,0)\nlocal body");
                 Check(fixture.Parser.Analyze(opaque).VisualizationDiagnostic != null, "Unknown mutable basis alias was previewed silently.");
 

@@ -154,7 +154,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var result = snapshot.Values.GetPlacement(index);
             if (!MatchesEditedArguments(snapshot.Analysis, index, values, result, request.Bindings, request.Formulas)
                 || !MatchesPublishedResults(snapshot, Model.ResultSolids.Select(node => node.Name)) ||
-                !PreservesPlacedPrimitives(snapshot, ref error))
+                !PreservesBasisConsumers(snapshot, ref error))
                 return null;
             return new Change(text, snapshot, name, result);
         }

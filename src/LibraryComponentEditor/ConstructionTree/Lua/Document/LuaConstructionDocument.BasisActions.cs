@@ -106,7 +106,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (snapshot == null || snapshot.Analysis.Constructions[index].Output != ConstructionOutput.Auxiliary ||
                 snapshot.Values.GetPlacement(index) == null ||
                 !MatchesPublishedResults(snapshot, Model.ResultSolids.Select(node => node.Name)) ||
-                !PreservesPlacedPrimitives(snapshot, ref error))
+                !PreservesBasisConsumers(snapshot, ref error))
                 return null;
             var values = operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>() : snapshot.Values.GetTransform(index);
             if (!MatchesEditedArguments(snapshot.Analysis, index, request.Values, values, request.Bindings, request.Formulas))

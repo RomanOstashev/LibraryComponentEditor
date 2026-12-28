@@ -36,8 +36,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             if (!SupportsNamedPlacement)
                 return;
-            // Keep a saved inline Placement3D intact unless the author explicitly
-            // changes its binding. It is not the global basis and must not be labelled as such.
+            // Preserve a nontrivial inline frame unless the author changes
+            // its binding. A literal world-identity placement is global too;
+            // recognising it must not rewrite the existing Lua expression.
             _legacyOriginFields = !PlacementId.HasValue && TargetId.HasValue &&
                 Fields.Skip(OriginIndex).Any(field => field.IsReadOnly || !field.TryRead(null, out double value) || value != 0)
                 ? Fields.Skip(OriginIndex).ToArray() : null;
