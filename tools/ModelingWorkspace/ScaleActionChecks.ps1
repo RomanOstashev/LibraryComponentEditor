@@ -95,7 +95,7 @@
 function Test-SmallScaleGeometry($editor, [string]$json, [string]$lua) {
     $fixture = @'
 local tiny = CreateBlock(100,100,100)
-local thin = CreateCone(100,100,Placement3D(Point3D(300,0,0),Vector3D(0,0,1),Vector3D(1,0,0))):Scale(Point3D(300,0,0),1,1,1e-8)
+local thin = CreateRightCircularCone(100,100,Placement3D(Point3D(300,0,0),Vector3D(0,0,1),Vector3D(1,0,0))):Scale(Point3D(300,0,0),1,1,1e-8)
 local collapsed = CreateBlock(100,100,100):Scale(Point3D(0,0,0),1e-5,1e-5,1e-5):Shift(1e20,0,0)
 local geometry = ModelGeometry()
 geometry:AddSolid(tiny)
@@ -110,7 +110,7 @@ Style.SetDetailedGeometry(geometry)
     $card = $editor.FindName('ModelingDraft')
     $scene = $editor.FindName('Scene')
     $accepted = $scene.FindName('AcceptedGeometry')
-    Assert ($accepted.Content.Children.Count -eq 2) 'Valid thin cone or block is missing, or collapsed geometry was rendered.'
+    Assert ($accepted.Content.Children.Count -eq 2) "Valid thin cone or block is missing, or collapsed geometry was rendered (children=$($accepted.Content.Children.Count))."
     Select-ModelingNode $editor $tree 'tiny'
     Click-ModelingButton ($editor.FindName('ModelingTools').FindName('ScaleButton'))
     for ($i = 3; $i -lt 6; $i++) {

@@ -260,8 +260,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _nodes.Add(node);
             if (node.Output == ConstructionOutput.Solid)
                 RegisterSolid(index);
-            else if (node.IsBasis && node.InlineOrdinal == 0)
-                RegisterBasisDeclaration(node);
+            if ((node.Output == ConstructionOutput.Solid || node.IsBasis) && node.InlineOrdinal == 0)
+                RegisterMutableDeclaration(node);
             return index;
         }
 

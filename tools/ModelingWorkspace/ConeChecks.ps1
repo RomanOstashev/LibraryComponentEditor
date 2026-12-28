@@ -116,7 +116,7 @@ Style.SetDetailedGeometry(g)
         $rotatedSide = [Windows.Media.Media3D.Point3D]::new(
             ($rimPoint.X + $rotatedTip.X) / 2, ($rimPoint.Y + $rotatedTip.Y) / 2, ($rimPoint.Z + $rotatedTip.Z) / 2)
         $surface = $surfaceAt.Invoke($null, @($shape, $rotatedSide, $true))
-        Assert ($null -ne $surface -and $surface.Item1 -eq $rotatedSide) 'A valid rotated cone side lost its port surface.'
+        Assert ($null -ne $surface -and $surface.Item1 -eq $rotatedSide) "A valid rotated cone side lost its port surface (surface=$surface, hit=$rotatedSide)."
 
         $boolean = @'
 local a = CreateBlock(200, 200, 200)

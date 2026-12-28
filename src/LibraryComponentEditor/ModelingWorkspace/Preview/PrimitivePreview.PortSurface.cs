@@ -10,11 +10,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal static (Point3D Origin, Vector3D Normal)? PortSurfaceAt(SolidRecipe shape, Point3D point, bool snap)
         {
             if (shape == null || LuaPrimitiveSignatures.IsBoolean(shape.Operation) || !TryRecipeMatrix(shape, out var world) ||
-                !TryInvertLinear(world, out var inverse))
-                return null;
-            var relative = point - new Point3D(world.OffsetX, world.OffsetY, world.OffsetZ);
-            var hit = (Point3D)inverse.Transform(relative);
-            if (!NumericValue.IsFinite(hit.X) || !NumericValue.IsFinite(hit.Y) || !NumericValue.IsFinite(hit.Z))
+                !TryInvertPoint(world, point, out var inverse, out var hit))
                 return null;
             var v = PrimitiveLocalValues(shape);
             bool cylinder = LuaPrimitiveSignatures.IsCylinder(shape.Operation);
@@ -52,7 +48,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 // exact rendered apex to guard against inverse-matrix noise
                 // after arbitrary rotations and allocation of a far origin.
                 var apex = ConeApex(origin, height);
-                if (point == world.Transform(apex) || ((hit - apex) / epsilon).Length <= 1)
+                var renderedApex = world.Transform(apex);
+                bool scaled = shape.Steps.Any(step => step.Operation == LuaPrimitiveSignatures.ScaleOperation);
+                if (point == renderedApex || (scaled
+                    ? ((hit - apex) / epsilon).Length <= 1
+                    : (point - renderedApex).Length <= epsilon))
                     return null;
             }
             bool Near(double a, double b) => Math.Abs(a - b) <= epsilon;

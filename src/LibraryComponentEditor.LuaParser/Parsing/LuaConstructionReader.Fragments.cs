@@ -43,10 +43,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (node is AssignmentStatementSyntax)
                     pending.Push((node, true));
 
-                // An opaque use can retain an alias to this mutable frame.
-                // Do not continue drawing a stale basis after that alias mutates it.
-                if (node is IdentifierNameSyntax basisName && IsKnownBasisRead(basisName))
-                    WarnUnsupportedSolid("Система координат используется в нераспознанном фрагменте Lua.");
+                // An opaque read can retain a mutable object, even if its
+                // eventual mutation is through a different alias or closure.
+                if (node is IdentifierNameSyntax name && KnownMutableRead(name) is ConstructionOutput output &&
+                    (output != ConstructionOutput.Solid || CanEscapeOrMutateSolid(name)))
+                    WarnUnsupportedMutableRead(output, deferred: false);
                 mayInvokeUserCode |= ObserveStdlWrite(node, _shadowedStdlGlobals);
                 InspectUnsupportedCall(node);
                 foreach (var child in node.ChildNodes().Reverse())
@@ -56,16 +57,16 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 ApplyDeferredEffects();
         }
 
-        private readonly Dictionary<string, List<LuaConstruction>> _basisDeclarations =
+        private readonly Dictionary<string, List<LuaConstruction>> _mutableDeclarations =
             new Dictionary<string, List<LuaConstruction>>(StringComparer.Ordinal);
-        private bool _deferredBasisRead;
+        private readonly HashSet<ConstructionOutput> _deferredMutableReads = new HashSet<ConstructionOutput>();
 
-        private void RegisterBasisDeclaration(LuaConstruction node)
+        private void RegisterMutableDeclaration(LuaConstruction node)
         {
-            if (!_basisDeclarations.TryGetValue(node.SolidName, out var declarations))
+            if (!_mutableDeclarations.TryGetValue(node.SolidName, out var declarations))
             {
                 declarations = new List<LuaConstruction>();
-                _basisDeclarations.Add(node.SolidName, declarations);
+                _mutableDeclarations.Add(node.SolidName, declarations);
             }
             declarations.Add(node);
         }
@@ -78,31 +79,56 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             foreach (var node in function.DescendantNodes())
             {
                 ObserveStdlWrite(node, _deferredStdlGlobals);
-                if (node is IdentifierNameSyntax name && IsKnownBasisRead(name))
-                    _deferredBasisRead = true;
+                if (node is IdentifierNameSyntax name && KnownMutableRead(name) is ConstructionOutput output &&
+                    (output != ConstructionOutput.Solid || CanEscapeOrMutateSolid(name)))
+                    _deferredMutableReads.Add(output);
             }
         }
 
         private void ApplyDeferredEffects()
         {
             _shadowedStdlGlobals.UnionWith(_deferredStdlGlobals);
-            if (_deferredBasisRead)
-                WarnUnsupportedSolid("Система координат используется в вызванном нераспознанном фрагменте Lua.");
+            foreach (var output in _deferredMutableReads)
+                WarnUnsupportedMutableRead(output, deferred: true);
         }
 
-        private bool IsKnownBasisRead(IdentifierNameSyntax name)
+        private void WarnUnsupportedMutableRead(ConstructionOutput output, bool deferred)
         {
-            // Retain accepted declaration identities even after an unknown
-            // statement clears the current value bindings. The guide still
-            // represents that accepted object and a closure can still use it.
-            if (!_basisDeclarations.TryGetValue(name.Identifier.ValueText, out var declarations))
-                return false;
+            string target = output == ConstructionOutput.Solid ? "Тело используется" : "Система координат используется";
+            string fragment = deferred ? "в вызванном нераспознанном фрагменте Lua." : "в нераспознанном фрагменте Lua.";
+            WarnUnsupportedSolid($"{target} {fragment}");
+        }
+
+        private ConstructionOutput? KnownMutableRead(IdentifierNameSyntax name)
+        {
+            // Retain accepted declaration identities after an unknown statement
+            // clears current value bindings. Published geometry can still refer
+            // to those objects, and a closure or an old alias can still use them.
+            if (!_mutableDeclarations.TryGetValue(name.Identifier.ValueText, out var declarations))
+                return null;
             var variable = _scope.Value.FindVariable(name);
             if (variable == null || !variable.ReadLocations.Any(read => read.Span == name.Span))
+                return null;
+            // A same-named local in another lexical scope is not this object.
+            return declarations.FirstOrDefault(entry => variable.WriteLocations.Any(write =>
+                write.Span.Start >= entry.DeclarationStart && write.Span.Start < entry.Start + entry.Length))?.Output;
+        }
+
+        private static bool CanEscapeOrMutateSolid(IdentifierNameSyntax name)
+        {
+            ExpressionSyntax expression = name;
+            while (expression.Parent is ParenthesizedExpressionSyntax parentheses)
+                expression = parentheses;
+            if (expression.Parent is BinaryExpressionSyntax binary &&
+                (binary.OperatorToken.Text == "==" || binary.OperatorToken.Text == "~="))
                 return false;
-            // A same-named local in another lexical scope is not this frame.
-            return variable.WriteLocations.Any(write => declarations.Any(entry =>
-                write.Span.Start >= entry.DeclarationStart && write.Span.Start < entry.Start + entry.Length));
+            // Direct calls of the documented read-only methods neither mutate
+            // nor expose the receiver; a copy is independent of the original.
+            if (expression.Parent is MethodCallExpressionSyntax call && call.Expression == expression &&
+                (call.Identifier.ValueText == LuaPrimitiveSignatures.CloneOperation ||
+                    call.Identifier.ValueText == "GetAxisAlignedBoundingBox"))
+                return false;
+            return true;
         }
 
         private void InspectUnsupportedCall(SyntaxNode node)
@@ -125,17 +151,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else
                 return;
 
-            if (receiver is IdentifierNameSyntax basis && IsKnownBasisRead(basis) &&
+            if (LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax target &&
                 (LuaPrimitiveSignatures.IsTransform(member) || member == LuaPrimitiveSignatures.CloneOperation))
-                WarnUnsupportedSolid("Преобразование системы координат вне объявления. Используйте цепочку методов в объявлении или Clone.");
-            if (member == LuaPrimitiveSignatures.TransformOperation && receiver is IdentifierNameSyntax solid &&
-                _bindings.TryGetValue(solid.Identifier.ValueText, out int index) && IsCurrentPhysicalBody(index))
             {
-                var variable = _scope.Value.FindVariable(solid);
-                var declaration = _nodes[index];
-                if (variable != null && variable.WriteLocations.Any(write => write.Span.Start >= declaration.DeclarationStart &&
-                    write.Span.Start < declaration.Start + declaration.Length))
-                    WarnUnsupportedSolid("Преобразование тела требует поддерживаемого объявления Transform(placement:GetMatrix()).");
+                var known = KnownMutableRead(target);
+                if (known == ConstructionOutput.Auxiliary)
+                    WarnUnsupportedSolid("Преобразование системы координат вне объявления. Используйте цепочку методов в объявлении или Clone.");
+                else if (known == ConstructionOutput.Solid && LuaPrimitiveSignatures.IsTransform(member))
+                    WarnUnsupportedSolid($"Преобразование тела {member} вне поддерживаемого объявления. Используйте цепочку методов до AddSolid.");
             }
             WarnUnsupportedBooleanCall(receiver, directCallee, member);
             NoteUnresolvedGeometryCall(receiver, member);

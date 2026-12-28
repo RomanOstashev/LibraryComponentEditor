@@ -98,7 +98,55 @@ namespace LibraryComponentEditor.LogicChecks
                 var basisSource = "local basis = Placement3D(Point3D(0,0,0), Vector3D(0,0,1), Vector3D(1,0,0))\n" + original;
                 document = fixture.SaveScriptAndReopen(scaled.Text, basisSource);
                 Check(!document.CanDerive(basisSource, Id(document, "basis"), scale), "Scale was offered for an auxiliary basis.");
+                CheckUnsupportedSolidMutations(fixture.Parser);
+
             }
+        }
+
+        private static void CheckUnsupportedSolidMutations(LuaDiagnostics parser)
+        {
+            const string body = "local body = CreateBlock(100,100,100)";
+            const string publication = "\nlocal geometry = ModelGeometry()\ngeometry:AddSolid(body)\nStyle.SetDetailedGeometry(geometry)\n";
+            const string scale = ":Scale(Point3D(0,0,0),2,1,1)";
+            foreach (string mutation in new[]
+            {
+                "body" + scale,
+                "do end; body" + scale,
+                "(body)" + scale,
+                "local alias = body; alias" + scale,
+                "local function mutate() body" + scale + " end; mutate()",
+                "local function mutate() local alias = body; alias" + scale + " end; local invoke = mutate; invoke()",
+                "do end; local mutate = function() body" + scale + " end; mutate()",
+                "(function() body" + scale + " end)()",
+                "body:Shift(10,0,0)",
+                "body:Rotate(Axis3D(Point3D(0,0,0),Vector3D(0,0,1)),math.rad(90))"
+            })
+            {
+                var diagnostic = parser.Analyze(body + publication + ";" + mutation);
+                Check(diagnostic.Diagnostic == null && diagnostic.VisualizationDiagnostic != null,
+                    "Unknown mutation of published solid retained stale preview: " + mutation);
+            }
+
+            foreach (string harmless in new[]
+            {
+                "local utility = {Scale = function(self, x) return x*2 end}; utility:Scale(2)",
+                "do local body = {Scale = function(self, x) return x end}; body:Scale(17) end",
+                "local body = {Scale = function(self, x) return x end}; body:Scale(17)",
+                "local function unused() body" + scale + " end",
+                "local unused = function() body" + scale + " end",
+                "local function unrelated(body) return body:Scale(17) end; unrelated({Scale=function(self,x) return x end})",
+                "local same = body == body",
+                "local bounds = body:GetAxisAlignedBoundingBox()"
+            })
+            {
+                var analysis = parser.Analyze(body + publication + ";" + harmless);
+                Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic == null && analysis.PublishedSolids?.Length == 1,
+                    "Unrelated or read-only fragment disabled recognized geometry: " + harmless);
+            }
+
+            var supported = parser.Analyze(body + scale + publication);
+            Check(supported.Diagnostic == null && supported.VisualizationDiagnostic == null && supported.PublishedSolids?.Length == 1,
+                "The opaque-fragment guard blocked a recognized Scale declaration.");
         }
 
         private static LuaConstructionDocument.Change Derive(LuaConstructionDocument document, string source,

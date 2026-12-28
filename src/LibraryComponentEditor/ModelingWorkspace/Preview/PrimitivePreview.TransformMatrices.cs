@@ -84,6 +84,32 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return true;
         }
 
+        private static bool TryInvertPoint(Matrix3D world, Point3D point, out Matrix3D inverse, out Point3D hit)
+        {
+            // Preserve the established WPF inverse for well-conditioned
+            // transforms. The small-determinant fallback avoids constructing
+            // an inverse translation that can overflow or lose precision.
+            if (NumericValue.IsFinite(world.Determinant) && world.HasInverse)
+            {
+                inverse = world;
+                inverse.Invert();
+                hit = inverse.Transform(point);
+                if (FinitePoint(hit) && new[] { inverse.M11, inverse.M12, inverse.M13,
+                    inverse.M21, inverse.M22, inverse.M23, inverse.M31, inverse.M32, inverse.M33 }.All(NumericValue.IsFinite))
+                    return true;
+            }
+            hit = default;
+            if (!TryInvertLinear(world, out inverse))
+                return false;
+            var relative = point - new Point3D(world.OffsetX, world.OffsetY, world.OffsetZ);
+            var local = inverse.Transform(relative);
+            hit = new Point3D(local.X, local.Y, local.Z);
+            return FinitePoint(hit);
+        }
+
+        private static bool FinitePoint(Point3D point) =>
+            NumericValue.IsFinite(point.X) && NumericValue.IsFinite(point.Y) && NumericValue.IsFinite(point.Z);
+
         // Normals are covectors: inverse-transpose the linear part (WPF uses row vectors).
         private static Vector3D TransformNormal(Vector3D normal, Matrix3D inverse)
         {
