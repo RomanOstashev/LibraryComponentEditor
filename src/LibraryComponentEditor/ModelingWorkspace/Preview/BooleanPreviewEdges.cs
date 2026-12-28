@@ -10,6 +10,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
     // seam visibility belong only to this stage.
     internal sealed class BooleanPreviewEdges
     {
+        private const double CoplanarDot = 1 - 1e-10;
+        private static readonly double TangentDot = Math.Cos(Math.PI / 18);
+
         private readonly NativeBooleanResult _result;
         private readonly Point3D[] _points;
         private readonly Dictionary<(int A, int B), (Vector3D Normal, int Surface)> _adjacent =
@@ -62,7 +65,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return;
             var inherited = InheritedSeam(previous.Surface, surface, _points[a], _points[b]);
             double dot = Vector3D.DotProduct(previous.Normal, normal);
-            if (inherited == null && dot >= 1 - 1e-10)
+            if (inherited == null && dot >= CoplanarDot)
                 return; // A merged coplanar surface subdivision is not an edge.
 
             bool curved = ((previous.Surface | surface) & 1) != 0;
@@ -70,7 +73,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             // analytic tangency. Newly created curved junctions use the
             // mesh's 10-degree tolerance; inherited seam fragments retain
             // their classification after clipping or an affine transform.
-            if (inherited != null || curved && dot >= Math.Cos(Math.PI / 18))
+            if (inherited != null || curved && dot >= TangentDot)
             {
                 var pair = TangentSeam.Pair(previous.Surface, surface);
                 var group = (pair.A, pair.B, inherited?.Visible ?? true);

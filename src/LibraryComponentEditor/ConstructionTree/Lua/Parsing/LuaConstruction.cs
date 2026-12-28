@@ -121,6 +121,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             Numbers.Length + (PlacementOffset >= 0 || PlacementReference >= 0 ? 3 : 0));
 
         internal bool IsBasis => Output == ConstructionOutput.Auxiliary && LuaPrimitiveSignatures.IsBasisOperation(Operation);
+        // A standalone mutating call creates a version of the same Lua
+        // binding, rather than a declaration or an expression suffix.
+        internal bool IsStandaloneMutation => Operation == LuaPrimitiveSignatures.TangentEdgesOperation &&
+            InlineOrdinal == 0 && Name != SolidName;
+
         internal bool IsFragment => Operation == null;
         internal bool IsParameterLocal => Operation == "number" && Numbers[0].ParameterReference >= 0 && !Numbers[0].ToRadians;
     }

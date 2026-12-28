@@ -54,6 +54,7 @@ Style.SetDetailedGeometry(g)
         Assert-TangentNode 'Показывать касательные рёбра'
         Clear-ConstructionSelection $tree
         Assert ($edges.Points.Count -eq $edgeCount -and $selectedEdges.Points.Count -eq 0 -and $geometry.Content.Bounds -eq $bounds) 'Reopened cylinder lost its normal unselected rims or changed geometry.'
+        Test-StandaloneTangentActions $editor $json $lua $folder
         Test-TangentBooleanPreview $editor $json $lua $folder
         Test-TangentInheritance $editor $json $lua $folder
     } finally {
@@ -147,4 +148,39 @@ Style.SetDetailedGeometry(detailedGeometry)
     [IO.File]::WriteAllText($lua, $boxes.Replace('detailedGeometry:AddSolid(result)',"local hidden = result:ShowTangentEdges(false)`ndetailedGeometry:AddSolid(hidden)"))
     Open-TestStyleTemplate $editor $folder
     Assert ($edges.Points.Count -eq $count) 'Tangent flag changed the sharp edges of joined planar bodies.'
+}
+
+
+# Existing standalone/alias flags are terminal actions, not a request to
+# derive another inline transform. The ordinary toolbar and Delete must work.
+function Test-StandaloneTangentActions($editor, [string]$json, [string]$lua, [string]$folder) {
+    $base = "local a = CreateRightCircularCylinder(30, 50)`n"
+    $publication = "local g = ModelGeometry()`ng:AddSolid(a)`nStyle.SetDetailedGeometry(g)"
+    $source = $base + "a:ShowTangentEdges(false)`n" + $publication
+    [IO.File]::WriteAllText($lua, $source)
+    Open-TestStyleTemplate $editor $folder
+    $tree = $editor.FindName('Constructions')
+    $button = $editor.FindName('ModelingTools').FindName('TangentEdgesButton')
+    $hash = (Get-FileHash $json).Hash
+    Select-ModelingNode $editor $tree 'a:ShowTangentEdges:statement:1'
+    Invoke-ModelingKey $tree Delete
+    Assert ([IO.File]::ReadAllText($lua) -ceq ($base + $publication)) 'Delete of standalone flag lost the original AddSolid binding.'
+    Click-ModelingButton $editor.FindName('UndoModelingButton')
+    Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Undo of standalone flag did not restore original Lua.'
+    foreach ($alias in @($false, $true)) {
+        $binding = if ($alias) { 'shown' } else { 'a' }
+        $declaration = if ($alias) { 'local shown = a:ShowTangentEdges(false)' } else { 'a:ShowTangentEdges(false)' }
+        $nodeName = if ($alias) { 'shown' } else { 'a:ShowTangentEdges:statement:1' }
+        $source = $base + $declaration + "`nlocal b = CreateSphere(30)`nlocal result = Unite($binding,b)`n" +
+            $publication.Replace('AddSolid(a)', 'AddSolid(result)')
+        [IO.File]::WriteAllText($lua, $source)
+        Open-TestStyleTemplate $editor $folder
+        Select-ModelingNode $editor $tree $nodeName
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Показать касательные рёбра') 'An existing consumed flag is not editable.'
+        Click-ModelingButton $button
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source.Replace('ShowTangentEdges(false)', 'ShowTangentEdges(true)') -and
+            (Get-FileHash $json).Hash -eq $hash) 'Toggling consumed flag rewrote neighboring source or parameters.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Undo of consumed flag failed.'
+    }
 }

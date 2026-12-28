@@ -77,6 +77,7 @@ Style.SetDetailedGeometry(geometry)
                 }
                 CheckInlineSubtractionEdit(fixture);
                 CheckInlineSharedBoolean(fixture);
+                CheckLateBooleanPlacement(fixture);
                 CheckInlineBooleanGuards(fixture);
             }
         }
@@ -133,6 +134,46 @@ Style.SetDetailedGeometry(geometry)
                 separate.Text.Contains("geometry:AddSolid(" + separate.Name + ")") &&
                 Shape(document, "next").Operands[0].Steps.Count == 0 && Shape(document, separate.Name).Steps.Count == 1,
                 "Generation moved an earlier Boolean consumer instead of creating a safe separate binding.");
+        }
+
+        private static void CheckLateBooleanPlacement(Fixture fixture)
+        {
+            const string method = LuaPrimitiveSignatures.TransformOperation;
+            const string lateFrame = "local late = Placement3D(Point3D(30,40,0), Vector3D(0,0,1), Vector3D(1,0,0))\n";
+            string text = InlineBooleanOperands + "local result = Unite(a, b) -- keep declaration\n" +
+                lateFrame + InlineBooleanPublication;
+            // Keep the earlier frame available inline; choose a different frame
+            // that only exists at the safe publication insertion point.
+            var document = fixture.SaveScriptAndReopen(fixture.Template.Script, text);
+            var result = Id(document, "result");
+            var late = Id(document, "late");
+            Check(document.CanDerive(text, result, method) &&
+                document.TransformPlacementChoices(text, null, result).Any(choice => choice.Id == late),
+                "A later frame was not offered for a published Boolean result.");
+            var changed = document.PrepareEdit(new ConstructionEditRequest(text, method, null, Array.Empty<double>(),
+                Array.Empty<StyleParameterOption>(), inputId: result, placementId: late), out var error);
+            Check(changed != null && changed.Name == "transform_1" && changed.Text == text.Replace("geometry:AddSolid(result)",
+                "local transform_1 = result:Transform(late:GetMatrix())\ngeometry:AddSolid(transform_1)"),
+                error ?? "Later frame must use a separate call without moving the Boolean declaration.");
+            document.Accept(changed);
+            Check(Shape(document, "transform_1").Steps.Single().Values.Take(3).SequenceEqual(new[] { 30d, 40, 0 }),
+                "Separate named transform did not bind the later frame.");
+            string consumed = InlineBooleanOperands + "local result = Unite(a, b)\n" + lateFrame +
+                "local next = Subtract(result, c)\n" + InlineBooleanPublication.Replace("AddSolid(result)", "AddSolid(next)");
+            document = fixture.SaveScriptAndReopen(text, consumed);
+            result = Id(document, "result");
+            Check(!document.TransformPlacementChoices(consumed, null, result).Any(choice => choice.Id == Id(document, "late")),
+                "A late frame offered a transform after an existing Boolean consumer.");
+            string earlierConsumer = consumed.Replace("geometry:AddSolid(next)", "geometry:AddSolid(next)\ngeometry:AddSolid(result)");
+            document = fixture.SaveScriptAndReopen(consumed, earlierConsumer);
+            result = Id(document, "result");
+            changed = document.PrepareEdit(new ConstructionEditRequest(earlierConsumer, method, null, Array.Empty<double>(),
+                Array.Empty<StyleParameterOption>(), inputId: result, placementId: Id(document, "late")), out error);
+            Check(changed != null, error ?? "A safe separate call after an earlier consumer was rejected.");
+            document.Accept(changed);
+            Check(Shape(document, "next").Operands[0].Steps.Count == 0 &&
+                Shape(document, changed.Name).Steps.Single().Operation == method,
+                "Late frame changed an earlier Boolean consumer.");
         }
 
         private static void CheckInlineBooleanGuards(Fixture fixture)

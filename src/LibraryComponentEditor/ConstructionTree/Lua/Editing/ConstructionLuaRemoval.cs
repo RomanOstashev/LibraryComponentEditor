@@ -13,6 +13,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (node.InlineOrdinal > 0)
                 return LuaTextEdits.Apply(text, new[] { (node.Start, node.Length,
                     string.Concat(node.Comments.Select(comment => " " + comment + newline))) });
+            if (node.IsStandaloneMutation)
+                return LuaTextEdits.Apply(text, new[] {
+                    ReplaceStatement(text, node.Start, node.Length, node.Comments, Array.Empty<string>(), newline) });
+
             var edits = new List<(int Start, int Length, string Text)>
             {
                 ReplaceStatement(text, node.Start, node.Length, node.Comments, Array.Empty<string>(), newline)

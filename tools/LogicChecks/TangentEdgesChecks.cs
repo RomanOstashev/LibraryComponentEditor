@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using LibraryComponentEditor.ConstructionTree.Lua;
 using LibraryComponentEditor.ParametersJson;
@@ -57,7 +58,85 @@ namespace LibraryComponentEditor.LogicChecks
                 result = Shape(document, "shown");
                 Check(result.ExplicitTangentVisibility == true && !result.MayHaveHiddenTangentEdges,
                     "Explicit true must override inherited hidden seams.");
+                CheckStandaloneTangentRemoval(fixture);
+                CheckConsumedTangentEdit(fixture);
+            }
+        }
+        private static void CheckStandaloneTangentRemoval(Fixture fixture)
+        {
+            const string declaration = "local a = CreateBlock(100,100,100)\n";
+            const string flag = "a:ShowTangentEdges(false)\n";
+            const string publication = "local g = ModelGeometry()\ng:AddSolid(a)\nStyle.SetDetailedGeometry(g)\n";
+            string source = declaration + flag + publication;
+            var document = fixture.SaveScriptAndReopen(fixture.Template.Script, source);
+            var action = document.Model.ResultSolids.Single().Id;
+            var removal = document.PrepareRemoval(source, action, out var error);
+            Check(removal != null && removal.Text == declaration + publication, error ?? "Removing a standalone flag must keep AddSolid(a).");
+            document.Accept(removal);
+            Check(document.Model.ResultSolids.Single().Name == "a", "Standalone removal lost body publication.");
 
+            const string second = "a:ShowTangentEdges( -- keep flag comment\n    true)\n";
+            string repeated = declaration + flag + second + publication;
+            document = fixture.SaveScriptAndReopen(source, repeated);
+            action = document.Model.ResultSolids.Single().Id;
+            removal = document.PrepareRemoval(repeated, action, out error);
+            Check(removal != null && removal.Text.Contains("-- keep flag comment") &&
+                removal.Text.Contains(flag) && !removal.Text.Contains("true)") &&
+                removal.Text.Split(new[] { "g:AddSolid(a)" }, StringSplitOptions.None).Length == 2,
+                error ?? "Removing a repeated standalone flag changed the preceding flag or publication/comments.");
+            document.Accept(removal);
+            Check(!document.ResultBodies.Single().Shape.ShowTangentEdges, "Removing repeated flag did not restore the previous flag.");
+
+            string existingConsumer = declaration + "local b = CreateSphere(60)\nlocal result = Unite(a,b)\n" +
+                flag + publication.Replace("g:AddSolid(a)", "g:AddSolid(a)\ng:AddSolid(result)");
+            document = fixture.SaveScriptAndReopen(repeated, existingConsumer);
+            action = document.Model.Nodes.Single(node => node.Operation == LuaPrimitiveSignatures.TangentEdgesOperation).Id;
+            removal = document.PrepareRemoval(existingConsumer, action, out error);
+            Check(removal != null && removal.Text == existingConsumer.Replace(flag, string.Empty),
+                error ?? "A previous Boolean consumer prevented restoring the same published binding.");
+            document.Accept(removal);
+            Check(document.Model.ResultSolids.Select(node => node.Name).OrderBy(name => name).SequenceEqual(new[] { "a", "result" }),
+                "Removing a standalone flag lost its published predecessor used by an earlier consumer.");
+
+            string consumed = declaration + flag + "local b = CreateSphere(60)\nlocal result = Unite(a,b)\n" +
+                publication.Replace("g:AddSolid(a)", "g:AddSolid(result)");
+            document = fixture.SaveScriptAndReopen(existingConsumer, consumed);
+            action = document.Model.Nodes.Single(node => node.Operation == LuaPrimitiveSignatures.TangentEdgesOperation).Id;
+            Check(document.PrepareRemoval(consumed, action, out _) == null, "Removal silently deleted a flag still used by a Boolean.");
+            removal = document.PrepareCascadeRemoval(consumed, action, out error);
+            Check(removal != null && !removal.Text.Contains("ShowTangentEdges(") && !removal.Text.Contains("Unite(") &&
+                removal.Text.Contains("g:AddSolid(a)") && removal.Text.Contains("g:AddSolid(b)"),
+                error ?? "Cascade removal of a consumed standalone flag did not release its operands.");
+
+            string alias = declaration + "local shown = a:ShowTangentEdges(false)\nshown:ShowTangentEdges(true)\n" +
+                publication.Replace("AddSolid(a)", "AddSolid(shown)");
+            document = fixture.SaveScriptAndReopen(consumed, alias);
+            action = document.Model.ResultSolids.Single().Id;
+            removal = document.PrepareRemoval(alias, action, out error);
+            Check(removal != null && removal.Text == alias.Replace("shown:ShowTangentEdges(true)\n", string.Empty),
+                error ?? "Standalone removal changed a legacy alias declaration or its AddSolid.");
+        }
+
+        private static void CheckConsumedTangentEdit(Fixture fixture)
+        {
+            foreach (bool alias in new[] { false, true })
+            {
+                string declaration = alias ? "local shown = a:ShowTangentEdges(false)" : "a:ShowTangentEdges(false)";
+                string binding = alias ? "shown" : "a";
+                string source = "local a = CreateRightCircularCylinder(30, 50)\n" + declaration +
+                    "\nlocal b = CreateSphere(30)\nlocal result = Unite(" + binding + ",b)\n" +
+                    "local g = ModelGeometry()\ng:AddSolid(result)\nStyle.SetDetailedGeometry(g)";
+                var document = fixture.SaveScriptAndReopen(fixture.Template.Script, source);
+                var action = document.Model.Nodes.Single(node => node.Operation == LuaPrimitiveSignatures.TangentEdgesOperation).Id;
+                Check(!document.CanDerive(source, action, LuaPrimitiveSignatures.TangentEdgesOperation) &&
+                    document.CanToggleTangentEdges(source, action),
+                    "A terminal consumed flag must be editable without allowing a new declaration.");
+                var edit = document.PrepareEdit(new ConstructionEditRequest(source, LuaPrimitiveSignatures.TangentEdgesOperation,
+                    action, new[] { 1d }, new StyleParameterOption[1]), out var error);
+                Check(edit != null && edit.Text == source.Replace("ShowTangentEdges(false)", "ShowTangentEdges(true)"),
+                    error ?? "In-place edit of consumed flag changed the surrounding Boolean Lua.");
+                document.Accept(edit);
+                Check(Shape(document, "result").Operands[0].ShowTangentEdges, "Consumed operand did not receive edited flag.");
             }
         }
     }

@@ -33,7 +33,8 @@ namespace LibraryComponentEditor
             ? SelectedSolidActionSource() : null;
 
         private bool CanRunSolidAction(Guid? source, string operation) =>
-            source.HasValue && SourcesPane.CanDerive(source.Value, operation);
+            source.HasValue && (operation == LuaPrimitiveSignatures.TangentEdgesOperation
+                ? SourcesPane.CanToggleTangentEdges(source.Value) : SourcesPane.CanDerive(source.Value, operation));
 
         private Guid[] SelectedBooleanOperands()
         {

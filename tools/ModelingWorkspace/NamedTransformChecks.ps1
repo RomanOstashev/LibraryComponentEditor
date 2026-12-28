@@ -60,6 +60,31 @@ Style.SetDetailedGeometry(geometry)
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen transformed fixture.'
         Clear-ConstructionSelection $tree
         Assert-NamedTransformCenter 70 180 33
+
+        # A Boolean may be declared before its frame; the named transform must
+        # stay a separate call at publication rather than move the Boolean.
+        $late = @'
+local a = CreateBlock(100,100,100)
+local b = CreateSphere(60)
+local result = Unite(a,b)
+local late = Placement3D(Point3D(30,40,0), Vector3D(0,0,1), Vector3D(1,0,0))
+local geometry = ModelGeometry()
+geometry:AddSolid(result)
+Style.SetDetailedGeometry(geometry)
+'@
+        [IO.File]::WriteAllText($lua, $late)
+        Assert ($open.Invoke($editor, $folder)) 'Could not open later Boolean placement fixture.'
+        Select-ModelingNode $editor $tree 'result'
+        $transform = $palette.FindName('TransformButton')
+        Assert $transform.IsEnabled 'Boolean transform is disabled for a later published frame.'
+        Click-ModelingButton $transform
+        Select-ModelingPlacement $editor $card 'late'
+        Confirm-ModelingDraftAtEmptyPixel $editor $scene
+        $newline = if ($late.Contains("`r`n")) { "`r`n" } else { "`n" }
+        $expected = $late.Replace('geometry:AddSolid(result)', "local transform_1 = result:Transform(late:GetMatrix())${newline}geometry:AddSolid(transform_1)")
+        Assert ([IO.File]::ReadAllText($lua) -ceq $expected) 'Later Boolean placement was not saved as a separate call.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($lua) -ceq $late) 'Undo of later Boolean frame did not restore exact source.'
     } finally {
         [IO.File]::WriteAllText($lua, $original)
         Assert ($open.Invoke($editor, $folder)) 'Could not restore template after named transform.'
