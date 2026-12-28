@@ -50,10 +50,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     : "Параметры тела";
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
                 CancelButton.Visibility = ApplyButton.Visibility = transform && !draft.ConfirmsBySceneClick ? Visibility.Visible : Visibility.Collapsed;
-                PickPointButton.Visibility = draft != null && !transform && !clone && !boolean && !draft.IsPlacementBasis ? Visibility.Visible : Visibility.Collapsed;
-                string pointAction = port ? "Указать точку порта в 3D"
-                    : draft?.IsPlacementBasis == true ? "Указать начало системы координат в 3D"
-                    : LuaPrimitiveSignatures.UsesCenterPoint(draft?.Operation) ? "Указать центр" : "Указать систему координат";
+                PickPointButton.Visibility = port || LuaPrimitiveSignatures.UsesCenterPoint(draft?.Operation)
+                    ? Visibility.Visible : Visibility.Collapsed;
+                string pointAction = port ? "Указать точку порта в 3D" : "Указать центр";
                 PickPointButton.ToolTip = pointAction;
                 System.Windows.Automation.AutomationProperties.SetName(PickPointButton, pointAction);
                 Fields.IsEnabled = draft != null;

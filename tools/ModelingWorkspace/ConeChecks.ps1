@@ -26,7 +26,7 @@
         $height = Get-ModelingField $editor $card 1
         Assert ($radius.DataContext.Label -ceq 'Радиус' -and $height.DataContext.Label -ceq 'Высота' -and
             $radius.Text -ceq '100' -and $height.Text -ceq '100' -and
-            $card.FindName('Fields').Items.Count -eq 2) 'Cone has wrong default fields.'
+            $card.FindName('Fields').Items.Count -eq 3 -and (Get-ModelingPlacementChoice $editor $card).SelectedItem.Name -ceq 'Глобальные координаты') 'Cone has wrong default fields.'
         Assert ($null -ne $draft.Content -and $draftEdges.Points.Count -eq 136) 'Cone draft has no rim and apex selection guides.'
         $height.Text = '0'
         Assert (-not $draft.Content -and $draftEdges.Points.Count -eq 0 -and

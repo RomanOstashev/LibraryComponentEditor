@@ -166,7 +166,7 @@ namespace LibraryComponentEditor
             Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);
             if (draft?.IsScale == true)
                 RefreshScalePoints(!hidden && preview != null ? values : null);
-            ModelingDraft.SetCanPickPoint(draft?.SupportsNamedPlacement == true || CanPickWorkPlanePoint(draft));
+            ModelingDraft.SetCanPickPoint(CanPickWorkPlanePoint(draft));
             ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
             ModelingDraft.ShowError(draft?.IsClone == true ? "Копия создаётся на месте оригинала. Выберите «Переместить», чтобы разнести тела." : error);
             UpdateModelingActions();

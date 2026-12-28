@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using LibraryComponentEditor.ConstructionTree;
+using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
@@ -45,7 +46,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
             IReadOnlyList<ConstructionNode> actions, bool placementSelected)
         {
             _placementTab.Header = ConstructionLabels.Placement(root?.Operation ?? draft?.Operation);
-            bool showPlacement = root?.HasPlacement == true || placementSelected && draft?.IsPrimitive == true;
+            // Only a sphere's Point3D center retains its separate tab. Named
+            // Placement3D is part of the ordinary primitive parameters.
+            bool showPlacement = LuaPrimitiveSignatures.UsesCenterPoint(root?.Operation ?? draft?.Operation)
+                && (root?.HasPlacement == true || placementSelected && draft?.IsPrimitive == true);
             bool pendingAction = draft?.IsTransform == true && !draft.TargetId.HasValue;
             if (!_actions.Select(node => node.Id).SequenceEqual(actions.Select(node => node.Id))
                 || Items.Contains(_placementTab) != showPlacement
@@ -81,7 +85,19 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         internal void ShowPlacement()
         {
-            if (Draft?.IsPrimitive != true || IsPlacementSelected)
+            if (Draft?.IsPrimitive != true)
+                return;
+            if (Draft.SupportsNamedPlacement)
+            {
+                ShowBodyParameters();
+                if (_placementChoiceRow != null)
+                {
+                    Fields.SelectedItem = _placementChoiceRow;
+                    Fields.ScrollIntoView(_placementChoiceRow);
+                }
+                return;
+            }
+            if (IsPlacementSelected)
                 return;
             UpdateDraftAndNotify(() =>
             {
