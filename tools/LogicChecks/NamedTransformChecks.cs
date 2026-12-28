@@ -44,8 +44,8 @@ namespace LibraryComponentEditor.LogicChecks
                     Id(document, "frame"), updatedFrame, new StyleParameterOption[9]), out error);
                 Check(moved != null && moved.Text.Contains(":Transform(frame:GetMatrix())"), error ?? "Frame edit broke consumer.");
                 document = fixture.SaveScriptAndReopen(created.Text, moved.Text);
-                var step = Shape(document, created.Name).Steps.Last();
-                Check(step.Values.SequenceEqual(updatedFrame) && Shape(document, created.Name).Steps.Count == 3, "Frame edit duplicated transformation.");
+                var terminalStep = Shape(document, created.Name).Steps.Last();
+                Check(terminalStep.Values.SequenceEqual(updatedFrame) && Shape(document, created.Name).Steps.Count == 3, "Frame edit duplicated transformation.");
                 var alternate = document.PrepareEdit(new ConstructionEditRequest(moved.Text, operation, Id(document, created.Name),
                     Array.Empty<double>(), Array.Empty<StyleParameterOption>(), placementId: Id(document, "alternate"), changePlacementBinding: true), out error);
                 Check(alternate != null && alternate.Text == moved.Text.Replace("frame:GetMatrix()", "alternate:GetMatrix()"), error ?? "Rebinding changed neighboring Lua.");
