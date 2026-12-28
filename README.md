@@ -4,6 +4,7 @@
 
 ## Документация для разработки
 
+- [DESIGN.md](docs/DESIGN.md) — действующие правила и ресурсы интерфейса.
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) — архитектура, стек, зависимости и границы поддержки.
 - [ROADMAP.md](docs/ROADMAP.md) — план развития и состояние задач.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — работа с задачами и PR, паттерны реализации и проверки.
