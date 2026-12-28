@@ -83,10 +83,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (LuaPrimitiveSignatures.UsesCenterPoint(operation))
                 return BuildSphere(origin, values[0]);
 
-            bool circular = LuaPrimitiveSignatures.HasCircularBase(operation);
-            bool elliptical = operation == LuaPrimitiveSignatures.EllipticalCylinderOperation;
-            double halfX = circular || elliptical ? values[0] : values[0] / 2;
-            double halfY = circular ? values[0] : elliptical ? values[1] : values[1] / 2;
+            var (halfX, halfY) = LuaPrimitiveSignatures.BaseHalfExtents(operation, values);
             double height = values[dimensions - 1];
             double minX = origin.X - halfX, maxX = origin.X + halfX;
             double minY = origin.Y - halfY, maxY = origin.Y + halfY;

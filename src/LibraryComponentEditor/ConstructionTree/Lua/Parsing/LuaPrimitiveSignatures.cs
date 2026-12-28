@@ -50,6 +50,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 : new[] { arguments[0] }.Concat(arguments.Skip(2)).ToArray();
 
         internal static bool HasCircularBase(string operation) => operation == CylinderOperation || operation == ConeOperation;
+        // Fixed-size bases use full extents for rectangular profiles and radii for round ones.
+        internal static (double X, double Y) BaseHalfExtents(string operation, double[] values)
+        {
+            bool circular = HasCircularBase(operation);
+            bool elliptical = operation == EllipticalCylinderOperation;
+            return (circular || elliptical ? values[0] : values[0] / 2,
+                circular ? values[0] : elliptical ? values[1] : values[1] / 2);
+        }
+
         internal static bool SupportsNamedPlacement(string operation) => HasEditablePlacement(operation) && !UsesCenterPoint(operation);
         internal static bool HasEditablePlacement(string operation) => operation == PrismOperation || Dimensions(operation).Count > 0;
 
