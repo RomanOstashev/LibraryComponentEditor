@@ -84,7 +84,62 @@
     Select-ModelingNode $editor $root 'cylinder'
     Assert ($scaleOverlay.Children.Count -eq 0) 'Scale points persisted after selection changed.'
 
+    Test-SmallScaleGeometry $editor $json $lua
+
     [IO.File]::WriteAllText($lua, $source)
     Assert ($open.Invoke($editor, $folder)) 'Could not restore transform fixture.'
     Select-ModelingNode $editor $root 'block'
+}
+
+
+function Test-SmallScaleGeometry($editor, [string]$json, [string]$lua) {
+    $fixture = @'
+local tiny = CreateBlock(100,100,100)
+local thin = CreateCone(100,100,Placement3D(Point3D(300,0,0),Vector3D(0,0,1),Vector3D(1,0,0))):Scale(Point3D(300,0,0),1,1,1e-8)
+local collapsed = CreateBlock(100,100,100):Scale(Point3D(0,0,0),1e-5,1e-5,1e-5):Shift(1e20,0,0)
+local geometry = ModelGeometry()
+geometry:AddSolid(tiny)
+geometry:AddSolid(thin)
+geometry:AddSolid(collapsed)
+Style.SetDetailedGeometry(geometry)
+'@
+    [IO.File]::WriteAllText($lua, $fixture)
+    Open-TestStyleTemplate $editor ([IO.Path]::GetDirectoryName($json))
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $tree = $editor.FindName('Constructions')
+    $card = $editor.FindName('ModelingDraft')
+    $scene = $editor.FindName('Scene')
+    $accepted = $scene.FindName('AcceptedGeometry')
+    Assert ($accepted.Content.Children.Count -eq 2) 'Valid thin cone or block is missing, or collapsed geometry was rendered.'
+    Select-ModelingNode $editor $tree 'tiny'
+    Click-ModelingButton ($editor.FindName('ModelingTools').FindName('ScaleButton'))
+    for ($i = 3; $i -lt 6; $i++) {
+        Set-ModelingInput (Get-ModelingField $editor $card $i) '0.00001'
+    }
+    $draftBounds = $scene.FindName('DraftGeometry').Content.Bounds
+    Assert ([Math]::Abs($draftBounds.SizeX - 0.001) -lt 1e-10 -and
+        [Math]::Abs($draftBounds.SizeY - 0.001) -lt 1e-10 -and
+        [Math]::Abs($draftBounds.SizeZ - 0.001) -lt 1e-10) 'Small nonsingular Scale has no valid preview.'
+    Confirm-ModelingDraftAtEmptyPixel $editor $scene
+    Assert ([IO.File]::ReadAllText($lua) -cne $fixture -and $editor.FindName('UndoModelingButton').IsEnabled) 'Small valid Scale failed to persist.'
+    Clear-ConstructionSelection $tree
+    $small = @($accepted.Content.Children | Where-Object { [Math]::Abs($_.Bounds.SizeX - 0.001) -lt 1e-10 })
+    Assert ($small.Count -eq 1 -and $accepted.Content.Children.Count -eq 2) 'Small valid body or thin cone disappeared after commit.'
+
+    $sourcePane = $editor.FindName('SourcesPane')
+    $getBody = $sourcePane.GetType().GetMethod('GetWorkingBody', $flags)
+    $previewType = $editor.GetType().Assembly.GetType('LibraryComponentEditor.ModelingWorkspace.PrimitivePreview')
+    $surfaceAt = $previewType.GetMethod('PortSurfaceAt', [Reflection.BindingFlags]'Static, NonPublic')
+    foreach ($case in @(@('tiny', [Windows.Media.Media3D.Point3D]::new(0,0,0)), @('thin', [Windows.Media.Media3D.Point3D]::new(300,0,0)))) {
+        $row = $tree.Items | Where-Object { $_.Node.Name -ceq $case[0] }
+        $action = $row.Inputs | Where-Object { $_.Node.Operation -ceq 'Scale' }
+        $shape = $getBody.Invoke($sourcePane, @($action.Node.Id))
+        $surface = $surfaceAt.Invoke($null, @($shape, $case[1], $true))
+        Assert ($null -ne $surface -and ($surface.Item1 - $case[1]).Length -lt 1e-10 -and
+            $surface.Item2 -eq [Windows.Media.Media3D.Vector3D]::new(0,0,-1)) 'Valid base plane could not host a port after a small Scale.'
+        if ($case[0] -eq 'thin') {
+            $apex = [Windows.Media.Media3D.Point3D]::new(300,0,1e-6)
+            Assert ($null -eq $surfaceAt.Invoke($null, @($shape, $apex, $true))) 'Thin cone apex acquired a fictitious normal.'
+        }
+    }
 }

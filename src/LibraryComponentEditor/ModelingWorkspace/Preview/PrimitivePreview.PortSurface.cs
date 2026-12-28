@@ -9,11 +9,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         internal static (Point3D Origin, Vector3D Normal)? PortSurfaceAt(SolidRecipe shape, Point3D point, bool snap)
         {
-            if (shape == null || LuaPrimitiveSignatures.IsBoolean(shape.Operation) || !TryRecipeMatrix(shape, out var world) || !world.HasInverse)
+            if (shape == null || LuaPrimitiveSignatures.IsBoolean(shape.Operation) || !TryRecipeMatrix(shape, out var world) ||
+                !TryInvertLinear(world, out var inverse))
                 return null;
-            var inverse = world;
-            inverse.Invert();
-            var hit = inverse.Transform(point);
+            var relative = point - new Point3D(world.OffsetX, world.OffsetY, world.OffsetZ);
+            var hit = (Point3D)inverse.Transform(relative);
+            if (!NumericValue.IsFinite(hit.X) || !NumericValue.IsFinite(hit.Y) || !NumericValue.IsFinite(hit.Z))
+                return null;
             var v = PrimitiveLocalValues(shape);
             bool cylinder = LuaPrimitiveSignatures.IsCylinder(shape.Operation);
             bool cone = shape.Operation == LuaPrimitiveSignatures.ConeOperation;
@@ -46,11 +48,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (cone)
             {
                 epsilon = Math.Min(epsilon, Math.Min(v[0], height) * 0.001);
-                // The exact rendered apex has no unique normal. Compare in world
-                // space so arbitrary rotations cannot turn inverse-matrix noise
-                // into a seemingly valid radial direction.
-                var apex = world.Transform(ConeApex(origin, height));
-                if ((point - apex).Length <= epsilon)
+                // Local dimensions require a local tolerance. Also compare the
+                // exact rendered apex to guard against inverse-matrix noise
+                // after arbitrary rotations and allocation of a far origin.
+                var apex = ConeApex(origin, height);
+                if (point == world.Transform(apex) || ((hit - apex) / epsilon).Length <= 1)
                     return null;
             }
             bool Near(double a, double b) => Math.Abs(a - b) <= epsilon;

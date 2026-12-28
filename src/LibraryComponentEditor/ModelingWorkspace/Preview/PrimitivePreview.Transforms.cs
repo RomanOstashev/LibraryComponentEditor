@@ -17,7 +17,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return null;
 
             bool scaled = shape.Steps.Any(step => step.Operation == LuaPrimitiveSignatures.ScaleOperation) || extraOperation == LuaPrimitiveSignatures.ScaleOperation;
-            if (scaled && !matrix.HasInverse)
+            Matrix3D inverse = Matrix3D.Identity;
+            if (scaled && !TryInvertLinear(matrix, out inverse))
                 return null;
             var mesh = preview.Mesh.Clone();
             mesh.Positions = new Point3DCollection(preview.Mesh.Positions.Select(point => matrix.Transform(point)));
@@ -27,8 +28,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return null;
             if (scaled)
             {
-                var inverse = matrix;
-                inverse.Invert();
                 var normals = new Vector3DCollection(preview.Mesh.Normals.Select(normal => TransformNormal(normal, inverse)));
                 if (normals.Any(normal => normal.LengthSquared == 0))
                     return null;
@@ -56,6 +55,83 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 || !NumericValue.IsFinite(mesh.Bounds.SizeX) || !NumericValue.IsFinite(mesh.Bounds.SizeY) || !NumericValue.IsFinite(mesh.Bounds.SizeZ)))
                 return null;
             return new PrimitivePreview(mesh, edges, topology, selection);
+        }
+
+        // WPF's Matrix3D.HasInverse/Invert reject determinants close to an
+        // absolute zero. Uniformly small but nonsingular Scale operations are
+        // valid: e.g. 1e-5 on each axis gives determinant 1e-15.
+        // Equilibrate rows, then pivot the augmented linear matrix. Reverse
+        // the equilibration on the inverse columns and reject unrepresentable
+        // coefficients. We do not form the inverse translation: port picking
+        // subtracts the forward offset before multiplying by this inverse.
+        private static bool TryInvertLinear(Matrix3D matrix, out Matrix3D inverse)
+        {
+            inverse = Matrix3D.Identity;
+            if (!NumericValue.IsFinite(matrix.OffsetX) || !NumericValue.IsFinite(matrix.OffsetY) ||
+                !NumericValue.IsFinite(matrix.OffsetZ))
+                return false;
+
+            var rows = new[,]
+            {
+                { matrix.M11, matrix.M12, matrix.M13, 1d, 0d, 0d },
+                { matrix.M21, matrix.M22, matrix.M23, 0d, 1d, 0d },
+                { matrix.M31, matrix.M32, matrix.M33, 0d, 0d, 1d }
+            };
+            var scales = new double[3];
+            for (int row = 0; row < 3; row++)
+            {
+                double scale = Math.Max(Math.Abs(rows[row, 0]),
+                    Math.Max(Math.Abs(rows[row, 1]), Math.Abs(rows[row, 2])));
+                if (scale == 0 || !NumericValue.IsFinite(scale))
+                    return false;
+                scales[row] = scale;
+                for (int column = 0; column < 3; column++)
+                    rows[row, column] /= scale;
+            }
+
+            for (int column = 0; column < 3; column++)
+            {
+                int pivot = column;
+                for (int row = column + 1; row < 3; row++)
+                    if (Math.Abs(rows[row, column]) > Math.Abs(rows[pivot, column]))
+                        pivot = row;
+                double divisor = rows[pivot, column];
+                if (divisor == 0 || !NumericValue.IsFinite(divisor))
+                    return false;
+                if (pivot != column)
+                    for (int entry = 0; entry < 6; entry++)
+                    {
+                        double saved = rows[column, entry];
+                        rows[column, entry] = rows[pivot, entry];
+                        rows[pivot, entry] = saved;
+                    }
+                for (int entry = 0; entry < 6; entry++)
+                    rows[column, entry] /= divisor;
+                for (int row = 0; row < 3; row++)
+                {
+                    if (row == column)
+                        continue;
+                    double factor = rows[row, column];
+                    if (factor == 0)
+                        continue;
+                    for (int entry = 0; entry < 6; entry++)
+                        rows[row, entry] -= factor * rows[column, entry];
+                }
+            }
+
+            for (int row = 0; row < 3; row++)
+                for (int column = 0; column < 3; column++)
+                {
+                    // Verify elimination did not overflow (including the left identity).
+                    if (!NumericValue.IsFinite(rows[row, column]))
+                        return false;
+                    rows[row, column + 3] /= scales[column];
+                    if (!NumericValue.IsFinite(rows[row, column + 3]))
+                        return false;
+                }
+            inverse = new Matrix3D(rows[0, 3], rows[0, 4], rows[0, 5], 0,
+                rows[1, 3], rows[1, 4], rows[1, 5], 0, rows[2, 3], rows[2, 4], rows[2, 5], 0, 0, 0, 0, 1);
+            return true;
         }
 
         // Normals are covectors: inverse-transpose the linear part (WPF uses row vectors).

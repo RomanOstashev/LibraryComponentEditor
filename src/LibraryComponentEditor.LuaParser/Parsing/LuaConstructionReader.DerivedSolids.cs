@@ -121,7 +121,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return AppendConstruction(new LuaConstruction(nodeName, step.Operation, output, start, step.Call.Span.End - start,
                 new[] { previous }.Concat(PrimitiveDependencies(step.Numbers, step.Basis)).ToArray(), step.Numbers,
                 consumesInputs: output == ConstructionOutput.Solid,
-                comments: ordinal == 0 ? GetInternalComments(step.Call) : GetInternalComments(step.Call, start),
+                comments: ordinal == 0 ? GetInternalComments(local, end: step.Call.Span.End) : GetInternalComments(step.Call, start),
                 parameterScopeOffset: _parameterScopeOffset, solidName: name, inlineOrdinal: ordinal,
                 declarationStart: local.Span.Start, placementReference: step.Basis.Reference,
                 placementArgumentOffset: step.Basis.Offset, placementArgumentLength: step.Basis.Length,

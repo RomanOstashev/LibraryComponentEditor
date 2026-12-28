@@ -265,9 +265,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return index;
         }
 
-        private static string[] GetInternalComments(LuaSyntaxNode node, int start = -1) =>
+        private static string[] GetInternalComments(LuaSyntaxNode node, int start = -1, int end = -1) =>
             node.DescendantTrivia().Where(trivia => trivia.Span.Start >= (start < 0 ? node.Span.Start : start)
-                && trivia.Span.End <= node.Span.End
+                && trivia.Span.End <= (end < 0 ? node.Span.End : end)
                 && (trivia.Kind() == SyntaxKind.SingleLineCommentTrivia || trivia.Kind() == SyntaxKind.MultiLineCommentTrivia))
                 .Select(trivia => trivia.ToString()).ToArray();
 

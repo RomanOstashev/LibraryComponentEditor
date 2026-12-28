@@ -41,6 +41,22 @@ Style.GetPort(""Control""):SetPipeParameters(PipeConnectorType.Flange, 50)
                     && document.IsCurrent(protectedSource) && document.PlacedPortNames.Contains("Control"),
                     "A failed batch partially removed a port or construction.");
 
+                const string renamed = @"local body = CreateBlock(100,100,100)
+local renamed = -- declaration comment
+    body:Shift(10,0,0):Scale(Point3D(0,0,0),2,1,--[[scale comment]]1)
+local geometry = ModelGeometry()
+geometry:AddSolid(renamed)
+Style.SetDetailedGeometry(geometry)
+";
+                document.Refresh(renamed, parser.Analyze(renamed));
+                Check(document.IsCurrent(renamed), document.Status);
+                var undoAlias = document.PrepareCascadeRemoval(renamed, Id(document, "renamed"), out error);
+                Check(undoAlias != null, error ?? "Could not remove a standalone transform chain.");
+                Check(!undoAlias.Text.Contains("local renamed") && undoAlias.Text.Contains("geometry:AddSolid(body)")
+                    && undoAlias.Text.Split(new[] { "declaration comment" }, System.StringSplitOptions.None).Length == 2
+                    && undoAlias.Text.Split(new[] { "scale comment" }, System.StringSplitOptions.None).Length == 2,
+                    "Removing a standalone transform lost or duplicated declaration or suffix comments.");
+
                 document.Refresh(source, parser.Analyze(source));
                 var released = document.PrepareBatchRemoval(source, new[] { Id(document, "result") }, new[] { "Control" }, out error);
                 Check(released != null && released.Snapshot.Model.ResultSolids.Count == 2,
