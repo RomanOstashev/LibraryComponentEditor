@@ -30,7 +30,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                                 : operation == LuaPrimitiveSignatures.UniteOperation && current.IsEmpty ? next : current;
                             continue;
                         }
-                        var result = native.Calculate(new NativeBooleanMesh(current.Topology), new NativeBooleanMesh(next.Topology),
+                        var result = native.Calculate(new NativeBooleanMesh(current.Topology, surfaceIds: current.SurfaceIds),
+                            new NativeBooleanMesh(next.Topology, surfaceIds: next.SurfaceIds),
                             NativeOperation(operation), repair: true);
                         if (result.Info.Status == 1)
                             current = PrimitivePreview.Empty;
@@ -39,7 +40,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                         else
                             current = FromMesh(result);
                     }
-                    return (current, current.IsEmpty ? "Булева операция не оставила объёма." : null);
+                    return (current.WithTangentVisibility(true), current.IsEmpty ? "Булева операция не оставила объёма." : null);
                 }
             }
             catch (Exception exception) when (exception is Win32Exception || exception is InvalidOperationException ||
@@ -68,8 +69,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 Normals = new Vector3DCollection(),
                 TriangleIndices = new Int32Collection()
             };
-            var creaseEdges = new Dictionary<(int A, int B), Vector3D>();
+            if (result.SurfaceIds.Length != result.Indices.Length / 3 || result.SurfaceIds.Any(id => id < 0))
+                throw new InvalidOperationException("Некорректные идентификаторы граней.");
+            var adjacent = new Dictionary<(int A, int B), (Vector3D Normal, int Surface)>();
             var edges = new Point3DCollection();
+            var tangentEdges = new Point3DCollection();
             for (int i = 0; i < result.Indices.Length; i += 3)
             {
                 int a = result.Indices[i], b = result.Indices[i + 1], c = result.Indices[i + 2];
@@ -86,11 +90,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     mesh.Positions.Add(points[index]);
                     mesh.Normals.Add(normal);
                 }
-                MarkEdge(a, b, normal);
-                MarkEdge(b, c, normal);
-                MarkEdge(c, a, normal);
+                int surface = result.SurfaceIds[i / 3];
+                MarkEdge(a, b, normal, surface);
+                MarkEdge(b, c, normal, surface);
+                MarkEdge(c, a, normal, surface);
             }
-            foreach (var edge in creaseEdges.Keys)
+            foreach (var edge in adjacent.Keys)
             {
                 edges.Add(points[edge.A]);
                 edges.Add(points[edge.B]);
@@ -104,23 +109,32 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 TriangleIndices = new Int32Collection(result.Indices)
             };
             topology.Freeze();
-            return new PrimitivePreview(mesh, edges, topology);
+            return new PrimitivePreview(mesh, edges, topology, surfaceIds: result.SurfaceIds, tangentEdges: tangentEdges);
 
-            void MarkEdge(int a, int b, Vector3D normal)
+            void MarkEdge(int a, int b, Vector3D normal, int surface)
             {
                 var key = (Math.Min(a, b), Math.Max(a, b));
-                if (!creaseEdges.TryGetValue(key, out var previous))
-                    creaseEdges[key] = normal;
-                else
+                if (!adjacent.TryGetValue(key, out var previous))
                 {
-                    // Ignore triangulation diagonals and smooth cylinder segments; show creases.
-                    if (Vector3D.DotProduct(previous, normal) < Math.Cos(Math.PI / 18))
-                    {
-                        edges.Add(points[a]);
-                        edges.Add(points[b]);
-                    }
-                    creaseEdges.Remove(key);
+                    adjacent[key] = (normal, surface);
+                    return;
                 }
+                adjacent.Remove(key);
+                // Only draw edges between distinct source faces; triangles within
+                // a curved patch are never CAD edges, even if their normals vary.
+                if (previous.Surface == surface)
+                    return;
+                double dot = Vector3D.DotProduct(previous.Normal, normal);
+                if (dot >= 1 - 1e-10)
+                    return; // A merged coplanar surface subdivision is not an edge.
+
+                bool curved = ((previous.Surface | surface) & 1) != 0;
+                // The native kernel gives us real boundary provenance, but not
+                // analytic tangency. Use the existing 10-degree mesh tolerance
+                // for near-tangent curved junctions; planar folds stay sharp.
+                var target = curved && dot >= Math.Cos(Math.PI / 18) ? tangentEdges : edges;
+                target.Add(points[a]);
+                target.Add(points[b]);
             }
         }
     }

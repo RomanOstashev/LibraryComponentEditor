@@ -16,24 +16,29 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
     internal sealed class NativeBooleanMesh
     {
-        internal NativeBooleanMesh(MeshGeometry3D mesh, bool missingTriangle = false)
+        internal NativeBooleanMesh(MeshGeometry3D mesh, int[] surfaceIds, bool missingTriangle = false)
         {
+            if (surfaceIds == null || surfaceIds.Length != mesh.TriangleIndices.Count / 3)
+                throw new ArgumentException("Ожидался идентификатор поверхности для каждого треугольника.", nameof(surfaceIds));
             Points = mesh.Positions.SelectMany(p => new[] { p.X, p.Y, p.Z }).ToArray();
             Indices = mesh.TriangleIndices.Skip(missingTriangle ? 3 : 0).ToArray();
+            SurfaceIds = missingTriangle ? surfaceIds.Skip(1).ToArray() : surfaceIds;
         }
         internal double[] Points { get; }
         internal int[] Indices { get; }
+        internal int[] SurfaceIds { get; }
     }
 
     internal sealed class NativeBooleanResult
     {
-        internal NativeBooleanResult(NativeBooleanInfo info, double[] points, int[] indices)
+        internal NativeBooleanResult(NativeBooleanInfo info, double[] points, int[] indices, int[] surfaceIds)
         {
-            Info = info; Points = points; Indices = indices;
+            Info = info; Points = points; Indices = indices; SurfaceIds = surfaceIds;
         }
         internal NativeBooleanInfo Info { get; }
         internal double[] Points { get; }
         internal int[] Indices { get; }
+        internal int[] SurfaceIds { get; }
     }
 
     internal sealed class NativeBoolean : IDisposable
@@ -43,15 +48,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private readonly Run _run;
         private readonly Info _info;
         private readonly Copy _copy;
+        private readonly CopyFaces _copyFaces;
         private readonly Free _free;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate IntPtr Run([In] double[] a, int va, [In] int[] ia, int ta,
-            [In] double[] b, int vb, [In] int[] ib, int tb, int operation, int repair);
+        private delegate IntPtr Run([In] double[] a, int va, [In] int[] ia, int ta, [In] int[] faceA, int countA,
+            [In] double[] b, int vb, [In] int[] ib, int tb, [In] int[] faceB, int countB, int operation, int repair);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int Info(IntPtr result, out NativeBooleanInfo info);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int Copy(IntPtr result, [Out] double[] points, int pointCount, [Out] int[] indices, int indexCount);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int CopyFaces(IntPtr result, [Out] int[] surfaceIds, int count);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate void Free(IntPtr result);
 
@@ -69,8 +77,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (_module == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
             try
             {
-                _run = Bind<Run>("LceProbeRun"); _info = Bind<Info>("LceProbeInfo");
-                _copy = Bind<Copy>("LceProbeCopy"); _free = Bind<Free>("LceProbeFree");
+                _run = Bind<Run>("LceProbeRunWithFaces"); _info = Bind<Info>("LceProbeInfo");
+                _copy = Bind<Copy>("LceProbeCopy"); _copyFaces = Bind<CopyFaces>("LceProbeCopyFaces"); _free = Bind<Free>("LceProbeFree");
             }
             catch { Dispose(); throw; }
         }
@@ -83,18 +91,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal NativeBooleanResult Calculate(NativeBooleanMesh a, NativeBooleanMesh b, int operation, bool repair)
         {
             if (_module == IntPtr.Zero) throw new ObjectDisposedException(nameof(NativeBoolean));
-            var result = _run(a.Points, a.Points.Length / 3, a.Indices, a.Indices.Length / 3,
-                b.Points, b.Points.Length / 3, b.Indices, b.Indices.Length / 3, operation, repair ? 1 : 0);
+            var result = _run(a.Points, a.Points.Length / 3, a.Indices, a.Indices.Length / 3, a.SurfaceIds, a.SurfaceIds.Length,
+                b.Points, b.Points.Length / 3, b.Indices, b.Indices.Length / 3, b.SurfaceIds, b.SurfaceIds.Length, operation, repair ? 1 : 0);
             if (result == IntPtr.Zero) throw new InvalidOperationException("Native calculation failed.");
             try
             {
                 if (_info(result, out NativeBooleanInfo info) == 0) throw new InvalidOperationException("Missing result information.");
-                if (info.Status != 0) return new NativeBooleanResult(info, Array.Empty<double>(), Array.Empty<int>());
+                if (info.Status != 0) return new NativeBooleanResult(info, Array.Empty<double>(), Array.Empty<int>(), Array.Empty<int>());
                 var points = new double[checked(info.Vertices * 3)];
                 var indices = new int[checked(info.Triangles * 3)];
-                if (_copy(result, points, points.Length, indices, indices.Length) == 0)
+                var surfaceIds = new int[info.Triangles];
+                if (_copy(result, points, points.Length, indices, indices.Length) == 0 ||
+                    _copyFaces(result, surfaceIds, surfaceIds.Length) == 0)
                     throw new InvalidOperationException("Could not copy the resulting mesh.");
-                return new NativeBooleanResult(info, points, indices);
+                return new NativeBooleanResult(info, points, indices, surfaceIds);
             }
             finally { _free(result); }
         }

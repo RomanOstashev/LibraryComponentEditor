@@ -155,9 +155,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private static bool AppendTransform(ref Matrix3D matrix, string operation, double[] values)
         {
-            // The saved STDL flag changes only CAD smooth-face junction
-            // visibility, not geometry. The preview has no CAD face identities:
-            // its true creases must stay visible and triangulation stay hidden.
+            // The STDL flag affects only displayed junction edges. Surface
+            // provenance and edge visibility are handled by PrimitivePreview;
+            // this operation must not alter the geometry matrix.
             if (operation == LuaPrimitiveSignatures.TangentEdgesOperation)
                 return true;
             if (operation == LuaPrimitiveSignatures.TransformOperation)

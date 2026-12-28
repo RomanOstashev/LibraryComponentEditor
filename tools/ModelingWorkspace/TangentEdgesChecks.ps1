@@ -54,8 +54,91 @@ Style.SetDetailedGeometry(g)
         Assert-TangentNode 'Показывать касательные рёбра'
         Clear-ConstructionSelection $tree
         Assert ($edges.Points.Count -eq $edgeCount -and $selectedEdges.Points.Count -eq 0 -and $geometry.Content.Bounds -eq $bounds) 'Reopened cylinder lost its normal unselected rims or changed geometry.'
+        Test-TangentBooleanPreview $editor $json $lua $folder
     } finally {
         [IO.File]::WriteAllText($lua,$old)
         Open-TestStyleTemplate $editor $folder
     }
+}
+
+function Test-TangentBooleanPreview($editor, [string]$json, [string]$lua, [string]$folder) {
+    $source = @'
+local cylinder_1 = CreateRightCircularCylinder(100, 100)
+local sphere_1 = CreateSphere(100)
+local unite_1 = Unite(cylinder_1, sphere_1)
+local detailedGeometry = ModelGeometry()
+detailedGeometry:AddSolid(unite_1)
+Style.SetDetailedGeometry(detailedGeometry)
+'@
+    [IO.File]::WriteAllText($lua, $source)
+    Open-TestStyleTemplate $editor $folder
+    $tree = $editor.FindName('Constructions')
+    $scene = $editor.FindName('Scene')
+    $geometry = $scene.FindName('AcceptedGeometry')
+    $edges = $scene.FindName('AcceptedEdges')
+    $selected = $scene.FindName('SelectedEdges')
+    $button = $editor.FindName('ModelingTools').FindName('TangentEdgesButton')
+    $bounds = $geometry.Content.Bounds
+    $count = $edges.Points.Count
+    $top = @($edges.Points | Where-Object { [Math]::Abs($_.Z - 100) -lt 1e-6 }).Count
+    $join = @($edges.Points | Where-Object { [Math]::Abs($_.Z) -lt 1e-6 }).Count
+    $hash = (Get-FileHash $json).Hash
+    Assert ($top -gt 0 -and $join -gt 0 -and $count -eq ($top + $join)) 'Cylinder-sphere union lacks the real tangent join or displays tessellation diagonals.'
+    Select-ModelingNode $editor $tree 'unite_1'
+    Assert ($selected.Points.Count -eq $count) 'Selecting the union lost its tangent join.'
+    Click-ModelingButton $button
+    Assert ([IO.File]::ReadAllText($lua).Contains('ShowTangentEdges(false)') -and $geometry.Content.Bounds -eq $bounds) 'Hiding the tangent join did not save the flag or changed the volume bounds.'
+    Clear-ConstructionSelection $tree
+    Assert ($edges.Points.Count -eq $top -and @($edges.Points | Where-Object { [Math]::Abs($_.Z - 100) -ge 1e-6 }).Count -eq 0) 'False flag did not hide only the tangent join.'
+    Click-ModelingButton $editor.FindName('UndoModelingButton')
+    Clear-ConstructionSelection $tree
+    Assert ([IO.File]::ReadAllText($lua) -ceq $source -and $edges.Points.Count -eq $count) 'Undo did not restore tangent join and exact Lua.'
+    Click-ModelingButton $editor.FindName('RedoModelingButton')
+    Clear-ConstructionSelection $tree
+    Assert ($edges.Points.Count -eq $top -and (Get-FileHash $json).Hash -eq $hash) 'Redo did not hide the join without changing parameters.'
+    Open-TestStyleTemplate $editor $folder
+    Assert ($edges.Points.Count -eq $top) 'Reopen ignored the hidden flag in a Boolean result.'
+
+    # Reuse the Boolean as an operand. Its source-surface labels survive another
+    # native remesh and an affine transform; the new body has its own flag.
+    $chain = @'
+local cylinder_1 = CreateRightCircularCylinder(100, 100)
+local sphere_1 = CreateSphere(100)
+local unite_1 = Unite(cylinder_1, sphere_1)
+local hidden = unite_1:ShowTangentEdges(false):Shift(20, 0, 30)
+local block = CreateBlock(100, 100, 100):Shift(500, 0, 0)
+local final = Unite(hidden, block)
+local detailedGeometry = ModelGeometry()
+detailedGeometry:AddSolid(final)
+Style.SetDetailedGeometry(detailedGeometry)
+'@
+    [IO.File]::WriteAllText($lua, $chain)
+    Open-TestStyleTemplate $editor $folder
+    $joinCount = @($edges.Points | Where-Object { [Math]::Abs($_.Z - 30) -lt 1e-6 -and $_.X -lt 150 }).Count
+    Assert ($joinCount -gt 0) 'The tangent join lost its surface provenance through another Boolean or transformation.'
+    [IO.File]::WriteAllText($lua, $chain.Replace('detailedGeometry:AddSolid(final)',"local hide_final = final:ShowTangentEdges(false)`ndetailedGeometry:AddSolid(hide_final)"))
+    Open-TestStyleTemplate $editor $folder
+    Assert (@($edges.Points | Where-Object { [Math]::Abs($_.Z - 30) -lt 1e-6 -and $_.X -lt 150 }).Count -eq 0) 'A chained Boolean result ignored its own hidden flag.'
+
+    # Different source faces can also become one coplanar plane. Their meeting
+    # line is not a displayed edge just because their provenance differs.
+    $boxes = @'
+local a = CreateBlock(100, 100, 100)
+local b = CreateBlock(100, 100, 100):Shift(100, 0, 0)
+local result = Unite(a, b)
+local detailedGeometry = ModelGeometry()
+detailedGeometry:AddSolid(result)
+Style.SetDetailedGeometry(detailedGeometry)
+'@
+    [IO.File]::WriteAllText($lua, $boxes)
+    Open-TestStyleTemplate $editor $folder
+    $count = $edges.Points.Count
+    Assert ($count -gt 0) 'Coplanar joined blocks lost sharp exterior edges.'
+    for ($i = 0; $i -lt $count; $i += 2) {
+        Assert ([Math]::Abs($edges.Points[$i].X - 50) -ge 1e-6 -or
+            [Math]::Abs($edges.Points[$i + 1].X - 50) -ge 1e-6) 'The viewer invented a seam in a coplanar face.'
+    }
+    [IO.File]::WriteAllText($lua, $boxes.Replace('detailedGeometry:AddSolid(result)',"local hidden = result:ShowTangentEdges(false)`ndetailedGeometry:AddSolid(hidden)"))
+    Open-TestStyleTemplate $editor $folder
+    Assert ($edges.Points.Count -eq $count) 'Tangent flag changed the sharp edges of joined planar bodies.'
 }

@@ -51,7 +51,11 @@ namespace LibraryComponentEditor.ModelingWorkspace
             }
             topology.Freeze();
             mesh.Freeze();
-            return new PrimitivePreview(mesh, edges, topology);
+            // Bottom/top triangles alternate; each extruded polygon edge is one planar side.
+            int capTriangles = polygon.Triangles.Length / 3 * 2;
+            var surfaces = Enumerable.Range(0, topology.TriangleIndices.Count / 3).Select(i =>
+                i < capTriangles ? (i % 2) * 2 : 4 + ((i - capTriangles) / 2) * 2).ToArray();
+            return new PrimitivePreview(mesh, edges, topology, surfaceIds: surfaces);
 
             void Triangle(Int32Collection indices, int a, int b, int c)
             {

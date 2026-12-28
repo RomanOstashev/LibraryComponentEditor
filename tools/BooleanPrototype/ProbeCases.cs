@@ -41,10 +41,14 @@ namespace LceBooleanPrototype
         {
             var recipe = new SolidRecipe(LuaPrimitiveSignatures.BlockOperation, new[] { x, y, z, dx, 0, dz },
                 angle == 0 ? Array.Empty<(string, double[])>() : new[] { (LuaPrimitiveSignatures.RotateOperation, new[] { 0d, 0, 0, 0, 0, 1, angle }) });
-            return new NativeBooleanMesh(PrimitivePreview.FromRecipe(recipe).Mesh, invalid);
+            var preview = PrimitivePreview.FromRecipe(recipe);
+            return new NativeBooleanMesh(preview.Topology, preview.SurfaceIds, invalid);
         }
-        private static NativeBooleanMesh Cylinder(double radius, double height, double z) =>
-            new NativeBooleanMesh(PrimitivePreview.Build(LuaPrimitiveSignatures.CylinderOperation, new[] { radius, height, 0d, 0, z }).Mesh);
+        private static NativeBooleanMesh Cylinder(double radius, double height, double z)
+        {
+            var preview = PrimitivePreview.Build(LuaPrimitiveSignatures.CylinderOperation, new[] { radius, height, 0d, 0, z });
+            return new NativeBooleanMesh(preview.Topology, preview.SurfaceIds);
+        }
         private static string LuaBlock(double x, double y, double z, double dx = 0, double dz = 0, double angle = 0)
         {
             string value = $"CreateBlock({N(x)}, {N(y)}, {N(z)}, Placement3D(Point3D({N(dx)}, 0, {N(dz)}), Vector3D(0, 0, 1), Vector3D(1, 0, 0)))";

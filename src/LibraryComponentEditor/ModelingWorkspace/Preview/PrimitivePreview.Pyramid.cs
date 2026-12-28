@@ -57,7 +57,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             }
             topology.Freeze();
             mesh.Freeze();
-            return new PrimitivePreview(mesh, edges, topology);
+            return new PrimitivePreview(mesh, edges, topology, surfaceIds: new[] { 0, 0, 2, 4, 6, 8 });
         }
 
         private static Vector3D PyramidSideNormal(Vector3D radial, double half, double height)

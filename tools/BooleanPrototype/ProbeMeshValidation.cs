@@ -12,9 +12,10 @@ namespace LceBooleanPrototype
         {
             var info = result.Info;
             if (info.Status != 0)
-                return result.Points.Length == 0 && result.Indices.Length == 0;
+                return result.Points.Length == 0 && result.Indices.Length == 0 && result.SurfaceIds.Length == 0;
             if (info.Vertices <= 0 || info.Triangles <= 0 ||
                 result.Points.LongLength != 3L * info.Vertices || result.Indices.LongLength != 3L * info.Triangles ||
+                result.SurfaceIds.Length != info.Triangles || result.SurfaceIds.Any(id => id < 0) ||
                 !result.Points.All(p => !double.IsNaN(p) && !double.IsInfinity(p)) ||
                 !result.Indices.All(i => i >= 0 && i < info.Vertices)) return false;
 
@@ -65,8 +66,8 @@ namespace LceBooleanPrototype
                 reversed[i] = reversed[i + 1];
                 reversed[i + 1] = first;
             }
-            return !Matches(new NativeBooleanResult(reference.Info, flattened, reference.Indices)) &&
-                !Matches(new NativeBooleanResult(reference.Info, reference.Points, reversed));
+            return !Matches(new NativeBooleanResult(reference.Info, flattened, reference.Indices, reference.SurfaceIds)) &&
+                !Matches(new NativeBooleanResult(reference.Info, reference.Points, reversed, reference.SurfaceIds));
         }
     }
 }
