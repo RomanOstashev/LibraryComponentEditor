@@ -51,6 +51,8 @@ Style.SetDetailedGeometry(geometry)
             $palette.FindName('ReversePortAxisButton').Visibility -eq 'Collapsed') 'Selected solid did not show only solid actions.'
         Assert-ModelingActionColumns $editor $palette @($shift, $rotate, $clone, $scale)
         Assert ($scale.IsEnabled -and $scale.IsVisible) 'Body scale action is unavailable.'
+        Assert ($clone.ToolTip -ceq 'Копировать' -and [Windows.Automation.AutomationProperties]::GetName($clone) -ceq 'Копировать' -and
+            $scale.ToolTip -ceq 'Масштабировать' -and [Windows.Automation.AutomationProperties]::GetName($scale) -ceq 'Масштабировать') 'Action labels contain redundant body wording.'
         Click-ModelingButton $scale
         Set-ModelingInput (Get-ModelingField $editor $card 0) '40'
         Set-ModelingInput (Get-ModelingField $editor $card 3) '0'

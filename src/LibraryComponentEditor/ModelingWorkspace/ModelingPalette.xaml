@@ -88,11 +88,11 @@
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource RotateActionIcon}" />
                 </Button>
                 <Button x:Name="CloneButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Clone"
-                        ToolTip="Копировать тело" AutomationProperties.Name="Копировать тело" Click="RequestSolidAction">
+                        ToolTip="Копировать" AutomationProperties.Name="Копировать" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource CopyActionIcon}" />
                 </Button>
                 <Button x:Name="ScaleButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Scale"
-                        ToolTip="Масштабировать тело" AutomationProperties.Name="Масштабировать тело" Click="RequestSolidAction">
+                        ToolTip="Масштабировать" AutomationProperties.Name="Масштабировать" Click="RequestSolidAction">
                     <Image Style="{StaticResource ViewportToolIcon}" Source="{DynamicResource ScaleActionIcon}" />
                 </Button>
                 <Button x:Name="TransformButton" Visibility="Collapsed" Style="{StaticResource SolidActionButton}" Tag="Transform"
