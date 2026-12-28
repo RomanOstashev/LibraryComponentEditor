@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using LibraryComponentEditor.ConstructionTree;
@@ -225,6 +226,44 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
 
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
+            return TryCommitModelingChange(source, change, selection, null, out error);
+        }
+
+        internal bool CanRemoveConstructions(Guid[] ids, string[] ports) =>
+            !HasUnsavedLua && ids.Length + ports.Length > 0 &&
+            ids.All(CanRemoveConstruction) && ports.All(CanRemovePortPlacement);
+
+        internal string[] GetBatchRemovalDependents(Guid[] ids)
+        {
+            var selected = new HashSet<Guid>(ids);
+            return ids.SelectMany(id => _luaDocument.Model.GetRemovalOrder(id))
+                .Where(node => !selected.Contains(node.Id)).Distinct().Select(node => node.Name).ToArray();
+        }
+
+        internal bool TryRemoveConstructions(Guid[] ids, string[] ports, out string error)
+        {
+            error = "Выберите распознанные построения в актуальном дереве.";
+            if (!CanRemoveConstructions(ids, ports))
+                return false;
+
+            string source = LuaText;
+            string parameters = SavedParameterSnapshot;
+            if (ports.Length != 0)
+            {
+                if (!CheckSavedParametersSnapshot(parameters, out error))
+                    return false;
+                if (ports.Any(port => !HasUniquePortDefinition(port)))
+                {
+                    error = MissingPortDefinition;
+                    return false;
+                }
+            }
+
+            var change = _luaDocument.PrepareBatchRemoval(source, ids, ports, out error);
+            if (change == null || ports.Length != 0 && !CheckSavedParametersSnapshot(parameters, out error))
+                return false;
+            var selection = new TemplateSelection(ids.Length != 0 ? TemplateSelectionKind.Construction :
+                TemplateSelectionKind.Port, change.Name);
             return TryCommitModelingChange(source, change, selection, null, out error);
         }
 

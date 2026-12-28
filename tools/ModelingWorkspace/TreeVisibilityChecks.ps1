@@ -223,6 +223,29 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(width/2,0,50),Vector3D
         Toggle-ConstructionVisibility $editor $branch
         Open-TestStyleTemplate $editor $folder
         Assert ($geometry.Content.Children.Count -eq 2 -and $guides.Count -eq 1) 'Reopening leaked presentation-only hidden state.'
+        # Both Ctrl+A scopes use the same Delete route; selected ports retain their
+        # JSON definitions, unselected parameter declarations survive scene deletion.
+        $undo = $editor.FindName('UndoModelingButton')
+        $redo = $editor.FindName('RedoModelingButton')
+        foreach ($surface in @($scene, $tree)) {
+            Assert (Select-AllConstructions $editor $surface) 'Ctrl+A did not select the deletion scope.'
+            Invoke-ModelingKey $surface Delete
+            $removed = [IO.File]::ReadAllText($lua)
+            Assert ($geometry.Content.Children.Count -eq 0 -and $guides.Count -eq 0 -and
+                $removed -cnotmatch 'CreateBlock|Clone\(|Shift\(|SetPlacement|AddSolid' -and
+                [IO.File]::ReadAllText($json) -ceq $parameters -and $undo.IsEnabled) 'Bulk Del did not remove the selected bodies and port placement atomically.'
+            if ($surface -eq $scene) {
+                Assert ($removed.Contains('local width =')) 'Scene deletion removed an unselected parameter declaration.'
+            } else {
+                Assert (-not $removed.Contains('local width =')) 'Tree deletion did not remove the selected declaration.'
+            }
+            Click-ModelingButton $undo
+            Assert ([IO.File]::ReadAllText($lua) -ceq $source -and -not $undo.IsEnabled -and
+                $geometry.Content.Children.Count -eq 2 -and $guides.Count -eq 1) 'Bulk deletion was not restored by one Undo.'
+            Click-ModelingButton $redo
+            Assert ([IO.File]::ReadAllText($lua) -ceq $removed -and $geometry.Content.Children.Count -eq 0) 'Bulk deletion did not redo in one step.'
+            Click-ModelingButton $undo
+        }
     } finally {
         [IO.Directory]::Delete($folder, $true)
     }

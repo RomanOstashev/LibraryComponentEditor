@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using LibraryComponentEditor.Files;
@@ -48,9 +49,42 @@ namespace LibraryComponentEditor
         private (bool Visible, bool Enabled) BooleanActionState(string operation, Guid[] operands) =>
             (LuaPrimitiveSignatures.ValidBooleanCount(operation, operands.Length), CanRunBooleanAction(operation, operands));
 
-        private bool CanRemoveSelectedConstruction => CanRunModelingAction && !Constructions.HasMultipleSelection
-            && (Constructions.SelectedNodeId is Guid id && SourcesPane.CanRemoveConstruction(id)
-                || SourcesPane.CanRemovePortPlacement(Constructions.SelectedPortRootName));
+        private (Guid[] Ids, string[] Ports) SelectedRemovalTargets()
+        {
+            var rows = Constructions.SelectedRows;
+            // Grouping rows, argument references and operand links are not independent
+            // constructions. Ctrl+A selects them for presentation, not source edits.
+            var ids = rows.Where(row => row.Node != null && !row.IsOperandLink &&
+                (row.IsConstruction || row.Node.DeclaredParameter != null && row.Icon == "ParameterDeclaration") &&
+                !(row.Node.Operation == null && row.Node.Name == "Фрагмент Lua"))
+                .Select(row => row.Node.Id).Distinct().ToArray();
+            // A selected physical body's own inline actions belong to that body;
+            // other bodies (including independent copies) remain separate choices.
+            if (_shownConstructionModel != null)
+            {
+                var roots = new HashSet<Guid>(ids);
+                ids = ids.Concat(_shownConstructionModel.Nodes
+                    .Where(node => roots.Contains(_shownConstructionModel.SceneRoot(node.Id)))
+                    .Select(node => node.Id)).Distinct().ToArray();
+            }
+            var ports = rows.Where(row => row.PortRootName != null)
+                .Select(row => row.PortRootName).Distinct().ToArray();
+            return (ids, ports);
+        }
+
+        private bool CanRemoveSelectedConstruction
+        {
+            get
+            {
+                if (!CanRunModelingAction)
+                    return false;
+                if (!Constructions.HasMultipleSelection)
+                    return Constructions.SelectedNodeId is Guid id && SourcesPane.CanRemoveConstruction(id)
+                        || SourcesPane.CanRemovePortPlacement(Constructions.SelectedPortRootName);
+                var targets = SelectedRemovalTargets();
+                return SourcesPane.CanRemoveConstructions(targets.Ids, targets.Ports);
+            }
+        }
 
         private void CollapseConstructions(object sender, RoutedEventArgs args) => Constructions.SetExpansion(false);
         private void ExpandConstructions(object sender, RoutedEventArgs args) => Constructions.SetExpansion(true);
@@ -59,6 +93,11 @@ namespace LibraryComponentEditor
         {
             if (!CanRemoveSelectedConstruction)
                 return;
+            if (Constructions.HasMultipleSelection)
+            {
+                RemoveSelectedConstructions();
+                return;
+            }
             if (Constructions.SelectedPortRootName is string port)
             {
                 if (!SourcesPane.TryRemovePortPlacement(port, out string portError))
@@ -72,6 +111,34 @@ namespace LibraryComponentEditor
             }
             if (Constructions.SelectedNodeId is Guid id)
                 RemoveConstruction(id, cancelOperation: false);
+        }
+
+        private void RemoveSelectedConstructions()
+        {
+            var targets = SelectedRemovalTargets();
+            string source = SourcesPane.LuaText;
+            var paths = SourcesPane.SavedSourcePaths;
+            string parameters = SourcesPane.SavedParameterSnapshot;
+            var dependents = SourcesPane.GetBatchRemovalDependents(targets.Ids);
+            if (dependents.Length != 0 && !ConfirmationWindow.Confirm(this, "Удаление построения",
+                $"Будут также удалены зависимые построения ({dependents.Length}): "
+                + string.Join(", ", dependents.Select(name => $"«{name}»")) + ". Продолжить?", "Удалить"))
+                return;
+            var current = SelectedRemovalTargets();
+            if (source != SourcesPane.LuaText || !Nullable.Equals(paths, SourcesPane.SavedSourcePaths)
+                || parameters != SourcesPane.SavedParameterSnapshot || !CanRemoveSelectedConstruction
+                || !new HashSet<Guid>(targets.Ids).SetEquals(current.Ids) || !new HashSet<string>(targets.Ports).SetEquals(current.Ports))
+            {
+                ShowConstructionStatus("Исходники или выбор изменились. Повторите команду.");
+                return;
+            }
+            if (!SourcesPane.TryRemoveConstructions(targets.Ids, targets.Ports, out string error))
+            {
+                ShowConstructionStatus(error);
+                return;
+            }
+            ShowModelingDraft(null);
+            RestoreConstructionSelection(null, clearSelection: true);
         }
 
         private bool CanCancelBoolean(Guid id) => CanRunModelingAction && !SourcesPane.HasUnsavedLua &&

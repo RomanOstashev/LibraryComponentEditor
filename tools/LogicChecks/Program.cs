@@ -34,6 +34,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("local placement basis and reused primitive placement", PlacementRoundTrip),
                 ("local placement actions and independent copy", PlacementActionsRoundTrip),
                 ("named frame transform and lexical binding", NamedTransformRoundTrip),
+                ("atomic multi-construction and port deletion", BatchRemoval),
                 ("template history storage", HistoryStorage)
             };
             int failures = 0;
