@@ -38,9 +38,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
                         else if (result.Info.Status != 0)
                             return (null, "Не удалось вычислить булеву операцию: проверьте геометрию операндов.");
                         else
-                            current = FromMesh(result);
+                            current = FromMesh(result, current, next);
                     }
-                    return (current.WithTangentVisibility(true), current.IsEmpty ? "Булева операция не оставила объёма." : null);
+                    // Even if an empty operand leaves the other mesh intact, this is a
+                    // new result. Only existing seam visibility is inherited, not
+                    // a blanket flag that would hide newly created seams.
+                    return (current.TangentSeams.Count == 0 ? current.WithTangentVisibility(true) : current, current.IsEmpty ? "Булева операция не оставила объёма." : null);
                 }
             }
             catch (Exception exception) when (exception is Win32Exception || exception is InvalidOperationException ||
@@ -57,7 +60,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             : operation == LuaPrimitiveSignatures.IntersectOperation ? 2
             : throw new ArgumentException("Неподдерживаемая булева операция.", nameof(operation));
 
-        private static PrimitivePreview FromMesh(NativeBooleanResult result)
+        private static PrimitivePreview FromMesh(NativeBooleanResult result, PrimitivePreview left, PrimitivePreview right)
         {
             var points = Enumerable.Range(0, result.Info.Vertices).Select(index =>
                 new Point3D(result.Points[index * 3], result.Points[index * 3 + 1], result.Points[index * 3 + 2])).ToArray();
@@ -73,7 +76,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 throw new InvalidOperationException("Некорректные идентификаторы граней.");
             var adjacent = new Dictionary<(int A, int B), (Vector3D Normal, int Surface)>();
             var edges = new Point3DCollection();
-            var tangentEdges = new Point3DCollection();
+            var tangentEdges = new Dictionary<(int A, int B, bool Visible), Point3DCollection>();
+            var inheritedSeams = new[] { left.TangentSeams.ToLookup(seam => seam.Surfaces),
+                right.TangentSeams.ToLookup(seam => seam.Surfaces) };
             for (int i = 0; i < result.Indices.Length; i += 3)
             {
                 int a = result.Indices[i], b = result.Indices[i + 1], c = result.Indices[i + 2];
@@ -109,7 +114,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 TriangleIndices = new Int32Collection(result.Indices)
             };
             topology.Freeze();
-            return new PrimitivePreview(mesh, edges, topology, surfaceIds: result.SurfaceIds, tangentEdges: tangentEdges);
+            return new PrimitivePreview(mesh, edges, topology, surfaceIds: result.SurfaceIds, tangentSeams:
+                tangentEdges.Select(group => new TangentSeam((group.Key.A, group.Key.B), group.Value, group.Key.Visible)).ToArray());
 
             void MarkEdge(int a, int b, Vector3D normal, int surface)
             {
@@ -124,17 +130,55 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 // a curved patch are never CAD edges, even if their normals vary.
                 if (previous.Surface == surface)
                     return;
+                var inherited = InheritedSeam(previous.Surface, surface, points[a], points[b]);
                 double dot = Vector3D.DotProduct(previous.Normal, normal);
-                if (dot >= 1 - 1e-10)
+                if (inherited == null && dot >= 1 - 1e-10)
                     return; // A merged coplanar surface subdivision is not an edge.
 
                 bool curved = ((previous.Surface | surface) & 1) != 0;
                 // The native kernel gives us real boundary provenance, but not
-                // analytic tangency. Use the existing 10-degree mesh tolerance
-                // for near-tangent curved junctions; planar folds stay sharp.
-                var target = curved && dot >= Math.Cos(Math.PI / 18) ? tangentEdges : edges;
-                target.Add(points[a]);
-                target.Add(points[b]);
+                // analytic tangency. Newly created curved junctions use the
+                // mesh's 10-degree tolerance; inherited seam fragments retain
+                // their classification after clipping or an affine transform.
+                if (inherited != null || curved && dot >= Math.Cos(Math.PI / 18))
+                {
+                    var pair = TangentSeam.Pair(previous.Surface, surface);
+                    var group = (pair.A, pair.B, inherited?.Visible ?? true);
+                    if (!tangentEdges.TryGetValue(group, out var seam))
+                        tangentEdges[group] = seam = new Point3DCollection();
+                    seam.Add(points[a]);
+                    seam.Add(points[b]);
+                }
+                else
+                {
+                    edges.Add(points[a]);
+                    edges.Add(points[b]);
+                }
+            }
+
+            TangentSeam InheritedSeam(int surfaceA, int surfaceB, Point3D a, Point3D b)
+            {
+                // Compact output IDs are unique between operands. Only two
+                // surfaces from the same operand can belong to an inherited
+                // seam, and clipping must leave the new line on that seam.
+                int offsetA = surfaceA & ~1, offsetB = surfaceB & ~1;
+                int operand = result.SurfaceOrigins[offsetA];
+                if (operand != result.SurfaceOrigins[offsetB])
+                    return null;
+                var pair = TangentSeam.Pair(result.SurfaceOrigins[offsetA + 1], result.SurfaceOrigins[offsetB + 1]);
+                TangentSeam hidden = null;
+                foreach (var seam in inheritedSeams[operand][pair])
+                {
+                    if (!seam.CoversSegment(a, b))
+                        continue;
+                    // In an ambiguous overlap, retaining visibility is safer
+                    // than hiding a new/visible piece. A partially covered
+                    // merged edge also falls back to default classification.
+                    if (seam.Visible)
+                        return seam;
+                    hidden = seam;
+                }
+                return hidden;
             }
         }
     }

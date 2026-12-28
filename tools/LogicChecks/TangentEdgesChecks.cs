@@ -47,6 +47,17 @@ namespace LibraryComponentEditor.LogicChecks
                     "Independent copy flag or action order was lost.");
                 var invalid = fixture.Parser.Analyze(mutation.Replace("ShowTangentEdges(false)", "ShowTangentEdges(1)"));
                 Check(invalid.VisualizationDiagnostic != null, "Numeric Lua flag incorrectly accepted as a boolean.");
+                const string inherited = "local a = CreateRightCircularCylinder(30, 50):ShowTangentEdges(false)\nlocal b = CreateSphere(30)\nlocal result = Unite(a,b)\nlocal g = ModelGeometry()\ng:AddSolid(result)\nStyle.SetDetailedGeometry(g)";
+                document = fixture.SaveScriptAndReopen(mutation, inherited);
+                var result = Shape(document, "result");
+                Check(result.ShowTangentEdges && !result.ExplicitTangentVisibility.HasValue && result.MayHaveHiddenTangentEdges,
+                    "Boolean result without its own flag must retain potential inherited hidden seams, not force default true.");
+                string explicitTrue = inherited.Replace("g:AddSolid(result)", "local shown = result:ShowTangentEdges(true)\ng:AddSolid(shown)");
+                document = fixture.SaveScriptAndReopen(inherited, explicitTrue);
+                result = Shape(document, "shown");
+                Check(result.ExplicitTangentVisibility == true && !result.MayHaveHiddenTangentEdges,
+                    "Explicit true must override inherited hidden seams.");
+
             }
         }
     }

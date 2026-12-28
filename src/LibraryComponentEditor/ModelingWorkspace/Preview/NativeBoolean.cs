@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -31,14 +32,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
     internal sealed class NativeBooleanResult
     {
-        internal NativeBooleanResult(NativeBooleanInfo info, double[] points, int[] indices, int[] surfaceIds)
+        internal NativeBooleanResult(NativeBooleanInfo info, double[] points, int[] indices, int[] surfaceIds, int[] surfaceOrigins)
         {
-            Info = info; Points = points; Indices = indices; SurfaceIds = surfaceIds;
+            Info = info; Points = points; Indices = indices; SurfaceIds = surfaceIds; SurfaceOrigins = surfaceOrigins;
         }
         internal NativeBooleanInfo Info { get; }
         internal double[] Points { get; }
         internal int[] Indices { get; }
         internal int[] SurfaceIds { get; }
+        // (operand, input surface id) pairs indexed by output surface id / 2.
+        internal int[] SurfaceOrigins { get; }
     }
 
     internal sealed class NativeBoolean : IDisposable
@@ -49,6 +52,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private readonly Info _info;
         private readonly Copy _copy;
         private readonly CopyFaces _copyFaces;
+        private readonly OriginCount _originCount;
+        private readonly CopyFaces _copyOrigins;
         private readonly Free _free;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -60,6 +65,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private delegate int Copy(IntPtr result, [Out] double[] points, int pointCount, [Out] int[] indices, int indexCount);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int CopyFaces(IntPtr result, [Out] int[] surfaceIds, int count);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int OriginCount(IntPtr result);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate void Free(IntPtr result);
 
@@ -78,7 +85,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
             try
             {
                 _run = Bind<Run>("LceProbeRunWithFaces"); _info = Bind<Info>("LceProbeInfo");
-                _copy = Bind<Copy>("LceProbeCopy"); _copyFaces = Bind<CopyFaces>("LceProbeCopyFaces"); _free = Bind<Free>("LceProbeFree");
+                _copy = Bind<Copy>("LceProbeCopy"); _copyFaces = Bind<CopyFaces>("LceProbeCopyFaces");
+                _originCount = Bind<OriginCount>("LceProbeSurfaceOriginCount");
+                _copyOrigins = Bind<CopyFaces>("LceProbeCopySurfaceOrigins"); _free = Bind<Free>("LceProbeFree");
             }
             catch { Dispose(); throw; }
         }
@@ -97,17 +106,37 @@ namespace LibraryComponentEditor.ModelingWorkspace
             try
             {
                 if (_info(result, out NativeBooleanInfo info) == 0) throw new InvalidOperationException("Missing result information.");
-                if (info.Status != 0) return new NativeBooleanResult(info, Array.Empty<double>(), Array.Empty<int>(), Array.Empty<int>());
+                if (info.Status != 0) return new NativeBooleanResult(info, Array.Empty<double>(), Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>());
                 var points = new double[checked(info.Vertices * 3)];
                 var indices = new int[checked(info.Triangles * 3)];
                 var surfaceIds = new int[info.Triangles];
+                int origins = _originCount(result);
+                if (origins <= 0 || (origins & 1) != 0 || origins > 2L * (a.SurfaceIds.Length + (long)b.SurfaceIds.Length))
+                    throw new InvalidOperationException("Invalid result surface origins.");
+                var surfaceOrigins = new int[origins];
                 if (_copy(result, points, points.Length, indices, indices.Length) == 0 ||
-                    _copyFaces(result, surfaceIds, surfaceIds.Length) == 0)
+                    _copyFaces(result, surfaceIds, surfaceIds.Length) == 0 ||
+                    _copyOrigins(result, surfaceOrigins, surfaceOrigins.Length) == 0)
                     throw new InvalidOperationException("Could not copy the resulting mesh.");
-                return new NativeBooleanResult(info, points, indices, surfaceIds);
+                if (!ValidSurfaceOrigins(a, b, surfaceIds, surfaceOrigins))
+                    throw new InvalidOperationException("Invalid result surface provenance.");
+                return new NativeBooleanResult(info, points, indices, surfaceIds, surfaceOrigins);
             }
             finally { _free(result); }
         }
+        private static bool ValidSurfaceOrigins(NativeBooleanMesh a, NativeBooleanMesh b, int[] ids, int[] origins)
+        {
+            var input = new[] { new HashSet<int>(a.SurfaceIds), new HashSet<int>(b.SurfaceIds) };
+            for (int i = 0; i < origins.Length; i += 2)
+            {
+                int operand = origins[i], surface = origins[i + 1];
+                if (operand < 0 || operand >= input.Length || surface < 0 || !input[operand].Remove(surface))
+                    return false;
+            }
+            return input.All(labels => labels.Count == 0) && ids.All(id =>
+                id >= 0 && (id & ~1) < origins.Length && (id & 1) == (origins[(id & ~1) + 1] & 1));
+        }
+
         public void Dispose()
         {
             if (_module == IntPtr.Zero) return;

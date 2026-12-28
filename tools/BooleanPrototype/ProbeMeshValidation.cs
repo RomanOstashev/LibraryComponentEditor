@@ -12,10 +12,13 @@ namespace LceBooleanPrototype
         {
             var info = result.Info;
             if (info.Status != 0)
-                return result.Points.Length == 0 && result.Indices.Length == 0 && result.SurfaceIds.Length == 0;
+                return result.Points.Length == 0 && result.Indices.Length == 0 && result.SurfaceIds.Length == 0 && result.SurfaceOrigins.Length == 0;
             if (info.Vertices <= 0 || info.Triangles <= 0 ||
                 result.Points.LongLength != 3L * info.Vertices || result.Indices.LongLength != 3L * info.Triangles ||
-                result.SurfaceIds.Length != info.Triangles || result.SurfaceIds.Any(id => id < 0) ||
+                result.SurfaceIds.Length != info.Triangles || result.SurfaceOrigins.Length == 0 || (result.SurfaceOrigins.Length & 1) != 0 ||
+                result.SurfaceIds.Any(id => id < 0 || id / 2 >= result.SurfaceOrigins.Length / 2 || (id & 1) != (result.SurfaceOrigins[(id / 2) * 2 + 1] & 1)) ||
+                Enumerable.Range(0, result.SurfaceOrigins.Length / 2).Any(i =>
+                    (result.SurfaceOrigins[2 * i] != 0 && result.SurfaceOrigins[2 * i] != 1) || result.SurfaceOrigins[2 * i + 1] < 0) ||
                 !result.Points.All(p => !double.IsNaN(p) && !double.IsInfinity(p)) ||
                 !result.Indices.All(i => i >= 0 && i < info.Vertices)) return false;
 
@@ -66,8 +69,8 @@ namespace LceBooleanPrototype
                 reversed[i] = reversed[i + 1];
                 reversed[i + 1] = first;
             }
-            return !Matches(new NativeBooleanResult(reference.Info, flattened, reference.Indices, reference.SurfaceIds)) &&
-                !Matches(new NativeBooleanResult(reference.Info, reference.Points, reversed, reference.SurfaceIds));
+            return !Matches(new NativeBooleanResult(reference.Info, flattened, reference.Indices, reference.SurfaceIds, reference.SurfaceOrigins)) &&
+                !Matches(new NativeBooleanResult(reference.Info, reference.Points, reversed, reference.SurfaceIds, reference.SurfaceOrigins));
         }
     }
 }

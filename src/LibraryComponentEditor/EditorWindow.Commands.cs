@@ -35,7 +35,7 @@ namespace LibraryComponentEditor
             bool bodyActionVisible = visible && !SourcesPane.IsBasisAction(selected);
             ModelingTools.SetTangentEdgesAction(bodyActionVisible,
                 CanRunSolidAction(source, LuaPrimitiveSignatures.TangentEdgesOperation),
-                !selected.HasValue || SourcesPane.GetWorkingBody(selected.Value)?.ShowTangentEdges != false);
+                TangentEdgesVisible(selected));
             ModelingTools.SetContextActions(
                 solid: visible, port: Constructions.SelectedPortName != null,
                 shift: CanRunSolidAction(source, LuaPrimitiveSignatures.ShiftOperation),

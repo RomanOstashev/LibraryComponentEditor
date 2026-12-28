@@ -27,6 +27,9 @@ struct Result {
     std::vector<double> positions;
     std::vector<int32_t> indices;
     std::vector<int32_t> surfaceIds;
+    // Pairs of input operand number and original patch label, indexed by
+    // output patch label / 2. Includes sources whose faces were clipped away.
+    std::vector<int32_t> surfaceOrigins;
 };
 
 bool ReadMesh(MeshGL64& mesh, const double* points, int32_t vertices,
@@ -50,7 +53,7 @@ bool ReadMesh(MeshGL64& mesh, const double* points, int32_t vertices,
 // as one face. Distinct faceted triangles get distinct native face IDs, mapped
 // back to their common curved source patch when the result is copied.
 bool ReadSurfaceIds(MeshGL64& mesh, const int32_t* ids, int32_t count,
-                    uint64_t& nextSurface, std::vector<int32_t>& faceSurfaces) {
+                    int32_t operand, std::vector<int32_t>& surfaceOrigins, std::vector<int32_t>& faceSurfaces) {
     if (count == 0) return true;
     if (!ids || count < 0 || static_cast<uint64_t>(count) != mesh.NumTri()) return false;
     std::unordered_map<int32_t, int32_t> remap;
@@ -61,7 +64,9 @@ bool ReadSurfaceIds(MeshGL64& mesh, const int32_t* ids, int32_t count,
         if (id < 0) return false;
         auto found = remap.find(id);
         if (found == remap.end()) {
-            int32_t label = static_cast<int32_t>(2 * nextSurface++ + (id & 1));
+            int32_t label = static_cast<int32_t>(surfaceOrigins.size() + (id & 1));
+            surfaceOrigins.push_back(operand);
+            surfaceOrigins.push_back(id);
             found = remap.emplace(id, label).first;
         }
         uint64_t face = faceSurfaces.size();
@@ -99,12 +104,11 @@ static Result* Run(const double* a, int32_t va, const int32_t* ia, int32_t ta,
     try {
         auto out = std::make_unique<Result>();
         MeshGL64 ma, mb;
-        uint64_t nextSurface = 0;
         std::vector<int32_t> faceSurfaces;
         if (!ReadMesh(ma, a, va, ia, ta) || !ReadMesh(mb, b, vb, ib, tb) ||
             (countA == 0) != (countB == 0) ||
-            !ReadSurfaceIds(ma, faceA, countA, nextSurface, faceSurfaces) ||
-            !ReadSurfaceIds(mb, faceB, countB, nextSurface, faceSurfaces)) {
+            !ReadSurfaceIds(ma, faceA, countA, 0, out->surfaceOrigins, faceSurfaces) ||
+            !ReadSurfaceIds(mb, faceB, countB, 1, out->surfaceOrigins, faceSurfaces)) {
             out->info.status = 2;
             return out.release();
         }
@@ -184,6 +188,16 @@ PROBE_EXPORT int32_t LceProbeCopy(const Result* result, double* positions, int32
 PROBE_EXPORT int32_t LceProbeCopyFaces(const Result* result, int32_t* surfaceIds, int32_t count) noexcept {
     if (!result || !surfaceIds || count < 0 || static_cast<size_t>(count) != result->surfaceIds.size()) return 0;
     std::copy(result->surfaceIds.begin(), result->surfaceIds.end(), surfaceIds);
+    return 1;
+}
+
+PROBE_EXPORT int32_t LceProbeSurfaceOriginCount(const Result* result) noexcept {
+    return result ? static_cast<int32_t>(result->surfaceOrigins.size()) : -1;
+}
+
+PROBE_EXPORT int32_t LceProbeCopySurfaceOrigins(const Result* result, int32_t* origins, int32_t count) noexcept {
+    if (!result || !origins || count < 0 || static_cast<size_t>(count) != result->surfaceOrigins.size()) return 0;
+    std::copy(result->surfaceOrigins.begin(), result->surfaceOrigins.end(), origins);
     return 1;
 }
 

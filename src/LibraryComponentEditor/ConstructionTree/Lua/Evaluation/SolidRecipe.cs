@@ -13,12 +13,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             Steps = steps;
             Operands = operands ?? Array.Empty<SolidRecipe>();
             Placement = placement;
+            ExplicitTangentVisibility = Steps.LastOrDefault(step => step.Operation == LuaPrimitiveSignatures.TangentEdgesOperation).Values is double[] flag
+                ? (bool?)(flag[0] != 0) : null;
+            MayHaveHiddenTangentEdges = ExplicitTangentVisibility.HasValue ? !ExplicitTangentVisibility.Value
+                : Operands.Any(operand => operand.MayHaveHiddenTangentEdges);
         }
 
-        // STDL defaults to showing all edges; the last explicit flag applies
-        // to the current body version. Clones preserve their input recipe.
-        internal bool ShowTangentEdges => Steps.LastOrDefault(step => step.Operation == LuaPrimitiveSignatures.TangentEdgesOperation).Values is double[] flag
-            ? flag[0] != 0 : true;
+        // A Boolean without an explicit output flag inherits the visibility
+        // of existing seam fragments; newly created seams start visible.
+        internal bool? ExplicitTangentVisibility { get; }
+        internal bool MayHaveHiddenTangentEdges { get; }
+        // This is the explicit/default STDL flag, not the evaluated seam state.
+        internal bool ShowTangentEdges => ExplicitTangentVisibility ?? true;
 
         internal IReadOnlyList<SolidRecipe> Operands { get; }
         internal string Operation { get; }

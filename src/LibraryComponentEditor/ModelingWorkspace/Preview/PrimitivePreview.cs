@@ -10,7 +10,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
     internal sealed partial class PrimitivePreview
     {
         internal PrimitivePreview(MeshGeometry3D mesh, Point3DCollection edges, MeshGeometry3D topology = null,
-            Point3DCollection selectionEdges = null, int[] surfaceIds = null, Point3DCollection tangentEdges = null,
+            Point3DCollection selectionEdges = null, int[] surfaceIds = null, IReadOnlyList<TangentSeam> tangentSeams = null,
             bool showTangentEdges = true)
         {
             Mesh = mesh;
@@ -20,24 +20,30 @@ namespace LibraryComponentEditor.ModelingWorkspace
             SharpEdges.Freeze();
             BaseSelectionEdges = selectionEdges ?? edges;
             BaseSelectionEdges.Freeze();
-            TangentEdges = tangentEdges ?? new Point3DCollection();
-            TangentEdges.Freeze();
-            ShowTangentEdges = showTangentEdges;
+            TangentSeams = tangentSeams ?? Array.Empty<TangentSeam>();
+            DefaultTangentVisibility = showTangentEdges;
             Edges = VisibleEdges(SharpEdges);
             SelectionEdges = ReferenceEquals(SharpEdges, BaseSelectionEdges) ? Edges : VisibleEdges(BaseSelectionEdges);
         }
 
         private Point3DCollection VisibleEdges(Point3DCollection edges)
         {
-            if (!ShowTangentEdges || TangentEdges.Count == 0)
+            if (!TangentSeams.Any(seam => seam.Visible))
                 return edges;
-            var combined = new Point3DCollection(edges.Concat(TangentEdges));
+            var combined = new Point3DCollection(edges.Concat(TangentSeams.Where(seam => seam.Visible).SelectMany(seam => seam.Points)));
             combined.Freeze();
             return combined;
         }
 
-        internal PrimitivePreview WithTangentVisibility(bool show) => show == ShowTangentEdges ? this
-            : new PrimitivePreview(Mesh, SharpEdges, Topology, BaseSelectionEdges, SurfaceIds, TangentEdges, show);
+        internal PrimitivePreview WithTangentVisibility(bool show)
+        {
+            if (DefaultTangentVisibility == show && TangentSeams.All(seam => seam.Visible == show))
+                return this;
+            var seams = TangentSeams.GroupBy(seam => seam.Surfaces).Select(group =>
+                group.Count() == 1 ? group.First().WithVisibility(show)
+                : new TangentSeam(group.Key, new Point3DCollection(group.SelectMany(seam => seam.Points)), show)).ToArray();
+            return new PrimitivePreview(Mesh, SharpEdges, Topology, BaseSelectionEdges, SurfaceIds, seams, show);
+        }
 
         // A valid empty volume is not a failure (null). Freeze so it is safe across WPF dispatchers.
         internal static PrimitivePreview Empty { get; } = CreateEmpty();
@@ -58,8 +64,12 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal int[] SurfaceIds { get; }
         internal Point3DCollection SharpEdges { get; }
         internal Point3DCollection BaseSelectionEdges { get; }
-        internal Point3DCollection TangentEdges { get; }
-        internal bool ShowTangentEdges { get; }
+        internal IReadOnlyList<TangentSeam> TangentSeams { get; }
+        internal bool DefaultTangentVisibility { get; }
+        // Mixed results toggle to hidden; all-hidden results toggle to visible.
+        // On a body with no identifiable seams retain explicit/default flag behavior.
+        internal bool ShowTangentEdges => TangentSeams.Count == 0 ? DefaultTangentVisibility
+            : TangentSeams.Any(seam => seam.Visible);
         internal Point3DCollection Edges { get; }
         // Smooth bodies can have a selection guide without introducing visible construction edges.
         internal Point3DCollection SelectionEdges { get; }
@@ -82,9 +92,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 ? BooleanPreview.Calculate(shape.Operation, shape.Operands.Select(operand => Evaluate(operand, cache)).ToArray()).Preview
                 : Build(shape.Operation, PrimitiveLocalValues(shape));
             preview = TransformPreview(preview, shape, extraOperation, extraValues);
-            if (preview != null)
-                preview = preview.WithTangentVisibility(extraOperation == LuaPrimitiveSignatures.TangentEdgesOperation
-                    ? extraValues[0] != 0 : shape.ShowTangentEdges);
+            bool? explicitVisibility = extraOperation == LuaPrimitiveSignatures.TangentEdgesOperation
+                ? (bool?)(extraValues[0] != 0) : shape.ExplicitTangentVisibility;
+            if (preview != null && explicitVisibility.HasValue)
+                preview = preview.WithTangentVisibility(explicitVisibility.Value);
             if (extraOperation == null)
                 cache[shape] = preview;
             return preview;

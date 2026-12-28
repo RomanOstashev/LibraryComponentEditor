@@ -38,6 +38,14 @@ namespace LibraryComponentEditor.Scene3D
             UpdateFitModelAvailability();
         }
 
+        internal PrimitivePreview AcceptedBodyPreview(Guid id)
+        {
+            foreach (var body in _bodyIds.Values)
+                if (body.Id == id)
+                    return body.Preview;
+            return null;
+        }
+
         internal void ShowAccepted(IEnumerable<KeyValuePair<Guid, PrimitivePreview>> solids)
         {
             var group = new Model3DGroup();
