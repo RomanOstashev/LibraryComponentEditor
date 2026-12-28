@@ -93,9 +93,12 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             bool previousBooleanPreview = _booleanPreviewActive;
             _booleanPreviewActive = false;
-            RefreshScalePoints();
+            if (draft?.IsScale != true)
+                RefreshScalePoints();
             if (SourcesPane.VisualizationDiagnostic is string warning)
             {
+                if (draft?.IsScale == true)
+                    RefreshScalePoints();
                 RefreshLocalBases();
                 Scene.SetWorkPlanePicking(false);
                 Scene.ShowDraft(null);
@@ -149,8 +152,8 @@ namespace LibraryComponentEditor
                 Scene.SetWorkPlanePicking(false);
             SetOperandDraftOutline(hidden ? null : preview);
             Scene.ShowRotationAxis(!hidden && preview != null && ModelingDraft.ShowsCustomAxis ? values : null);
-            if (draft?.IsScale == true && !hidden && preview != null)
-                RefreshScalePoints(values);
+            if (draft?.IsScale == true)
+                RefreshScalePoints(!hidden && preview != null ? values : null);
             ModelingDraft.SetCanPickPoint(draft?.SupportsNamedPlacement == true || CanPickWorkPlanePoint(draft));
             ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
             ModelingDraft.ShowError(draft?.IsClone == true ? "Копия создаётся на месте оригинала. Выберите «Переместить», чтобы разнести тела." : error);
