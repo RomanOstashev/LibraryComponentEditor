@@ -25,9 +25,8 @@ namespace LibraryComponentEditor.SourceEditor
             bool boolean = LuaPrimitiveSignatures.IsBoolean(request.Operation);
             bool basisEdit = request.Operation == LuaPrimitiveSignatures.PlacementOperation ||
                 _luaDocument.IsBasisAction(request.TargetId ?? request.InputId);
-            bool scale = request.Operation == LuaPrimitiveSignatures.ScaleOperation;
-            bool transform = request.Operation == LuaPrimitiveSignatures.TransformOperation;
-            bool requiresParameterSnapshot = boolean || scale || transform || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
+            bool solidOnlyTransform = LuaPrimitiveSignatures.IsSolidOnlyTransform(request.Operation);
+            bool requiresParameterSnapshot = boolean || solidOnlyTransform || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
                 basisEdit || request.PlacementId.HasValue || request.ChangePlacementBinding;
             if (requiresParameterSnapshot)
             {
@@ -53,7 +52,7 @@ namespace LibraryComponentEditor.SourceEditor
             if (change == null || basisEdit && !PreservesPlacedMeshes(change, out error))
                 return false;
 
-            if ((scale || transform) && !PreservesActionMeshes(change, out error))
+            if (solidOnlyTransform && !PreservesActionMeshes(change, out error))
                 return false;
             if (requiresParameterSnapshot && !CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
                 return false;
