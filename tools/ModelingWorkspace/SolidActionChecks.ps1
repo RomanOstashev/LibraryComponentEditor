@@ -115,7 +115,7 @@ Style.SetDetailedGeometry(geometry)
         $coordinates = $assignment.Inputs | Where-Object Caption -ceq 'Система координат'
         $coordinateItem = $assignmentItem.ItemContainerGenerator.ContainerFromItem($coordinates)
         $coordinateItem.IsSelected = $true
-        Assert ($card.SelectedItem.Header -ceq 'Система координат') 'Selecting Placement3D did not open the coordinate tab.'
+        Assert ($card.SelectedItem.Header -ceq 'Параметры тела' -and $card.FindName('Fields').SelectedItem.IsPlacementSelector) 'Selecting Placement3D did not reveal its row in body parameters.'
         $radiusRow = $assignment.Inputs | Where-Object Caption -ceq 'radius'
         $radiusItem = $assignmentItem.ItemContainerGenerator.ContainerFromItem($radiusRow)
         $radiusItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
@@ -134,7 +134,7 @@ Style.SetDetailedGeometry(geometry)
         $card.SelectedIndex = 0
         Assert ($card.SelectedItem.Header -ceq 'Параметры тела' -and
             $editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'cylinder') 'The body tab is inaccessible from the copy tab.'
-        $card.SelectedIndex = 2
+        $card.SelectedIndex = 1
         Assert ($card.SelectedItem.Header -ceq 'Копия тела') 'Switching back to the copy did not activate its tab.'
         Click-ModelingButton $shift
         Set-ModelingInput (Get-ModelingField $editor $card 0) '75'
@@ -195,10 +195,10 @@ Style.SetDetailedGeometry(geometry)
             -not $transformed.Contains('local rotate_1') -and
             $transformed.Split([string[]]@('Style.SetDetailedGeometry('), [StringSplitOptions]::None).Count -eq 2) 'Rotate did not preserve the transformation order, source body or single publication.'
 
-        Assert (($card.Items.Header -join '|') -ceq 'Параметры тела|Система координат|Копия тела|Перемещение|Поворот') 'Action tabs no longer follow the body in creation order.'
+        Assert (($card.Items.Header -join '|') -ceq 'Параметры тела|Копия тела|Перемещение|Поворот') 'Action tabs no longer follow the body in creation order.'
         $card.SelectedIndex = 0
         Assert ($editor.FindName('Constructions').SelectedItem.Node.Name -ceq 'cylinder') 'Switching to body parameters selected a different primitive.'
-        $card.SelectedIndex = 4
+        $card.SelectedIndex = 3
         $rotation = $tree.SelectedItem.Node
         Assert ($rotation.Operation -ceq 'Rotate') 'Switching to the last action did not select the rotation.'
         [void]$editor.GetType().GetMethod('SelectSceneBody', $flags).Invoke($editor, @($rotation.Id))
@@ -206,7 +206,7 @@ Style.SetDetailedGeometry(geometry)
             $rotate.IsEnabled) 'Picking a transformed copy did not select the clone or keep the picked body available for actions.'
         $card.SelectedIndex = 0
         $switch = $editor.GetType().GetMethod('TrySwitchWorkspaceTab', $flags)
-        Assert ($switch.Invoke($editor, @($card, $false)) -and $card.SelectedItem.Header -ceq 'Система координат') 'Ctrl+Tab did not advance to placement.'
+        Assert ($switch.Invoke($editor, @($card, $false)) -and $card.SelectedItem.Header -ceq 'Копия тела') 'Ctrl+Tab did not advance to the first action.'
         Assert ($switch.Invoke($editor, @($card, $true)) -and $card.SelectedItem.Header -ceq 'Параметры тела') 'Ctrl+Shift+Tab did not return to body parameters.'
         $inspector = $editor.FindName('InspectorTabs')
         $inspector.SelectedIndex = 0

@@ -21,7 +21,7 @@
         Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Пирамида') 'Pyramid tool unavailable.'
         Assert-ActionIcon $button 'PyramidActionIcon' 22
         Click-ModelingButton $button
-        Assert (($card.FindName('Fields').Items.Label -join '|') -ceq 'Ширина|Глубина|Высота') 'Pyramid fields incorrect.'
+        Assert (($card.FindName('Fields').Items.Label -join '|') -ceq 'Ширина|Глубина|Высота|Система координат') 'Pyramid fields incorrect.'
         $width = Get-ModelingField $editor $card 0
         $depth = Get-ModelingField $editor $card 1
         $height = Get-ModelingField $editor $card 2

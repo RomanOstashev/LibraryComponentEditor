@@ -56,13 +56,13 @@
         $row = $tree.Items | Where-Object Caption -ceq 'Система координат'
         Assert ($row.Node.Name -ceq 'placement_1') 'Basis node not restored.'
         Click-ModelingButton $palette.FindName('CreateCylinderButton')
-        Assert ($card.FindName('Fields').Items.Label -notcontains 'Система координат') 'Shared basis dropdown was shown on body parameters.'
-        Click-ModelingButton $card.FindName('PickPointButton')
+        Assert ($card.FindName('Fields').Items.Label -contains 'Система координат' -and
+            -not $card.FindName('PickPointButton').IsVisible -and $card.Items.Count -eq 1) 'The basis selector must be in the body table without a separate button or tab.'
         $reference = Get-ModelingPlacementChoice $editor $card
-        Assert ($card.SelectedItem.Header -ceq 'Система координат' -and $reference.Items.Count -eq 2 -and
-            $reference.SelectedItem.Name -ceq 'Глобальные координаты') 'Placement tab did not show global and named bases.'
+        Assert ($card.SelectedItem.Header -ceq 'Параметры тела' -and $reference.Items.Count -eq 2 -and
+            $reference.SelectedItem.Name -ceq 'Глобальные координаты') 'Body table did not show global and named bases.'
         Select-ModelingPlacement $editor $card 'placement_1'
-        Assert ($card.FindName('Fields').Items.Count -eq 1) 'Shared basis still exposed duplicate XYZ fields.'
+        Assert ($card.FindName('Fields').Items.Count -eq 4) 'Shared basis still exposed duplicate XYZ fields.'
         (Get-ModelingField $editor $card 0).Text = '20'
         (Get-ModelingField $editor $card 1).Text = '120'
         $bounds = $draft.Content.Bounds

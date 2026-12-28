@@ -64,8 +64,8 @@
                 <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ApplyActionIcon}" />
             </Button>
             <Button x:Name="PickPointButton" Style="{StaticResource EntryActionButton}"
-                    ToolTip="Указать систему координат" Click="RequestWorkPlanePoint"
-                    AutomationProperties.Name="Указать систему координат">
+                    ToolTip="Указать центр" Click="RequestWorkPlanePoint"
+                    AutomationProperties.Name="Указать центр">
                 <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ConstructionPlacementIcon}" />
             </Button>
         </StackPanel>

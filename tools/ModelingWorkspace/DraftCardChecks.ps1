@@ -66,20 +66,18 @@
 
     $pick = $card.FindName('PickPointButton')
     $tab = $card.Items[0]
-    Assert-ActionIcon $pick 'ConstructionPlacementIcon' 24
     Assert ($tab.Header -ceq 'Параметры тела') 'The draft tab has the wrong label.'
-    $tabRight = $tab.TranslatePoint([Windows.Point]::new($tab.ActualWidth, 0), $card).X
-    $pickRight = $pick.TranslatePoint([Windows.Point]::new($pick.ActualWidth, 0), $card).X
-    $tabBar = $card.Template.FindName('TabStripBackground', $card)
-    Assert ($pick.IsVisible -and -not $card.FindName('CancelButton').IsVisible -and -not $card.FindName('ApplyButton').IsVisible -and
-        $pick.TranslatePoint($origin, $card).X -ge $tabRight - 1 -and $pickRight -le $card.ActualWidth + 1 -and
-        $pick.TranslatePoint($origin, $card).Y -lt $tabBar.ActualHeight) 'The body tab should only show coordinate placement on the right.'
+    Assert (-not $pick.IsVisible -and -not $card.FindName('CancelButton').IsVisible -and -not $card.FindName('ApplyButton').IsVisible) 'The primitive must not have a separate placement button.'
 
     $fields = $card.FindName('Fields')
-    Assert ($fields -is [Windows.Controls.DataGrid] -and $fields.Columns.Count -eq 2 -and $fields.Items.Count -eq 3 -and $card.Items.Count -eq 1 -and
+    Assert ($fields -is [Windows.Controls.DataGrid] -and $fields.Columns.Count -eq 2 -and $fields.Items.Count -eq 4 -and $card.Items.Count -eq 1 -and
+        $fields.Items[3].IsPlacementSelector -and
         $fields.Columns[0].Header -ceq 'Параметр' -and $fields.Columns[1].Header -ceq 'Значение' -and
         $fields.GridLinesVisibility -eq [Windows.Controls.DataGridGridLinesVisibility]::Horizontal -and
         $fields.MinRowHeight -eq 24 -and $fields.CanUserResizeColumns) 'The body parameters do not use the shared entry table.'
+    Assert ((Get-ModelingPlacementChoice $editor $card).SelectedItem.Name -ceq 'Глобальные координаты') 'Block placement selector is missing its global default.'
+    $fields.ScrollIntoView($fields.Items[0])
+    $editor.UpdateLayout()
     $tableStart = $fields.TranslatePoint($origin, $tab.Content)
     Assert ($tableStart -eq $origin -and [Math]::Abs($fields.ActualWidth - $tab.Content.ActualWidth) -le 1 -and
         [Math]::Abs($fields.ActualHeight - $tab.Content.ActualHeight) -le 1) 'The table does not fill the tab content.'

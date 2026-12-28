@@ -34,7 +34,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var draft = Draft;
             _baseChoiceRow = null;
             _placementChoiceRow = null;
-            if (draft?.IsNamedTransform == true || draft?.IsPrimitive == true && IsPlacementSelected && draft.SupportsNamedPlacement)
+            if (draft?.IsNamedTransform == true)
             {
                 _placementChoiceRow = new PlacementChoiceRow(draft);
                 Fields.ItemsSource = new[] { _placementChoiceRow };
@@ -42,13 +42,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
             else if (draft?.IsPrimitive == true)
             {
                 var fields = IsPlacementSelected ? draft.Fields.Skip(draft.OriginIndex) : draft.Fields.Take(draft.OriginIndex);
+                var rows = fields.Cast<object>();
                 if (!IsPlacementSelected && LuaPrimitiveSignatures.IsCylinder(draft.Operation))
                 {
                     _baseChoiceRow = new CylinderBaseRow(draft.Operation);
-                    Fields.ItemsSource = new object[] { _baseChoiceRow }.Concat(fields.Cast<object>()).ToArray();
+                    rows = new object[] { _baseChoiceRow }.Concat(rows);
                 }
-                else
-                    Fields.ItemsSource = fields;
+                if (draft.SupportsNamedPlacement)
+                {
+                    _placementChoiceRow = new PlacementChoiceRow(draft);
+                    rows = rows.Append(_placementChoiceRow);
+                }
+                Fields.ItemsSource = rows.ToArray();
             }
             else if (draft?.IsRotation == true && !ShowsCustomAxis)
                 Fields.ItemsSource = draft.Fields.Skip(6);

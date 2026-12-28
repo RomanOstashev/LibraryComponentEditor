@@ -70,7 +70,7 @@ Style.SetDetailedGeometry(detailedGeometry)
 
         Click-ModelingButton $button
         $radius = Get-ModelingField $editor $card 0
-        Assert ($card.IsVisible -and $radius.DataContext.Label -ceq 'Радиус' -and ($card.FindName('Fields').Items.Label -join '|') -ceq 'Основание|Радиус|Высота') 'Cylinder did not open in the shared card.'
+        Assert ($card.IsVisible -and $radius.DataContext.Label -ceq 'Радиус' -and ($card.FindName('Fields').Items.Label -join '|') -ceq 'Основание|Радиус|Высота|Система координат' -and -not $pointButton.IsVisible) 'Cylinder did not open in the shared card.'
         Assert ($radius.Text -ceq '100' -and (Get-ModelingField $editor $card 1).Text -ceq '100' -and
             $draftVisual.Content.Bounds.SizeX -eq 200 -and $draftVisual.Content.Bounds.SizeZ -eq 100) 'Cylinder radius and height must default to 100 mm.'
         Set-ModelingInput $radius '=Габариты.Диаметр/2'
@@ -79,7 +79,7 @@ Style.SetDetailedGeometry(detailedGeometry)
         Assert ([Math]::Abs($draftVisual.Content.Bounds.SizeX - 40) -lt 1e-8 -and
             $draftVisual.Content.Bounds.SizeZ -eq 60 -and (Get-ModelingField $editor $card 0 'ValueUnit').Text -ceq '20 мм') 'Cylinder radius formula was not evaluated.'
         Select-ModelingPlacement $editor $card 'placement_1'
-        Assert ($card.SelectedItem.Header -ceq 'Система координат' -and
+        Assert ($card.SelectedItem.Header -ceq 'Параметры тела' -and
             [Math]::Abs($draftVisual.Content.Bounds.X + 20 - 125) -lt 1e-8 -and
             -not $picking.GetValue($scene) -and [IO.File]::ReadAllText($lua) -ceq $basisSource) 'Choosing a named basis did not preview the cylinder or wrote source early.'
         Invoke-ModelingKey (Get-ModelingField $editor $card 1) Enter

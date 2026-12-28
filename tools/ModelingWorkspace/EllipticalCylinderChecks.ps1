@@ -52,7 +52,7 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
         $circleMesh = $draft.Content.Geometry
         $choice.SelectedIndex = 1
         $choice = Get-CylinderBaseChoice $editor $card 'new ellipse'
-        Assert ($choice.SelectedIndex -eq 1 -and ($card.FindName('Fields').Items.Label -join '|') -ceq 'Основание|Полуось X|Полуось Y|Высота') 'Ellipse did not replace radius with two semi-axes in the same card.'
+        Assert ($choice.SelectedIndex -eq 1 -and ($card.FindName('Fields').Items.Label -join '|') -ceq 'Основание|Полуось X|Полуось Y|Высота|Система координат') 'Ellipse did not replace radius with two semi-axes in the same card.'
         Assert ((Get-ModelingField $editor $card 0).Text -ceq '40' -and (Get-ModelingField $editor $card 1).Text -ceq '40' -and
             (Get-ModelingField $editor $card 2).Text -ceq '120') 'Switching to ellipse lost the prior radius or height.'
         $equal = $draft.Content.Geometry

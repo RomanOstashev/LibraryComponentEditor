@@ -22,7 +22,7 @@
         Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Призма') 'Prism tool unavailable.'
         Assert-ActionIcon $button 'PrismActionIcon' 22
         Click-ModelingButton $button
-        Assert ($card.FindName('Fields').Items.Count -eq 7 -and $edges.Points.Count -eq 18 -and
+        Assert ($card.FindName('Fields').Items.Count -eq 8 -and $edges.Points.Count -eq 18 -and
             $draft.Content.Bounds.SizeZ -eq 100 -and $add.IsEnabled -and -not $remove.IsEnabled) 'Triangle prism default geometry or fields incorrect.'
         $lastY = Get-ModelingField $editor $card 6
         $lastY.Text = '-50'
@@ -40,7 +40,7 @@
         Assert ($open.Invoke($editor, $folder)) 'Could not reopen triangle prism.'
         $row = $tree.Items | Where-Object Caption -ceq 'Призма'
         [void]$selectScene.Invoke($editor, @($row.Node.Id))
-        Assert ($card.IsVisible -and $card.FindName('Fields').Items.Count -eq 7 -and $edges.Points.Count -eq 18) 'Triangle prism reopen failed.'
+        Assert ($card.IsVisible -and $card.FindName('Fields').Items.Count -eq 8 -and $edges.Points.Count -eq 18) 'Triangle prism reopen failed.'
         $height = Get-ModelingField $editor $card 0
         $height.Text = '90'
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved -and $draft.Content.Bounds.SizeZ -eq 90) 'Saved prism height was committed before the click.'
@@ -62,12 +62,12 @@
         $fields = $card.FindName('Fields')
         $fields.SelectedItem = $fields.Items[5]
         Click-ModelingButton $add
-        Assert ($fields.Items.Count -eq 9 -and [IO.File]::ReadAllText($lua) -ceq $saved) 'Adding a point saved a partial edit.'
+        Assert ($fields.Items.Count -eq 10 -and [IO.File]::ReadAllText($lua) -ceq $saved) 'Adding a point saved a partial edit.'
         (Get-ModelingField $editor $card 7).Text = '-70'
         (Get-ModelingField $editor $card 8).Text = '20'
         $fields.SelectedItem = $fields.Items[7]
         Click-ModelingButton $add
-        Assert ($fields.Items.Count -eq 11) 'Fifth vertex not added.'
+        Assert ($fields.Items.Count -eq 12) 'Fifth vertex not added.'
         (Get-ModelingField $editor $card 9).Text = '-70'
         (Get-ModelingField $editor $card 10).Text = '-20'
         Assert ($draft.Content.Bounds.SizeX -eq 120 -and $edges.Points.Count -eq 30 -and
@@ -82,11 +82,11 @@
         Assert ($open.Invoke($editor, $folder)) 'Five-point prism could not reopen.'
         $row = $tree.Items | Where-Object Caption -ceq 'Призма'
         [void]$selectScene.Invoke($editor, @($row.Node.Id))
-        Assert ($fields.Items.Count -eq 11 -and $edges.Points.Count -eq 30) 'Saved vertex count or geometry changed.'
+        Assert ($fields.Items.Count -eq 12 -and $edges.Points.Count -eq 30) 'Saved vertex count or geometry changed.'
         # Removing a point updates the draft, Cancel restores original saved prism.
         $fields.SelectedItem = $fields.Items[9]
         Click-ModelingButton $remove
-        Assert ($fields.Items.Count -eq 9 -and [IO.File]::ReadAllText($lua) -ceq $pentagon) 'Removal did not stay in draft.'
+        Assert ($fields.Items.Count -eq 10 -and [IO.File]::ReadAllText($lua) -ceq $pentagon) 'Removal did not stay in draft.'
         Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
         Assert ([IO.File]::ReadAllText($lua) -ceq $pentagon) 'Cancel changed prism Lua.'
 

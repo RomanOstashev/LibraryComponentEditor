@@ -80,6 +80,7 @@ function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueIn
     if ($draft.GetType().GetProperty('IsPrimitive', $flags).GetValue($draft)) {
         $originIndex = $draft.GetType().GetProperty('OriginIndex', $flags).GetValue($draft)
         if ($index -ge $originIndex) {
+            Assert (-not $draft.GetType().GetProperty('SupportsNamedPlacement', $flags).GetValue($draft)) 'Named placement must not expose numeric origin fields.'
             if (-not $card.GetType().GetProperty('IsPlacementSelected', $flags).GetValue($card)) {
                 [void]$card.GetType().GetMethod('ShowPlacement', $flags).Invoke($card, $null)
                 $editor.UpdateLayout()
@@ -103,12 +104,11 @@ function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueIn
 
 # The placement selector shares the ordinary two-column parameter table.
 function Get-ModelingPlacementChoice($editor, $card) {
-    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    [void]$card.GetType().GetMethod('ShowPlacement', $flags).Invoke($card, $null)
     $editor.UpdateLayout()
     $table = $card.FindName('Fields')
-    $row = $table.Items | Where-Object IsPlacementSelector
-    Assert ($null -ne $row -and $table.Items.Count -eq 1) 'Body placement tab did not contain exactly one selector row.'
+    $rows = @($table.Items | Where-Object IsPlacementSelector)
+    Assert ($rows.Count -eq 1) 'The current parameter table must contain exactly one placement selector.'
+    $row = $rows[0]
     $column = $table.Columns[1]
     $table.ScrollIntoView($row, $column)
     $editor.UpdateLayout()

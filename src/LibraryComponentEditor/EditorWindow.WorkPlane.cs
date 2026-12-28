@@ -30,11 +30,6 @@ namespace LibraryComponentEditor
             var draft = ModelingDraft.Draft;
             if (!ModelingDraft.FinishInlineInput() || !CanSaveWorkPlanePoint())
                 return;
-            if (draft?.SupportsNamedPlacement == true)
-            {
-                ModelingDraft.ShowPlacement();
-                return;
-            }
             if (!CanPickWorkPlanePoint(draft))
                 return;
 
@@ -105,7 +100,7 @@ namespace LibraryComponentEditor
         {
             if (ModelingDraft.Draft?.TargetId.HasValue != true || !SourcesPane.HasUnsavedLua)
                 return true;
-            ModelingDraft.ShowError("Сохраните или отмените правки Lua перед выбором системы координат.");
+            ModelingDraft.ShowError("Сохраните или отмените правки Lua перед указанием точки.");
             return false;
         }
 
