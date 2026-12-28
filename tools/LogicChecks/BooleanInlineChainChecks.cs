@@ -77,7 +77,8 @@ Style.SetDetailedGeometry(geometry)
                 }
                 CheckInlineSubtractionEdit(fixture);
                 CheckInlineSharedBoolean(fixture);
-                CheckLateBooleanPlacement(fixture);
+                foreach (string newline in new[] { "\n", "\r\n" })
+                    CheckLateBooleanPlacement(fixture, newline);
                 CheckInlineBooleanGuards(fixture);
             }
         }
@@ -136,12 +137,15 @@ Style.SetDetailedGeometry(geometry)
                 "Generation moved an earlier Boolean consumer instead of creating a safe separate binding.");
         }
 
-        private static void CheckLateBooleanPlacement(Fixture fixture)
+        private static void CheckLateBooleanPlacement(Fixture fixture, string newline)
         {
             const string method = LuaPrimitiveSignatures.TransformOperation;
             const string lateFrame = "local late = Placement3D(Point3D(30,40,0), Vector3D(0,0,1), Vector3D(1,0,0))\n";
-            string text = InlineBooleanOperands + "local result = Unite(a, b) -- keep declaration\n" +
-                lateFrame + InlineBooleanPublication;
+            // Verbatim constants follow the checkout's line endings. Normalize
+            // this fixture explicitly so both LF and CRLF run on every OS.
+            string SourceWithNewline(string source) => source.Replace("\r\n", "\n").Replace("\n", newline);
+            string text = SourceWithNewline(InlineBooleanOperands + "local result = Unite(a, b) -- keep declaration\n" +
+                lateFrame + InlineBooleanPublication);
             // Keep the earlier frame available inline; choose a different frame
             // that only exists at the safe publication insertion point.
             var document = fixture.SaveScriptAndReopen(fixture.Template.Script, text);
@@ -152,19 +156,20 @@ Style.SetDetailedGeometry(geometry)
                 "A later frame was not offered for a published Boolean result.");
             var changed = document.PrepareEdit(new ConstructionEditRequest(text, method, null, Array.Empty<double>(),
                 Array.Empty<StyleParameterOption>(), inputId: result, placementId: late), out var error);
-            Check(changed != null && changed.Name == "transform_1" && changed.Text == text.Replace("geometry:AddSolid(result)",
-                "local transform_1 = result:Transform(late:GetMatrix())\ngeometry:AddSolid(transform_1)"),
-                error ?? "Later frame must use a separate call without moving the Boolean declaration.");
+            Check(changed != null, error ?? "The later frame was rejected.");
+            Check(changed.Name == "transform_1" && changed.Text == text.Replace("geometry:AddSolid(result)",
+                "local transform_1 = result:Transform(late:GetMatrix())" + newline + "geometry:AddSolid(transform_1)"),
+                "Later frame must use a separate call without moving the Boolean declaration or changing line endings.");
             document.Accept(changed);
             Check(Shape(document, "transform_1").Steps.Single().Values.Take(3).SequenceEqual(new[] { 30d, 40, 0 }),
                 "Separate named transform did not bind the later frame.");
-            string consumed = InlineBooleanOperands + "local result = Unite(a, b)\n" + lateFrame +
-                "local next = Subtract(result, c)\n" + InlineBooleanPublication.Replace("AddSolid(result)", "AddSolid(next)");
+            string consumed = SourceWithNewline(InlineBooleanOperands + "local result = Unite(a, b)\n" + lateFrame +
+                "local next = Subtract(result, c)\n" + InlineBooleanPublication.Replace("AddSolid(result)", "AddSolid(next)"));
             document = fixture.SaveScriptAndReopen(text, consumed);
             result = Id(document, "result");
             Check(!document.TransformPlacementChoices(consumed, null, result).Any(choice => choice.Id == Id(document, "late")),
                 "A late frame offered a transform after an existing Boolean consumer.");
-            string earlierConsumer = consumed.Replace("geometry:AddSolid(next)", "geometry:AddSolid(next)\ngeometry:AddSolid(result)");
+            string earlierConsumer = consumed.Replace("geometry:AddSolid(next)", "geometry:AddSolid(next)" + newline + "geometry:AddSolid(result)");
             document = fixture.SaveScriptAndReopen(consumed, earlierConsumer);
             result = Id(document, "result");
             changed = document.PrepareEdit(new ConstructionEditRequest(earlierConsumer, method, null, Array.Empty<double>(),
