@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Windows;
 using System.Windows.Media.Media3D;
 using LibraryComponentEditor.ConstructionTree;
 using LibraryComponentEditor.ConstructionTree.Lua;
@@ -16,7 +17,7 @@ namespace LibraryComponentEditor
         // Measure the unique selected terminal, not the pre-transform primitive
         // edited by the parameter card. A historical operand is measurable only
         // while its consuming result and its own selection outline are visible.
-        private Guid? BoundsActionTarget()
+        private Guid? BoundsCommandTarget()
         {
             var selected = SelectedSolidActionSource();
             return selected.HasValue && _shownConstructionModel?.Nodes.Any(node => node.Id == selected.Value && node.Output == ConstructionOutput.Solid) == true
@@ -46,9 +47,9 @@ namespace LibraryComponentEditor
             return Scene3D.SceneViewport.ValidBodyBounds(_recipeBounds) ? _recipeBounds : Rect3D.Empty;
         }
 
-        private void UpdateBoundsAction()
+        private void UpdateBodyBoundsCommand()
         {
-            var id = BoundsActionTarget();
+            var id = BoundsCommandTarget();
             var bounds = BoundsFor(id);
             if (_measuredBody != id || bounds.IsEmpty)
                 _measuredBody = null;
@@ -58,14 +59,15 @@ namespace LibraryComponentEditor
                 _recipeBounds = Rect3D.Empty;
             }
             Scene.ShowBodyBounds(_measuredBody.HasValue ? bounds : Rect3D.Empty);
-            ModelingTools.SetBoundsAction(id.HasValue, !bounds.IsEmpty, _measuredBody.HasValue);
+            BodyBoundsButton.IsEnabled = !bounds.IsEmpty;
+            BodyBoundsButton.ToolTip = _measuredBody.HasValue ? "Скрыть габариты тела" : "Показать габариты тела";
         }
 
-        private void ToggleBodyBounds()
+        private void ToggleBodyBounds(object sender, RoutedEventArgs args)
         {
-            var id = BoundsActionTarget();
+            var id = BoundsCommandTarget();
             _measuredBody = BoundsFor(id).IsEmpty || _measuredBody == id ? null : id;
-            UpdateBoundsAction();
+            UpdateBodyBoundsCommand();
         }
     }
 }

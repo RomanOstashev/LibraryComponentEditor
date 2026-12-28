@@ -29,7 +29,7 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" MinWidth="190" />
             <ColumnDefinition Width="9" />
-            <ColumnDefinition x:Name="WorkspaceColumn" Width="3*" MinWidth="190" />
+            <ColumnDefinition x:Name="WorkspaceColumn" Width="3*" MinWidth="218" />
             <ColumnDefinition Width="9" />
             <ColumnDefinition x:Name="InspectorColumn" Width="1.1*" />
         </Grid.ColumnDefinitions>
@@ -85,7 +85,7 @@
                                                   VerticalAlignment="Top" Margin="6,46,6,6" />
                         <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0" Padding="2"
                                 Style="{StaticResource ViewportToolFrame}">
-                            <StackPanel Orientation="Horizontal">
+                            <StackPanel x:Name="MainToolbar" Orientation="Horizontal">
                                 <Button x:Name="UndoModelingButton" Style="{StaticResource EntryActionButton}"
                                         ToolTip="Отменить последнее изменение (Ctrl+Z)" IsEnabled="False" Click="RequestModelingUndo">
                                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource UndoModelingIcon}" />
@@ -110,6 +110,10 @@
                                 <Button x:Name="ExportRstButton" Style="{StaticResource EntryActionButton}"
                                         ToolTip="Экспорт" IsEnabled="False" Click="ExportRst">
                                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ExportActionIcon}" />
+                                </Button>
+                                <Button x:Name="BodyBoundsButton" Focusable="False" Style="{StaticResource EntryActionButton}"
+                                        ToolTip="Показать габариты тела" IsEnabled="False" Click="ToggleBodyBounds">
+                                    <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource BodyBoundsActionIcon}" />
                                 </Button>
                                 <Button x:Name="SettingsButton" Style="{StaticResource EntryActionButton}"
                                         ToolTip="Настройки" AutomationProperties.Name="Настройки" Click="OpenSettings">

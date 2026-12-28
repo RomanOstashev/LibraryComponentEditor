@@ -45,7 +45,8 @@ namespace LibraryComponentEditor
         private void FitSourceColumn(double headerWidth)
         {
             // Reserve room for all three source tabs and both toolbar buttons, even with an unsaved draft.
-            WorkspaceColumn.MinWidth = Math.Max(190, Math.Ceiling(headerWidth) + 2 * EntryActions.ButtonWidth + 3);
+            double toolbarWidth = MainToolbar.Children.Count * EntryActions.ButtonWidth + 8;
+            WorkspaceColumn.MinWidth = Math.Max(toolbarWidth, Math.Ceiling(headerWidth) + 2 * EntryActions.ButtonWidth + 3);
             FitEditorMinimumWidth();
         }
 

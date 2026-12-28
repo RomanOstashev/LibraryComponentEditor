@@ -19,7 +19,7 @@ namespace LibraryComponentEditor
             ModelingDraft.SetParameterChoices(choices);
             UpdateContextActions();
             UpdatePortTool();
-            UpdateBoundsAction();
+            UpdateBodyBoundsCommand();
 
             UndoModelingButton.IsEnabled = CanMoveHistory(false);
             RedoModelingButton.IsEnabled = CanMoveHistory(true);

@@ -32,7 +32,7 @@ namespace LibraryComponentEditor
             if (args.ChangedButton != MouseButton.Left || Constructions.IsOperationMenuHit(target))
                 return;
             FinishScenePresentationInput(restoreFocus: false);
-            if (ModelingTools.IsBoundsControl(target))
+            if (target is Visual boundsInput && IsInPane(BodyBoundsButton, boundsInput))
                 return;
             if (!Constructions.IsVisibilityControl(target))
             {

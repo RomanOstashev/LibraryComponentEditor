@@ -21,7 +21,7 @@ Style.SetDetailedGeometry(geometry)
     $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
     $tree = $editor.FindName('Constructions')
     $scene = $editor.FindName('Scene')
-    $button = $editor.FindName('ModelingTools').FindName('BodyBoundsButton')
+    $button = $editor.FindName('BodyBoundsButton')
     $legend = $scene.FindName('BodyBoundsLegend')
     $outline = $scene.FindName('BodyBoundsOutline')
     $dimensions = $scene.FindName('BodyBoundsDimensions')
@@ -42,10 +42,11 @@ Style.SetDetailedGeometry(geometry)
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not load bounding box fixture.'
         $expectedJson = [IO.File]::ReadAllText($json)
-        Assert (-not $button.IsVisible -and -not $legend.IsVisible) 'Body dimensions shown without a body selection.'
+        Assert ($button.IsVisible -and -not $button.IsEnabled -and -not $button.Focusable -and -not $legend.IsVisible -and
+            $button.Parent -eq $undo.Parent -and $null -eq $editor.FindName('ModelingTools').FindName('BodyBoundsButton')) 'Body bounds must be a non-focusable main toolbar command, visible but disabled without selection.'
         Select-ModelingNode $editor $tree 'body'
         Assert ($button.IsEnabled -and $button.IsVisible) 'Body bounds action unavailable.'
-        Assert-ActionIcon $button 'BodyBoundsActionIcon' 22
+        Assert-ActionIcon $button 'BodyBoundsActionIcon'
         Click-ModelingButton $button
         Click-ModelingButton $scene.FindName('FitModelButton')
         Assert-MeasuredBounds 100 300 50

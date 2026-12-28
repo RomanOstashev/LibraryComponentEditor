@@ -33,7 +33,6 @@ namespace LibraryComponentEditor
             InitializeSceneVisibility();
             ModelingTools.PrimitiveRequested += ShowPrimitiveDraft;
             ModelingTools.SolidActionRequested += RequestSolidAction;
-            ModelingTools.BoundsRequested += ToggleBodyBounds;
             ModelingDraft.DraftChanged += UpdateDraftPreview;
             ModelingDraft.DraftTabRequested += SelectModelingTab;
             ModelingDraft.PlacementTabLeft += () =>
