@@ -21,6 +21,9 @@ namespace LibraryComponentEditor.LogicChecks
                 Check(hidden.Text.Contains(":ShowTangentEdges(false)") && hidden.Text.Contains("-- keep seed"),
                     "Boolean flag was not serialized as STDL or neighboring comment was lost.");
                 document = fixture.SaveScriptAndReopen(original, hidden.Text);
+                var flag = document.Model.GetNode(Id(document, hidden.Name));
+                Check(flag.TangentEdgesVisible == false && flag.Arguments.Count == 0,
+                    "Hidden tangent flag must be a single node without a separate argument.");
                 var shape = Shape(document, hidden.Name);
                 Check(!shape.ShowTangentEdges && shape.Values.Take(3).SequenceEqual(new[] { 10d, 20, 30 }),
                     "Flag did not round-trip or changed geometry values.");
@@ -30,6 +33,9 @@ namespace LibraryComponentEditor.LogicChecks
                     error ?? "Toggle should edit the existing terminal flag without duplicating it.");
                 document = fixture.SaveScriptAndReopen(hidden.Text, changed.Text);
                 Check(Shape(document, changed.Name).ShowTangentEdges, "True flag was not restored.");
+                flag = document.Model.GetNode(Id(document, changed.Name));
+                Check(flag.TangentEdgesVisible == true && flag.Arguments.Count == 0,
+                    "Visible tangent flag must be a single node without a separate argument.");
                 const string statement = "local a = CreateRightCircularCylinder(30, 50)\na:ShowTangentEdges(false)\nlocal g = ModelGeometry()\ng:AddSolid(a)\nStyle.SetDetailedGeometry(g)\n";
                 document = fixture.SaveScriptAndReopen(changed.Text, statement);
                 Check(!document.ResultBodies.Single().Shape.ShowTangentEdges, "Official standalone call before publication was not retained.");
