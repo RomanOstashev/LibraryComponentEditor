@@ -41,13 +41,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private bool CanDeriveBasis(Guid id, string operation)
         {
             int index = _snapshot.IndexOf(id);
-            if (!LuaPrimitiveSignatures.IsTransform(operation) && operation != LuaPrimitiveSignatures.CloneOperation ||
+            if (!LuaPrimitiveSignatures.IsBasisTransform(operation) && operation != LuaPrimitiveSignatures.CloneOperation ||
                 _snapshot.Values.GetPlacement(index) == null)
                 return false;
             // A transform must modify the final declaration of the mutable basis,
             // not append to an intermediate version or to opaque Lua aliases.
             return !_snapshot.Analysis.Constructions.Any(other => other.Output == ConstructionOutput.Auxiliary &&
-                LuaPrimitiveSignatures.IsTransform(other.Operation) && other.Inputs[0] == index)
+                LuaPrimitiveSignatures.IsBasisTransform(other.Operation) && other.Inputs[0] == index)
                 && _snapshot.Analysis.Publication != null;
         }
 
@@ -67,18 +67,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             int offset = entry.DeclarationStart;
             if (request.TargetId.HasValue)
             {
-                if (entry.Operation != operation || !LuaPrimitiveSignatures.IsTransform(operation))
+                if (entry.Operation != operation || !LuaPrimitiveSignatures.IsBasisTransform(operation))
                     return null;
                 var previous = _snapshot.Values.GetTransform(inputIndex);
                 if (previous == null)
                     return null;
                 name = entry.Name;
-                var locals = new LuaParameterLocals(_snapshot.Analysis, offset, entry.ParameterScopeOffset);
-                var references = ResolvePrimitiveExpressions(request.Bindings, request.Formulas, locals, offset, ref error, operation);
-                if (references == null)
+                text = EditTransformArguments(request, entry, previous, ref error);
+                if (text == null)
                     return null;
-                text = locals.InsertDeclarations(PrimitiveLuaEdit.Edit(request.Source, entry, request.Values.Length, previous, request.Values, references,
-                    literalOverrides: request.LiteralOverrides));
             }
             else
             {

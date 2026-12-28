@@ -76,8 +76,8 @@ namespace LibraryComponentEditor
         private bool TryConfirmDraftByClick()
         {
             var draft = ModelingDraft.Draft;
-            bool confirm = draft?.IsBoolean == true && draft.HasChanges ||
-                draft?.UsesDeferredEdits == true && !draft.IsTransform && (!draft.TargetId.HasValue || HasDraftChanges);
+            bool confirm = draft?.ConfirmsBySceneClick == true && (draft.IsBoolean ? draft.HasChanges
+                : !draft.TargetId.HasValue || HasDraftChanges);
             if (!confirm)
                 return false;
             // Keep the draft and its selection if validation fails; the click has still been
@@ -95,7 +95,9 @@ namespace LibraryComponentEditor
                 return ConfirmationWindow.Confirm(this, "Несохранённое размещение",
                     "Отбросить изменения в параметрах порта?", "Отбросить");
             return ConfirmationWindow.Confirm(this, "Несохранённое построение",
-                draft.IsPrism ? "Отбросить изменения в параметрах призмы?" : "Отбросить изменения локальной системы координат?", "Отбросить");
+                draft.IsPrism ? "Отбросить изменения в параметрах призмы?" : draft.IsScale ? "Отбросить изменения масштаба тела?"
+                : draft.IsNamedTransform ? "Отбросить изменения преобразования тела по системе координат?"
+                : "Отбросить изменения локальной системы координат?", "Отбросить");
         }
 
         private void OpenModelingDraft(ConstructionDraft draft)
@@ -174,7 +176,9 @@ namespace LibraryComponentEditor
                 draft.IsBasisTransform = draft.IsTransform && SourcesPane.IsBasisAction(draft.TargetId ?? draft.InputId);
                 if (draft.UsesModelParameterSnapshot || SourcesPane.IsBasisAction(draft.TargetId ?? draft.InputId))
                     draft.CaptureModelParameters(SourcesPane.SavedParameterSnapshot);
-                if (draft.SupportsNamedPlacement)
+                if (draft.IsNamedTransform)
+                    draft.ConfigurePlacements(SourcesPane.TransformPlacementChoices(draft.TargetId, draft.InputId));
+                else if (draft.SupportsNamedPlacement)
                     draft.ConfigurePlacements(SourcesPane.PlacementChoices(draft.TargetId));
             }
             var previousTarget = previous?.TargetId;

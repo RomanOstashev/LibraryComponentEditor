@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Loretta.CodeAnalysis;
@@ -43,10 +42,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if (node is AssignmentStatementSyntax)
                     pending.Push((node, true));
 
-                // An opaque use can retain an alias to this mutable frame.
-                // Do not continue drawing a stale basis after that alias mutates it.
-                if (node is IdentifierNameSyntax basisName && IsKnownBasisRead(basisName))
-                    WarnUnsupportedSolid("Система координат используется в нераспознанном фрагменте Lua.");
+                // An opaque read can retain a mutable object, even if its
+                // eventual mutation is through a different alias or closure.
+                if (node is IdentifierNameSyntax mutableName && PotentialMutableRead(mutableName) is ConstructionOutput output)
+                    WarnUnsupportedMutableRead(output, deferred: false);
                 mayInvokeUserCode |= ObserveStdlWrite(node, _shadowedStdlGlobals);
                 InspectUnsupportedCall(node);
                 foreach (var child in node.ChildNodes().Reverse())
@@ -54,20 +53,6 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             }
             if (mayInvokeUserCode)
                 ApplyDeferredEffects();
-        }
-
-        private readonly Dictionary<string, List<LuaConstruction>> _basisDeclarations =
-            new Dictionary<string, List<LuaConstruction>>(StringComparer.Ordinal);
-        private bool _deferredBasisRead;
-
-        private void RegisterBasisDeclaration(LuaConstruction node)
-        {
-            if (!_basisDeclarations.TryGetValue(node.SolidName, out var declarations))
-            {
-                declarations = new List<LuaConstruction>();
-                _basisDeclarations.Add(node.SolidName, declarations);
-            }
-            declarations.Add(node);
         }
 
         // A function body is not executed when it is declared. Record the
@@ -78,31 +63,16 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             foreach (var node in function.DescendantNodes())
             {
                 ObserveStdlWrite(node, _deferredStdlGlobals);
-                if (node is IdentifierNameSyntax name && IsKnownBasisRead(name))
-                    _deferredBasisRead = true;
+                if (node is IdentifierNameSyntax mutableName && PotentialMutableRead(mutableName) is ConstructionOutput output)
+                    _deferredMutableReads.Add(output);
             }
         }
 
         private void ApplyDeferredEffects()
         {
             _shadowedStdlGlobals.UnionWith(_deferredStdlGlobals);
-            if (_deferredBasisRead)
-                WarnUnsupportedSolid("Система координат используется в вызванном нераспознанном фрагменте Lua.");
-        }
-
-        private bool IsKnownBasisRead(IdentifierNameSyntax name)
-        {
-            // Retain accepted declaration identities even after an unknown
-            // statement clears the current value bindings. The guide still
-            // represents that accepted object and a closure can still use it.
-            if (!_basisDeclarations.TryGetValue(name.Identifier.ValueText, out var declarations))
-                return false;
-            var variable = _scope.Value.FindVariable(name);
-            if (variable == null || !variable.ReadLocations.Any(read => read.Span == name.Span))
-                return false;
-            // A same-named local in another lexical scope is not this frame.
-            return variable.WriteLocations.Any(write => declarations.Any(entry =>
-                write.Span.Start >= entry.DeclarationStart && write.Span.Start < entry.Start + entry.Length));
+            foreach (var output in _deferredMutableReads)
+                WarnUnsupportedMutableRead(output, deferred: true);
         }
 
         private void InspectUnsupportedCall(SyntaxNode node)
@@ -125,9 +95,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else
                 return;
 
-            if (receiver is IdentifierNameSyntax basis && IsKnownBasisRead(basis) &&
-                (LuaPrimitiveSignatures.IsTransform(member) || member == "Scale" || member == LuaPrimitiveSignatures.CloneOperation))
-                WarnUnsupportedSolid("Преобразование системы координат вне объявления. Используйте цепочку методов в объявлении или Clone.");
+            if (LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax target &&
+                (LuaPrimitiveSignatures.IsTransform(member) || member == LuaPrimitiveSignatures.CloneOperation))
+            {
+                var known = KnownMutableRead(target);
+                if (known == ConstructionOutput.Auxiliary)
+                    WarnUnsupportedSolid("Преобразование системы координат вне объявления. Используйте цепочку методов в объявлении или Clone.");
+                else if (known == ConstructionOutput.Solid && LuaPrimitiveSignatures.IsTransform(member))
+                    WarnUnsupportedSolid($"Преобразование тела {member} вне поддерживаемого объявления. Используйте цепочку методов до AddSolid.");
+            }
             WarnUnsupportedBooleanCall(receiver, directCallee, member);
             NoteUnresolvedGeometryCall(receiver, member);
         }

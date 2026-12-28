@@ -9,17 +9,15 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         internal static (Point3D Origin, Vector3D Normal)? PortSurfaceAt(SolidRecipe shape, Point3D point, bool snap)
         {
-            if (shape == null || LuaPrimitiveSignatures.IsBoolean(shape.Operation) || !TryRecipeMatrix(shape, out var world) || !world.HasInverse)
+            if (shape == null || LuaPrimitiveSignatures.IsBoolean(shape.Operation) || !TryRecipeMatrix(shape, out var world) ||
+                !TryInvertPoint(world, point, out var inverse, out var hit))
                 return null;
-            var inverse = world;
-            inverse.Invert();
-            var hit = inverse.Transform(point);
             var v = PrimitiveLocalValues(shape);
             bool cylinder = LuaPrimitiveSignatures.IsCylinder(shape.Operation);
             bool cone = shape.Operation == LuaPrimitiveSignatures.ConeOperation;
             if (shape.Operation == LuaPrimitiveSignatures.PrismOperation)
             {
-                return TransformPortSurface(PrismPortSurface(v, hit, snap), world, point, snap);
+                return TransformPortSurface(PrismPortSurface(v, hit, snap), world, inverse, point, snap);
             }
             int n = LuaPrimitiveSignatures.Dimensions(shape.Operation).Count;
             if (n == 0 || v.Length != n + 3)
@@ -30,8 +28,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 var radial = hit - origin;
                 if (radial.LengthSquared == 0)
                     return null;
-                radial = world.Transform(radial);
-                radial.Normalize();
+                radial = TransformNormal(radial, inverse);
+                if (radial.LengthSquared == 0)
+                    return null;
                 // No planar face exists: Shift keeps the clicked surface point.
                 return (point, radial);
             }
@@ -40,16 +39,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (shape.Operation == LuaPrimitiveSignatures.PyramidOperation)
             {
                 return TransformPortSurface(PyramidPortSurface(origin, v[0] / 2, v[1] / 2, height, hit, epsilon, snap),
-                    world, point, snap);
+                    world, inverse, point, snap);
             }
             if (cone)
             {
                 epsilon = Math.Min(epsilon, Math.Min(v[0], height) * 0.001);
-                // The exact rendered apex has no unique normal. Compare in world
-                // space so arbitrary rotations cannot turn inverse-matrix noise
-                // into a seemingly valid radial direction.
-                var apex = world.Transform(ConeApex(origin, height));
-                if ((point - apex).Length <= epsilon)
+                // Local dimensions require a local tolerance. Also compare the
+                // exact rendered apex to guard against inverse-matrix noise
+                // after arbitrary rotations and allocation of a far origin.
+                var apex = ConeApex(origin, height);
+                var renderedApex = world.Transform(apex);
+                bool scaled = shape.Steps.Any(step => step.Operation == LuaPrimitiveSignatures.ScaleOperation);
+                if (point == renderedApex || (scaled
+                    ? ((hit - apex) / epsilon).Length <= 1
+                    : (point - renderedApex).Length <= epsilon))
                     return null;
             }
             bool Near(double a, double b) => Math.Abs(a - b) <= epsilon;
@@ -94,18 +97,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 center = new Point3D(origin.X, origin.Y + normal.Y * v[1] / 2, origin.Z + height / 2);
             }
             else return null;
-            normal = world.Transform(normal);
-            normal.Normalize();
+            normal = TransformNormal(normal, inverse);
+            if (normal.LengthSquared == 0)
+                return null;
             return (snap ? world.Transform(center) : point, normal);
         }
 
         private static (Point3D Origin, Vector3D Normal)? TransformPortSurface(
-            (Point3D Origin, Vector3D Normal)? surface, Matrix3D world, Point3D point, bool snap)
+            (Point3D Origin, Vector3D Normal)? surface, Matrix3D world, Matrix3D inverse, Point3D point, bool snap)
         {
             if (!surface.HasValue)
                 return null;
-            var normal = world.Transform(surface.Value.Normal);
-            normal.Normalize();
+            var normal = TransformNormal(surface.Value.Normal, inverse);
+            if (normal.LengthSquared == 0)
+                return null;
             return (snap ? world.Transform(surface.Value.Origin) : point, normal);
         }
     }

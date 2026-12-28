@@ -39,7 +39,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 bool port = draft?.IsPort == true;
                 bool boolean = draft?.IsBoolean == true;
                 ShowBooleanOperands(draft);
-                BodyTab.ToolTip = boolean || draft?.UsesDeferredEdits == true && !transform ? "Enter или щелчок в 3D-виде — применить, Esc — отменить"
+                BodyTab.ToolTip = draft?.ConfirmsBySceneClick == true ? "Enter или щелчок в 3D-виде — применить, Esc — отменить"
                     : draft != null && !port && !transform && !clone && !draft.TargetId.HasValue
                     ? "Enter — создать тело, Esc — закрыть параметры" : null;
                 RotationAxis.Visibility = draft?.IsRotation == true ? Visibility.Visible : Visibility.Collapsed;
@@ -49,7 +49,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     : root?.Output == ConstructionOutput.Auxiliary ? ConstructionLabels.Action(root.Operation, root.Output) ?? ConstructionLabels.Placement(root.Operation)
                     : "Параметры тела";
                 System.Windows.Automation.AutomationProperties.SetName(Fields, (string)BodyTab.Header);
-                CancelButton.Visibility = ApplyButton.Visibility = transform ? Visibility.Visible : Visibility.Collapsed;
+                CancelButton.Visibility = ApplyButton.Visibility = transform && !draft.ConfirmsBySceneClick ? Visibility.Visible : Visibility.Collapsed;
                 PickPointButton.Visibility = draft != null && !transform && !clone && !boolean && !draft.IsPlacementBasis ? Visibility.Visible : Visibility.Collapsed;
                 string pointAction = port ? "Указать точку порта в 3D"
                     : draft?.IsPlacementBasis == true ? "Указать начало системы координат в 3D"

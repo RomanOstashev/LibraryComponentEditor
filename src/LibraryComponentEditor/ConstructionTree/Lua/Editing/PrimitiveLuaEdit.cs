@@ -122,14 +122,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal static string Argument(double value, string reference) => reference ?? LuaTextEdits.FormatNumber(value);
 
-        internal static string ActionMethod(string operation, double[] values, string[] references)
+        internal static string ActionMethod(string operation, double[] values, string[] references, string placementName = null)
         {
+            if (operation == LuaPrimitiveSignatures.TransformOperation)
+                return $":Transform({placementName}:GetMatrix())";
             var args = values.Select((value, i) => Argument(value, references[i])).ToArray();
             if (operation == LuaPrimitiveSignatures.ShiftOperation)
                 return $":Shift({string.Join(", ", args)})";
             if (operation == LuaPrimitiveSignatures.RotateOperation)
                 return $":Rotate(Axis3D(Point3D({string.Join(", ", args.Take(3))}), "
                     + $"Vector3D({string.Join(", ", args.Skip(3).Take(3))})), math.rad({args[6]}))";
+            if (operation == LuaPrimitiveSignatures.ScaleOperation)
+                return $":Scale(Point3D({string.Join(", ", args.Take(3))}), {string.Join(", ", args.Skip(3))})";
             return ":Clone()";
         }
 

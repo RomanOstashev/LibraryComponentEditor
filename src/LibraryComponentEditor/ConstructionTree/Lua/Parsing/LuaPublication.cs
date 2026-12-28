@@ -39,7 +39,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed class LuaSolidAddition
     {
         internal LuaSolidAddition(int body, int geometryOffset, string geometryName, int start, int length,
-            int[] visibleInputs, string[] comments, int bodyOffset)
+            int[] visibleInputs, string[] comments, int bodyOffset, int[] visiblePlacements = null)
         {
             Body = body;
             BodyOffset = bodyOffset;
@@ -48,6 +48,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             Start = start;
             Length = length;
             VisibleInputs = visibleInputs;
+            VisiblePlacements = visiblePlacements ?? Array.Empty<int>();
             Comments = comments;
         }
 
@@ -66,6 +67,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         public int Length { get; private set; }
         [DataMember]
         public int[] VisibleInputs { get; private set; }
+        [DataMember]
+        public int[] VisiblePlacements { get; private set; }
         [DataMember]
         public string[] Comments { get; private set; }
     }

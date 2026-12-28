@@ -29,7 +29,7 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         $palette = $editor.FindName('ModelingTools')
         $button = $palette.FindName('ReversePortAxisButton')
         $frame = $palette.FindName('ActionsFrame')
-        $solidActions = @('ShiftButton', 'RotateButton', 'CloneButton') | ForEach-Object { $palette.FindName($_) }
+        $solidActions = @('ShiftButton', 'RotateButton', 'CloneButton', 'ScaleButton', 'TransformButton') | ForEach-Object { $palette.FindName($_) }
         Assert ($button.Visibility -eq 'Collapsed' -and -not $button.IsEnabled -and $frame.Visibility -eq 'Collapsed') 'Actions are visible without a selected object.'
         Assert-ActionIcon $button 'ReversePortAxisIcon' 22
         $root = $editor.FindName('Constructions')
@@ -63,7 +63,7 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         Assert ([IO.File]::ReadAllText($lua) -ceq $script) 'Redo did not restore the original direction.'
         Select-ModelingNode $editor $root 'block'
         Assert ($button.Visibility -eq 'Collapsed' -and
-            @($solidActions | Where-Object IsVisible).Count -eq 3) 'Switching to a body must hide reversal and show body actions.'
+            @($solidActions | Where-Object IsVisible).Count -eq 5) 'Switching to a body must hide reversal and show body actions.'
         Clear-ConstructionSelection $root
         Assert ($frame.Visibility -eq 'Collapsed') 'Clearing the tree selection must hide the action panel.'
         Open-TestStyleTemplate $editor $folder

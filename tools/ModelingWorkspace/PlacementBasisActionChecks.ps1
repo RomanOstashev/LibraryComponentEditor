@@ -25,6 +25,7 @@ Style.SetDetailedGeometry(result)
         $rotate = $palette.FindName('RotateButton')
         $clone = $palette.FindName('CloneButton')
         Assert ($shift.IsVisible -and $shift.IsEnabled -and $rotate.IsEnabled -and $clone.IsEnabled) 'Actions unavailable for selected basis.'
+        Assert ($palette.FindName('ScaleButton').Visibility -eq 'Collapsed') 'Scale cannot be applied to a coordinate system.'
         Click-ModelingButton $shift
         (Get-ModelingField $editor $card 0).Text = '40'
         Assert ($axes.Points.Count -eq 2 -and $axes.Points[0].X -eq 50) 'Basis shift preview incorrect.'

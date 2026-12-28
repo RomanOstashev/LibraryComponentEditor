@@ -84,8 +84,10 @@ namespace LibraryComponentEditor
             if (_closing || _closed || !_visibility.Apply(scope, show))
                 return;
             RefreshAcceptedGeometry();
-            UpdateDraftPreview();
             RefreshSceneSelection();
+            // Draft geometry and its guides are the final presentation layer.
+            // Selection refresh must not overwrite an uncommitted fixed point.
+            UpdateDraftPreview();
             RefreshPortMarker();
         }
     }

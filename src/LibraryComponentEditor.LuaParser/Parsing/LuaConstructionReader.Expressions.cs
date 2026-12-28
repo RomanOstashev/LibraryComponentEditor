@@ -138,7 +138,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 || _nodes[body].Output != ConstructionOutput.Solid)
                 return false;
             if (!IsCurrentPhysicalBody(body))
-                WarnUnsupportedSolid($"Тело «{name.Identifier.ValueText}» использовано по прежней ссылке после Shift/Rotate. Используйте актуальную ссылку или независимый Clone.");
+                WarnUnsupportedSolid($"Тело «{name.Identifier.ValueText}» использовано по прежней ссылке после Shift/Rotate/Scale/Transform. Используйте актуальную ссылку или независимый Clone.");
             return true;
         }
     }

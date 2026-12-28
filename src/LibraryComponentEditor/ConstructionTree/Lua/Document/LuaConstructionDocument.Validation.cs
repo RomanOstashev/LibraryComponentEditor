@@ -22,7 +22,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             bool IsConsumer(LuaConstruction entry) => entry.IsBasis || entry.PlacementReference >= 0;
             double[] Resolve(LuaConstructionSnapshot snapshot, int index) =>
                 snapshot.Analysis.Constructions[index].IsBasis
-                    ? snapshot.Values.GetPlacement(index) : snapshot.Values.GetPrimitive(index);
+                    ? snapshot.Values.GetPlacement(index) : snapshot.Analysis.Constructions[index].Operation == LuaPrimitiveSignatures.TransformOperation
+                        ? snapshot.Values.GetTransform(index) : snapshot.Values.GetPrimitive(index);
             var remaining = candidate.Analysis.Constructions.Select((entry, index) => (entry, index))
                 .Where(item => IsConsumer(item.entry)).GroupBy(item => (item.entry.Name, item.entry.Operation))
                 .ToDictionary(group => group.Key, group => new Queue<int>(group.Select(item => item.index)));

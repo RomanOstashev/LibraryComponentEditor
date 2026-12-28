@@ -12,6 +12,7 @@
 | Свернуть / развернуть ветви дерева | `CollapseTreeIcon` / `ExpandTreeIcon` | Значки LCE с пропорциями и обводкой Obra |
 | Отменить последнее изменение / отменить булеву операцию (через контекстное меню) | `UndoModelingIcon` | Значок LCE с пропорциями и обводкой Obra |
 | Повторить изменение | `RedoModelingIcon` | Зеркальное отражение значка отмены LCE |
+| Масштабирование тела | `ScaleActionIcon` | Obra [`expand`](https://github.com/Obra-Studio/obra-icons-mr/blob/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs/expand.svg) |
 | Вычитание | `SubtractActionIcon` | Obra [`boolean-subtract-square`](https://github.com/Obra-Studio/obra-icons-mr/blob/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs/boolean-subtract-square.svg) |
 | Параллелепипед | `BlockActionIcon` | Obra `box-3d` |
 | Призма | `PrismActionIcon` | Собственный объёмный значок LCE: половина параллелепипеда, разрезанного по диагонали основания; вертикальные рёбра в стилистике Obra |
@@ -29,6 +30,7 @@
 | Применить построение | `ApplyActionIcon` | Obra `check` |
 | Отменить построение | `CancelActionIcon` | Obra `close` |
 | Сохранить | `SaveActionIcon` | Значок LCE с пропорциями и обводкой Obra |
+| Преобразовать по системе координат | `TransformActionIcon` | Obra [`cube-on-axis`](https://github.com/Obra-Studio/obra-icons-mr/blob/57ed906890fb4389bcf688dd5285fb3278dd145e/packages/website/src/lib/svgs/cube-on-axis.svg) |
 | Система координат в дереве | `ConstructionPlacementIcon` | Obra `axis` |
 | Фрагмент Lua в дереве | `ConstructionCodeIcon` | Obra `code` |
 | Объявление параметра в дереве | `ConstructionParameterDeclarationIcon` | Obra `tag` |

@@ -24,6 +24,7 @@ Style.SetDetailedGeometry(geometry)
     $shift = $palette.FindName('ShiftButton')
     $rotate = $palette.FindName('RotateButton')
     $clone = $palette.FindName('CloneButton')
+    $scale = $palette.FindName('ScaleButton')
     $card = $editor.FindName('ModelingDraft')
     $apply = $card.FindName('ApplyButton')
     $scene = $editor.FindName('Scene')
@@ -48,7 +49,8 @@ Style.SetDetailedGeometry(geometry)
         Assert ($shift.IsVisible -and $rotate.IsVisible -and $clone.IsVisible -and
             $shift.IsEnabled -and $rotate.IsEnabled -and $clone.IsEnabled -and
             $palette.FindName('ReversePortAxisButton').Visibility -eq 'Collapsed') 'Selected solid did not show only solid actions.'
-        Assert-ModelingActionColumns $editor $palette @($shift, $rotate, $clone)
+        Assert-ModelingActionColumns $editor $palette @($shift, $rotate, $clone, $scale)
+        Test-ScaleActions $editor $json $lua $source
         Click-ModelingButton $shift
         $field = Get-ModelingField $editor $card 0
         Set-ModelingInput $field '=Габариты.Ширина/2'

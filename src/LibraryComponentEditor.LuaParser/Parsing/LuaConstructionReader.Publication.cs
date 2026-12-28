@@ -116,7 +116,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                         && (visible == input || entry.InlineOrdinal > 0 && _nodes[input].SolidName == entry.SolidName)).ToArray()
                     : Array.Empty<int>();
                 _additions.Add(new LuaSolidAddition(body, bucket.Offset, model.Identifier.ValueText,
-                    statement.Span.Start, statement.Span.Length, visibleInputs, GetInternalComments(statement), add.Expressions[0].Span.Start));
+                    statement.Span.Start, statement.Span.Length, visibleInputs, GetInternalComments(statement), add.Expressions[0].Span.Start, VisiblePlacementBindings()));
                 _additionArguments.Add(add.Expressions[0].Span.Start);
                 return true;
             }

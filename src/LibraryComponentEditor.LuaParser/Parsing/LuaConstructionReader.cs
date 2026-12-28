@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && otherUses[_nodes[i].SolidName].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
                 otherReferences.ToArray(), _style.References, identifiers, offset, ReadLocalReferences(root, parameterLocals), ReadPresentationFeatures(root, _scope),
-                _portPlacements.ToArray(), ReadOtherPortReferences(root), _pipeConnections.ToArray(), _visualizationDiagnostic);
+                _portPlacements.ToArray(), ReadOtherPortReferences(root), _pipeConnections.ToArray(), _visualizationDiagnostic ?? _opaqueMutableReadDiagnostic);
         }
 
         private int[][] ReadLocalReferences(CompilationUnitSyntax root, HashSet<int> parameterLocals)
@@ -161,11 +161,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
-            if (TryReadDerivedSolid(expression, out string derivative, out int input, out var argumentsInOperation))
+            if (TryReadDerivedSolid(expression, out string derivative, out int input, out var argumentsInOperation, out var transformBasis))
             {
-                var inputs = new[] { input }.Concat(Dependencies(argumentsInOperation)).ToArray();
+                var inputs = new[] { input }.Concat(PrimitiveDependencies(argumentsInOperation, transformBasis)).ToArray();
                 Bind(name, AddNode(name, derivative, ConstructionOutput.Solid, local, inputs, argumentsInOperation,
-                    consumesInputs: LuaPrimitiveSignatures.IsTransform(derivative)));
+                    consumesInputs: LuaPrimitiveSignatures.IsTransform(derivative), placementReference: transformBasis.Reference,
+                    placementArgumentOffset: transformBasis.Offset, placementArgumentLength: transformBasis.Length));
                 return true;
             }
 
@@ -248,7 +249,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 visibleBodies: booleanArguments == null ? null : _bindings.Values.Where(IsCurrentPhysicalBody).Distinct().ToArray(),
                 operandOffsets: booleanArguments?.Expressions.Select(operand => operand.Span.Start).ToArray(),
                 operandLengths: booleanArguments?.Expressions.Select(operand => operand.Span.Length).ToArray(), primitiveCallOffset: primitiveCallOffset, prismTableOffset: prismTableOffset, prismTableLength: prismTableLength, placementReference: placementReference, placementArgumentOffset: placementArgumentOffset, placementArgumentLength: placementArgumentLength,
-                visiblePlacements: LuaPrimitiveSignatures.SupportsNamedPlacement(operation) ? VisiblePlacementBindings() : null));
+                visiblePlacements: output == ConstructionOutput.Solid ? VisiblePlacementBindings() : null));
         }
 
         // Every recognized solid, including synthetic inline transform nodes,
@@ -259,14 +260,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             _nodes.Add(node);
             if (node.Output == ConstructionOutput.Solid)
                 RegisterSolid(index);
-            else if (node.IsBasis && node.InlineOrdinal == 0)
-                RegisterBasisDeclaration(node);
+            if ((node.Output == ConstructionOutput.Solid || node.IsBasis) && node.InlineOrdinal == 0)
+                RegisterMutableDeclaration(node);
             return index;
         }
 
-        private static string[] GetInternalComments(LuaSyntaxNode node, int start = -1) =>
+        private static string[] GetInternalComments(LuaSyntaxNode node, int start = -1, int end = -1) =>
             node.DescendantTrivia().Where(trivia => trivia.Span.Start >= (start < 0 ? node.Span.Start : start)
-                && trivia.Span.End <= node.Span.End
+                && trivia.Span.End <= (end < 0 ? node.Span.End : end)
                 && (trivia.Kind() == SyntaxKind.SingleLineCommentTrivia || trivia.Kind() == SyntaxKind.MultiLineCommentTrivia))
                 .Select(trivia => trivia.ToString()).ToArray();
 

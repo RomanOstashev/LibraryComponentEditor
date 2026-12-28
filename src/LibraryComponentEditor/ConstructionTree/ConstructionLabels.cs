@@ -8,7 +8,9 @@ namespace LibraryComponentEditor.ConstructionTree
     {
         internal static string Action(string operation, ConstructionOutput output = ConstructionOutput.Solid) =>
             operation == LuaPrimitiveSignatures.RotateOperation ? "Поворот"
+            : operation == LuaPrimitiveSignatures.TransformOperation ? "Преобразование по системе координат"
             : operation == LuaPrimitiveSignatures.ShiftOperation ? "Перемещение"
+            : operation == LuaPrimitiveSignatures.ScaleOperation ? "Масштабирование"
             : operation == LuaPrimitiveSignatures.CloneOperation ? (output == ConstructionOutput.Auxiliary ? "Копия системы координат" : "Копия тела")
             : operation == LuaPrimitiveSignatures.SubtractOperation ? "Вычитание"
             : operation == LuaPrimitiveSignatures.UniteOperation ? "Объединение"

@@ -147,6 +147,11 @@ namespace LibraryComponentEditor
             var selected = SelectedBodyTerminals();
             Scene.SelectBodies(SelectedSceneBodies(selected));
             RefreshOperandSelection(selected);
+            // An active Scale draft owns its fixed-point guide. Selection
+            // restore (including a declined discard) must not draw saved data
+            // over it. Model, visibility and trial refreshes update the draft.
+            if (ModelingDraft.Draft?.IsScale != true)
+                RefreshScalePoints();
             if (ModelingDraft.Draft == null)
                 RefreshLocalBases();
             else

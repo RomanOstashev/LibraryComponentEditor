@@ -17,6 +17,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         internal const int MaxPrismVertices = 256;
         internal const string ShiftOperation = "Shift";
         internal const string RotateOperation = "Rotate";
+        internal const string ScaleOperation = "Scale";
+        internal const string TransformOperation = "Transform";
         internal const string CloneOperation = "Clone";
         internal const string SubtractOperation = "Subtract";
         internal const string UniteOperation = "Unite";
@@ -33,11 +35,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         // Used together with Auxiliary output; solids share the action names.
         internal static bool IsBasisOperation(string operation) =>
-            operation == PlacementOperation || IsTransform(operation) || operation == CloneOperation;
+            operation == PlacementOperation || IsBasisTransform(operation) || operation == CloneOperation;
 
-        internal static bool IsTransform(string operation) => operation == ShiftOperation || operation == RotateOperation;
+        internal static bool IsBasisTransform(string operation) => operation == ShiftOperation || operation == RotateOperation;
+        internal static bool IsSolidOnlyTransform(string operation) => operation == ScaleOperation || operation == TransformOperation;
+        internal static bool IsTransform(string operation) => IsBasisTransform(operation) || IsSolidOnlyTransform(operation);
         internal static bool HasEditableArguments(string operation) => HasEditablePlacement(operation) || IsTransform(operation) || operation == PlacementOperation;
-        internal static int TransformCount(string operation) => operation == RotateOperation ? 7 : operation == ShiftOperation ? 3 : 0;
+        internal static int TransformCount(string operation) => operation == RotateOperation ? 7 : operation == ScaleOperation ? 6 : operation == ShiftOperation ? 3 : 0;
 
         internal static bool UsesCenterPoint(string operation) => operation == SphereOperation;
         internal static bool IsCylinder(string operation) => operation == CylinderOperation || operation == EllipticalCylinderOperation;
@@ -78,6 +82,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private static readonly string[] RadiusHeight = { "radius", "height" };
         private static readonly string[] EllipticalCylinder = { "radiusX", "radiusY", "height" };
         internal static readonly IReadOnlyList<string> ShiftArguments = new[] { "dx", "dy", "dz" };
+        internal static readonly IReadOnlyList<string> ScaleArguments = new[] { "fixedPoint.x", "fixedPoint.y", "fixedPoint.z", "xScale", "yScale", "zScale" };
         internal static readonly IReadOnlyList<string> PlacementPoint = new[] { "point.x", "point.y", "point.z" };
 
         internal static IReadOnlyList<string> Dimensions(string operation, int prismDimensions = 7)

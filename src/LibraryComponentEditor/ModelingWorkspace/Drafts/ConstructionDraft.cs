@@ -75,8 +75,14 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool IsPlacedPort { get; private set; }
         internal bool IsPort => PortName != null;
         internal bool IsBasisTransform { get; set; }
-        internal bool UsesDeferredEdits => IsPrism || IsPlacementBasis || IsBasisTransform || HasPlacementBindingChange;
-        internal bool UsesModelParameterSnapshot => IsPrism || IsPlacementBasis || IsBasisTransform || SupportsNamedPlacement;
+        internal bool IsScale => Operation == LuaPrimitiveSignatures.ScaleOperation;
+        internal bool IsDeferredSolidTransform => LuaPrimitiveSignatures.IsSolidOnlyTransform(Operation);
+        internal bool ConfirmsBySceneClick => IsBoolean || UsesDeferredEdits && (!IsTransform || IsDeferredSolidTransform);
+        internal bool UsesDeferredEdits => IsDeferredSolidTransform || IsPrism || IsPlacementBasis || IsBasisTransform || HasPlacementBindingChange;
+        internal bool UsesModelParameterSnapshot => IsDeferredSolidTransform || IsPrism || IsPlacementBasis || IsBasisTransform || SupportsNamedPlacement;
+        internal bool RefreshesFromModelSnapshot => UsesModelParameterSnapshot &&
+            (IsDeferredSolidTransform || IsPrism || IsPlacementBasis || IsBasisTransform && TargetId.HasValue ||
+                PlacementId.HasValue || HasPlacementBindingChange);
         internal bool[] DeferredLiteralOverrides => UsesDeferredEdits ? Fields.Select(field => field.HasLiteralOverride).ToArray() : null;
         internal string ModelParameterSnapshot { get; private set; }
         internal void CaptureModelParameters(string snapshot) => ModelParameterSnapshot = snapshot;

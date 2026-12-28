@@ -27,15 +27,34 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (!CanRemove(source, id))
                 return null;
 
-            // Work on an isolated document: neither the source nor the original snapshot
-            // changes unless every dependent can be removed safely.
-            var order = Model.GetRemovalOrder(id).ToArray();
+            return PrepareBatchRemoval(source, new[] { id }, Array.Empty<string>(), out error);
+        }
+
+        internal Change PrepareBatchRemoval(string source, Guid[] ids, string[] ports, out string error)
+        {
+            error = "Выберите распознанные построения в актуальном дереве.";
+            if (ids.Length + ports.Length == 0 || !IsCurrent(source) ||
+                ids.Any(id => !CanRemove(source, id)) || ports.Any(port => !CanRemovePortPlacement(source, port)))
+                return null;
+
+            // Work on an isolated document: neither source nor original snapshot changes
+            // until every selected item and dependent has been removed safely.
+            var order = Model.GetRemovalOrder(ids).ToArray();
             var working = new LuaConstructionDocument(_parser)
             {
                 _parameters = _parameters,
                 _parsedText = source,
                 _snapshot = _snapshot
             };
+            foreach (string port in ports.Distinct())
+            {
+                var change = working.PreparePortRemoval(working._parsedText, port, out error);
+                if (change == null)
+                    return null;
+                // Port edits may use an intermediate snapshot to remove pipe parameters.
+                // Reconcile it with this document so outstanding construction IDs survive.
+                working.Accept(change.Text, working.CreateSnapshot(change.Snapshot.Analysis));
+            }
             foreach (var node in order)
             {
                 var change = working.PrepareRemoval(working._parsedText, node.Id, out error);
@@ -43,7 +62,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return null;
                 working.Accept(change);
             }
-            return new Change(working._parsedText, working._snapshot, Model.GetNode(id).Name);
+            return new Change(working._parsedText, working._snapshot,
+                ids.Length != 0 ? Model.GetNode(ids[0]).Name : ports[0]);
         }
 
         private string MakeRemoval(string text, Guid id, out string error)

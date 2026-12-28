@@ -101,7 +101,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var entry = _analysis.Constructions[index];
             if (entry.Output != ConstructionOutput.Auxiliary)
                 return null;
-            if (LuaPrimitiveSignatures.IsTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation)
+            if (LuaPrimitiveSignatures.IsBasisTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation)
                 return PlacementBasis.Transform(_placements[entry.Inputs[0]], entry.Operation,
                     entry.Operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>() : GetTransform(index));
             if (entry.Operation != LuaPrimitiveSignatures.PlacementOperation)
@@ -114,9 +114,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return PlacementBasis.IsValid(values) ? values : null;
         }
 
+        private double[] GetTransformFrame(LuaConstruction entry) =>
+            entry.PlacementReference < 0 ? null : GetPlacement(entry.PlacementReference);
+
         internal double[] GetTransform(int index)
         {
-            string operation = _analysis.Constructions[index].Operation;
+            var entry = _analysis.Constructions[index];
+            string operation = entry.Operation;
+            if (operation == LuaPrimitiveSignatures.TransformOperation)
+                return GetTransformFrame(entry) != null ? Array.Empty<double>() : null;
             var arguments = _values[index];
             if (arguments.Length != LuaPrimitiveSignatures.TransformCount(operation))
                 return null;
@@ -126,6 +132,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
             if (operation == LuaPrimitiveSignatures.ShiftOperation)
                 return arguments.All(argument => argument.Unit == Unit.Number || argument.Unit == Unit.Millimeters) ? numbers : null;
+            if (operation == LuaPrimitiveSignatures.ScaleOperation)
+                return arguments.Take(3).All(argument => argument.Unit == Unit.Number || argument.Unit == Unit.Millimeters)
+                    && arguments.Skip(3).All(argument => argument.Unit == Unit.Number) && numbers.Skip(3).All(value => value > 0) ? numbers : null;
             if (operation != LuaPrimitiveSignatures.RotateOperation
                 || arguments.Take(3).Any(argument => argument.Unit == Unit.Degrees || argument.Unit == Unit.Radians)
                 || arguments.Skip(3).Take(3).Any(argument => argument.Unit != Unit.Number)
@@ -167,7 +176,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else if (LuaPrimitiveSignatures.IsTransform(entry.Operation) || entry.Operation == LuaPrimitiveSignatures.CloneOperation)
             {
                 var input = _recipes[entry.Inputs[0]];
-                var values = entry.Operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>() : GetTransform(index);
+                var values = entry.Operation == LuaPrimitiveSignatures.CloneOperation ? Array.Empty<double>()
+                    : entry.Operation == LuaPrimitiveSignatures.TransformOperation
+                        ? GetTransformFrame(entry) : GetTransform(index);
                 if (input != null && values != null)
                     recipe = entry.Operation == LuaPrimitiveSignatures.CloneOperation ? input :
                         new SolidRecipe(input.Operation, input.Values,
@@ -181,6 +192,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var entry = _analysis.Constructions[index];
             if (entry.IsBasis)
                 return GetPlacement(index) == null ? $"Система координат «{entry.Name}»: проверьте начало и ненулевые непараллельные векторы X и Z." : null;
+            if (entry.Operation == LuaPrimitiveSignatures.TransformOperation)
+                return GetTransform(index) == null ? $"Система координат преобразования «{entry.Name}» недопустима." : null;
             if (entry.PlacementReference >= 0)
             {
                 if (GetPlacement(entry.PlacementReference) == null)
@@ -189,7 +202,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     return $"Размеры или положение тела «{entry.Name}» приводят к вырождению геометрии.";
             }
             if (LuaPrimitiveSignatures.IsTransform(entry.Operation) && GetTransform(index) == null)
-                return $"Проверьте величины и направление оси построения «{entry.Name}».";
+                return entry.Operation == LuaPrimitiveSignatures.ScaleOperation
+                    ? $"Построение «{entry.Name}»: коэффициенты масштаба должны быть положительными безразмерными числами."
+                    : $"Проверьте величины и направление оси построения «{entry.Name}».";
             int dimensions = entry.DimensionCount;
             if (dimensions == 0)
                 return null;

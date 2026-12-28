@@ -17,12 +17,16 @@ namespace LibraryComponentEditor.ModelingWorkspace
         }
 
         internal void SetContextActions(bool solid, bool port, bool shift, bool rotate, bool clone, bool reverse,
+            (bool Visible, bool Enabled) scale,
+            (bool Visible, bool Enabled) transform,
             (bool Visible, bool Enabled) subtraction, (bool Visible, bool Enabled) union,
             (bool Visible, bool Enabled) intersection)
         {
             SetAction(ShiftButton, solid, shift);
             SetAction(RotateButton, solid, rotate);
             SetAction(CloneButton, solid, clone);
+            SetAction(ScaleButton, scale.Visible, scale.Enabled);
+            SetAction(TransformButton, transform.Visible, transform.Enabled);
             SetAction(ReversePortAxisButton, port, reverse);
             SetAction(SubtractButton, subtraction.Visible, subtraction.Enabled);
             SetAction(UniteButton, union.Visible, union.Enabled);

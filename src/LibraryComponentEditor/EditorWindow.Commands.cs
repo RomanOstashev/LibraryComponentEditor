@@ -31,11 +31,14 @@ namespace LibraryComponentEditor
             var operands = SelectedBooleanOperands();
             bool visible = selected.HasValue && _shownConstructionModel?.Nodes.Any(node =>
                 node.Id == selected.Value && (node.Output == ConstructionTree.ConstructionOutput.Solid || SourcesPane.IsBasisAction(node.Id))) == true;
+            bool bodyActionVisible = visible && !SourcesPane.IsBasisAction(selected);
             ModelingTools.SetContextActions(
                 solid: visible, port: Constructions.SelectedPortName != null,
                 shift: CanRunSolidAction(source, LuaPrimitiveSignatures.ShiftOperation),
                 rotate: CanRunSolidAction(source, LuaPrimitiveSignatures.RotateOperation),
                 clone: CanRunSolidAction(source, LuaPrimitiveSignatures.CloneOperation),
+                scale: (bodyActionVisible, CanRunSolidAction(source, LuaPrimitiveSignatures.ScaleOperation)),
+                transform: (bodyActionVisible, CanRunSolidAction(source, LuaPrimitiveSignatures.TransformOperation)),
                 reverse: CanReverseSelectedPortAxis(),
                 subtraction: BooleanActionState(LuaPrimitiveSignatures.SubtractOperation, operands),
                 union: BooleanActionState(LuaPrimitiveSignatures.UniteOperation, operands),
@@ -45,84 +48,8 @@ namespace LibraryComponentEditor
         private (bool Visible, bool Enabled) BooleanActionState(string operation, Guid[] operands) =>
             (LuaPrimitiveSignatures.ValidBooleanCount(operation, operands.Length), CanRunBooleanAction(operation, operands));
 
-        private bool CanRemoveSelectedConstruction => CanRunModelingAction && !Constructions.HasMultipleSelection
-            && (Constructions.SelectedNodeId is Guid id && SourcesPane.CanRemoveConstruction(id)
-                || SourcesPane.CanRemovePortPlacement(Constructions.SelectedPortRootName));
-
         private void CollapseConstructions(object sender, RoutedEventArgs args) => Constructions.SetExpansion(false);
         private void ExpandConstructions(object sender, RoutedEventArgs args) => Constructions.SetExpansion(true);
-
-        private void RequestConstructionRemoval(object sender, RoutedEventArgs args)
-        {
-            if (!CanRemoveSelectedConstruction)
-                return;
-            if (Constructions.SelectedPortRootName is string port)
-            {
-                if (!SourcesPane.TryRemovePortPlacement(port, out string portError))
-                {
-                    ShowConstructionStatus(portError);
-                    return;
-                }
-                ShowModelingDraft(null);
-                RestoreConstructionSelection(null, clearSelection: true);
-                return;
-            }
-            if (Constructions.SelectedNodeId is Guid id)
-                RemoveConstruction(id, cancelOperation: false);
-        }
-
-        private bool CanCancelBoolean(Guid id) => CanRunModelingAction && !SourcesPane.HasUnsavedLua &&
-            _shownConstructionModel?.Nodes.Any(node => node.Id == id && LuaPrimitiveSignatures.IsBoolean(node.Operation)) == true &&
-            SourcesPane.CanRemoveConstruction(id);
-
-        private Action CaptureBooleanCancellation(Guid id)
-        {
-            if (!CanCancelBoolean(id))
-                return null;
-
-            string source = SourcesPane.LuaText;
-            var paths = SourcesPane.SavedSourcePaths;
-            return () =>
-            {
-                // A harmless reparse recreates rows but retains the operation's ID.
-                // A different source, template or newly blocked action is not the same command.
-                if (SourcesPane.LuaText != source || !Nullable.Equals(SourcesPane.SavedSourcePaths, paths)
-                    || !CanCancelBoolean(id))
-                {
-                    ShowConstructionStatus("Исходники или состояние операции изменились. Откройте меню заново.");
-                    return;
-                }
-                RemoveConstruction(id, cancelOperation: true);
-            };
-        }
-
-        private void RemoveConstruction(Guid id, bool cancelOperation)
-        {
-            string source = SourcesPane.LuaText;
-            var dependents = SourcesPane.GetRemovalDependents(id);
-            bool cascade = dependents.Length > 0;
-            string title = cancelOperation ? "Отмена операции" : "Удаление построения";
-            string action = cancelOperation ? "Отменить" : "Удалить";
-            string target = cancelOperation ? "отмене выбранной операции" : "удалении выбранного построения";
-            if (cascade && !ConfirmationWindow.Confirm(this, title,
-                $"При {target} будут также удалены зависимые построения ({dependents.Length}): "
-                + string.Join(", ", dependents.Select(name => $"«{name}»")) + ". Продолжить?", action))
-                return;
-            // Do not extend the confirmed cascade if the model changed while the dialog was open.
-            if (source != SourcesPane.LuaText || !CanRunModelingAction || !SourcesPane.CanRemoveConstruction(id))
-            {
-                ShowConstructionStatus("Исходники изменились. Проверьте построение и повторите команду.");
-                return;
-            }
-            if (!SourcesPane.TryRemoveConstruction(id, out string error, cascade))
-            {
-                ShowConstructionStatus(error);
-                return;
-            }
-
-            ShowModelingDraft(null);
-            RestoreConstructionSelection(null, clearSelection: true);
-        }
 
         private void RequestModelingUndo(object sender, RoutedEventArgs args) => MoveHistory(false);
         private void RequestModelingRedo(object sender, RoutedEventArgs args) => MoveHistory(true);

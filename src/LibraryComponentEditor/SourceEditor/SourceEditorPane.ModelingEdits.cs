@@ -25,7 +25,8 @@ namespace LibraryComponentEditor.SourceEditor
             bool boolean = LuaPrimitiveSignatures.IsBoolean(request.Operation);
             bool basisEdit = request.Operation == LuaPrimitiveSignatures.PlacementOperation ||
                 _luaDocument.IsBasisAction(request.TargetId ?? request.InputId);
-            bool requiresParameterSnapshot = boolean || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
+            bool solidOnlyTransform = LuaPrimitiveSignatures.IsSolidOnlyTransform(request.Operation);
+            bool requiresParameterSnapshot = boolean || solidOnlyTransform || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
                 basisEdit || request.PlacementId.HasValue || request.ChangePlacementBinding;
             if (requiresParameterSnapshot)
             {
@@ -51,6 +52,8 @@ namespace LibraryComponentEditor.SourceEditor
             if (change == null || basisEdit && !PreservesPlacedMeshes(change, out error))
                 return false;
 
+            if (solidOnlyTransform && !PreservesActionMeshes(change, out error))
+                return false;
             if (requiresParameterSnapshot && !CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
                 return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
@@ -61,36 +64,6 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
 
             resultId = FindConstruction(change.Name);
-            return true;
-        }
-
-        private bool PreservesPlacedMeshes(LuaConstructionDocument.Change change, out string error)
-        {
-            error = null;
-            // A basis edit preserves solid declaration order, including
-            // unpublished operands and inline transforms. Validate the actual
-            // placed mesh, not merely the auxiliary frame or its source spans.
-            var before = _luaDocument.Model.Nodes.Where(node => node.Output == ConstructionOutput.Solid).ToArray();
-            var after = change.Snapshot.Model.Nodes.Where(node => node.Output == ConstructionOutput.Solid).ToArray();
-            if (before.Length != after.Length)
-            {
-                error = "Не удалось безопасно сохранить тела при изменении системы координат.";
-                return false;
-            }
-            for (int i = 0; i < before.Length; i++)
-            {
-                var old = _luaDocument.GetWorkingBody(before[i].Id);
-                var updated = change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(after[i].Id));
-                if (old?.Placement == null || updated?.Placement == null ||
-                    old.Placement.SequenceEqual(updated.Placement))
-                    continue;
-                if (ModelingWorkspace.PrimitivePreview.FromRecipe(updated) == null &&
-                    ModelingWorkspace.PrimitivePreview.FromRecipe(old) != null)
-                {
-                    error = $"Изменение системы координат приводит к вырождению тела «{after[i].Name}».";
-                    return false;
-                }
-            }
             return true;
         }
 
@@ -171,29 +144,6 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
             resultId = FindConstruction(change.Name);
             return resultId.HasValue;
-        }
-
-        internal bool CanRemoveConstruction(Guid id) =>
-            LuaSource.IsEditing && _luaDocument?.CanRemove(LuaText, id) == true;
-
-        internal string[] GetRemovalDependents(Guid id) =>
-            CanRemoveConstruction(id) ? _luaDocument.Model.GetRemovalOrder(id)
-                .Where(node => node.Id != id).Select(node => node.Name).ToArray() : Array.Empty<string>();
-
-        internal bool TryRemoveConstruction(Guid id, out string error, bool cascade = false)
-        {
-            error = "Выберите распознанное построение в актуальном дереве.";
-            if (!LuaSource.IsEditing || _luaDocument == null)
-                return false;
-
-            string source = LuaText;
-            var change = cascade ? _luaDocument.PrepareCascadeRemoval(source, id, out error)
-                : _luaDocument.PrepareRemoval(source, id, out error);
-            if (change == null)
-                return false;
-
-            var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
-            return TryCommitModelingChange(source, change, selection, null, out error);
         }
 
         private bool TryCommitModelingChange(string source, LuaConstructionDocument.Change change,

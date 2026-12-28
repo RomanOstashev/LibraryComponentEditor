@@ -149,7 +149,7 @@ namespace LibraryComponentEditor
             }
 
             if (args.OriginalSource is ComboBox operand && operand.IsDropDownOpen &&
-                (ModelingDraft.Draft.IsBoolean || operand.Name == "CylinderBaseChoice"))
+                (ModelingDraft.Draft.IsBoolean || operand.Name == "CylinderBaseChoice" || operand.Name == "PlacementReferenceChoice"))
                 return;
 
             if (args.Key == Key.Escape)
@@ -161,7 +161,7 @@ namespace LibraryComponentEditor
                     CancelModelingDraft();
             }
             else if (args.Key == Key.Enter && (IsModelingShortcutSource(args.OriginalSource, allowDraftField: true)
-                || ModelingDraft.Draft.IsBoolean && args.OriginalSource is ComboBox choice
+                || (ModelingDraft.Draft.IsBoolean || ModelingDraft.Draft.IsNamedTransform) && args.OriginalSource is ComboBox choice
                     && ModelingDraft.IsAncestorOf(choice) && !choice.IsDropDownOpen))
             {
                 if (args.OriginalSource is Button button && !ModelingTools.IsAncestorOf(button))
