@@ -27,7 +27,7 @@ Style.GetPort(""Control""):SetPipeParameters(PipeConnectorType.Flange, 50)
                 var removed = document.PrepareBatchRemoval(source, targets, new[] { "Control" }, out var error);
                 Check(removed != null, error ?? "Multi-removal failed.");
                 Check(document.IsCurrent(source) && document.Model.ResultSolids.Count == 1, "Preparing removal mutated the original model.");
-                Check(removed.Snapshot.Model.Nodes.All(node => !removed.Snapshot.Model.ResultSolids.Contains(node))
+                Check(removed.Snapshot.Model.ResultSolids.Count == 0
                     && !removed.Text.Contains("CreateBlock") && !removed.Text.Contains("Subtract(")
                     && !removed.Text.Contains("SetPipeParameters") && !removed.Text.Contains("SetPlacement")
                     && !removed.Text.Contains("AddSolid") && removed.Text.Contains("-- preserve this comment"),
