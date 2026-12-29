@@ -110,7 +110,7 @@ namespace LibraryComponentEditor.Setup
 
         private static void Extract(ZipArchive archive, string entry, string path, string expected)
         {
-            var matches = archive.Entries.Where(file => file.FullName == entry).Take(2).ToArray();
+            var matches = archive.Entries.Where(candidate => candidate.FullName == entry).Take(2).ToArray();
             if (matches.Length != 1)
                 throw new InvalidDataException(matches.Length == 0
                     ? "В архиве Renga SDK отсутствует " + entry
