@@ -43,7 +43,19 @@ powershell.exe -NoProfile -File .\tools\Invoke-QuickCheck.ps1 -Scenario Formulas
 
 ## Проверка плагина в Renga 9.4.34553
 
-Скачайте артефакт `LibraryComponentEditor` из Windows Preview итогового коммита PR или используйте собственную сборку. Закройте Renga, распакуйте весь пакет, запустите `Setup.exe` и укажите каталог с `Renga.exe`. Установщик требует доступ к интернету для загрузки SDK и права записи в `Plugins\LibraryComponentEditor`. Запустите Renga, откройте проект и вызовите LCE с верхней панели. Автоматические проверки не заменяют ручную проверку в Renga и импорт собранных RST.
+Скачайте артефакт `LibraryComponentEditor` из Windows Preview итогового коммита PR или используйте собственную сборку. Закройте Renga, распакуйте весь пакет, запустите `Setup.exe` и укажите каталог с `Renga.exe`. Для установки требуются права записи в `Plugins\LibraryComponentEditor` (Setup создаёт папку `Plugins`, если её нет).
+
+- **Офлайн:** по умолчанию выбран офлайн-режим. Заранее скачайте [официальный архив Renga SDK 2.51 для Renga 9.4.34553](https://dl.rengabim.com/previous_versions/sdk/RengaSDK-9.4.34553.zip), перенесите ZIP на локальный диск и укажите в Setup. Сетевой загрузки нет.
+- **Онлайн:** выберите скачивание SDK. Setup показывает официальный URL и начинает загрузку только после подтверждения установки.
+
+Оба режима сверяют SHA-256 необходимых файлов с манифестом и готовят новую установку до замены существующей. Архив SDK не входит в пакет LCE. Для автоматизации (выбор режима обязателен):
+
+```powershell
+.\Setup.exe --install "C:\Program Files\Renga Professional" --online
+.\Setup.exe --install "C:\Program Files\Renga Professional" --sdk-zip "C:\Downloads\RengaSDK-9.4.34553.zip"
+```
+
+Запустите Renga, откройте проект и вызовите LCE с верхней панели. Автоматические проверки не заменяют ручную проверку в Renga и импорт собранных RST.
 
 ## Лицензия
 

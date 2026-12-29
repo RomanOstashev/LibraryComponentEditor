@@ -8,50 +8,118 @@ namespace LibraryComponentEditor.Setup
     {
         internal const string PluginName = "LibraryComponentEditor";
 
-        internal static void Install(string location)
+        internal static void Install(InstallRequest request)
         {
+            var location = Path.GetFullPath(request.Location);
             if (!File.Exists(Path.Combine(location, "Renga.exe")))
                 throw new DirectoryNotFoundException("В выбранной папке отсутствует Renga.exe.");
-            if (Process.GetProcessesByName("Renga").Length != 0)
-                throw new InvalidOperationException("Закройте все окна Renga и запустите установку повторно.");
+            EnsureRengaClosed();
 
             var plugins = Path.Combine(location, "Plugins");
             var target = Path.Combine(plugins, PluginName);
+            if (!request.Online && request.SdkArchive.StartsWith(target + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Скопируйте ZIP-архив за пределы папки обновляемого плагина.");
             var staging = Path.Combine(plugins, Guid.NewGuid().ToString("N"));
             var backup = Path.Combine(plugins, Guid.NewGuid().ToString("N"));
             var scratch = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(scratch);
+            var prepared = Path.Combine(scratch, "Prepared");
+            Directory.CreateDirectory(prepared);
             try
             {
-                try { Directory.CreateDirectory(staging); }
+                // Validate and prepare everything before touching the installation directory.
+                RengaSdkArchive.Prepare(request, prepared, scratch);
+                CopyPackageFiles(prepared);
+                CopyComponentFiles("SourceEditor", prepared);
+                CopyComponentFiles("LuaParser", Path.Combine(prepared, "LuaParser"));
+
+                try { Directory.CreateDirectory(plugins); }
                 catch (UnauthorizedAccessException error)
                 {
                     throw new InvalidOperationException(
                         "Нет доступа к папке Plugins. Если у вас есть права администратора, запустите Setup.exe от имени администратора.", error);
                 }
 
-                RengaSdkArchive.Prepare(staging, scratch);
-                CopyPackageFiles(staging);
-
-                CopyComponentFiles("SourceEditor", staging);
-                CopyComponentFiles("LuaParser", Path.Combine(staging, "LuaParser"));
-
-                if (Directory.Exists(target))
-                    Directory.Move(target, backup);
-                try { Directory.Move(staging, target); }
-                catch
+                using (AcquireInstallLock(plugins))
                 {
-                    if (Directory.Exists(backup))
-                        Directory.Move(backup, target);
-                    throw;
+                    CopyPrepared(prepared, staging);
+                    EnsureRengaClosed();
+                    Publish(staging, target, backup);
                 }
-                Clean(backup);
             }
             finally
             {
                 Clean(staging);
                 Clean(scratch);
             }
+        }
+
+        private static void EnsureRengaClosed()
+        {
+            var processes = Process.GetProcessesByName("Renga");
+            try
+            {
+                if (processes.Length != 0)
+                    throw new InvalidOperationException("Закройте все окна Renga и запустите установку повторно.");
+            }
+            finally
+            {
+                foreach (var process in processes)
+                    process.Dispose();
+            }
+        }
+
+        private static FileStream AcquireInstallLock(string plugins)
+        {
+            try
+            {
+                return new FileStream(Path.Combine(plugins, PluginName + ".install.lock"),
+                    FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+            }
+            catch (UnauthorizedAccessException error)
+            {
+                throw new InvalidOperationException("Нет доступа к папке Plugins. Проверьте права записи.", error);
+            }
+            catch (IOException error)
+            {
+                throw new InvalidOperationException("Не удалось заблокировать установку. Закройте другую копию Setup.exe и повторите.", error);
+            }
+        }
+
+        private static void Publish(string staging, string target, string backup)
+        {
+            bool hadPrevious = Directory.Exists(target);
+            if (hadPrevious)
+                Directory.Move(target, backup);
+            try
+            {
+                Directory.Move(staging, target);
+            }
+            catch (Exception installError)
+            {
+                if (hadPrevious)
+                {
+                    try { Directory.Move(backup, target); }
+                    catch (Exception rollbackError)
+                    {
+                        throw new InvalidOperationException(
+                            "Установка не завершена и автоматически восстановить прежнюю версию не удалось. " +
+                            "Резервная копия сохранена: " + backup,
+                            new AggregateException(installError, rollbackError));
+                    }
+                }
+                throw;
+            }
+            if (hadPrevious)
+                Clean(backup);
+        }
+
+        private static void CopyPrepared(string source, string destination)
+        {
+            Directory.CreateDirectory(destination);
+            foreach (var file in Directory.GetFiles(source))
+                File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
+            foreach (var directory in Directory.GetDirectories(source))
+                CopyPrepared(directory, Path.Combine(destination, Path.GetFileName(directory)));
         }
 
         private static void CopyPackageFiles(string destination)

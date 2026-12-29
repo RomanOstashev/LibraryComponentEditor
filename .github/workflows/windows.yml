@@ -16,17 +16,22 @@ jobs:
         shell: powershell
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Download official SDK for build and offline installer tests
+        run: |
+          $sdkUrl = Get-Content -LiteralPath tools/Build/RengaSdkPins.txt -TotalCount 1
+          $zip = Join-Path $env:RUNNER_TEMP 'RengaSDK.zip'
+          $sdk = Join-Path $env:RUNNER_TEMP 'RengaSDK'
+          Invoke-WebRequest $sdkUrl -OutFile $zip -UseBasicParsing
+          Expand-Archive -LiteralPath $zip -DestinationPath $sdk
+          "LCE_SDK_ZIP=$zip" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
+          "LCE_SDK_DIRECTORY=$sdk" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
       - name: Build the .NET Framework 4.8 plugin
         id: build-plugin
-        run: .\build.ps1
-      - name: Install to a test Renga folder
+        run: .\build.ps1 -SdkDirectory $env:LCE_SDK_DIRECTORY
+      - name: Install and verify online/offline Setup
         id: install-plugin
         run: |
-          $root = Join-Path $env:RUNNER_TEMP 'Renga'
-          New-Item -ItemType Directory -Path $root | Out-Null
-          New-Item -ItemType File -Path (Join-Path $root 'Renga.exe') | Out-Null
-          $setup = Start-Process -FilePath artifacts/LibraryComponentEditor/Setup.exe -ArgumentList ('--install "{0}"' -f $root) -Wait -PassThru
-          if ($setup.ExitCode -ne 0) { throw "Setup failed ($($setup.ExitCode))." }
+          .\tools\Setup\Test-Setup.ps1 -SetupPath artifacts/LibraryComponentEditor/Setup.exe -SdkZip $env:LCE_SDK_ZIP -RengaRoot (Join-Path $env:RUNNER_TEMP 'Renga')
       - name: Report unsuccessful shared preparation
         if: ${{ !cancelled() && (steps.build-plugin.outcome != 'success' || steps.install-plugin.outcome != 'success') }}
         run: |
