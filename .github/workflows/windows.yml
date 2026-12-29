@@ -28,7 +28,7 @@ permissions:
 jobs:
   build:
     # Logic and Windows Preview run concurrently. Only the final publish step
-    # requires the independent logic result of this same workflow run.
+    # requires independent results for the same checkout.
     runs-on: windows-2022
     permissions:
       contents: read
@@ -93,10 +93,10 @@ jobs:
           name: WindowsPreviewDiagnostics
           path: ${{ runner.temp }}/LcePreviewReports/
           if-no-files-found: warn
-      - name: Verify the independent Headless logic checks result
+      - name: Verify independent required checks
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: .\tools\WindowsPreview\Wait-LogicChecks.ps1
+        run: .\tools\WindowsPreview\Wait-RequiredChecks.ps1
       - name: Upload preview files
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

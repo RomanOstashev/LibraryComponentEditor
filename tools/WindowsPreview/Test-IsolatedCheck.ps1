@@ -2,6 +2,7 @@
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/IsolatedCheck.ps1"
 . "$PSScriptRoot/LogicCheckGate.ps1"
+. "$PSScriptRoot/BooleanGate.ps1"
 . "$PSScriptRoot/../Build/ProcessCapture.ps1"
 . "$PSScriptRoot/../Stdl/Test-StdlSdk.ps1"
 
@@ -106,6 +107,37 @@ exit 7
     if ((Get-LogicCheckGateState @($logic) 123) -ne 'Waiting') {
         throw 'Logic publication gate accepted unfinished checks.'
     }
+    # D01 must use the same path rules and the same merge checkout, not just
+    # a matching source-branch commit. Check positive, negative and nested paths.
+    $workflow = Join-Path (Split-Path -Parent $tools) '.github/workflows/boolean-prototype.yml'
+    $patterns = @(Get-BooleanPathPatterns $workflow)
+    foreach ($path in 'tools/Build/NativeCache.ps1', 'src/LibraryComponentEditor.Native/Boolean.cpp',
+        'third-party/Manifold.LICENSE.txt', 'src/LibraryComponentEditor/ModelingWorkspace/Preview/BooleanPreviewMesh.cs') {
+        if (-not (Test-BooleanPathRequired @($path) $patterns)) { throw "Required D01 path was missed: $path" }
+    }
+    foreach ($path in 'docs/CI.md', 'README.md', 'src/LibraryComponentEditor/Plugin.cs',
+        'src/LibraryComponentEditor/ModelingWorkspace/Preview/BooleanPreview/Nested.cs') {
+        if (Test-BooleanPathRequired @($path) $patterns) { throw "Unrelated D01 path was matched: $path" }
+    }
+    $merge = 'a' * 40
+    $d01Run = [pscustomobject]@{ id = 456; status = 'completed'; conclusion = 'success' }
+    $rstStep = [pscustomobject]@{ name = "Compile matching STDL fixtures for $merge"; status = 'completed'; conclusion = 'success' }
+    $d01Job = [pscustomobject]@{ name = 'Manifold x64 probe'; run_id = 456; status = 'completed'; conclusion = 'success'; steps = @($rstStep) }
+    if ((Get-BooleanCheckGateState $d01Run @($d01Job) $merge) -ne 'Passed' -or
+        (Get-BooleanCheckGateState $d01Run @($d01Job) ('b' * 40)) -ne 'Unrelated' -or
+        (Get-BooleanCheckGateState $d01Run @() $merge) -ne 'Waiting') {
+        throw 'D01 gate accepted an unrelated checkout or rejected a verified one.'
+    }
+    $d01Run.status = 'in_progress'
+    if ((Get-BooleanCheckGateState $d01Run @($d01Job) $merge) -ne 'Waiting') { throw 'D01 gate accepted a running workflow.' }
+    $d01Run.status = 'completed'
+    foreach ($conclusion in 'failure', 'cancelled', 'skipped', 'timed_out') {
+        $d01Run.conclusion = $conclusion
+        if ((Get-BooleanCheckGateState $d01Run @($d01Job) $merge) -ne 'Failed') { throw "D01 gate accepted $conclusion." }
+    }
+    $d01Run.conclusion = 'success'
+    $rstStep.conclusion = 'skipped'
+    if ((Get-BooleanCheckGateState $d01Run @($d01Job) $merge) -ne 'Failed') { throw 'D01 gate accepted a skipped RST check.' }
     Write-Output 'Isolated Windows check reporting and publication gate passed.'
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force
