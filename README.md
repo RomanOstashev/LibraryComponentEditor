@@ -1,4 +1,4 @@
-# ![Логотип LCE](src/LibraryComponentEditor/Resources/Icons/LceLogo.png) Library Component Editor для Renga
+# ![Логотип LCE](src/LibraryComponentEditor/Resources/Icons/LceLogo.png) Library Component Editor
 
 **LCE** — плагин для Renga, визуальный редактор параметрических шаблонов стилей STDL. Он связывает дерево построений и 3D-предпросмотр с исходниками `script.lua` и `parameters.json`, из которых RstBuilder собирает файл RST.
 
