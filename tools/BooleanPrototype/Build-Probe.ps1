@@ -1,6 +1,6 @@
 #requires -Version 5.1
 [CmdletBinding()]
-param([string]$SdkDirectory)
+param([string]$SdkDirectory, [string]$NativeCacheDirectory)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -ne 'Desktop' -or -not [Environment]::Is64BitProcess) { throw 'Use x64 Windows PowerShell 5.1.' }
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -17,7 +17,7 @@ try {
     [IO.Directory]::CreateDirectory($work) | Out-Null
     $sdks = & dotnet --list-sdks
     if ($LASTEXITCODE -ne 0 -or -not $sdks) { throw "A .NET SDK is required." }
-    & "$repo/tools/Build/Build-ManifoldNative.ps1" -Output $nativeOutput -WorkDirectory $work
+    & "$repo/tools/Build/Build-ManifoldNative.ps1" -Output $nativeOutput -WorkDirectory $work -CacheDirectory $NativeCacheDirectory
     & "$repo/tools/Prepare-RengaRuntime.ps1" -Destination $deps -SdkDirectory $SdkDirectory
     Invoke-Checked dotnet @('build', "$PSScriptRoot/BooleanPrototype.csproj", '-c', 'Release')
     if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }

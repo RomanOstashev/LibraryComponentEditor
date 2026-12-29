@@ -43,49 +43,49 @@
 function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]$scenario = 'All') {
     $all = $scenario -eq 'All'
     if ($all -or $scenario -eq 'Modeling') {
-        Test-LceShortcutContracts $editor $json $lua
-        Test-ModelingWorkspace $editor $json $lua
-        Test-ConstructionCommit $editor $json $lua
-        Test-Sphere $editor $json $lua
-        Test-Cone $editor $json $lua
-        Test-Pyramid $editor $json $lua
-        Test-Prism $editor $json $lua
-        Test-EllipticalCylinder $editor $json $lua
-        Test-TreeSelectionControls $editor $json $lua
-        Test-BooleanUnionWorkspace $editor $json $lua
-        Test-BooleanIntersectionWorkspace $editor $json $lua
-        Test-ModelingActions $editor $json $lua
-        Test-OpenEmptyStyleTemplate $editor $json $lua
-        Test-TemplateUndo $editor $json $lua
-        Test-BooleanSubtraction $editor $json $lua
-        Test-BooleanTree $editor $json $lua
-        Test-BooleanVisualRegression $editor $json $lua
-        Test-BodyBounds $editor $json $lua
-        Test-BooleanOperandSelection $editor $json $lua
-        Test-TransformedBooleanOperand $editor $json $lua
+        Measure-LceTestStep 'Test-LceShortcutContracts' { Test-LceShortcutContracts $editor $json $lua }
+        Measure-LceTestStep 'Test-ModelingWorkspace' { Test-ModelingWorkspace $editor $json $lua }
+        Measure-LceTestStep 'Test-ConstructionCommit' { Test-ConstructionCommit $editor $json $lua }
+        Measure-LceTestStep 'Test-Sphere' { Test-Sphere $editor $json $lua }
+        Measure-LceTestStep 'Test-Cone' { Test-Cone $editor $json $lua }
+        Measure-LceTestStep 'Test-Pyramid' { Test-Pyramid $editor $json $lua }
+        Measure-LceTestStep 'Test-Prism' { Test-Prism $editor $json $lua }
+        Measure-LceTestStep 'Test-EllipticalCylinder' { Test-EllipticalCylinder $editor $json $lua }
+        Measure-LceTestStep 'Test-TreeSelectionControls' { Test-TreeSelectionControls $editor $json $lua }
+        Measure-LceTestStep 'Test-BooleanUnionWorkspace' { Test-BooleanUnionWorkspace $editor $json $lua }
+        Measure-LceTestStep 'Test-BooleanIntersectionWorkspace' { Test-BooleanIntersectionWorkspace $editor $json $lua }
+        Measure-LceTestStep 'Test-ModelingActions' { Test-ModelingActions $editor $json $lua }
+        Measure-LceTestStep 'Test-OpenEmptyStyleTemplate' { Test-OpenEmptyStyleTemplate $editor $json $lua }
+        Measure-LceTestStep 'Test-TemplateUndo' { Test-TemplateUndo $editor $json $lua }
+        Measure-LceTestStep 'Test-BooleanSubtraction' { Test-BooleanSubtraction $editor $json $lua }
+        Measure-LceTestStep 'Test-BooleanTree' { Test-BooleanTree $editor $json $lua }
+        Measure-LceTestStep 'Test-BooleanVisualRegression' { Test-BooleanVisualRegression $editor $json $lua }
+        Measure-LceTestStep 'Test-BodyBounds' { Test-BodyBounds $editor $json $lua }
+        Measure-LceTestStep 'Test-BooleanOperandSelection' { Test-BooleanOperandSelection $editor $json $lua }
+        Measure-LceTestStep 'Test-TransformedBooleanOperand' { Test-TransformedBooleanOperand $editor $json $lua }
     }
     if ($all -or $scenario -eq 'Formulas') {
-        Test-LuaParameterBindings $editor $json $lua
-        Test-DraftParameterChoice $editor $json $lua
-        Test-FormulaAndSizeTrial $editor $json $lua
+        Measure-LceTestStep 'Test-LuaParameterBindings' { Test-LuaParameterBindings $editor $json $lua }
+        Measure-LceTestStep 'Test-DraftParameterChoice' { Test-DraftParameterChoice $editor $json $lua }
+        Measure-LceTestStep 'Test-FormulaAndSizeTrial' { Test-FormulaAndSizeTrial $editor $json $lua }
     }
     if ($all -or $scenario -eq 'Placement') {
-        Test-CylinderAndWorkPlane $editor $json $lua
-        Test-PlacementBasis $editor $json $lua
-        Test-PrimitivePlacementTable $editor $json $lua
-        Test-PlacementBasisPrecision $editor $json $lua
-        Test-PlacementBasisVisibility $editor $json $lua
-        Test-PlacementBasisSelection $editor $json $lua
-        Test-PlacementBasisActions $editor $json $lua
-        Test-PlacementBasisExpressions $editor $json $lua
-        Test-PlacementBasisPointPicking $editor $json $lua
-        if (-not $all) { Test-WorkPlaneSnap $editor $lua }
+        Measure-LceTestStep 'Test-CylinderAndWorkPlane' { Test-CylinderAndWorkPlane $editor $json $lua }
+        Measure-LceTestStep 'Test-PlacementBasis' { Test-PlacementBasis $editor $json $lua }
+        Measure-LceTestStep 'Test-PrimitivePlacementTable' { Test-PrimitivePlacementTable $editor $json $lua }
+        Measure-LceTestStep 'Test-PlacementBasisPrecision' { Test-PlacementBasisPrecision $editor $json $lua }
+        Measure-LceTestStep 'Test-PlacementBasisVisibility' { Test-PlacementBasisVisibility $editor $json $lua }
+        Measure-LceTestStep 'Test-PlacementBasisSelection' { Test-PlacementBasisSelection $editor $json $lua }
+        Measure-LceTestStep 'Test-PlacementBasisActions' { Test-PlacementBasisActions $editor $json $lua }
+        Measure-LceTestStep 'Test-PlacementBasisExpressions' { Test-PlacementBasisExpressions $editor $json $lua }
+        Measure-LceTestStep 'Test-PlacementBasisPointPicking' { Test-PlacementBasisPointPicking $editor $json $lua }
+        if (-not $all) { Measure-LceTestStep 'Test-WorkPlaneSnap' { Test-WorkPlaneSnap $editor $lua } }
     }
     if ($all -or $scenario -eq 'Transforms') {
-        Test-SolidActionsAndSnap $editor $json $lua -SkipSnap:(-not $all)
-        Test-NamedTransform $editor $json $lua
-        Test-CompoundTransforms $editor $json $lua
-        Test-TangentEdges $editor $json $lua
+        Measure-LceTestStep 'Test-SolidActionsAndSnap' { Test-SolidActionsAndSnap $editor $json $lua -SkipSnap:(-not $all) }
+        Measure-LceTestStep 'Test-NamedTransform' { Test-NamedTransform $editor $json $lua }
+        Measure-LceTestStep 'Test-CompoundTransforms' { Test-CompoundTransforms $editor $json $lua }
+        Measure-LceTestStep 'Test-TangentEdges' { Test-TangentEdges $editor $json $lua }
     }
 }
 
@@ -104,8 +104,8 @@ function Invoke-IsolatedModelingScenario($editor, [string]$scenario) {
         $editor.UpdateLayout()
         [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
         Invoke-ModelingScenarios $editor (Join-Path $scenarioFolder 'parameters.json') (Join-Path $scenarioFolder 'script.lua') $Scenario
-        if ($Scenario -eq 'Placement') { Test-PortPlacement $editor }
-        if ($Scenario -eq 'Transforms') { Test-PortAxisReversal $editor }
+        if ($Scenario -eq 'Placement') { Measure-LceTestStep 'Test-PortPlacement' { Test-PortPlacement $editor } }
+        if ($Scenario -eq 'Transforms') { Measure-LceTestStep 'Test-PortAxisReversal' { Test-PortAxisReversal $editor } }
         Write-Output "Editor window scenario passed: $Scenario."
     } finally {
         [IO.Directory]::Delete($scenarioFolder, $true)

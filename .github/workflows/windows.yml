@@ -2,32 +2,72 @@ name: Windows preview
 on:
   pull_request:
     branches: [main]
+  # Seed exact dependency caches on trusted main when their inputs change.
+  push:
+    branches: [main]
+    paths:
+      - 'src/LibraryComponentEditor.Native/**'
+      - 'tools/Build/**'
+      - 'third-party/Manifold.*txt'
+      - '**/*.csproj'
+      - '**/*.props'
+      - '**/*.targets'
+      - '**/packages.lock.json'
+      - '**/NuGet.config'
+      - '**/nuget.config'
+      - '.github/workflows/windows.yml'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   build:
+    # Logic and Windows Preview run concurrently. Only the final publish step
+    # requires independent results for the same checkout.
     runs-on: windows-2022
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 15
     defaults:
       run:
         shell: powershell
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Download official SDK for build and offline installer tests
+      - name: Select public dependency cache directories
         run: |
-          $sdkUrl = Get-Content -LiteralPath tools/Build/RengaSdkPins.txt -TotalCount 1
-          $zip = Join-Path $env:RUNNER_TEMP 'RengaSDK.zip'
-          $sdk = Join-Path $env:RUNNER_TEMP 'RengaSDK'
-          Invoke-WebRequest $sdkUrl -OutFile $zip -UseBasicParsing
-          Expand-Archive -LiteralPath $zip -DestinationPath $sdk
-          "LCE_SDK_ZIP=$zip" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
-          "LCE_SDK_DIRECTORY=$sdk" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
+          "NUGET_PACKAGES=$(Join-Path $env:RUNNER_TEMP 'LceNuGetPackages')" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
+          "LCE_NATIVE_CACHE=$(Join-Path $env:RUNNER_TEMP 'LceNativeCache')" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
+          "LCE_STDL_TEST_SDK_DIRECTORY=$(Join-Path $env:RUNNER_TEMP 'LceStdlTestArchives')" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
+      - name: Native cache key and contract checks
+        id: native-key
+        run: |
+          .\tools\Build\Test-NativeCache.ps1
+          $key = & .\tools\Build\Get-NativeBuildKey.ps1
+          "key=$key" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding UTF8
+      - name: Cache public NuGet packages
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          path: ${{ runner.temp }}/LceNuGetPackages
+          key: lce-plugin-nuget-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', '**/packages.lock.json', '**/NuGet.config', '**/nuget.config') }}
+      - name: Cache public native binary
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          path: ${{ runner.temp }}/LceNativeCache
+          key: lce-native-v1-${{ steps.native-key.outputs.key }}
+      - name: Prepare official SDK and native library concurrently
+        run: |
+          .\tools\Build\Prepare-WindowsPreview.ps1 -SdkZip (Join-Path $env:RUNNER_TEMP 'RengaSDK.zip') -SdkDirectory (Join-Path $env:RUNNER_TEMP 'RengaSDK') -NativeCacheDirectory $env:LCE_NATIVE_CACHE
       - name: Build the .NET Framework 4.8 plugin
         id: build-plugin
-        run: .\build.ps1 -SdkDirectory $env:LCE_SDK_DIRECTORY
+        run: .\tools\Build\Build-WindowsPreview.ps1 -SdkDirectory $env:LCE_SDK_DIRECTORY -NativeCacheDirectory $env:LCE_NATIVE_CACHE -StdlArchiveDirectory $env:LCE_STDL_TEST_SDK_DIRECTORY
       - name: Install and verify online/offline Setup
         id: install-plugin
         run: |
@@ -53,6 +93,10 @@ jobs:
           name: WindowsPreviewDiagnostics
           path: ${{ runner.temp }}/LcePreviewReports/
           if-no-files-found: warn
+      - name: Verify independent required checks
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .\tools\WindowsPreview\Wait-RequiredChecks.ps1
       - name: Upload preview files
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -66,6 +110,16 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Select public NuGet cache directory
+        shell: powershell
+        run: |
+          "NUGET_PACKAGES=$(Join-Path $env:RUNNER_TEMP 'LceNuGetPackages')" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
+      - name: Cache public NuGet packages
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          path: ${{ runner.temp }}/LceNuGetPackages
+          key: lce-logic-nuget-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', '**/packages.lock.json', '**/NuGet.config', '**/nuget.config') }}
       - run: dotnet run --project tools/LogicChecks/LogicChecks.csproj -c Release
       - name: Check isolated process reporting
         shell: powershell

@@ -39,7 +39,7 @@ dotnet run --project tools/LogicChecks/LogicChecks.csproj -c Release
 powershell.exe -NoProfile -File .\tools\Invoke-QuickCheck.ps1 -Scenario Formulas
 ```
 
-[LogicChecks](tools/LogicChecks/README.md) проверяет логику без WPF и Renga; вторая команда — пример точечной проверки окна. Порядок выбора сценариев — в [CONTRIBUTING.md](CONTRIBUTING.md#матрица-граничных-проверок) и навыке [lce-checks](.agents/skills/lce-checks/SKILL.md). [Windows Preview](.github/workflows/windows.yml) собирает и устанавливает пакет в тестовую папку и запускает комплекс проверок.
+[LogicChecks](tools/LogicChecks/README.md) проверяет логику без WPF и Renga; вторая команда — пример точечной проверки окна. Порядок выбора сценариев — в [CONTRIBUTING.md](CONTRIBUTING.md#матрица-граничных-проверок) и навыке [lce-checks](.agents/skills/lce-checks/SKILL.md). [Windows Preview](.github/workflows/windows.yml) собирает и устанавливает пакет в тестовую папку и запускает комплекс проверок. [CI.md](docs/CI.md) описывает кеширование, порядок проверок и публикации пакета.
 
 ## Проверка плагина в Renga 9.4.34553
 

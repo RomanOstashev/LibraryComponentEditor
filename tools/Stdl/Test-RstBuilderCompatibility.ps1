@@ -16,12 +16,28 @@ function New-CompatTestBuilder([string]$root) {
     Add-Type -TypeDefinition @'
 using System;
 using System.IO;
+using System.Diagnostics;
 using System.Text;
+using System.Threading;
 public static class LceNewerBuilderProbe {
     public static int Main(string[] args) {
         Console.OutputEncoding = new UTF8Encoding(false);
         if (args.Length == 1 && args[0] == "--version") {
-            if (File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "slow"))) System.Threading.Thread.Sleep(5000);
+            string folder = AppDomain.CurrentDomain.BaseDirectory;
+            if (File.Exists(Path.Combine(folder, "gate"))) {
+                string started = Path.Combine(folder, "started");
+                using (var process = Process.GetCurrentProcess())
+                    File.WriteAllText(started + ".tmp", process.Id.ToString());
+                File.Move(started + ".tmp", started);
+                var clock = Stopwatch.StartNew();
+                while (!File.Exists(Path.Combine(folder, "release"))) {
+                    if (clock.ElapsedMilliseconds >= 20000) {
+                        Console.Error.WriteLine("Test compatibility probe was not released.");
+                        return 2;
+                    }
+                    Thread.Sleep(10);
+                }
+            }
             Console.WriteLine("RstBuilder version 99.1.0");
             return 0;
         }
@@ -39,12 +55,33 @@ public static class LceNewerBuilderProbe {
     return $path
 }
 
+# Hold the synthetic version probe until the test has performed the relevant UI action.
+# Separate directories prevent a previous probe's markers from releasing a later one.
+function New-GatedCompatBuilder([string]$root, [string]$source, [string]$name) {
+    $folder = [IO.Directory]::CreateDirectory((Join-Path $root $name)).FullName
+    $path = Join-Path $folder 'RstBuilder.exe'
+    Copy-Item -LiteralPath $source -Destination $path
+    [IO.File]::WriteAllText((Join-Path $folder 'gate'), 'hold')
+    return $path
+}
+
+function Wait-CompatProbeStarted($editor, [string]$builder) {
+    $marker = Join-Path (Split-Path -Parent $builder) 'started'
+    $deadline = [Diagnostics.Stopwatch]::StartNew()
+    while (-not [IO.File]::Exists($marker) -and $deadline.Elapsed.TotalSeconds -lt 5) {
+        [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        Start-Sleep -Milliseconds 10
+    }
+    Assert ([IO.File]::Exists($marker)) 'The gated compatibility probe did not start.'
+    return [Diagnostics.Process]::GetProcessById([int][IO.File]::ReadAllText($marker))
+}
+
 function Test-RstBuilderCompatibility($editor, [string]$root, [string]$settingsPath, [string]$updatedBuilder, [string]$lua) {
     $settings = $editor.FindName('SettingsButton')
     $sources = $editor.FindName('SourcesPane')
     $check = $sources.FindName('CheckStdlButton')
     $view = $sources.FindName('Validation')
-    $oldBuilder = Get-TestRstBuilder $root '4.3'
+    $oldBuilder = Measure-LceTestStep 'STDL SDK 4.3 preparation' { Get-TestRstBuilder $root '4.3' }
     $newBuilder = New-CompatTestBuilder $root
     Write-Output 'STDL compatibility: reject actual older SDK and preserve settings.'
     Invoke-EditorDialog $editor $settings 'LibraryComponentEditor.Stdl.RstBuilderSettingsWindow' {
@@ -67,16 +104,24 @@ function Test-RstBuilderCompatibility($editor, [string]$root, [string]$settingsP
     Assert ([IO.File]::ReadAllText($settingsPath) -ceq $updatedBuilder) 'Canceled settings replaced the old path.'
 
     Write-Output 'STDL compatibility: cancel an in-progress probe without saving.'
-    $slowFolder = [IO.Directory]::CreateDirectory((Join-Path $root 'Slow SDK')).FullName
-    $slowBuilder = Join-Path $slowFolder 'RstBuilder.exe'
-    Copy-Item -LiteralPath $newBuilder -Destination $slowBuilder
-    [IO.File]::WriteAllText((Join-Path $slowFolder 'slow'), 'delay')
-    Invoke-EditorDialog $editor $settings 'LibraryComponentEditor.Stdl.RstBuilderSettingsWindow' {
-        param($dialog)
-        $dialog.FindName('PathInput').Text = $slowBuilder
-        Click-ModelingButton ($dialog.FindName('SaveButton'))
-        Assert (-not $dialog.FindName('SaveButton').IsEnabled -and $dialog.IsVisible) 'The probe did not enter the cancellable state.'
-        # Invoke-EditorDialog closes the window, which cancels the worker before a settings commit.
+    $slowBuilder = New-GatedCompatBuilder $root $newBuilder 'Cancellation SDK'
+    $probe = @{ Process = $null; Clock = $null }
+    try {
+        Invoke-EditorDialog $editor $settings 'LibraryComponentEditor.Stdl.RstBuilderSettingsWindow' {
+            param($dialog)
+            $dialog.FindName('PathInput').Text = $slowBuilder
+            $probe.Clock = [Diagnostics.Stopwatch]::StartNew()
+            Click-ModelingButton ($dialog.FindName('SaveButton'))
+            $probe.Process = Wait-CompatProbeStarted $editor $slowBuilder
+            Assert (-not $probe.Process.HasExited -and -not $dialog.FindName('SaveButton').IsEnabled -and
+                $dialog.IsVisible) 'The real probe did not enter the cancellable state.'
+            # Invoke-EditorDialog closes the window, which cancels the worker before a settings commit.
+        }
+        # The production compatibility timeout is 10s. Require the running process
+        # to exit sooner, so an ordinary timeout cannot pass the cancellation test.
+        Assert ($probe.Process.WaitForExit(5000) -and $probe.Clock.Elapsed.TotalSeconds -lt 8) 'Canceling the probe did not terminate its running process.'
+    } finally {
+        if ($probe.Process) { $probe.Process.Dispose() }
     }
     $deadline = [DateTime]::UtcNow.AddSeconds(15)
     $released = $false
@@ -94,18 +139,28 @@ function Test-RstBuilderCompatibility($editor, [string]$root, [string]$settingsP
     # Trigger a fresh delayed compatibility probe for a persisted path. A subsequent
     # save must not alter the copied input; the UTF-8 diagnostic must remain readable.
     Write-Output 'STDL compatibility: snapshot at launch and UTF-8 diagnostics.'
+    $snapshotBuilder = New-GatedCompatBuilder $root $newBuilder 'Snapshot SDK'
+    $release = Join-Path (Split-Path -Parent $snapshotBuilder) 'release'
     $originalLua = [IO.File]::ReadAllText($lua)
     try {
-        [IO.File]::WriteAllText($settingsPath, $slowBuilder)
+        [IO.File]::WriteAllText($settingsPath, $snapshotBuilder)
         [IO.File]::WriteAllText($lua, $originalLua + "`n-- launch snapshot marker")
         $sources.SelectedItem = $sources.FindName('ValidationTab')
         Click-ModelingButton $check
+        # Change the file immediately after launch, not after the worker starts.
+        # This still detects a snapshot captured too late on the background thread.
         [IO.File]::WriteAllText($lua, $originalLua + "`n-- saved after launch")
+        $running = Wait-CompatProbeStarted $editor $snapshotBuilder
+        try {
+            Assert (-not $running.HasExited) 'The snapshot compatibility probe did not wait for release.'
+            [IO.File]::WriteAllText($release, 'continue')
+        } finally { $running.Dispose() }
         Wait-StdlValidation $view
         Assert ($view.FindName('ExitCodeText').Text -eq '1' -and
             $view.FindName('ResultText').Text.Contains('Ошибка совместимого сборщика: исходный снимок') -and
             -not $view.FindName('ResultText').Text.Contains('изменённый снимок')) "Snapshot or UTF-8 regression: $($view.FindName('ResultText').Text)"
     } finally {
+        if (-not [IO.File]::Exists($release)) { [IO.File]::WriteAllText($release, 'continue') }
         [IO.File]::WriteAllText($lua, $originalLua)
         [IO.File]::WriteAllText($settingsPath, $updatedBuilder)
     }

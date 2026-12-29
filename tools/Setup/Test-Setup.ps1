@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -ne 'Desktop' -or -not [Environment]::Is64BitProcess) {
     throw 'Run this script with 64-bit Windows PowerShell 5.1.'
 }
+. "$PSScriptRoot/../Build/ProcessCapture.ps1"
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $setup = (Resolve-Path -LiteralPath $SetupPath).ProviderPath
@@ -37,14 +38,29 @@ function Run-Setup([string]$Directory, [string[]]$Mode, [bool]$Success, [string]
     $out = Join-Path $probe 'stdout.txt'
     $err = Join-Path $probe 'stderr.txt'
     $arguments = @('--install', ('"{0}"' -f $Directory)) + $Mode
-    $process = Start-Process -FilePath $setup -ArgumentList $arguments -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    # Keep a process handle and drain both pipes concurrently. Start-Process
+    # -Wait introduces roughly a second of overhead even for immediate failures.
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $setup
+    $start.Arguments = $arguments -join ' '
+    $start.WorkingDirectory = (Get-Location).ProviderPath
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     try {
-        $exit = $process.ExitCode
-        if (($exit -eq 0) -ne $Success) {
-            throw "$Scenario failed, unexpected exit code $exit. $(Get-Content -LiteralPath $err -Raw)"
-        }
-        Write-Output ("Setup: {0}; exit {1}; PASS" -f $Scenario, $exit)
-    } finally { $process.Dispose() }
+        # Capture original bytes: later scenarios inspect the exact stderr warning.
+        $exit = Invoke-CapturedProcess $start $out $err 120000 5000 $Scenario
+    } catch {
+        $diagnostic = if (Test-Path -LiteralPath $err) { Get-Content -LiteralPath $err -Raw }
+        throw "$Scenario failed: $($_.Exception.Message) $diagnostic"
+    }
+    # Program.Main returns 1 on a handled installation error, never a crash or timeout.
+    $expected = if ($Success) { 0 } else { 1 }
+    if ($exit -ne $expected) {
+        throw "$Scenario failed, unexpected exit code $exit (expected $expected). $(Get-Content -LiteralPath $err -Raw)"
+    }
+    Write-Output ("Setup: {0}; exit {1}; PASS; {2:N2}s" -f $Scenario, $exit, $clock.Elapsed.TotalSeconds)
 }
 
 function OfflineMode([string]$Path) { @('--sdk-zip', ('"{0}"' -f $Path)) }

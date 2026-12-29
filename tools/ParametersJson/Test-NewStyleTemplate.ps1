@@ -205,7 +205,7 @@ function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
         Assert ($metadataView.FindName('MetadataAuthorInput').Text -eq [Environment]::UserName -and
             $parameters.metadata.author -eq [Environment]::UserName) 'Unexpected default author.'
 
-        Test-LuaConstructionSync $editor $lua
+        Measure-LceTestStep 'Lua construction sync' { Test-LuaConstructionSync $editor $lua }
 
         $description = $metadataView.FindName('MetadataDescriptionInput')
         $description.Text = 'Первая строка'
@@ -227,15 +227,15 @@ function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
 
         if ($scenario -eq 'All') { Invoke-ModelingScenarios $editor $json $lua }
         if ($scenario -eq 'Regression') {
-            Test-BooleanSubtraction $editor $json $lua
-            Test-BooleanUnionWorkspace $editor $json $lua
-            Test-BooleanIntersectionWorkspace $editor $json $lua
-            Test-TangentEdges $editor $json $lua
-            Test-BodyBounds $editor $json $lua
+            Measure-LceTestStep 'Boolean subtraction' { Test-BooleanSubtraction $editor $json $lua }
+            Measure-LceTestStep 'Boolean union' { Test-BooleanUnionWorkspace $editor $json $lua }
+            Measure-LceTestStep 'Boolean intersection' { Test-BooleanIntersectionWorkspace $editor $json $lua }
+            Measure-LceTestStep 'Tangent edges' { Test-TangentEdges $editor $json $lua }
+            Measure-LceTestStep 'Body bounds' { Test-BodyBounds $editor $json $lua }
         }
-        Test-SourceEditor $editor $json $lua
-        Test-StyleParameterEditing $editor $json
-        Test-StylePortEditing $editor $json
+        Measure-LceTestStep 'Source editor' { Test-SourceEditor $editor $json $lua }
+        Measure-LceTestStep 'Parameter editing' { Test-StyleParameterEditing $editor $json }
+        Measure-LceTestStep 'Port editing' { Test-StylePortEditing $editor $json }
         $parameters.styleParameters = @([pscustomobject]@{ name = 'Length'; default = 1.25 })
         $parameters.ports = @([pscustomobject]@{ name = 'In'; required = $true })
         $parameters.metadata | Add-Member -NotePropertyName 'custom field' -NotePropertyValue 'keep me'

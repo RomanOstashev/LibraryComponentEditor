@@ -1,13 +1,13 @@
 #requires -Version 5.1
 [CmdletBinding()]
-param([string]$SdkDirectory)
+param([string]$SdkDirectory, [string]$NativeCacheDirectory)
 
 $ErrorActionPreference = 'Stop'
 $deps = Join-Path $PSScriptRoot '.deps'
 & "$PSScriptRoot/tools/Build/Prepare-PluginDependencies.ps1" -Destination $deps -SdkDirectory $SdkDirectory
 
 $project = Join-Path $PSScriptRoot 'src/LibraryComponentEditor'
-& "$PSScriptRoot/tools/Build/Build-Plugin.ps1"
+& "$PSScriptRoot/tools/Build/Build-Plugin.ps1" -NativeCacheDirectory $NativeCacheDirectory
 
 $output = Join-Path $project 'bin/Release/net48'
 $package = Join-Path $PSScriptRoot 'artifacts/LibraryComponentEditor'

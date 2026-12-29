@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Output,
-    [string]$WorkDirectory
+    [string]$WorkDirectory,
+    [string]$CacheDirectory
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -34,10 +35,29 @@ $actual = & git -C $source rev-parse HEAD
 if ($LASTEXITCODE -ne 0 -or $actual -ne $pin) { throw 'Manifold source pin mismatch.' }
 $changed = & git -C $source status --porcelain --untracked-files=all
 if ($LASTEXITCODE -ne 0 -or $changed) { throw 'Manifold pinned source is not clean. Restore the verified checkout.' }
-Invoke-Checked cmake @('-S', "$repo/src/LibraryComponentEditor.Native", '-B', $build, '-G', 'Visual Studio 17 2022', '-A', 'x64', "-DMANIFOLD_SOURCE_DIR=$source")
-Invoke-Checked cmake @('--build', $build, '--config', 'Release', '--parallel', '2', '--target', 'LceBooleanNative')
-[IO.Directory]::CreateDirectory($Output) | Out-Null
-Copy-Item -LiteralPath "$build/Release/LceBooleanNative.dll" -Destination "$Output/LceBooleanNative.dll" -Force
 if (((Get-Content -LiteralPath "$source/LICENSE" -Raw) -replace "`r`n", "`n") -cne ((Get-Content -LiteralPath "$repo/third-party/Manifold.LICENSE.txt" -Raw) -replace "`r`n", "`n")) {
     throw 'Manifold license differs from the upstream pinned notice.'
 }
+[IO.Directory]::CreateDirectory($Output) | Out-Null
+$outputDll = Join-Path $Output 'LceBooleanNative.dll'
+$key = $null
+$generatorArguments = @('-G', 'Visual Studio 17 2022', '-A', 'x64')
+if ($CacheDirectory) {
+    . "$PSScriptRoot/NativeCache.ps1"
+    $toolchain = Get-NativeToolchain
+    $key = Get-NativeRecipeHash $repo $toolchain.Identity
+    $generatorArguments = $toolchain.GeneratorArguments
+    if (Test-NativeCache $CacheDirectory $key) {
+        Copy-Item -LiteralPath (Join-Path $CacheDirectory 'LceBooleanNative.dll') -Destination $outputDll -Force
+        Write-Output "Manifold cache: verified hit ($key)."
+        return
+    }
+    Write-Output "Manifold cache: miss or invalid ($key); building from verified sources."
+    # A missing/invalid cache must rebuild rather than reuse an old native output.
+    if (Test-Path -LiteralPath $build) { Remove-Item -LiteralPath $build -Recurse -Force }
+}
+
+Invoke-Checked cmake (@('-S', "$repo/src/LibraryComponentEditor.Native", '-B', $build) + $generatorArguments + @("-DMANIFOLD_SOURCE_DIR=$source"))
+Invoke-Checked cmake @('--build', $build, '--config', 'Release', '--parallel', '2', '--target', 'LceBooleanNative')
+Copy-Item -LiteralPath "$build/Release/LceBooleanNative.dll" -Destination $outputDll -Force
+if ($CacheDirectory) { Save-NativeCache $CacheDirectory $key $outputDll }

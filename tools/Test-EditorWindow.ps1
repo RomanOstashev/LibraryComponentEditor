@@ -7,16 +7,23 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, System.Windows.Forms
 . "$PSScriptRoot/EditorWindow/NativeWindow.ps1"
+. "$PSScriptRoot/WindowsPreview/TestTiming.ps1"
 $directory = (Resolve-Path -LiteralPath $PluginDirectory).ProviderPath
 $runRegression = $Scenario -in @('All', 'Regression')
 if ($runRegression) {
     $powershell = Join-Path $PSHOME 'powershell.exe'
-    & $powershell -NoProfile -File "$PSScriptRoot/ConstructionTree/Test-LuaDiagnostics.ps1" -PluginDirectory $directory
-    if ($LASTEXITCODE -ne 0) { throw 'Lua diagnostics failed in the separate plug-in loading test.' }
-    & $powershell -NoProfile -STA -File "$PSScriptRoot/EditorWindow/Test-OwnedEditorLifecycle.ps1" -PluginDirectory $directory
-    if ($LASTEXITCODE -ne 0) { throw 'The editor STA failed the isolated host shutdown test.' }
-    & $powershell -NoProfile -STA -File "$PSScriptRoot/EditorWindow/Test-OwnedEditorLifecycle.ps1" -PluginDirectory $directory -CloseBeforeStop
-    if ($LASTEXITCODE -ne 0) { throw 'The editor STA failed shutdown after the window was already closed.' }
+    Measure-LceTestStep 'Lua diagnostics' {
+        & $powershell -NoProfile -File "$PSScriptRoot/ConstructionTree/Test-LuaDiagnostics.ps1" -PluginDirectory $directory
+        if ($LASTEXITCODE -ne 0) { throw 'Lua diagnostics failed in the separate plug-in loading test.' }
+    }
+    Measure-LceTestStep 'Host shutdown' {
+        & $powershell -NoProfile -STA -File "$PSScriptRoot/EditorWindow/Test-OwnedEditorLifecycle.ps1" -PluginDirectory $directory
+        if ($LASTEXITCODE -ne 0) { throw 'The editor STA failed the isolated host shutdown test.' }
+    }
+    Measure-LceTestStep 'Host shutdown after window close' {
+        & $powershell -NoProfile -STA -File "$PSScriptRoot/EditorWindow/Test-OwnedEditorLifecycle.ps1" -PluginDirectory $directory -CloseBeforeStop
+        if ($LASTEXITCODE -ne 0) { throw 'The editor STA failed shutdown after the window was already closed.' }
+    }
 }
 [xml]$descriptor = Get-Content -LiteralPath (Join-Path $directory 'LibraryComponentEditor.rndesc') -Raw
 if ($descriptor.RengaPlugin.PluginType -ne 'Net' -or $descriptor.RengaPlugin.RequiredAPIVersion -ne '2.51') {
@@ -85,24 +92,24 @@ try {
         $open.Invoke($first, @($handle))
         Assert ($editor.WindowState -eq $state -and @(Get-Editors).Count -eq 1) 'Repeat activation lost the original window state.'
     }
-    Test-SceneViewport $editor $directory
+    Measure-LceTestStep 'Scene viewport' { Test-SceneViewport $editor $directory }
     Assert-PaneResize $editor 'ConstructionSplitter' 'ConstructionPane' 'ActualWidth' 12 0
     Assert-PaneResize $editor 'InspectorSplitter' 'ParametersPane' 'ActualWidth' -12 0
     Assert-PaneResize $editor 'SourcesSplitter' 'SourcesPane' 'ActualHeight' 0 -12
     Assert-PaneTabs $editor
-    Test-ParametersTab $editor
-    Test-NewStyleTemplate $editor $Scenario
-    Test-TreeVisibility $editor
-    Test-TreeLayout $editor
-    Test-ConstructionTree $editor
+    Measure-LceTestStep 'Parameters tab' { Test-ParametersTab $editor }
+    Measure-LceTestStep 'New template and editors' { Test-NewStyleTemplate $editor $Scenario }
+    Measure-LceTestStep 'Tree visibility' { Test-TreeVisibility $editor }
+    Measure-LceTestStep 'Tree layout' { Test-TreeLayout $editor }
+    Measure-LceTestStep 'Construction tree' { Test-ConstructionTree $editor }
     $open.Invoke($second, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Plugin instances shared an editor.'
     $secondEditor = Get-Editors | Where-Object { $_ -ne $editor }
-    Test-CloseWithSourceChanges $editor $true
+    Measure-LceTestStep 'Close with save' { Test-CloseWithSourceChanges $editor $true }
     $open.Invoke($first, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'The closed editor did not reopen.'
     $editor = Get-Editors | Where-Object { $_ -ne $secondEditor }
-    Test-CloseWithSourceChanges $editor $false
+    Measure-LceTestStep 'Close without save' { Test-CloseWithSourceChanges $editor $false }
     $open.Invoke($first, @($handle))
     Assert (@(Get-Editors).Count -eq 2) 'Closing without saving prevented reopening.'
     $shutdownFolder = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
@@ -134,7 +141,7 @@ try {
     } finally {
         [IO.Directory]::Delete($shutdownFolder, $true)
     }
-    Test-StdlValidation $secondEditor
+    Measure-LceTestStep 'STDL validation and export' { Test-StdlValidation $secondEditor }
     $second.Stop()
     Assert (@(Get-Editors).Count -eq 0) 'An editor remained open after shutdown.'
     Write-Output 'Editor window checks passed.'

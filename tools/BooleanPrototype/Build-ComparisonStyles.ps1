@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$ReportDirectory)
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot/../Stdl/Test-StdlValidation.ps1"
+. "$PSScriptRoot/../Stdl/Test-StdlSdk.ps1"
+. "$PSScriptRoot/../Build/ProcessCapture.ps1"
 
 function Invoke-ComparisonBuilder([string]$Builder, [string]$CaseDirectory, [string]$RstPath) {
     $json = Join-Path $CaseDirectory 'parameters.json'
@@ -17,30 +18,8 @@ function Invoke-ComparisonBuilder([string]$Builder, [string]$CaseDirectory, [str
     $start.CreateNoWindow = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
-    $process = [Diagnostics.Process]::Start($start)
-    $outFile = $null
-    $errFile = $null
-    try {
-        $outFile = [IO.File]::Create((Join-Path $CaseDirectory 'rstbuilder.stdout.txt'))
-        $errFile = [IO.File]::Create((Join-Path $CaseDirectory 'rstbuilder.stderr.txt'))
-        $outTask = $process.StandardOutput.BaseStream.CopyToAsync($outFile)
-        $errTask = $process.StandardError.BaseStream.CopyToAsync($errFile)
-        if (-not $process.WaitForExit(30000)) { throw "RstBuilder timed out: $CaseDirectory" }
-        if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($outTask, $errTask), 2000)) {
-            throw "RstBuilder output did not complete: $CaseDirectory"
-        }
-        $code = $process.ExitCode
-        if ($null -eq $code) { throw 'RstBuilder exit code unavailable.' }
-        return $code
-    } finally {
-        try {
-            if (-not $process.HasExited) { $process.Kill(); [void]$process.WaitForExit(2000) }
-        } finally {
-            if ($outFile) { $outFile.Dispose() }
-            if ($errFile) { $errFile.Dispose() }
-            $process.Dispose()
-        }
-    }
+    return Invoke-CapturedProcess $start (Join-Path $CaseDirectory 'rstbuilder.stdout.txt') `
+        (Join-Path $CaseDirectory 'rstbuilder.stderr.txt') 30000 2000 "RstBuilder: $CaseDirectory"
 }
 
 $report = (Resolve-Path -LiteralPath $ReportDirectory).Path

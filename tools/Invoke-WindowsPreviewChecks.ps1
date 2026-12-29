@@ -41,6 +41,18 @@ $table = @(
         if ($diagnostic.Length -gt 300) { $diagnostic = $diagnostic.Substring(0, 297) + '...' }
         '| {0} | {1} | {2:N1} s | {3} |' -f $result.Name, $result.Status, $result.Seconds, (ConvertTo-SummaryCell $diagnostic)
     }
+    foreach ($group in $results | Where-Object { $_.Timings.Count -gt 0 }) {
+        ''
+        ('### {0} details' -f $group.Name)
+        ''
+        'Nested timings are included in their parent scenario; do not sum them.'
+        ''
+        '| Scenario | Status | Duration |'
+        '| --- | --- | ---: |'
+        foreach ($timing in $group.Timings) {
+            '| {0} | {1} | {2:N2} s |' -f (ConvertTo-SummaryCell $timing.Name), $timing.Status, $timing.Seconds
+        }
+    }
 )
 $table | Write-Output
 $table | Set-Content -LiteralPath (Join-Path $ReportDirectory 'summary.md') -Encoding UTF8
