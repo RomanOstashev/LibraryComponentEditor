@@ -1,0 +1,11 @@
+GitHub Invertocat logo
+
+Source: https://brand.github.com/foundations/logo
+Asset archive: https://brand.github.com/GitHub_Logos.zip
+Original files: GitHub Logos/PNG/GitHub_Invertocat_Black.png
+                GitHub Logos/PNG/GitHub_Invertocat_White.png
+
+GITHUB and the INVERTOCAT logo design are trademarks of GitHub, Inc.
+The original images are used only as a button linking to the LCE GitHub
+repository, in accordance with GitHub's published logo usage guidelines.
+They are not part of LCE's MIT license and do not imply GitHub endorsement.

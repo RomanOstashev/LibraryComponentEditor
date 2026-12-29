@@ -31,6 +31,7 @@ LCE — плагин для редактирования шаблонов сти
 
 - **Исполнение:** Windows 10/11 x64, целевая версия Renga, .NET Framework 4.8/4.8.1.
 - **Сборка:** .NET SDK 8+, .NET Framework 4.8 Developer Pack, Visual Studio 2022 C++ tools, CMake 3.18+, Git. Скрипт PowerShell [build.ps1](../build.ps1) собирает плагин, LuaParser, нативную DLL и установщик. Renga SDK подготавливается отдельно с проверкой контрольных сумм.
+- **Установка:** отдельный [Setup.exe](../tools/Setup) на WinForms/.NET Framework 4.8; онлайн из закреплённого источника или офлайн из локального ZIP, единая проверка SHA-256 и предварительная подготовка перед заменой плагина. SDK не включается в дистрибутив.
 - **Тестирование:** [LogicChecks](../tools/LogicChecks/README.md) (C#, без Renga и WPF), PowerShell (проверки окна WPF), [GitHub Actions](../.github/workflows/windows.yml) (Windows Preview). Автопроверки не заменяют запуск и проверку модели в Renga.
 
 Инструкция по установке и сборке — в [README](../README.md); порядок разработки и проверок — в [CONTRIBUTING](../CONTRIBUTING.md).
