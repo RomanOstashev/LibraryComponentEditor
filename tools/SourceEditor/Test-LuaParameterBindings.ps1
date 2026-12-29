@@ -30,8 +30,7 @@ local function readWidth() return Dimensions_Width end
 -- dimensions.Width is part of this comment
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $arguments = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $pane = $editor.FindName('SourcesPane')
     $luaCode = $pane.FindName('LuaSource').FindName('Code')
     $jsonSource = $pane.FindName('ParametersSource')
@@ -49,7 +48,7 @@ local function readWidth() return Dimensions_Width end
     try {
         [IO.File]::WriteAllText($json, ($template | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $arguments)) "Could not load a style with parameter bindings: $($arguments[1])"
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) "Could not load a style with parameter bindings: $folder"
         Assert ($geometry.Content.Bounds.SizeX -eq 120 -and $geometry.Content.Bounds.SizeY -eq 200) 'The two STDL forms did not resolve the names behind identical labels.'
 
         Assert ($editor.FindName('ConstructionSourceStatus').Text -notmatch 'должен быть числовым') 'A text parameter outside the numeric arguments was reported as invalid.'
@@ -85,7 +84,7 @@ local function readWidth() return Dimensions_Width end
         $parameters.SelectedItem = $parameters.Items | Where-Object Name -ceq 'Width'
         Invoke-EntryDialog $editor $parameterButtons[2] {
             param($dialog)
-            $dialog.FindName('DisplayNameInput').Text = 'Ширина корпуса'
+            $dialog.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Ширина корпуса'
             $dialog.FindName('DefaultInput').Text = '150'
             Invoke-ParameterButton $dialog.FindName('SaveButton')
         }
@@ -94,7 +93,7 @@ local function readWidth() return Dimensions_Width end
         $beforeRename = [IO.File]::ReadAllText($json)
         Invoke-EntryDialog $editor $parameterButtons[2] {
             param($dialog)
-            $dialog.FindName('NameInput').Text = 'end'
+            $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'end'
             Invoke-ParameterButton $dialog.FindName('SaveButton')
         }
         $renamed = $source.Replace('local Dimensions_Width = dimensions.Width', 'local Dimensions_end = dimensions["end"]').
@@ -116,7 +115,7 @@ local function readWidth() return Dimensions_Width end
 
         Invoke-EntryDialog $editor $groupButtons[2] {
             param($dialog)
-            $dialog.FindName('NameInput').Text = 'Body'
+            $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'Body'
             Invoke-ParameterButton $dialog.FindName('SaveButton')
         }
         $renamedGroup = $renamed.Replace('parameters.Dimensions', 'parameters.Body').Replace('Dimensions_end', 'Body_end')
@@ -138,7 +137,7 @@ local function readWidth() return Dimensions_Width end
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)
         [IO.File]::WriteAllText($lua, $beforeLua)
-        Assert ($open.Invoke($editor, $arguments)) 'Could not restore the test template.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore the test template.'
     }
 }
 

@@ -70,7 +70,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 if (radial.LengthSquared == 0)
                     return null; // No unique normal at the apex.
                 radial.Normalize();
-                normal = ConeSideNormal(radial, v[0], height);
+                normal = TaperSideNormal(radial, v[0], height);
                 // The sloped side has no planar face center; retain the hit point.
             }
             else if (cylinder)

@@ -20,8 +20,7 @@ result:AddSolid(second)
 Style.SetDetailedGeometry(result)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $edit = $editor.GetType().GetMethod('EditPrimitive', $flags)
     $sources = $editor.FindName('SourcesPane')
     $sync = $sources.GetType().GetMethod('SynchronizeLua', $flags)
@@ -40,7 +39,7 @@ Style.SetDetailedGeometry(result)
     try {
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open the B03-B05 template.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open the B03-B05 template.'
         $jsonHash = (Get-FileHash $json).Hash
         Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreateBlockButton')
         $draftX = Get-ModelingField $editor $card 0
@@ -233,7 +232,7 @@ Style.SetDetailedGeometry(result)
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)
         [IO.File]::WriteAllText($lua, $beforeLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore the template after B03-B05.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore the template after B03-B05.'
     }
 }
 

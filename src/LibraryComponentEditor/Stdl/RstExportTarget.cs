@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
+using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor.Stdl
 {
@@ -19,7 +19,7 @@ namespace LibraryComponentEditor.Stdl
                 throw new IOException("Укажите файл с расширением .rst.");
             if (File.Exists(Path))
                 using (var file = File.Open(Path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    _confirmedHash = Hash(file);
+                    _confirmedHash = ContentHash.Sha256(file);
         }
 
         internal void Publish(string staged)
@@ -42,7 +42,7 @@ namespace LibraryComponentEditor.Stdl
             {
                 using (var file = File.Open(recovery, FileMode.Open, FileAccess.Read, FileShare.Read))
                 {
-                    if (!_confirmedHash.SequenceEqual(Hash(file)))
+                    if (!_confirmedHash.SequenceEqual(ContentHash.Sha256(file)))
                         throw new IOException("Файл RST изменился после подтверждения замены. Повторите экспорт.");
                     File.Move(staged, Path);
                 }
@@ -64,12 +64,6 @@ namespace LibraryComponentEditor.Stdl
             // as failed; the prior file remains recoverable rather than being discarded.
             try { File.Delete(recovery); }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { }
-        }
-
-        private static byte[] Hash(Stream file)
-        {
-            using (var sha = SHA256.Create())
-                return sha.ComputeHash(file);
         }
     }
 }

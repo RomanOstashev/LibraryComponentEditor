@@ -9,15 +9,14 @@ result:AddSolid(body)
 Style.SetDetailedGeometry(result)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $tree = $editor.FindName('Constructions')
     $scene = $editor.FindName('Scene')
     $axes = $scene.FindName('LocalBasisZ')
     $card = $editor.FindName('ModelingDraft')
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open basis visibility fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open basis visibility fixture.'
         Clear-ConstructionSelection $tree
         $first = $tree.Items | Where-Object { $_.Node.Name -ceq 'basis' }
         $copy = $tree.Items | Where-Object { $_.Node.Name -ceq 'copy' }
@@ -48,7 +47,7 @@ Style.SetDetailedGeometry(result)
         Assert ($axes.Points.Count -eq 4 -and $first.VisibilityState -ceq 'Visible' -and $copy.VisibilityState -ceq 'Visible') 'Show all did not restore both basis guides.'
         Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Visibility changed the Lua source.'
         Toggle-ConstructionVisibility $editor $first
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen basis visibility fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen basis visibility fixture.'
         Assert ($axes.Points.Count -eq 4) 'Fresh template session did not restore default visibility.'
 
         # A visible unbound guide far from the solid must not zoom it out.
@@ -61,7 +60,7 @@ result:AddSolid(block)
 Style.SetDetailedGeometry(result)
 '@
         [IO.File]::WriteAllText($lua, $fitSource)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open distant basis fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open distant basis fixture.'
         Clear-ConstructionSelection $tree
         $fit = $scene.FindName('FitModelButton')
         $view = $scene.FindName('Viewport')
@@ -77,11 +76,11 @@ Style.SetDetailedGeometry(result)
         Assert (($target - $expected).Length -lt 0.001) 'Fit did not frame the visible basis after hiding solids.'
         $broken = $fitSource.Replace('Vector3D(1,0,0))', 'Vector3D(1,0,0)):Shift(1e20,0,0)')
         [IO.File]::WriteAllText($lua, $broken)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open invalid terminal frame fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open invalid terminal frame fixture.'
         Clear-ConstructionSelection $tree
         Assert ($axes.Points.Count -eq 0) 'Invalid terminal frame was replaced by its earlier visible version.'
     } finally {
         [IO.File]::WriteAllText($lua, $original)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after basis visibility checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after basis visibility checks.'
     }
 }

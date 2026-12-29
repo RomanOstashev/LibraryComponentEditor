@@ -172,9 +172,9 @@
     Click-ModelingButton $redo
     Assert ($null -eq $tree.SelectedItem -and $code.Text -ceq $expected -and [IO.File]::ReadAllText($lua) -ceq $expected -and
         $geometry.Content.Children.Count -eq 2) 'Redo did not restore the published operands after deleting their operation.'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $arguments = [object[]]@([IO.Path]::GetDirectoryName($json), '')
-    Assert ($open.Invoke($editor, $arguments) -and -not $undo.IsEnabled -and -not $redo.IsEnabled -and $code.Text -ceq $expected -and
+
+    $folder = [IO.Path]::GetDirectoryName($json)
+    Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and -not $undo.IsEnabled -and -not $redo.IsEnabled -and $code.Text -ceq $expected -and
         $geometry.Content.Children.Count -eq 2) 'Reopening did not restore the deletion or reset modeling history.'
     $code.Text = $original
     Save-Source $view

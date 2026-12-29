@@ -23,8 +23,7 @@ function Test-BooleanOperandSelection($editor, [string]$json, [string]$lua) {
     $original = [IO.File]::ReadAllText($lua)
     $originalJson = [IO.File]::ReadAllText($json)
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $tree = $editor.FindName('Constructions')
     $scene = $editor.FindName('Scene')
     $card = $editor.FindName('ModelingDraft')
@@ -57,7 +56,7 @@ Style.SetDetailedGeometry(detailedGeometry)
 '@
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open the three-cut and union selection fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open the three-cut and union selection fixture.'
         # Use a fresh camera after opening; previous scenarios can switch projections
         # and leave a different camera/frustum active.
         $viewport.Orthographic = $false
@@ -118,13 +117,13 @@ Style.SetDetailedGeometry(detailedGeometry)
         Select-ConstructionRow $tree $cylinder $none
         Assert (-not $outline.Data.IsEmpty()) 'Cylinder selection failed before reopening.'
         [IO.File]::WriteAllText($lua, 'local replacement = CreateBlock(30, 30, 30)')
-        Assert ($open.Invoke($editor, $folder)) 'Could not open replacement source.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open replacement source.'
         Assert ($outline.Data.IsEmpty() -and $bounds.GetValue($scene).IsEmpty) 'Old selection survived a source/template change.'
     } finally {
         $viewport.Orthographic = $originalOrthographic
         $viewport.Camera = $originalCamera
         [IO.File]::WriteAllText($lua, $original)
-        [void]$open.Invoke($editor, $folder)
+        [void](Invoke-TestStyleTemplateOpen $editor $folder)
     }
 }
 
@@ -138,8 +137,7 @@ function Test-TransformedBooleanOperand($editor, [string]$json, [string]$lua) {
     $original = [IO.File]::ReadAllText($lua)
     $originalJson = [IO.File]::ReadAllText($json)
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $parameters = $originalJson | ConvertFrom-Json
     $parameters | Add-Member NoteProperty styleParameters @(@{ name = 'Dimensions'; text = 'Dimensions'; params = @(
         @{ name = 'Width'; text = 'Width'; type = 'Length'; default = 20; min = 10; max = 40 }
@@ -175,7 +173,7 @@ Style.SetDetailedGeometry(geometry)
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
         $savedJson = [IO.File]::ReadAllText($json)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open transformed operand fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open transformed operand fixture.'
         $moved = Find-OperandSelectionRow $tree.Items 'moved'
         $shift = Find-OperandSelectionRow $tree.Items 'moved:Shift:1'
         $b = Find-OperandSelectionRow $tree.Items 'b'
@@ -220,7 +218,7 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $undo
         Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Copying a consumed body was not one undo step.'
         # Reopen the original fixture to reset history and recover fresh row containers.
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen consumed copy fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen consumed copy fixture.'
         $moved = Find-OperandSelectionRow $tree.Items 'moved'
         $shift = Find-OperandSelectionRow $tree.Items 'moved:Shift:1'
         $b = Find-OperandSelectionRow $tree.Items 'b'
@@ -257,7 +255,7 @@ Style.SetDetailedGeometry(geometry)
         $ambiguous = $source.Replace('local cut =', "local moved_again = moved:Shift(0, 20, 0)`nlocal independent = moved:Clone():Shift(200, 0, 0)`nlocal cut =")
         $ambiguous = $ambiguous.Replace('local b =', "local cut_other = Subtract(a, moved_again)`nlocal b =")
         $ambiguous = $ambiguous.Replace('geometry:AddSolid(b)', "geometry:AddSolid(b)`ngeometry:AddSolid(cut_other)`ngeometry:AddSolid(independent)")
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen the supported result before the alias check.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen the supported result before the alias check.'
         $editable = Find-OperandSelectionRow $tree.Items 'b:Shift:1'
         Select-ConstructionRow $tree $editable $none
         Assert ($card.IsVisible -and $draft.Content) 'Expected a visible draft before the alias warning.'
@@ -323,7 +321,7 @@ Style.SetDetailedGeometry(geometry)
         if ($card.IsVisible) { Invoke-ModelingKey $tree Escape }
         [IO.File]::WriteAllText($lua, $original)
         [IO.File]::WriteAllText($json, $originalJson)
-        [void]$open.Invoke($editor, $folder)
+        [void](Invoke-TestStyleTemplateOpen $editor $folder)
         $inspector.SelectedItem = $originalTab
     }
 }

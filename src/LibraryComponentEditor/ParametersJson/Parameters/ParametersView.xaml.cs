@@ -107,18 +107,11 @@ namespace LibraryComponentEditor
 
         private void Change(StyleEntry parent, Func<StyleEntryCatalog, StyleEntry> action, TemplateScriptEdit script = null)
         {
-            var selection = CurrentSelection;
             StyleEntryList.CommitChange(_path, StyleEntryKind.ParameterGroups, action, StatusText,
                 () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name),
                 (catalog, changed) => ShowCatalog(catalog, parent == null ? changed?.Name : parent.Name,
                     parent == null ? null : changed?.Name),
-                (before, after) =>
-                {
-                    if (script?.HasChanges == true)
-                        LinkedChangeSaved?.Invoke(before, after, selection, CurrentSelection, script);
-                    else
-                        ChangeSaved?.Invoke(before, after, selection, CurrentSelection);
-                }, script);
+                () => CurrentSelection, ChangeSaved, LinkedChangeSaved, script);
         }
     }
 }

@@ -4,10 +4,7 @@ function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
 }
 
 function Open-TestStyleTemplate($editor, [string]$folder) {
-    $method = $editor.GetType().GetMethod('TryOpenTemplate', [Reflection.BindingFlags]'Instance, NonPublic')
-    $arguments = [object[]]@($folder, '')
-    $opened = $method.Invoke($editor, $arguments)
-    Assert $opened "The template did not open: $($arguments[1])"
+    Assert (Invoke-TestStyleTemplateOpen $editor $folder) "The template did not open: $folder"
 }
 
 function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {

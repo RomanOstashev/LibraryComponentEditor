@@ -30,6 +30,7 @@ function Test-StylePortEditing($editor, [string]$json) {
 
     Invoke-EditorDialog $editor $buttons[0] 'LibraryComponentEditor.PortWindow' {
         param($dialog)
+        Assert-EntryIdentityFields $dialog
         Assert-LceLogo $dialog
         $save = $dialog.FindName('SaveButton')
         $flow = $dialog.FindName('FlowInput')
@@ -44,11 +45,11 @@ function Test-StylePortEditing($editor, [string]$json) {
         Assert ([Math]::Abs($roleX - $flowX) -lt 1 -and $dialog.FindName('SetRoleLabel').Content -ceq 'Задать роль порта' -and
             $dialog.FindName('CategoryRows').Columns.Count -eq 1) 'The role checkbox or the one-column category table is misaligned.'
 
-        $name = $dialog.FindName('NameInput')
-        $dialog.FindName('DisplayNameInput').Text = 'Холодная вода'
+        $name = $dialog.FindName('IdentityFields').FindName('NameInput')
+        $dialog.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Холодная вода'
         foreach ($invalid in 'Вода', '1Water', 'Cold Water') {
             $name.Text = $invalid
-            Assert ($dialog.FindName('NameOutline').BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick -and
+            Assert ($dialog.FindName('IdentityFields').FindName('NameOutline').BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick -and
                 -not $save.IsEnabled) "Invalid port name accepted: $invalid."
         }
         $name.Text = 'ColdWater'
@@ -88,15 +89,15 @@ function Test-StylePortEditing($editor, [string]$json) {
     Invoke-EditorDialog $editor $buttons[0] 'LibraryComponentEditor.PortWindow' {
         param($dialog)
         $save = $dialog.FindName('SaveButton')
-        $dialog.FindName('DisplayNameInput').Text = 'Вентиляция'
+        $dialog.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Вентиляция'
         $dialog.FindName('FlowInput').SelectedValue = 'Inlet'
         $dialog.FindName('SetRole').IsChecked = $true
         $dialog.FindName('RoleInput').SelectedValue = 'TransitPort'
         Invoke-ParameterButton $dialog.FindName('AddCategoryButton')
         (Get-CategoryControl $dialog 0 'CategoryInput').SelectedValue = 'Exhaust'
-        $dialog.FindName('NameInput').Text = 'ColdWater'
-        Assert (-not $save.IsEnabled -and $dialog.FindName('NameOutline').BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick) 'Duplicate port name was accepted.'
-        $dialog.FindName('NameInput').Text = 'AirIn'
+        $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'ColdWater'
+        Assert (-not $save.IsEnabled -and $dialog.FindName('IdentityFields').FindName('NameOutline').BorderBrush.Color -eq [Windows.Media.Colors]::Firebrick) 'Duplicate port name was accepted.'
+        $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'AirIn'
         Invoke-ParameterButton $save
     }
     $editor.UpdateLayout()
@@ -115,7 +116,7 @@ function Test-StylePortEditing($editor, [string]$json) {
         $remove = $dialog.FindName('RemoveCategoryButton')
         Assert ($remove.IsVisible -and $remove.ToolTip -ceq 'Удалить категорию') 'Missing toolbar action for a selected category.'
         Invoke-ParameterButton $remove
-        $dialog.FindName('DisplayNameInput').Text = 'Слив'
+        $dialog.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Слив'
         $dialog.FindName('FlowInput').SelectedValue = 'Outlet'
         Invoke-ParameterButton $save
     }

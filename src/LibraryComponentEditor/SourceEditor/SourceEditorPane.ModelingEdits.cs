@@ -131,13 +131,8 @@ namespace LibraryComponentEditor.SourceEditor
             var change = _luaDocument.PrepareCylinderBaseChange(expected, id, operation, out error);
             if (change == null)
                 return false;
-            var changedId = change.Snapshot.FindConstruction(change.Name);
-            if (!changedId.HasValue || ModelingWorkspace.PrimitivePreview.FromRecipe(
-                change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(changedId.Value))) == null)
-            {
-                error = "Габариты выходят за допустимый диапазон.";
+            if (!HasValidEditedMesh(change, out error))
                 return false;
-            }
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
             if (!CheckSavedParametersSnapshot(parameterSnapshot, out error) ||
                 !TryCommitModelingChange(expected, change, selection, selection, out error))
@@ -186,13 +181,8 @@ namespace LibraryComponentEditor.SourceEditor
             var change = _luaDocument.PrepareArgumentLiteral(source, id, field, value, out error);
             if (change == null)
                 return false;
-            var updated = change.Snapshot.FindConstruction(change.Name);
-            if (!updated.HasValue || ModelingWorkspace.PrimitivePreview.FromRecipe(
-                change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(updated.Value))) == null)
-            {
-                error = "Габариты выходят за допустимый диапазон.";
+            if (!HasValidEditedMesh(change, out error))
                 return false;
-            }
             if (expectedParameterSnapshot != null && !CheckSavedParametersSnapshot(expectedParameterSnapshot, out error))
                 return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);

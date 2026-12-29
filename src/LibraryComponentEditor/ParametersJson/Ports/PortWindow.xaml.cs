@@ -6,7 +6,6 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
-using System.Windows.Media;
 using System.Xml.Linq;
 using LibraryComponentEditor.ParametersJson;
 
@@ -43,8 +42,7 @@ namespace LibraryComponentEditor
 
             InitializeComponent();
             MaxHeight = SystemParameters.WorkArea.Height;
-            NameInput.Text = original?.Name ?? "";
-            DisplayNameInput.Text = original?.Text ?? "";
+            IdentityFields.LoadEntry(original);
             string direction = (string)original?.Json.Element("flowDirection") ?? DefaultDirection;
             if (!FlowInput.Items.OfType<ComboBoxItem>().Any(item => Equals(item.Tag, direction)))
                 FlowInput.Items.Add(new ComboBoxItem { Tag = direction, Content = direction });
@@ -56,8 +54,7 @@ namespace LibraryComponentEditor
             foreach (string id in savedCategories)
                 AddCategory(options.First(category => category.Id == id));
             CategoryRows.ItemsSource = _categories;
-            NameInput.TextChanged += (sender, args) => ValidateInputs();
-            DisplayNameInput.TextChanged += (sender, args) => ValidateInputs();
+            IdentityFields.Changed += ValidateInputs;
             FlowInput.SelectionChanged += (sender, args) => ValidateInputs();
             SetRole.Checked += (sender, args) => ValidateInputs();
             SetRole.Unchecked += (sender, args) => ValidateInputs();
@@ -103,27 +100,22 @@ namespace LibraryComponentEditor
 
         private void ValidateInputs()
         {
-            string name = NameInput.Text;
-            bool invalidName = name.Length != 0 && !StyleEntryNames.IsValidPortName(name);
-            bool duplicateName = _usedNames.Contains(name);
-            NameOutline.BorderBrush = invalidName || duplicateName ? Brushes.Firebrick : Brushes.Transparent;
+            string nameError = IdentityFields.ValidateName(StyleEntryNames.IsValidPortName,
+                _usedNames, "Порт с таким именем уже используется в этом шаблоне.");
             var duplicates = new HashSet<PortCategory>(_categories.Select(row => row.Category)
                 .Where(category => category != null).GroupBy(category => category)
                 .Where(group => group.Count() > 1).Select(group => group.Key));
             foreach (var row in _categories)
                 row.Duplicate = duplicates.Contains(row.Category);
 
-            if (invalidName)
-                ErrorText.Text = StyleEntryNames.InvalidNameMessage;
-            else if (duplicateName)
-                ErrorText.Text = "Порт с таким именем уже используется в этом шаблоне.";
+            if (nameError != null)
+                ErrorText.Text = nameError;
             else if (duplicates.Count != 0)
                 ErrorText.Text = "Каждую категорию системы можно добавить только один раз.";
             else
                 ErrorText.Text = "";
 
-            SaveButton.IsEnabled = ErrorText.Text.Length == 0 && name.Length != 0 &&
-                !string.IsNullOrWhiteSpace(DisplayNameInput.Text) && Direction != null &&
+            SaveButton.IsEnabled = ErrorText.Text.Length == 0 && IdentityFields.IsComplete && Direction != null &&
                 (SetRole.IsChecked != true || Role != null) &&
                 _categories.Count != 0 && _categories.All(row => row.Category != null);
         }
@@ -133,7 +125,7 @@ namespace LibraryComponentEditor
             ValidateInputs();
             if (!SaveButton.IsEnabled)
                 return;
-            var port = StyleEntry.CreateDraft(_original, NameInput.Text, DisplayNameInput.Text);
+            var port = StyleEntry.CreateDraft(_original, IdentityFields.EntryName, IdentityFields.DisplayName);
             ParametersDocument.SetField(port, "flowDirection", Direction);
             ParametersDocument.SetField(port, "portRole", SetRole.IsChecked == true ? Role : null);
             port.Element("systemCategories")?.Remove();

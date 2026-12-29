@@ -1,8 +1,7 @@
 ﻿function Test-BooleanTree($editor, [string]$json, [string]$lua) {
     $original = [IO.File]::ReadAllText($lua)
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $tree = $editor.FindName('Constructions')
     $card = $editor.FindName('ModelingDraft')
     $scene = $editor.FindName('Scene')
@@ -24,7 +23,7 @@ Style.SetDetailedGeometry(geometry)
 '@
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open successive subtraction fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open successive subtraction fixture.'
         Assert ($tree.Items.Count -eq 1 -and $tree.Items[0].Node.Name -ceq 'cut_3') 'Successive operations retained obsolete top-level bodies.'
         $third = $tree.Items[0]
         $second = $third.Inputs[0]
@@ -126,7 +125,7 @@ geometry:AddSolid(second)
 Style.SetDetailedGeometry(geometry)
 '@
         [IO.File]::WriteAllText($lua, $shared)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open shared operand fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open shared operand fixture.'
         Assert (($tree.Items.Node.Name -join '|') -ceq 'copy|first|second') 'A shared cutter or independently published copy has the wrong tree root.'
         $first = $tree.Items | Where-Object { $_.Node.Name -ceq 'first' }
         $second = $tree.Items | Where-Object { $_.Node.Name -ceq 'second' }
@@ -176,7 +175,7 @@ Style.SetDetailedGeometry(geometry)
         Test-MixedBooleanCancellation $editor $json $lua
     } finally {
         [IO.File]::WriteAllText($lua, $original)
-        [void]$open.Invoke($editor, $folder)
+        [void](Invoke-TestStyleTemplateOpen $editor $folder)
     }
 }
 
@@ -225,8 +224,7 @@ function Close-BooleanOperationMenu($editor, $menu) {
 
 function Test-MixedBooleanCancellation($editor, [string]$json, [string]$lua) {
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $tree = $editor.FindName('Constructions')
     $pane = $editor.FindName('SourcesPane')
     $luaView = $pane.FindName('LuaSource')
@@ -247,7 +245,7 @@ geometry:AddSolid(unite_1)
 Style.SetDetailedGeometry(geometry)
 '@
     [IO.File]::WriteAllText($lua, $source)
-    Assert ($open.Invoke($editor, $folder)) 'Could not open mixed Boolean fixture.'
+    Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open mixed Boolean fixture.'
     Select-ModelingNode $editor $tree 'unite_1'
     $union = $tree.Items | Where-Object { $_.Node.Name -ceq 'unite_1' }
     $id = $union.Node.Id
@@ -310,13 +308,13 @@ Style.SetDetailedGeometry(geometry)
         [IO.File]::Copy($json, (Join-Path $alternate 'parameters.json'))
         $otherLua = Join-Path $alternate 'script.lua'
         [IO.File]::WriteAllText($otherLua, $modified)
-        Assert ($open.Invoke($editor, [object[]]@($alternate, ''))) 'Could not switch templates while testing stale popup.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $alternate) 'Could not switch templates while testing stale popup.'
         Click-BooleanOperationMenu $menu
         Assert ([IO.File]::ReadAllText($otherLua) -ceq $modified -and [IO.File]::ReadAllText($lua) -ceq $modified -and
             -not $undo.IsEnabled) 'An old popup cancelled a construction in a different template.'
     } finally {
         Close-BooleanOperationMenu $editor $menu
-        [void]$open.Invoke($editor, $folder)
+        [void](Invoke-TestStyleTemplateOpen $editor $folder)
         [IO.Directory]::Delete($alternate, $true)
     }
 }

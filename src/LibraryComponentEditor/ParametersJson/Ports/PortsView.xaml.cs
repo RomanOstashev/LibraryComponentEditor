@@ -113,17 +113,10 @@ namespace LibraryComponentEditor
 
         private void Change(Func<StyleEntryCatalog, StyleEntry> action, TemplateScriptEdit script = null)
         {
-            var selection = CurrentSelection;
             StyleEntryList.CommitChange(_path, StyleEntryKind.Ports, action, StatusText,
                 () => LoadPorts(SelectedPort?.Name),
                 (catalog, changed) => ShowPorts(catalog, changed?.Name),
-                (before, after) =>
-                {
-                    if (script?.HasChanges == true)
-                        LinkedChangeSaved?.Invoke(before, after, selection, CurrentSelection, script);
-                    else
-                        ChangeSaved?.Invoke(before, after, selection, CurrentSelection);
-                }, script);
+                () => CurrentSelection, ChangeSaved, LinkedChangeSaved, script);
         }
     }
 }

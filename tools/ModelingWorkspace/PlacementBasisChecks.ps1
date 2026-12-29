@@ -3,8 +3,7 @@
     $originalJson = [IO.File]::ReadAllText($json)
     $source = '-- Basis fixture: keep neighbor' + [Environment]::NewLine
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $palette = $editor.FindName('ModelingTools')
     $button = $palette.FindName('CreatePlacementButton')
     $card = $editor.FindName('ModelingDraft')
@@ -19,7 +18,7 @@
     $axisY = $scene.FindName('LocalBasisY')
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open placement fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open placement fixture.'
         Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Система координат (Ctrl+Shift+M)') 'Basis tool unavailable.'
         Assert-ActionIcon $button 'ConstructionPlacementIcon' 22
         Invoke-LceShortcut $editor $editor.FindName('Constructions') M "Control, Shift"
@@ -52,7 +51,7 @@
         $saved = [IO.File]::ReadAllText($lua)
         Assert ($saved.Contains('local placement_1 = Placement3D(Point3D(20, 0, 0), Vector3D(1, 0, 0), Vector3D(0, 1, 0))') -and
             -not $saved.Contains('AddSolid(placement_1)') -and $saved.Contains('-- Basis fixture: keep neighbor')) 'Basis Lua incorrect or published as body.'
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen saved basis.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen saved basis.'
         $row = $tree.Items | Where-Object Caption -ceq 'Система координат'
         Assert ($row.Node.Name -ceq 'placement_1') 'Basis node not restored.'
         Click-ModelingButton $palette.FindName('CreateCylinderButton')
@@ -72,7 +71,7 @@
         $savedCylinder = [IO.File]::ReadAllText($lua)
         Assert ($savedCylinder.Contains('CreateRightCircularCylinder(20, 120, placement_1)') -and
             $savedCylinder.Contains('AddSolid(cylinder_1)') -and -not $savedCylinder.Contains('AddSolid(placement_1)')) 'Cylinder reference incorrect.'
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Named placement body did not reopen.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Named placement body did not reopen.'
         $bounds = $accepted.Content.Bounds
         Assert ([Math]::Abs($bounds.X - 20) -lt 1e-8 -and [Math]::Abs($bounds.SizeX - 120) -lt 1e-8) 'Reopened named placement changed orientation.'
         $row = $tree.Items | Where-Object Caption -ceq 'Система координат'
@@ -111,7 +110,7 @@ result:AddSolid(cylinder_2)
 Style.SetDetailedGeometry(result)
 '@
         [IO.File]::WriteAllText($lua, $fixture)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open shared origin fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open shared origin fixture.'
         Select-ModelingNode $editor $tree 'cylinder_2'
         Assert ((Get-ModelingPlacementChoice $editor $card).SelectedItem.Name -ceq 'Встроенная СК (Lua)') 'Saved inline placement was labelled global.'
         $beforeBounds = $draft.Content.Bounds
@@ -155,7 +154,7 @@ result:AddSolid(body)
 Style.SetDetailedGeometry(result)
 '@
         [IO.File]::WriteAllText($lua, $identity)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open inline identity fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open inline identity fixture.'
         Select-ModelingNode $editor $tree 'body'
         Assert ((Get-ModelingPlacementChoice $editor $card).SelectedItem.Name -ceq 'Глобальные координаты' -and
             [IO.File]::ReadAllText($lua) -ceq $identity) 'Inline world frame was not recognized without a rewrite.'
@@ -166,7 +165,7 @@ Style.SetDetailedGeometry(result)
         [IO.File]::WriteAllText($lua, $fixture)
 
         # A stale saved parameter snapshot must stop single-field binding/conversion too.
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen snapshot fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen snapshot fixture.'
         Select-ModelingNode $editor $tree 'cylinder_1'
         $parameters.styleParameters[0].params += @{ name = 'Other'; text = 'Другой'; type = 'Length'; default = 30 }
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
@@ -183,7 +182,7 @@ g:AddSolid(body)
 Style.SetDetailedGeometry(g)
 '@
         [IO.File]::WriteAllText($lua, $late)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open prior LCE late basis.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open prior LCE late basis.'
         Select-ModelingNode $editor $tree 'body'
         Select-ModelingPlacement $editor $card 'placement_1'
         Confirm-ModelingDraftAtEmptyPixel $editor $scene
@@ -196,6 +195,6 @@ Style.SetDetailedGeometry(g)
         $lastPreset.SetValue($card, $originalPreset)
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after basis checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after basis checks.'
     }
 }

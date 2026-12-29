@@ -179,7 +179,7 @@ Style.SetDetailedGeometry(geometry)
         $edit = $actions.Template.FindName('ActionRow', $actions).Children[2]
         Invoke-EditorDialog $editor $edit 'LibraryComponentEditor.PortWindow' {
             param($dialog)
-            $dialog.FindName('NameInput').Text = 'ControlNew'
+            $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'ControlNew'
             Invoke-ParameterButton $dialog.FindName('SaveButton')
             Assert ($dialog.DialogResult -eq $true) 'The placed port could not be renamed.'
         }
@@ -298,7 +298,7 @@ function Test-PortTrialAndManualEntry($editor, [string]$folder, [string]$script,
     $editPort = $toolbar.Template.FindName('ActionRow', $toolbar).Children[2]
     Invoke-EditorDialog $editor $editPort 'LibraryComponentEditor.PortWindow' {
         param($dialog)
-        $dialog.FindName('NameInput').Text = 'Renamed'
+        $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'Renamed'
         Invoke-ParameterButton $dialog.FindName('SaveButton')
         Assert ($dialog.IsVisible -and $dialog.FindName('ErrorText').Text -like '*карточке порта*') 'Renaming did not protect the unsaved port draft.'
     }

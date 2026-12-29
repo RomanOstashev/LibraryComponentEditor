@@ -19,15 +19,14 @@ result:AddSolid(body)
 Style.SetDetailedGeometry(result)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $card = $editor.FindName('ModelingDraft')
     $tree = $editor.FindName('Constructions')
     $scene = $editor.FindName('Scene')
     $geometry = $scene.FindName('AcceptedGeometry')
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open compound transform fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open compound transform fixture.'
         Clear-ConstructionSelection $tree
         Assert-CompoundTransformBounds $geometry 10
         $model = $editor.GetType().GetField('_shownConstructionModel', $flags).GetValue($editor)
@@ -46,10 +45,10 @@ Style.SetDetailedGeometry(result)
         Assert-CompoundTransformBounds $geometry 10
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $updated) 'Compound basis edit did not redo.'
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen the compound transform fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen the compound transform fixture.'
         Assert-CompoundTransformBounds $geometry 60
     } finally {
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after compound transform checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after compound transform checks.'
     }
 }

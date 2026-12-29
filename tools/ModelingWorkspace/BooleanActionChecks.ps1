@@ -43,8 +43,7 @@ geometry:AddSolid(b)
 Style.SetDetailedGeometry(geometry)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $tree = $editor.FindName('Constructions')
     $palette = $editor.FindName('ModelingTools')
     $button = $palette.FindName('SubtractButton')
@@ -60,7 +59,7 @@ Style.SetDetailedGeometry(geometry)
     $ctrl = [Windows.Input.ModifierKeys]::Control
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open subtraction fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open subtraction fixture.'
         Assert ($button.Visibility -eq 'Collapsed') 'Subtraction visible without two bodies.'
         $a = $tree.Items | Where-Object { $_.Node.Name -ceq 'a' }
         $b = $tree.Items | Where-Object { $_.Node.Name -ceq 'b' }
@@ -121,7 +120,7 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $redo
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved -and $accepted.Content.Children.Count -eq 1 -and
             (($tree.Items | Where-Object { $_.Node.Name -ceq 'subtract_1' }).Inputs.Node.Name -join '|') -ceq 'a|b') 'Redo did not restore the nested result.'
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1 -and
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1 -and
             [Math]::Abs($accepted.Content.Bounds.SizeX - 65) -lt 1e-6) 'Reopen did not rebuild the mesh.'
         Select-ModelingNode $editor $tree 'subtract_1'
         $roles = Get-BooleanOperandChoice $editor $card 0
@@ -164,7 +163,7 @@ geometry:AddSolid(c)
 Style.SetDetailedGeometry(geometry)
 '@
         [IO.File]::WriteAllText($lua, $nested)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open nested subtraction.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open nested subtraction.'
         Select-ModelingNode $editor $tree 'cut'
         $choice = Get-BooleanOperandChoice $editor $card 1
         Assert (($choice.Items.Name -join '|') -ceq 'a|b|c' -and $choice.SelectedItem.Name -ceq 'b') 'Nested subtraction omitted a valid operand or offered a later/dependent body.'
@@ -191,7 +190,7 @@ geometry:AddSolid(moved)
 Style.SetDetailedGeometry(geometry)
 '@
         [IO.File]::WriteAllText($lua, $historical)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 2) 'Could not open historical cutter fixture.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 2) 'Could not open historical cutter fixture.'
         Select-ModelingNode $editor $tree 'cut'
         $choice = Get-BooleanOperandChoice $editor $card 0
         Assert (($choice.Items.Name -join '|') -ceq 'a|b' -and $choice.SelectedItem.Name -ceq 'a' -and
@@ -224,17 +223,17 @@ geometry:AddSolid(cut)
 Style.SetDetailedGeometry(geometry)
 '@
         [IO.File]::WriteAllText($lua, $cylinderSource)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Parameterized cylindrical cut could not be opened.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Parameterized cylindrical cut could not be opened.'
         $expected = 1000000 - 32 * 20 * 20 * [Math]::Sin(2 * [Math]::PI / 64) * 100
         Assert ([Math]::Abs((Get-BooleanMeshVolume $accepted.Content.Children[0]) - $expected) -lt 0.1) 'Cylinder did not make a through hole.'
         $metadata.styleParameters[0].params[0].default = 25
         $metadata.styleParameters[0].params[1].default = 100
         [IO.File]::WriteAllText($json, ($metadata | ConvertTo-Json -Depth 8))
-        Assert ($open.Invoke($editor, $folder) -and [Math]::Abs((Get-BooleanMeshVolume $accepted.Content.Children[0]) - 1000000) -lt 0.1 -and
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and [Math]::Abs((Get-BooleanMeshVolume $accepted.Content.Children[0]) - 1000000) -lt 0.1 -and
             [IO.File]::ReadAllText($lua) -ceq $cylinderSource) 'Changing radius and offset did not recompute the saved Boolean.'
     } finally {
         [IO.File]::WriteAllText($lua, $original)
         [IO.File]::WriteAllText($json, $originalJson)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore pre-Boolean test fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore pre-Boolean test fixture.'
     }
 }

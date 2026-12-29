@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Security.Cryptography;
 using System.Threading;
+using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor.Stdl
 {
@@ -91,9 +91,8 @@ namespace LibraryComponentEditor.Stdl
 
         private string Fingerprint()
         {
-            using (var sha = SHA256.Create())
-                return Convert.ToBase64String(sha.ComputeHash(_binary)) + ":" +
-                    (_library == null ? "" : Convert.ToBase64String(sha.ComputeHash(_library)));
+            return Convert.ToBase64String(ContentHash.Sha256(_binary)) + ":" +
+                (_library == null ? "" : Convert.ToBase64String(ContentHash.Sha256(_library)));
         }
 
         public void Dispose()

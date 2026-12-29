@@ -1,6 +1,5 @@
 using System;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Media3D;
 
@@ -234,14 +233,7 @@ namespace LibraryComponentEditor.Scene3D
             RefreshBasisGuides(projection);
             RefreshScalePointGuides(projection);
             RefreshBodyBounds(projection);
-            if (projection != null && _snapPoint is Point3D snap && projection.TryProjectLine(snap, snap, out var point, out _))
-            {
-                Canvas.SetLeft(SnapMarker, point.X - SnapMarker.Width / 2);
-                Canvas.SetTop(SnapMarker, point.Y - SnapMarker.Height / 2);
-                SnapMarker.Visibility = Visibility.Visible;
-            }
-            else
-                SnapMarker.Visibility = Visibility.Collapsed;
+            ProjectedGuideMarker.Refresh(SnapMarker, projection, _snapPoint);
 
             if (projection != null && _rotationAxis is ValueTuple<Point3D, Point3D> axis
                 && projection.TryProjectLine(axis.Item1, axis.Item2, out var start, out var end))

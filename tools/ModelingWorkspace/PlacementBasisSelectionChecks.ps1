@@ -16,8 +16,7 @@ result:AddSolid(body)
 Style.SetDetailedGeometry(result)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $tree = $editor.FindName('Constructions')
     $scene = $editor.FindName('Scene')
     $card = $editor.FindName('ModelingDraft')
@@ -37,7 +36,7 @@ Style.SetDetailedGeometry(result)
     $guides = $scene.GetType().GetField('_basisGuides', $flags).GetValue($scene)
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open basis selection fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open basis selection fixture.'
         Clear-ConstructionSelection $tree
         $first = $tree.Items | Where-Object { $_.Node.Name -ceq 'basis' }
         $copy = $tree.Items | Where-Object { $_.Node.Name -ceq 'copy' }
@@ -145,6 +144,6 @@ Style.SetDetailedGeometry(result)
         $camera.LookDirection = $oldDirection
         $camera.UpDirection = $oldUp
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after basis selection checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after basis selection checks.'
     }
 }

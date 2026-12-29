@@ -6,6 +6,30 @@ function Assert($condition, [string]$message) {
     if (-not $condition) { throw $message }
 }
 
+# Use the same entry point for all successful template opens and reopens.
+# Tests of rejected opens still call it directly to inspect the out argument.
+function Invoke-TestStyleTemplateOpen($editor, [string]$folder) {
+    $method = $editor.GetType().GetMethod('TryOpenTemplate', [Reflection.BindingFlags]'Instance, NonPublic')
+    $arguments = [object[]]@($folder, '')
+    $opened = $method.Invoke($editor, $arguments)
+    if (-not $opened) { Write-Warning "The template did not open: $($arguments[1])" }
+    return $opened
+}
+
+function Assert-EntryIdentityFields($dialog) {
+    $identity = $dialog.FindName('IdentityFields')
+    Assert ($identity -and $identity.GetType().FullName -eq 'LibraryComponentEditor.EntryIdentityFields') 'The dialog does not use the shared identity editor.'
+    $name = $identity.FindName('NameInput')
+    $display = $identity.FindName('DisplayNameInput')
+    $dialog.UpdateLayout()
+    $zero = [Windows.Point]::new(0, 0)
+    Assert ($name -and $display -and $identity.NameEditor -eq $name -and
+        [Windows.Input.FocusManager]::GetFocusedElement($dialog) -eq $name -and
+        [Math]::Abs($name.TranslatePoint($zero, $dialog).X - $display.TranslatePoint($zero, $dialog).X) -lt 1 -and
+        [Windows.Automation.AutomationProperties]::GetName($name) -ceq 'Имя' -and
+        [Windows.Automation.AutomationProperties]::GetName($display) -ceq 'Наименование') 'Shared identity field focus, alignment or accessible names changed.'
+}
+
 function Invoke-LceShortcut($editor, $source, [string]$key, [string]$modifiers, [bool]$handled = $true, [bool]$repeat = $false) {
     $method = $editor.GetType().GetMethod('TryHandleShortcut', [Reflection.BindingFlags]'Instance, NonPublic')
     $gesture = [Windows.Input.Key]$key

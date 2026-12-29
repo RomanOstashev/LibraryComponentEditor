@@ -62,28 +62,29 @@ function Test-StyleParameterEditing($editor, [string]$json) {
 
     Invoke-EntryDialog $editor $g[0] {
         param($d)
+        Assert-EntryIdentityFields $d
         Assert ($d.Title -ceq 'Группа параметров' -and -not $d.FindName('SaveButton').IsEnabled -and
             -not $d.FindName('ParameterFields').IsVisible) 'The group dialog did not open empty.'
-        $d.FindName('NameInput').Text = 'General'
-        $d.FindName('DisplayNameInput').Text = 'Общие'
+        $d.FindName('IdentityFields').FindName('NameInput').Text = 'General'
+        $d.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Общие'
         Invoke-ParameterButton $d.FindName('SaveButton')
     }
     Invoke-EntryDialog $editor $g[0] {
         param($d)
-        $d.FindName('DisplayNameInput').Text = 'Габариты'
+        $d.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Габариты'
         foreach ($invalid in 'Общие', 'General', 'Bad Name') {
-            $d.FindName('NameInput').Text = $invalid
-            Assert (-not $d.FindName('SaveButton').IsEnabled -and $d.FindName('NameOutline').BorderBrush.Color -eq
+            $d.FindName('IdentityFields').FindName('NameInput').Text = $invalid
+            Assert (-not $d.FindName('SaveButton').IsEnabled -and $d.FindName('IdentityFields').FindName('NameOutline').BorderBrush.Color -eq
                 [Windows.Media.Colors]::Firebrick) 'Invalid or duplicate group identifier was accepted.'
         }
-        $d.FindName('NameInput').Text = 'general'
-        $d.FindName('DisplayNameInput').Text = 'Дополнительные'
+        $d.FindName('IdentityFields').FindName('NameInput').Text = 'general'
+        $d.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Дополнительные'
         Invoke-ParameterButton $d.FindName('SaveButton')
     }
     Assert ((($groups.Items | ForEach-Object Name) -join '|') -ceq 'general|General') 'Group names should preserve and distinguish case.'
     Invoke-EntryDialog $editor $g[2] {
         param($d)
-        $d.FindName('DisplayNameInput').Text = 'Дополнительные параметры'
+        $d.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Дополнительные параметры'
         Invoke-ParameterButton $d.FindName('SaveButton')
         Assert ($d.DialogResult -eq $true) "Editing an empty group failed. $($d.FindName('ErrorText').Text)"
     }
@@ -91,8 +92,8 @@ function Test-StyleParameterEditing($editor, [string]$json) {
     Assert ($groups.Items.Count -eq 1) "Deleting an empty group failed. $($view.FindName('StatusText').Text)"
     Invoke-EntryDialog $editor $g[0] {
         param($d)
-        $d.FindName('NameInput').Text = 'Dimensions'
-        $d.FindName('DisplayNameInput').Text = 'Габариты'
+        $d.FindName('IdentityFields').FindName('NameInput').Text = 'Dimensions'
+        $d.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Габариты'
         Invoke-ParameterButton $d.FindName('SaveButton')
     }
     $editor.UpdateLayout()
@@ -111,8 +112,8 @@ function Test-StyleParameterEditing($editor, [string]$json) {
             $types = $d.FindName('TypeInput')
             Assert ($d.Title -ceq 'Параметр' -and $types.Items.Count -eq 9 -and -not $save.IsEnabled -and
                 -not $d.FindName('UseDefault')) 'Expected nine parameter types and a required default.'
-            $d.FindName('NameInput').Text = $kind + 'Value'
-            $d.FindName('DisplayNameInput').Text = $cases[$kind]
+            $d.FindName('IdentityFields').FindName('NameInput').Text = $kind + 'Value'
+            $d.FindName('IdentityFields').FindName('DisplayNameInput').Text = $cases[$kind]
             $types.SelectedValue = $kind
             $d.UpdateLayout()
             $default = $d.FindName('DefaultInput')
@@ -264,8 +265,8 @@ function Test-StyleParameterEditing($editor, [string]$json) {
     $before = [IO.File]::ReadAllText($json)
     Invoke-EntryDialog $editor $p[0] {
         param($d)
-        $d.FindName('NameInput').Text = 'LengthValue'
-        $d.FindName('DisplayNameInput').Text = 'Повтор'
+        $d.FindName('IdentityFields').FindName('NameInput').Text = 'LengthValue'
+        $d.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Повтор'
         $d.FindName('TypeInput').SelectedValue = 'String'
         $d.FindName('DefaultInput').Text = 'x'
         Assert $d.FindName('SaveButton').IsEnabled 'A name used in a different group blocked saving.'
@@ -281,9 +282,9 @@ function Test-StyleParameterEditing($editor, [string]$json) {
     Invoke-EntryDialog $editor $p[2] {
         param($d)
         Assert ($d.FindName('TypeInput').SelectedValue -ceq 'Length' -and $d.FindName('DefaultInput').Text -ceq '2.5') 'Edit did not load the saved parameter.'
-        $d.FindName('NameInput').Text = 'IntegerValue'
+        $d.FindName('IdentityFields').FindName('NameInput').Text = 'IntegerValue'
         Assert (-not $d.FindName('SaveButton').IsEnabled) 'Edit accepted another parameter name.'
-        $d.FindName('NameInput').Text = 'Note'
+        $d.FindName('IdentityFields').FindName('NameInput').Text = 'Note'
         $d.FindName('TypeInput').SelectedValue = 'String'
         $d.FindName('DefaultInput').Text = ''
         Assert (-not $d.FindName('SaveButton').IsEnabled) 'A blank String default was accepted.'
@@ -303,11 +304,11 @@ function Test-StyleParameterEditing($editor, [string]$json) {
 
     Invoke-EntryDialog $editor $g[2] {
         param($d)
-        Assert ($d.FindName('NameInput').Text -ceq 'Dimensions_1' -and $d.FindName('DisplayNameInput').Text -ceq 'Габариты_1') 'Group edit was not prefilled.'
-        $d.FindName('NameInput').Text = 'General'
+        Assert ($d.FindName('IdentityFields').FindName('NameInput').Text -ceq 'Dimensions_1' -and $d.FindName('IdentityFields').FindName('DisplayNameInput').Text -ceq 'Габариты_1') 'Group edit was not prefilled.'
+        $d.FindName('IdentityFields').FindName('NameInput').Text = 'General'
         Assert (-not $d.FindName('SaveButton').IsEnabled) 'Group edit accepted another group name.'
-        $d.FindName('NameInput').Text = 'Spare'
-        $d.FindName('DisplayNameInput').Text = 'Запас'
+        $d.FindName('IdentityFields').FindName('NameInput').Text = 'Spare'
+        $d.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Запас'
         Invoke-ParameterButton $d.FindName('SaveButton')
     }
     $before = [IO.File]::ReadAllText($json)
@@ -351,7 +352,7 @@ function Test-StyleParameterEditing($editor, [string]$json) {
     $before = [IO.File]::ReadAllText($json)
     Invoke-EntryDialog $editor $g[2] {
         param($d)
-        $d.FindName('DisplayNameInput').Text = 'Повторная запись'
+        $d.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Повторная запись'
         $lock = [IO.File]::Open($json, 'Open', 'Read', 'Read')
         try {
             Invoke-ParameterButton $d.FindName('SaveButton')

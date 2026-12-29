@@ -19,8 +19,7 @@ geometry:AddSolid(other)
 Style.SetDetailedGeometry(geometry)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $tree = $editor.FindName('Constructions')
     $card = $editor.FindName('ModelingDraft')
     $palette = $editor.FindName('ModelingTools')
@@ -69,7 +68,7 @@ Style.SetDetailedGeometry(geometry)
     try {
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not load bounding box fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not load bounding box fixture.'
         $expectedJson = [IO.File]::ReadAllText($json)
         Assert ($button.IsVisible -and $button.IsEnabled -and -not $button.Focusable -and -not $legend.IsVisible -and
             $button.Parent -eq $undo.Parent -and $null -eq $editor.FindName('ModelingTools').FindName('BodyBoundsButton')) 'Body bounds must be a non-focusable main toolbar command, enabled for visible geometry without selection.'
@@ -151,7 +150,7 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $button
         Assert-MeasuredBounds 60 100 100
         [IO.File]::WriteAllText($lua, $source.Replace(':Shift(40,0,0)', ':Shift(200,0,0)'))
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen empty intersection.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen empty intersection.'
         Assert ($button.IsEnabled -and -not $legend.IsVisible) 'Reopening a template retained the previous measurement.'
         Select-ModelingNode $editor $tree 'result'
         Assert (-not $button.IsEnabled -and -not $legend.IsVisible) 'An empty Boolean result acquired false dimensions.'
@@ -165,7 +164,7 @@ geometry:AddSolid(block)
 Style.SetDetailedGeometry(geometry)
 '@
         [IO.File]::WriteAllText($lua, $editable)
-        Assert ($open.Invoke($editor, $folder)) 'Could not load editable measurement fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not load editable measurement fixture.'
         Select-BodyForBoundsEdit
         Assert ($button.IsEnabled -and -not $legend.IsVisible) 'The editable block cannot be measured or retained another template measurement.'
         Click-ModelingButton $button
@@ -212,6 +211,6 @@ Style.SetDetailedGeometry(geometry)
         if ($enabled.IsChecked) { $enabled.IsChecked = $false }
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $original)
-        [void]$open.Invoke($editor, $folder)
+        [void](Invoke-TestStyleTemplateOpen $editor $folder)
     }
 }

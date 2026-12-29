@@ -1,7 +1,6 @@
 ﻿function Test-ScaleActions($editor, [string]$json, [string]$lua, [string]$source) {
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $root = $editor.FindName('Constructions')
     $palette = $editor.FindName('ModelingTools')
     $clone = $palette.FindName('CloneButton')
@@ -50,7 +49,7 @@
     # to its stretched tangent, rather than transformed like a displacement.
     $cylinderScaled = $source.Replace('Vector3D(1, 0, 0)))', 'Vector3D(1, 0, 0))):Scale(Point3D(0, 300, 0), 2, 1, 1)')
     [IO.File]::WriteAllText($lua, $cylinderScaled)
-    Assert ($open.Invoke($editor, $folder)) 'Could not reopen scaled cylinder.'
+    Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen scaled cylinder.'
     $cylinderRow = $root.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }
     $scaleRow = $cylinderRow.Inputs | Where-Object { $_.Node.Operation -ceq 'Scale' }
     $src = $editor.FindName('SourcesPane')
@@ -67,7 +66,7 @@
     # subsequent Shift or Rotate can carry to a different world coordinate.
     $chainSource = $source.Replace('CreateBlock(80, 80, 100)', 'CreateBlock(80, 80, 100):Scale(Point3D(radius, 0, 0), 2, 1, 1):Shift(100, 0, 0):Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 0, 1)), math.rad(90)):Scale(Point3D(0, 30, 0), 1, 2, 1)')
     [IO.File]::WriteAllText($lua, $chainSource)
-    Assert ($open.Invoke($editor, $folder)) 'Could not reopen chained scale fixture.'
+    Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen chained scale fixture.'
     Clear-ConstructionSelection $root
     Select-ModelingNode $editor $root 'block'
     $points = @($scalePoints.GetValue($scene) | ForEach-Object Item1)
@@ -95,7 +94,7 @@
     Test-SmallScaleGeometry $editor $json $lua
 
     [IO.File]::WriteAllText($lua, $source)
-    Assert ($open.Invoke($editor, $folder)) 'Could not restore transform fixture.'
+    Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore transform fixture.'
     Select-ModelingNode $editor $root 'block'
 }
 

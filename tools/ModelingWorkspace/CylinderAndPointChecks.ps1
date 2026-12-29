@@ -12,8 +12,7 @@ detailedGeometry:AddSolid(block)
 Style.SetDetailedGeometry(detailedGeometry)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $card = $editor.FindName('ModelingDraft')
     $scene = $editor.FindName('Scene')
     $viewport = $scene.FindName('Viewport')
@@ -38,7 +37,7 @@ Style.SetDetailedGeometry(detailedGeometry)
     try {
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open the cylinder fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open the cylinder fixture.'
         $hash = (Get-FileHash $json).Hash
         # Create the shared coordinate basis first. A parallel camera must not save a point.
         Click-ModelingButton $basisTool
@@ -89,7 +88,7 @@ Style.SetDetailedGeometry(detailedGeometry)
             $script.Split([string[]]@('Style.SetDetailedGeometry('), [StringSplitOptions]::None).Count -eq 2 -and
             $script.Contains('detailedGeometry:AddSolid(cylinder_1)') -and $accepted.Content.Children.Count -eq 2) 'The cylinder did not use the published shared basis.'
 
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen the saved cylinder.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen the saved cylinder.'
         $row = $root.Items | Where-Object Caption -ceq 'Цилиндр'
         $assignment = $row.Inputs | Where-Object Caption -ceq 'Назначение параметров'
         Assert ($row.Node.Name -ceq 'cylinder_1' -and $assignment.Inputs.Caption -contains 'Система координат') 'The cylinder lost its shared placement node.'
@@ -129,6 +128,6 @@ Style.SetDetailedGeometry(detailedGeometry)
         $camera.UpDirection = $originalUp
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore the template after cylinder and plane checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore the template after cylinder and plane checks.'
     }
 }

@@ -27,9 +27,13 @@ namespace LibraryComponentEditor.ParametersJson
         }
 
         internal static void CommitChange(string path, StyleEntryKind kind, Func<StyleEntryCatalog, StyleEntry> change,
-            TextBlock status, Action reload, Action<StyleEntryCatalog, StyleEntry> showResult, Action<string, string> changeSaved,
+            TextBlock status, Action reload, Action<StyleEntryCatalog, StyleEntry> showResult,
+            Func<TemplateSelection> currentSelection,
+            Action<string, string, TemplateSelection?, TemplateSelection?> changeSaved,
+            Action<string, string, TemplateSelection?, TemplateSelection?, TemplateScriptEdit> linkedChangeSaved,
             TemplateScriptEdit script = null)
         {
+            var previousSelection = currentSelection();
             (string Before, string After) texts = default;
             (StyleEntryCatalog Catalog, StyleEntry Changed) result;
             try
@@ -46,8 +50,12 @@ namespace LibraryComponentEditor.ParametersJson
             // Refresh selection before reporting the change to the template history.
             showResult(result.Catalog, result.Changed);
             status.Text = "";
-            if (texts.Before != null)
-                changeSaved(texts.Before, texts.After);
+            if (texts.Before == null)
+                return;
+            if (script?.HasChanges == true)
+                linkedChangeSaved?.Invoke(texts.Before, texts.After, previousSelection, currentSelection(), script);
+            else
+                changeSaved?.Invoke(texts.Before, texts.After, previousSelection, currentSelection());
         }
 
         internal static void SaveDialog(Window window, TextBlock status, Action commit)

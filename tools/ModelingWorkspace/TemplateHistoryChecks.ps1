@@ -31,8 +31,8 @@
     $addGroup = $groupActions.Template.FindName('ActionRow', $groupActions).Children[0]
     Invoke-EntryDialog $editor $addGroup {
         param($dialog)
-        $dialog.FindName('NameInput').Text = 'UndoGroup'
-        $dialog.FindName('DisplayNameInput').Text = 'Группа для отмены'
+        $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'UndoGroup'
+        $dialog.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Группа для отмены'
         Invoke-ParameterButton $dialog.FindName('SaveButton')
     }
     $groupJson = [IO.File]::ReadAllText($json)
@@ -44,8 +44,8 @@
     $addPort = $portActions.Template.FindName('ActionRow', $portActions).Children[0]
     Invoke-EditorDialog $editor $addPort 'LibraryComponentEditor.PortWindow' {
         param($dialog)
-        $dialog.FindName('NameInput').Text = 'UndoPort'
-        $dialog.FindName('DisplayNameInput').Text = 'Порт для отмены'
+        $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'UndoPort'
+        $dialog.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Порт для отмены'
         Invoke-ParameterButton $dialog.FindName('AddCategoryButton')
         (Get-CategoryControl $dialog 0 'CategoryInput').SelectedValue = 'DomesticColdWater'
         Invoke-ParameterButton $dialog.FindName('SaveButton')

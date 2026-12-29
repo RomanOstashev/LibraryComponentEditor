@@ -8,8 +8,7 @@ result:AddSolid(a)
 Style.SetDetailedGeometry(result)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $card = $editor.FindName('ModelingDraft')
     $lastPreset = $card.GetType().GetProperty('LastBasisPreset', $flags)
     $originalPreset = $lastPreset.GetValue($card)
@@ -29,7 +28,7 @@ Style.SetDetailedGeometry(result)
     $ghostZ = $scene.FindName('BasisGhostZ')
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open basis point fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open basis point fixture.'
         Click-ModelingButton $button
         $editor.UpdateLayout()
         $pointButton = $card.FindName('PickPointButton')
@@ -95,6 +94,6 @@ Style.SetDetailedGeometry(result)
         $camera.LookDirection = $oldDirection
         $camera.UpDirection = $oldUp
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after basis point checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after basis point checks.'
     }
 }

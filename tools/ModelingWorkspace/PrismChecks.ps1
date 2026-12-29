@@ -3,8 +3,7 @@
     $originalJson = [IO.File]::ReadAllText($json)
     $source = '-- Prism fixture: keep neighbor' + [Environment]::NewLine
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $palette = $editor.FindName('ModelingTools')
     $button = $palette.FindName('CreatePrismButton')
     $card = $editor.FindName('ModelingDraft')
@@ -18,7 +17,7 @@
     $selectScene = $editor.GetType().GetMethod('SelectSceneBody', $flags)
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open prism fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open prism fixture.'
         Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Призма (Ctrl+Shift+R)') 'Prism tool unavailable.'
         Assert-ActionIcon $button 'PrismActionIcon' 22
         Invoke-LceShortcut $editor $editor.FindName('Constructions') R "Control, Shift"
@@ -37,7 +36,7 @@
         $saved = [IO.File]::ReadAllText($lua)
         Assert ($saved.Contains('CreateRightPrism({ Point2D(-50, -50), Point2D(50, -50), Point2D(0, 50) }, 80)') -and
             $saved.Contains('AddSolid(prism_1)') -and $saved.Contains('-- Prism fixture: keep neighbor')) 'Prism STDL or publication incorrect.'
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen triangle prism.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen triangle prism.'
         $row = $tree.Items | Where-Object Caption -ceq 'Призма'
         [void]$selectScene.Invoke($editor, @($row.Node.Id))
         Assert ($card.IsVisible -and $card.FindName('Fields').Items.Count -eq 8 -and $edges.Points.Count -eq 18) 'Triangle prism reopen failed.'
@@ -55,7 +54,7 @@
         Assert ([IO.File]::ReadAllText($lua).Contains('Point2D(0, 50) }, 90)')) 'Height click did not publish.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Prism height edit was not one undo step.'
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen unchanged triangle.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen unchanged triangle.'
         $row = $tree.Items | Where-Object Caption -ceq 'Призма'
         [void]$selectScene.Invoke($editor, @($row.Node.Id))
         # Insert a fourth point on the edge after the last point, then a fifth.
@@ -79,7 +78,7 @@
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Topology edit was not one undo step.'
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $pentagon) 'Redo lost prism points.'
-        Assert ($open.Invoke($editor, $folder)) 'Five-point prism could not reopen.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Five-point prism could not reopen.'
         $row = $tree.Items | Where-Object Caption -ceq 'Призма'
         [void]$selectScene.Invoke($editor, @($row.Node.Id))
         Assert ($fields.Items.Count -eq 12 -and $edges.Points.Count -eq 30) 'Saved vertex count or geometry changed.'
@@ -93,7 +92,7 @@
         # Repeated changes to the same saved expression stay in one draft.
         $formulaSource = $pentagon.Replace('}, 80)', '}, (40*2))')
         [IO.File]::WriteAllText($lua, $formulaSource)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open prism with a saved formula.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open prism with a saved formula.'
         $row = $tree.Items | Where-Object Caption -ceq 'Призма'
         [void]$selectScene.Invoke($editor, @($row.Node.Id))
         $finishInline = $card.GetType().GetMethod('FinishInlineInput', $flags)
@@ -117,7 +116,7 @@
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
         $boundSource = 'local hp = Style.GetParameterValues()["Dimensions"]["Height"]' + [Environment]::NewLine + $pentagon.Replace('}, 80)', '}, hp)')
         [IO.File]::WriteAllText($lua, $boundSource)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open a bound prism.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open a bound prism.'
         $row = $tree.Items | Where-Object Caption -ceq 'Призма'
         [void]$selectScene.Invoke($editor, @($row.Node.Id))
         $sources = $editor.FindName('SourcesPane')
@@ -140,7 +139,7 @@
         # completion choices must not overwrite the active textbox.
         foreach ($pendingSource in @($updated, $boundSource)) {
             [IO.File]::WriteAllText($lua, $pendingSource)
-            Assert ($open.Invoke($editor, $folder)) 'Could not reopen prism expression.'
+            Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen prism expression.'
             $row = $tree.Items | Where-Object Caption -ceq 'Призма'
             [void]$selectScene.Invoke($editor, @($row.Node.Id))
             $height = Get-ModelingField $editor $card 0
@@ -162,12 +161,12 @@ g:AddSolid(cut)
 Style.SetDetailedGeometry(g)
 '@
         [IO.File]::WriteAllText($lua, $boolean)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Concave prism Boolean failed.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Concave prism Boolean failed.'
         $expected = (120 * 80 - 120 * 40 / 2) * 100
         Assert ([Math]::Abs(8000000 - (Get-BooleanMeshVolume $accepted.Content.Children[0]) - $expected) -lt 1) 'Concave prism Boolean volume incorrect.'
     } finally {
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after prism checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after prism checks.'
     }
 }

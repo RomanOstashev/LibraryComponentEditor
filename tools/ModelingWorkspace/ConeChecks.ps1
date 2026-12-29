@@ -2,8 +2,7 @@
     $originalLua = [IO.File]::ReadAllText($lua)
     $source = '-- Cone fixture: keep neighbor' + [Environment]::NewLine + 'local placement_1 = Placement3D(Point3D(0, 0, 20), Vector3D(0, 0, 1), Vector3D(1, 0, 0))' + [Environment]::NewLine
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $palette = $editor.FindName('ModelingTools')
     $button = $palette.FindName('CreateConeButton')
     $card = $editor.FindName('ModelingDraft')
@@ -18,7 +17,7 @@
 
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open cone fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open cone fixture.'
         Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Конус (Ctrl+Shift+N)') 'Cone tool unavailable.'
         Assert-ActionIcon $button 'ConeActionIcon' 22
         Invoke-LceShortcut $editor $editor.FindName('Constructions') N "Control, Shift"
@@ -57,7 +56,7 @@
         Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Undo did not remove the cone.'
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Redo did not restore cone.'
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen the cone.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen the cone.'
         $row = $tree.Items | Where-Object Caption -ceq 'Конус'
         [void]$selectScene.Invoke($editor, @($row.Node.Id))
         Assert ($card.IsVisible -and $draftEdges.Points.Count -eq 136 -and
@@ -90,7 +89,7 @@
         Click-ModelingButton $card.FindName('ApplyButton')
         $rotated = [IO.File]::ReadAllText($lua)
         Assert ($rotated.Contains(':Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 1, 0)), math.rad(90))')) 'Cone rotation uses wrong STDL call.'
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Could not reopen rotated cone.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Could not reopen rotated cone.'
         $positions = $accepted.Content.Children[0].Geometry.Positions
         $rotatedBase = [Windows.Media.Media3D.Point3D]::new(20, 0, 0)
         $rotatedTip = [Windows.Media.Media3D.Point3D]::new(140, 0, 0)
@@ -105,7 +104,7 @@ g:AddSolid(cone_1)
 Style.SetDetailedGeometry(g)
 '@
         [IO.File]::WriteAllText($lua, $arbitrary)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Could not load arbitrarily rotated cone.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Could not load arbitrarily rotated cone.'
         $row = $tree.Items | Where-Object Caption -ceq 'Конус'
         $rotation = $row.Inputs | Where-Object Caption -ceq 'Поворот'
         $shape = $src.GetType().GetMethod('GetWorkingBody', $flags).Invoke($src, @($rotation.Node.Id))
@@ -127,13 +126,13 @@ g:AddSolid(cut)
 Style.SetDetailedGeometry(g)
 '@
         [IO.File]::WriteAllText($lua, $boolean)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Native cone subtraction did not produce a result.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Native cone subtraction did not produce a result.'
         $volume = Get-BooleanMeshVolume $accepted.Content.Children[0]
         $removed = 8000000 - $volume
         $expected = [Math]::PI * 30 * 30 * 120 / 3
         Assert ([Math]::Abs($removed - $expected) / $expected -lt 0.01) 'Cone Boolean cavity has the wrong volume.'
     } finally {
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after cone checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after cone checks.'
     }
 }

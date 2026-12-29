@@ -29,7 +29,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 var radial = Radial(i);
                 var point = origin + radius * radial;
                 topology.Positions.Add(point);
-                AddRenderVertex(point, ConeSideNormal(radial, radius, height));
+                AddRenderVertex(point, TaperSideNormal(radial, radius, height));
             }
             for (int i = 0; i < segments; i++)
                 AddRenderVertex(topology.Positions[i], new Vector3D(0, 0, -1));
@@ -43,7 +43,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             {
                 int next = (i + 1) % segments;
                 int renderTip = mesh.Positions.Count;
-                AddRenderVertex(apex, ConeSideNormal(Radial(i + 0.5), radius, height));
+                AddRenderVertex(apex, TaperSideNormal(Radial(i + 0.5), radius, height));
                 Triangle(topology.TriangleIndices, i, next, tip);
                 Triangle(topology.TriangleIndices, baseCenter, next, i);
                 Triangle(mesh.TriangleIndices, i, next, renderTip);
@@ -86,12 +86,5 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private static Point3D ConeApex(Point3D origin, double height) =>
             origin + new Vector3D(0, 0, height);
 
-        private static Vector3D ConeSideNormal(Vector3D radial, double radius, double height)
-        {
-            double scale = Math.Max(radius, height);
-            var normal = radial * (height / scale) + new Vector3D(0, 0, radius / scale);
-            normal.Normalize();
-            return normal;
-        }
     }
 }

@@ -221,19 +221,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private static void AddBoxEdges(Point3DCollection edges, Rect3D bounds)
         {
-            var corners = new Point3D[8];
-            for (int i = 0; i < corners.Length; i++)
-                corners[i] = new Point3D(bounds.X + ((i & 1) != 0 ? bounds.SizeX : 0),
-                    bounds.Y + ((i & 2) != 0 ? bounds.SizeY : 0),
-                    bounds.Z + ((i & 4) != 0 ? bounds.SizeZ : 0));
+            foreach (var (start, end) in AxisAlignedBoxEdges.Enumerate(bounds))
+            {
+                edges.Add(start);
+                edges.Add(end);
+            }
+        }
 
-            for (int axis = 1; axis <= 4; axis <<= 1)
-                for (int i = 0; i < corners.Length; i++)
-                    if ((i & axis) == 0)
-                    {
-                        edges.Add(corners[i]);
-                        edges.Add(corners[i | axis]);
-                    }
+        // Common outward normal for a taper with horizontal radial direction.
+        private static Vector3D TaperSideNormal(Vector3D radial, double halfSpan, double height)
+        {
+            double scale = Math.Max(halfSpan, height);
+            var normal = radial * (height / scale) + new Vector3D(0, 0, halfSpan / scale);
+            normal.Normalize();
+            return normal;
         }
     }
 }

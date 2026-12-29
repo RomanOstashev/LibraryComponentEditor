@@ -36,9 +36,8 @@ function Assert-OpenBooleanHoles($mesh) {
 
 function Test-BooleanVisualRegression($editor, [string]$json, [string]$lua) {
     $original = [IO.File]::ReadAllText($lua)
-    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+
+    $folder = [IO.Path]::GetDirectoryName($json)
     $scene = $editor.FindName('Scene')
     $accepted = $scene.FindName('AcceptedGeometry')
     $edges = $scene.FindName('AcceptedEdges')
@@ -62,7 +61,7 @@ Style.SetDetailedGeometry(detailedGeometry)
     $originalOrthographic = $viewport.Orthographic
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Three orthogonal cuts did not open as one body.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Three orthogonal cuts did not open as one body.'
         Assert ([Math]::Abs((Get-BooleanMeshVolume $accepted.Content.Children[0]) - 713905.9347) -lt 0.2) 'Three cuts have an unexpected mesh volume.'
         Assert-OpenBooleanHoles $accepted.Content.Children[0].Geometry
         # Same model as the reported union: a cube partly over the perforated body.
@@ -72,7 +71,7 @@ local united = Unite(subtract_3, other)
 detailedGeometry:AddSolid(united)
 '@)
         [IO.File]::WriteAllText($lua, $unionSource)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Union of perforated body could not be rebuilt.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Union of perforated body could not be rebuilt.'
         $horizontal = Get-BooleanEdgeLength $edges.Points { param($a, $b)
             [Math]::Abs($a.X + 10) -lt 1e-8 -and [Math]::Abs($b.X + 10) -lt 1e-8 -and
             [Math]::Abs($a.Z - 100) -lt 1e-8 -and [Math]::Abs($b.Z - 100) -lt 1e-8
@@ -110,7 +109,7 @@ local geometry = ModelGeometry()
 geometry:AddSolid(united)
 Style.SetDetailedGeometry(geometry)
 '@)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Coplanar union did not build.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Coplanar union did not build.'
         $length = Get-BooleanEdgeLength $edges.Points { param($a, $b) $true }
         Assert ([Math]::Abs($length - 4 * (180 + 100 + 100)) -lt 1e-5) 'Coplanar union introduced internal triangulation lines.'
     } finally {
@@ -119,6 +118,6 @@ Style.SetDetailedGeometry(geometry)
         $originalCamera.Position = $originalPosition
         $originalCamera.LookDirection = $originalDirection
         [IO.File]::WriteAllText($lua, $original)
-        [void]$open.Invoke($editor, $folder)
+        [void](Invoke-TestStyleTemplateOpen $editor $folder)
     }
 }

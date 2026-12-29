@@ -2,8 +2,7 @@
     $originalLua = [IO.File]::ReadAllText($lua)
     $source = '-- Sphere fixture: keep neighbor' + [Environment]::NewLine
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $palette = $editor.FindName('ModelingTools')
     $button = $palette.FindName('CreateSphereButton')
     $card = $editor.FindName('ModelingDraft')
@@ -14,7 +13,7 @@
 
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open the sphere fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open the sphere fixture.'
         Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Сфера (Ctrl+Shift+S)') 'Sphere tool unavailable.'
         Assert-ActionIcon $button 'SphereActionIcon' 22
         Invoke-LceShortcut $editor $editor.FindName('Constructions') S "Control, Shift"
@@ -53,7 +52,7 @@
         Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Undo did not remove the entire sphere.'
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Redo did not restore the sphere.'
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen the saved sphere.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen the saved sphere.'
         $row = $tree.Items | Where-Object Caption -ceq 'Сфера'
         $selectScene = $editor.GetType().GetMethod('SelectSceneBody', $flags)
         $draftEdges = $scene.FindName('DraftEdges')
@@ -85,7 +84,7 @@
             $surface.Item2 -eq [Windows.Media.Media3D.Vector3D]::new(1, 0, 0)) 'Sphere port surface did not retain the curved hit and radial normal.'
         $transformed = $saved.Replace('CreateSphere(50, Point3D(0, 0, 80))', 'CreateSphere(50, Point3D(0, 0, 80)):Shift(20, 0, 0)')
         [IO.File]::WriteAllText($lua, $transformed)
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen the transformed sphere.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen the transformed sphere.'
         $row = $tree.Items | Where-Object Caption -ceq 'Сфера'
         $shiftRow = $row.Inputs | Where-Object Caption -ceq 'Перемещение'
         [void]$editor.GetType().GetMethod('EditPrimitive', $flags).Invoke($editor, @($shiftRow.Node.Id))
@@ -103,13 +102,13 @@ g:AddSolid(cut)
 Style.SetDetailedGeometry(g)
 '@
         [IO.File]::WriteAllText($lua, $boolean)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Native sphere subtraction did not produce a result.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Native sphere subtraction did not produce a result.'
         $volume = Get-BooleanMeshVolume $accepted.Content.Children[0]
         $removed = 8000000 - $volume
         $expected = 4 * [Math]::PI * 50 * 50 * 50 / 3
         Assert ([Math]::Abs($removed - $expected) / $expected -lt 0.01) 'Sphere Boolean cavity has the wrong volume.'
     } finally {
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore the template after sphere checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore the template after sphere checks.'
     }
 }

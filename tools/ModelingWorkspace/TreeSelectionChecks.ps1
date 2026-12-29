@@ -1,7 +1,6 @@
 ﻿function Test-TreeSelectionControls($editor, [string]$json, [string]$lua) {
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $original = [IO.File]::ReadAllText($lua)
     $source = @'
 local left = CreateBlock(100, 100, 100):Shift(100, 0, 0)
@@ -15,7 +14,7 @@ Style.SetDetailedGeometry(geometry)
 '@
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not load tree selection fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not load tree selection fixture.'
         $tree = $editor.FindName('Constructions')
         $scene = $editor.FindName('Scene')
         $card = $editor.FindName('ModelingDraft')
@@ -114,6 +113,6 @@ Style.SetDetailedGeometry(geometry)
 
     } finally {
         [IO.File]::WriteAllText($lua, $original)
-        [void]$open.Invoke($editor, $folder)
+        [void](Invoke-TestStyleTemplateOpen $editor $folder)
     }
 }

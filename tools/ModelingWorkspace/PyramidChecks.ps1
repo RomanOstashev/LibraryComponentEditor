@@ -2,8 +2,7 @@
     $originalLua = [IO.File]::ReadAllText($lua)
     $source = '-- Pyramid fixture: keep neighbor' + [Environment]::NewLine + 'local placement_1 = Placement3D(Point3D(0, 0, 20), Vector3D(0, 0, 1), Vector3D(1, 0, 0))' + [Environment]::NewLine
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $palette = $editor.FindName('ModelingTools')
     $button = $palette.FindName('CreatePyramidButton')
     $card = $editor.FindName('ModelingDraft')
@@ -17,7 +16,7 @@
 
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open pyramid fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open pyramid fixture.'
         Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Пирамида (Ctrl+Shift+P)') 'Pyramid tool unavailable.'
         Assert-ActionIcon $button 'PyramidActionIcon' 22
         Invoke-LceShortcut $editor $editor.FindName('Constructions') P "Control, Shift"
@@ -63,7 +62,7 @@
         Assert ([IO.File]::ReadAllText($lua) -ceq $source) 'Undo did not remove the pyramid.'
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Redo did not restore the pyramid.'
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen the pyramid.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen the pyramid.'
         $row = $tree.Items | Where-Object Caption -ceq 'Пирамида'
         [void]$selectScene.Invoke($editor, @($row.Node.Id))
         $height = Get-ModelingField $editor $card 2
@@ -77,7 +76,7 @@
         Assert ($edited.Contains('CreateRectangularPyramid(120, 80, 180, placement_1)')) 'Height edit changed unrelated arguments.'
         Click-ModelingButton $editor.FindName('UndoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Height change was not one undo step.'
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen restored pyramid.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen restored pyramid.'
         $row = $tree.Items | Where-Object Caption -ceq 'Пирамида'
 
         # Four planar faces and base use real face normals and centers, never the bounding box.
@@ -105,7 +104,7 @@ g:AddSolid(p)
 Style.SetDetailedGeometry(g)
 '@
         [IO.File]::WriteAllText($lua, $rotated)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Rotated pyramid lost its preview.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Rotated pyramid lost its preview.'
         $rotatedBounds = $accepted.Content.Children[0].Geometry.Bounds
         Assert ($rotatedBounds.X -eq 20 -and $rotatedBounds.SizeX -eq 120 -and
             $rotatedBounds.SizeY -eq 80 -and $rotatedBounds.Z -eq -60 -and $rotatedBounds.SizeZ -eq 120) 'Rotated pyramid bounds incorrect.'
@@ -129,12 +128,12 @@ g:AddSolid(cut)
 Style.SetDetailedGeometry(g)
 '@
         [IO.File]::WriteAllText($lua, $boolean)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Native pyramid subtraction failed.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Native pyramid subtraction failed.'
         $removed = 8000000 - (Get-BooleanMeshVolume $accepted.Content.Children[0])
         $expected = 120 * 80 * 120 / 3
         Assert ([Math]::Abs($removed - $expected) / $expected -lt 0.0001) 'Pyramid Boolean cavity has incorrect volume.'
     } finally {
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after pyramid checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after pyramid checks.'
     }
 }
