@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,11 +14,11 @@ namespace LibraryComponentEditor.Setup
         private readonly TextBox archive = new TextBox { Name = "SdkArchive", Dock = DockStyle.Fill };
         private readonly RadioButton offline = new RadioButton
         {
-            Name = "OfflineMode", Text = "Офлайн — из локального ZIP-архива", AutoSize = true, Checked = true
+            Name = "OfflineMode", Text = "Офлайн — из локального ZIP-архива", AutoSize = true
         };
         private readonly RadioButton online = new RadioButton
         {
-            Name = "OnlineMode", Text = "Онлайн — скачать SDK", AutoSize = true
+            Name = "OnlineMode", Text = "Онлайн — скачать SDK", AutoSize = true, Checked = true
         };
         private readonly TextBox url = new TextBox
         {
@@ -28,8 +29,14 @@ namespace LibraryComponentEditor.Setup
         private readonly Button install = new Button { Name = "Install", Text = "Установить", AutoSize = true };
         private readonly Button cancel = new Button { Name = "Cancel", Text = "Отмена", AutoSize = true };
         private readonly Label status = new Label { Name = "InstallStatus", AutoSize = true };
-        private readonly Bitmap logo;
-        private readonly Font headerFont;
+        private readonly Button repositoryLink = new Button
+        {
+            Name = "RepositoryLink", Tag = SetupBrand.RepositoryUrl, AccessibleName = "Открыть репозиторий LCE на GitHub",
+            AccessibleRole = AccessibleRole.Link, Size = new Size(32, 32), FlatStyle = FlatStyle.Flat,
+            BackColor = SystemColors.Control, Cursor = Cursors.Hand, Anchor = AnchorStyles.Left
+        };
+        private readonly Bitmap repositoryLogo;
+        private readonly ToolTip linkTooltip = new ToolTip();
         private bool installing;
 
         internal int ExitCode { get; private set; }
@@ -38,11 +45,9 @@ namespace LibraryComponentEditor.Setup
         {
             Text = PluginInstaller.PluginName + " — установка";
             Icon = icon;
-            logo = icon.ToBitmap();
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = SystemFonts.MessageBoxFont;
-            headerFont = new Font(Font, FontStyle.Bold);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -62,18 +67,6 @@ namespace LibraryComponentEditor.Setup
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             Controls.Add(content);
 
-            var header = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Fill };
-            header.Controls.Add(new PictureBox
-            {
-                Image = logo, Size = new Size(32, 32), SizeMode = PictureBoxSizeMode.CenterImage
-            });
-            header.Controls.Add(new Label
-            {
-                Text = "Library Component Editor", AutoSize = true, Font = headerFont,
-                Margin = new Padding(6, 9, 0, 0)
-            });
-            content.Controls.Add(header);
-            content.Controls.Add(Description("Renga " + RengaSdkArchive.SupportedRenga + " · SDK " + RengaSdkArchive.SupportedApi));
             content.Controls.Add(Description("Папка Renga (с файлом Renga.exe):"));
             content.Controls.Add(PathRow(location, browseLocation));
             location.Text = DefaultLocation();
@@ -81,12 +74,12 @@ namespace LibraryComponentEditor.Setup
             var mode = new GroupBox { Text = "Способ установки", AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(8) };
             var modes = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 1 };
             modes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            modes.Controls.Add(offline);
-            modes.Controls.Add(Description("Использует заранее скачанный официальный SDK. Интернет не требуется."));
-            modes.Controls.Add(PathRow(archive, browseArchive));
             modes.Controls.Add(online);
             modes.Controls.Add(Description("Загрузит официальный SDK только после нажатия «Установить». Адрес:"));
             modes.Controls.Add(url);
+            modes.Controls.Add(offline);
+            modes.Controls.Add(Description("Использует заранее скачанный официальный SDK. Интернет не требуется."));
+            modes.Controls.Add(PathRow(archive, browseArchive));
             mode.Controls.Add(modes);
             content.Controls.Add(mode);
             content.Controls.Add(status);
@@ -97,7 +90,16 @@ namespace LibraryComponentEditor.Setup
             };
             actions.Controls.Add(cancel);
             actions.Controls.Add(install);
-            content.Controls.Add(actions);
+            repositoryLogo = SetupBrand.LoadRepositoryLogo(repositoryLink.BackColor);
+            repositoryLink.Image = repositoryLogo;
+            repositoryLink.FlatAppearance.BorderSize = 0;
+            linkTooltip.SetToolTip(repositoryLink, SetupBrand.RepositoryUrl);
+            var footer = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2 };
+            footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            footer.Controls.Add(repositoryLink, 0, 0);
+            footer.Controls.Add(actions, 1, 0);
+            content.Controls.Add(footer);
             AcceptButton = install;
             CancelButton = cancel;
 
@@ -109,6 +111,7 @@ namespace LibraryComponentEditor.Setup
             online.CheckedChanged += (_, __) => RefreshControls();
             install.Click += InstallClicked;
             cancel.Click += (_, __) => Close();
+            repositoryLink.Click += (_, __) => OpenRepository();
             RefreshControls();
         }
 
@@ -166,11 +169,24 @@ namespace LibraryComponentEditor.Setup
             }
         }
 
+        private void OpenRepository()
+        {
+            try
+            {
+                using (Process.Start(new ProcessStartInfo(SetupBrand.RepositoryUrl) { UseShellExecute = true })) { }
+            }
+            catch (Exception error)
+            {
+                SetupNotice.Show(this, Icon, "Не удалось открыть GitHub",
+                    SetupBrand.RepositoryUrl + Environment.NewLine + error.Message);
+            }
+        }
+
         private void RefreshControls()
         {
             location.Enabled = browseLocation.Enabled = offline.Enabled = online.Enabled = !installing;
             archive.Enabled = browseArchive.Enabled = !installing && offline.Checked;
-            cancel.Enabled = !installing;
+            cancel.Enabled = repositoryLink.Enabled = !installing;
             install.Enabled = !installing && !string.IsNullOrWhiteSpace(location.Text) &&
                 (online.Checked || (offline.Checked && !string.IsNullOrWhiteSpace(archive.Text)));
         }
@@ -234,8 +250,8 @@ namespace LibraryComponentEditor.Setup
             base.Dispose(disposing);
             if (disposing)
             {
-                logo?.Dispose();
-                headerFont?.Dispose();
+                repositoryLogo?.Dispose();
+                linkTooltip.Dispose();
             }
         }
     }

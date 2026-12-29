@@ -19,7 +19,7 @@
 - Windows 10/11 x64, Renga Professional **9.4.34553**, Renga API **2.51**, STDL **4.4**, Lua **5.4.6**.
 - C#, .NET Framework 4.8, WPF; локальный предпросмотр не заменяет геометрический расчёт Renga.
 - Для сборки: 64-битный Windows PowerShell 5.1, .NET SDK 8 или новее, .NET Framework 4.8 Developer Pack, Visual Studio 2022 C++ tools, CMake и Git.
-- Файлы Renga SDK не распространяются с LCE; зависимости загружаются из [официального архива](https://dl.rengabim.com/previous_versions/sdk/RengaSDK-9.4.34553.zip) и проверяются по SHA-256. RstBuilder скачивается отдельно в составе [официального STDL SDK 4.4](https://dl.rengabim.com/previous_versions/sdk/RengaSTDLSDK-4.4.zip).
+- [П. 3.5.6 лицензионного соглашения Renga](https://rengabim.com/files/eula_ru-ru.pdf#page=10) запрещает передачу SDK/API Renga и их частей третьим лицам. Поэтому поставка LCE не содержит SDK: Setup загружает его из [официального архива](https://dl.rengabim.com/previous_versions/sdk/RengaSDK-9.4.34553.zip) правообладателя либо использует заранее скачанный пользователем ZIP; файлы проверяются по SHA-256. RstBuilder скачивается отдельно в составе [официального STDL SDK 4.4](https://dl.rengabim.com/previous_versions/sdk/RengaSTDLSDK-4.4.zip).
 
 ## Сборка из исходников
 
@@ -45,8 +45,8 @@ powershell.exe -NoProfile -File .\tools\Invoke-QuickCheck.ps1 -Scenario Formulas
 
 Скачайте артефакт `LibraryComponentEditor` из Windows Preview итогового коммита PR или используйте собственную сборку. Закройте Renga, распакуйте весь пакет, запустите `Setup.exe` и укажите каталог с `Renga.exe`. Для установки требуются права записи в `Plugins\LibraryComponentEditor` (Setup создаёт папку `Plugins`, если её нет).
 
-- **Офлайн:** по умолчанию выбран офлайн-режим. Заранее скачайте [официальный архив Renga SDK 2.51 для Renga 9.4.34553](https://dl.rengabim.com/previous_versions/sdk/RengaSDK-9.4.34553.zip), перенесите ZIP на локальный диск и укажите в Setup. Сетевой загрузки нет.
-- **Онлайн:** выберите скачивание SDK. Setup показывает официальный URL и начинает загрузку только после подтверждения установки.
+- **Онлайн (по умолчанию):** Setup показывает официальный URL и начинает загрузку только после подтверждения установки.
+- **Офлайн:** заранее скачайте [официальный архив Renga SDK 2.51 для Renga 9.4.34553](https://dl.rengabim.com/previous_versions/sdk/RengaSDK-9.4.34553.zip), перенесите ZIP на локальный диск и укажите в Setup. Сетевой загрузки нет.
 
 Оба режима сверяют SHA-256 необходимых файлов с манифестом и готовят новую установку до замены существующей. Архив SDK не входит в пакет LCE. Для автоматизации (выбор режима обязателен):
 

@@ -99,6 +99,8 @@ try {
     })
     if ($forbidden.Count) { throw "The preview package contains SDK files: $($forbidden.FullName)" }
 
+    if (-not (Test-Path -LiteralPath (Join-Path $package "GitHub.Logo.NOTICE.txt") -PathType Leaf)) { throw "GitHub logo notice missing from Setup package." }
+
     New-TestRenga $root
     Run-Setup $root @('--online') $true 'online clean install'
     Assert-Installed $root

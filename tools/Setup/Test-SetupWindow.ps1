@@ -32,11 +32,17 @@ try {
     $install = Control 'Install'
     $url = Control 'SdkDownloadUrl'
     $location.Text = $TestDirectory
-    if (-not $window.Icon -or -not $offline.Checked -or $online.Checked -or -not $archive.Enabled -or $install.Enabled) {
-        throw 'Initial offline selection or install guard is incorrect.'
+    if (-not $window.Icon -or $offline.Checked -or -not $online.Checked -or $archive.Enabled -or -not $install.Enabled) {
+        throw 'Initial online selection or install guard is incorrect.'
+    }
+    $github = Control 'RepositoryLink'
+    if (-not $github.Enabled -or -not $github.Image -or $github.Tag -cne 'https://github.com/RomanOstashev/LibraryComponentEditor') {
+        throw 'GitHub repository link or logo is missing.'
     }
     $expectedUrl = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../Build/RengaSdkPins.txt') -TotalCount 1
     if (-not $url.ReadOnly -or $url.Text -cne $expectedUrl) { throw 'Online destination differs from the SDK manifest.' }
+    $offline.Checked = $true
+    if ($online.Checked -or -not $archive.Enabled -or $install.Enabled) { throw 'Offline selection did not restore the archive requirement.' }
     $online.Checked = $true
     if ($offline.Checked -or $archive.Enabled -or -not $install.Enabled) { throw 'Online selection did not update controls.' }
     $offline.Checked = $true
@@ -46,7 +52,7 @@ try {
     (Control 'Cancel').PerformClick()
     [Windows.Forms.Application]::DoEvents()
     if (Test-Path -LiteralPath (Join-Path $TestDirectory 'Plugins')) { throw 'Closing the setup altered the installation directory.' }
-    Write-Output 'Setup: mode selection, SDK URL, branding and cancellation; PASS'
+    Write-Output 'Setup: mode selection, SDK URL, GitHub link, branding and cancellation; PASS'
 } finally {
     $window.Dispose()
     $icon.Dispose()
