@@ -45,6 +45,7 @@ Style.SetDetailedGeometry(result)
         Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreateBlockButton')
         $draftX = Get-ModelingField $editor $card 0
         [void]$draftX.Focus()
+        Assert ($draftX.ToolTip -like '*Ctrl+Пробел*') 'Formula input lacks the completion shortcut tooltip.'
         Set-ModelingInput $draftX '=Габариты.Диаметр * 2'
         $draftX.CaretIndex = $draftX.Text.IndexOf('Диаметр') + 2
         $draftCompletion = $card.GetType().GetMethod('OpenCompletionAtCaret', $flags)
@@ -59,6 +60,17 @@ Style.SetDetailedGeometry(result)
         Assert ($draftZ.IsKeyboardFocused -and $preview.Content.Bounds.SizeX -eq 80 -and
             $preview.Content.Bounds.SizeY -eq 120 -and [IO.File]::ReadAllText($lua) -ceq $source -and
             (Get-FileHash $json).Hash -eq $jsonHash) 'Tab committed the new block or lost its draft formulas.'
+        # WPF synthetic key events cannot carry modifier flags. Exercise the same
+        # direction-aware navigator directly for Shift+Tab; forward Tab above is routed.
+        $navigate = $card.GetType().GetMethod('TryNavigateFieldValue', $flags)
+        Assert ($navigate.Invoke($card, @($draftZ, $true))) 'Reverse navigation was not handled.'
+        Assert ((Get-ModelingField $editor $card 1).IsKeyboardFocused) 'Shift+Tab did not return from Z to Y.'
+        [void]$draftZ.Focus()
+        Invoke-ModelingKey $draftZ Tab
+        $placementChoice = Get-ModelingPlacementChoice $editor $card
+        Assert $placementChoice.IsKeyboardFocused 'Tab did not focus the placement selector.'
+        Assert ($navigate.Invoke($card, @($placementChoice, $true))) 'Reverse navigation from the selector was not handled.'
+        Assert ((Get-ModelingField $editor $card 2).IsKeyboardFocused -and [IO.File]::ReadAllText($lua) -ceq $source) 'Shift+Tab from placement selector did not focus Z or changed the script.'
         Close-ModelingCard $editor $card
         $id = ($root.Items | Where-Object { $_.Node.Name -ceq 'first' }).Node.Id
         [void]$edit.Invoke($editor, @($id))

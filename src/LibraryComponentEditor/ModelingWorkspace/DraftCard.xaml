@@ -94,7 +94,7 @@
                                 </Style>
                             </DataGridTextColumn.CellStyle>
                         </DataGridTextColumn>
-                        <DataGridTemplateColumn x:Name="ValueColumn" Header="Значение" Width="*" MinWidth="64">
+                        <DataGridTemplateColumn Header="Значение" Width="*" MinWidth="64">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <ComboBox x:Name="BooleanOperandChoice" ItemsSource="{Binding Choices}" DisplayMemberPath="Name"
@@ -160,7 +160,7 @@
                                 </Style>
                             </DataGridTextColumn.CellStyle>
                         </DataGridTextColumn>
-                        <DataGridTemplateColumn Header="Значение" Width="*" MinWidth="64">
+                        <DataGridTemplateColumn x:Name="FieldValueColumn" Header="Значение" Width="*" MinWidth="64">
                             <DataGridTemplateColumn.CellStyle>
                                 <Style TargetType="DataGridCell" BasedOn="{StaticResource EntryTableCell}">
                                     <Style.Triggers>
@@ -199,7 +199,7 @@
                                             </TextBlock>
                                             <local:FormulaInput x:Name="ValueInput" Style="{StaticResource EntryTableEditor}"
                                                      Text="{Binding Text, Mode=OneWay}" IsReadOnly="{Binding IsInputReadOnly}"
-                                                     ToolTip="{Binding ParameterPath}" Padding="4,0,0,0" CaretBrush="{DynamicResource Renga.WPF.Styles.Brush.Glyph}"
+                                                     ToolTip="{Binding InputToolTip}" Padding="4,0,0,0" CaretBrush="{DynamicResource Renga.WPF.Styles.Brush.Glyph}"
                                                      TextWrapping="NoWrap" AcceptsReturn="False"
                                                      HorizontalScrollBarVisibility="Hidden"
                                                      GotKeyboardFocus="SelectFieldRow" LostFocus="NormalizeField"

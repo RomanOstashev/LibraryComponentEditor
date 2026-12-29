@@ -23,7 +23,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             public bool WrapLabel => false;
             public bool IsInputReadOnly => true;
             public bool HasParameter => false;
-            public string ParameterPath => null;
+            public string InputToolTip => null;
             public string ValueHint => "";
             public string Text => "";
             public virtual int SelectedIndex => -1;
