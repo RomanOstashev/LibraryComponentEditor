@@ -6,6 +6,19 @@ function Assert($condition, [string]$message) {
     if (-not $condition) { throw $message }
 }
 
+function Invoke-LceShortcut($editor, $source, [string]$key, [string]$modifiers, [bool]$handled = $true, [bool]$repeat = $false) {
+    $method = $editor.GetType().GetMethod('TryHandleShortcut', [Reflection.BindingFlags]'Instance, NonPublic')
+    $gesture = [Windows.Input.Key]$key
+    $modifierKeys = [Windows.Input.ModifierKeys]::None
+    foreach ($modifier in ($modifiers -split '[, ]+')) {
+        if ($modifier) { $modifierKeys = $modifierKeys -bor [Windows.Input.ModifierKeys]$modifier }
+    }
+    $modifierKeys = [Windows.Input.ModifierKeys]$modifierKeys
+    $result = $method.Invoke($editor, @($source, $gesture, $modifierKeys, $repeat))
+    Assert ($result -eq $handled) "Unexpected shortcut handling: $modifiers+$key."
+    $editor.UpdateLayout()
+}
+
 function Assert-ActionIcon($button, [string]$key, [double]$size = 24) {
     $image = $button.Content
     Assert ($image.Source -is [Windows.Media.DrawingImage] -and
@@ -55,7 +68,7 @@ function Invoke-ModalEditorAction($editor, [scriptblock]$action, [string]$type, 
 
 function Invoke-ConfirmationDialog(
     $editor, [scriptblock]$action, [string]$title, [string]$buttonName,
-    [string]$label, [string]$message, [string]$alternateLabel
+    [string]$label, [string]$message, [string]$alternateLabel, [switch]$cancelWithEnter
 ) {
     Invoke-ModalEditorAction $editor $action 'LibraryComponentEditor.ConfirmationWindow' {
         param($dialog)
@@ -64,19 +77,33 @@ function Invoke-ConfirmationDialog(
         $accept = $dialog.FindName('ConfirmButton')
         $alternate = $dialog.FindName('AlternateButton')
         $prompt = $dialog.FindName('MessageText').Text
+        $deletion = $label -ceq 'Удалить'
         Assert ($dialog.Title -ceq $title -and $dialog.Background.Color -eq $editor.Background.Color -and
-            $cancel.Content -ceq 'Отмена' -and $cancel.IsDefault -and $cancel.IsCancel -and
-            $accept.Content -ceq $label) "Incorrect LCE confirmation for $title."
+            $cancel.Content -ceq 'Отмена' -and $cancel.IsDefault -eq (-not $deletion) -and $cancel.IsCancel -and
+            $accept.IsDefault -eq $deletion -and $accept.Content -ceq $label) "Incorrect LCE confirmation for $title."
         Assert ($prompt -and (-not $message -or $prompt -ceq $message)) "Incorrect prompt for $title."
         Assert ($alternate.IsVisible -eq [bool]$alternateLabel) "The alternate action has the wrong visibility for $title."
         if ($alternateLabel) {
             Assert ($alternate.Content -ceq $alternateLabel) "Incorrect alternate action for $title."
         }
 
-        # OnClick executes the IsCancel command as well as the button's Click handler.
-        $button = $dialog.FindName($buttonName)
-        $click = $button.GetType().GetMethod('OnClick', [Reflection.BindingFlags]'Instance, NonPublic')
-        [void]$click.Invoke($button, $null)
+        if ($deletion) {
+            # Exercise the modal keyboard route, including an explicit keyboard choice of Cancel.
+            $target = if ($cancelWithEnter) { $cancel } else { $accept }
+            [void]$target.Focus()
+            $key = if ($buttonName -eq 'ConfirmButton' -or $cancelWithEnter) { [Windows.Input.Key]::Enter } else { [Windows.Input.Key]::Escape }
+            $source = [Windows.PresentationSource]::FromVisual($target)
+            $event = [Windows.Input.KeyEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice,
+                $source, [Environment]::TickCount, $key)
+            $event.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
+            $target.RaiseEvent($event)
+            Assert $event.Handled "The deletion dialog did not handle $key."
+        } else {
+            # OnClick executes the IsCancel command as well as the button's Click handler.
+            $button = $dialog.FindName($buttonName)
+            $click = $button.GetType().GetMethod('OnClick', [Reflection.BindingFlags]'Instance, NonPublic')
+            [void]$click.Invoke($button, $null)
+        }
         Assert ($dialog.DialogResult -eq ($buttonName -ne 'CancelButton')) "Unexpected confirmation result for $title."
     }
 }

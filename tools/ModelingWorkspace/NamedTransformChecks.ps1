@@ -27,7 +27,7 @@ Style.SetDetailedGeometry(geometry)
         Select-ModelingNode $editor $tree 'frame'
         Assert (-not $palette.FindName('TransformButton').IsVisible) 'Solid transform shown for auxiliary basis.'
         Select-ModelingNode $editor $tree 'body'
-        Click-ModelingButton $palette.FindName('TransformButton')
+        Invoke-LceShortcut $editor $editor.FindName('Constructions') T Shift
         $combo = Get-ModelingPlacementChoice $editor $card
         Assert ($combo.SelectedIndex -eq -1 -and $combo.Items.Count -eq 2) 'Named transform offered implicit global coordinates or preselected basis.'
         Assert (-not $card.FindName('ApplyButton').IsVisible -and -not $card.FindName('CancelButton').IsVisible) 'Named transform exposes Apply or Cancel buttons.'

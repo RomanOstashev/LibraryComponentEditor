@@ -20,7 +20,7 @@
         <scene:WorkPlaneGrid x:Name="GridLines" IsHitTestVisible="False" />
         <helix:HelixViewport3D x:Name="Viewport" Background="Transparent" ClipToBounds="True" Focusable="True"
                                AutomationProperties.Name="Трёхмерная сцена"
-                               ModelUpDirection="0,0,1" CameraMode="Inspect" CameraRotationMode="Turntable"
+                               ModelUpDirection="0,0,1" CameraMode="Inspect" CameraRotationMode="Turntable" IsMoveEnabled="False"
                                RotateGesture="RightClick" PanGesture="MiddleClick" PanGesture2="{x:Null}"
                                ZoomGesture="{x:Null}" IsInertiaEnabled="False"
                                RotateCursor="Arrow" PanCursor="Arrow" ZoomCursor="Arrow"

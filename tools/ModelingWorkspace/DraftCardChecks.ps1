@@ -18,7 +18,7 @@
     $constructions = $editor.FindName('Constructions')
     Assert ($palette.IsVisible -and $button.IsVisible -and $button.IsEnabled -and -not $card.IsVisible -and
         -not $visual.Content) 'The block tool is not available in the 3D view of the open template.'
-    Assert ($button.ToolTip -ceq 'Параллелепипед' -and [Windows.Automation.AutomationProperties]::GetName($button) -ceq 'Параллелепипед') 'The block tool has the wrong label.'
+    Assert ($button.ToolTip -ceq 'Параллелепипед (Ctrl+Shift+B)' -and [Windows.Automation.AutomationProperties]::GetName($button) -ceq 'Параллелепипед') 'The block tool has the wrong label.'
     Assert-ActionIcon $button 'BlockActionIcon' 22
     Assert-ActionIcon $fit 'FitActionIcon' 22
     Assert ($fit.Parent.HorizontalAlignment -eq 'Left' -and $fit.Parent.VerticalAlignment -eq 'Bottom' -and
@@ -126,7 +126,7 @@
         $edges.Points.Count -eq 0) 'The preview remained in the scene after closing the card.'
     $editor.UpdateLayout()
     Assert (-not $splitter.IsVisible -and [Math]::Abs($fullTreeHeight - $treePane.ActualHeight) -le 1) 'The closed card still takes tree space.'
-    Click-ModelingButton $button
+    Invoke-LceShortcut $editor $editor.FindName('Constructions') B "Control, Shift"
     $editor.UpdateLayout()
     Assert ([Math]::Abs($card.ActualHeight - $resizedHeight) -le 1) 'Reopening the card lost its resized height.'
     Click-ModelingButton $button

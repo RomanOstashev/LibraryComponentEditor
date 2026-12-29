@@ -40,7 +40,7 @@ Style.SetDetailedGeometry(geometry)
         Select-ConstructionRow $tree $rows[1] $ctrl
         Assert ($union.IsEnabled -and -not $subtract.IsEnabled) 'Group union or subtraction membership is incorrect.'
         Assert-ActionIcon $union 'UniteActionIcon' 22
-        Click-ModelingButton $union
+        Invoke-LceShortcut $editor $tree U Alt
         Assert ($card.FindName('BodyTab').Header -ceq 'Объединение' -and
             ((0..2 | ForEach-Object { (Get-BooleanOperandChoice $editor $card $_).DataContext.Label }) -join '|') -ceq 'Операнд 1|Операнд 2|Операнд 3') 'Union card labels changed.'
         Assert (((Get-BooleanOperandChoice $editor $card 0).SelectedItem.Name -ceq 'a') -and

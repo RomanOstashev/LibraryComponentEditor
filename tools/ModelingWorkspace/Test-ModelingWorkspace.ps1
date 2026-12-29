@@ -1,5 +1,6 @@
 ﻿# Loaded by Test-EditorWindow.ps1 against the installed plugin and its WPF window.
 . (Join-Path $PSScriptRoot 'ModelingWpfHelpers.ps1')
+. (Join-Path $PSScriptRoot 'ShortcutChecks.ps1')
 . (Join-Path $PSScriptRoot 'DraftCardChecks.ps1')
 . (Join-Path $PSScriptRoot 'ConstructionWorkflowChecks.ps1')
 . (Join-Path $PSScriptRoot 'ConstructionCommandChecks.ps1')
@@ -42,6 +43,7 @@
 function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]$scenario = 'All') {
     $all = $scenario -eq 'All'
     if ($all -or $scenario -eq 'Modeling') {
+        Test-LceShortcutContracts $editor $json $lua
         Test-ModelingWorkspace $editor $json $lua
         Test-ConstructionCommit $editor $json $lua
         Test-Sphere $editor $json $lua

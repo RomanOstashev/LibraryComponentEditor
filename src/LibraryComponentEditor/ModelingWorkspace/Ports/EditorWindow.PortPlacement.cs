@@ -11,6 +11,8 @@ namespace LibraryComponentEditor
 {
     public partial class EditorWindow
     {
+        private DispatcherOperation _pendingPortEdit;
+
         private void InitializePortEditing()
         {
             Ports.ChangeSaved += (before, after, undo, redo) =>
@@ -43,6 +45,7 @@ namespace LibraryComponentEditor
             ModelingTools.PortRequested += RequestPortPlacement;
             ModelingTools.ReversePortAxisRequested += ReverseSelectedPortAxis;
             ModelingDraft.PortEditFinished += QueuePortEdit;
+            ModelingDraft.PortNavigationEditFinished += CommitPortNavigationEdit;
             ModelingDraft.InitialPortApplyRequested += ApplyModelingDraft;
             ModelingDraft.ReassignPort = ReassignPortPlacement;
             Scene.PortPointRequested += ApplyPortPoint;
@@ -197,17 +200,38 @@ namespace LibraryComponentEditor
             ApplyPortDraft(draft);
         }
 
+        private bool CanCommitPortEdit(ConstructionDraft draft) => !_closing && !_closed
+            && ModelingDraft.Draft == draft && draft?.IsPlacedPort == true && draft.HasChanges
+            && !Scene.IsPickingWorkPlanePoint;
+
+        private void CancelPendingPortEdit()
+        {
+            _pendingPortEdit?.Abort();
+            _pendingPortEdit = null;
+        }
+
         private void QueuePortEdit()
         {
             var draft = ModelingDraft.Draft;
-            if (draft?.IsPlacedPort != true || !draft.HasChanges || Scene.IsPickingWorkPlanePoint)
+            if (!CanCommitPortEdit(draft))
                 return;
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            CancelPendingPortEdit();
+            _pendingPortEdit = Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
             {
-                if (!_closing && !_closed && ModelingDraft.Draft == draft && !Scene.IsPickingWorkPlanePoint
-                    && ModelingDraft.FinishInlineInput())
+                _pendingPortEdit = null;
+                if (CanCommitPortEdit(draft) && ModelingDraft.FinishInlineInput())
                     ApplyPortDraft(draft);
             }));
+        }
+
+        private void CommitPortNavigationEdit()
+        {
+            // Explicit field navigation must not leave a delayed autosave targeting
+            // the next input. Save/reload before the card focuses the next value.
+            CancelPendingPortEdit();
+            var draft = ModelingDraft.Draft;
+            if (CanCommitPortEdit(draft))
+                ApplyPortDraft(draft);
         }
 
         private bool TrySavePortBeforeChangingSelection(ConstructionDraft draft) =>

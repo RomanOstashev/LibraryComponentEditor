@@ -23,7 +23,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             public bool WrapLabel => false;
             public bool IsInputReadOnly => true;
             public bool HasParameter => false;
-            public string ParameterPath => null;
+            public string InputToolTip => null;
             public string ValueHint => "";
             public string Text => "";
             public virtual int SelectedIndex => -1;
@@ -139,13 +139,20 @@ namespace LibraryComponentEditor.ModelingWorkspace
             if (DraftInputGuard.IsActive(input) || !TryGetActiveField(input, out var field))
                 return;
 
+            FinishFieldInput(input, field, PortEditFinished);
+        }
+
+        private bool FinishFieldInput(TextBox input, DraftField field, Action finishPortEdit)
+        {
             if (input == _completionInput)
                 CloseCompletion();
             if (input == _editingInput)
             {
-                if (FinishInlineInput() && Draft?.IsPort == true)
-                    PortEditFinished?.Invoke();
-                return;
+                if (!FinishInlineInput())
+                    return false;
+                if (Draft?.IsPort == true)
+                    finishPortEdit?.Invoke();
+                return true;
             }
             if (!field.IsReadOnly && input.Text.IndexOf(',') >= 0 && field.TryRead(null, out _))
             {
@@ -153,9 +160,10 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 input.SetCurrentValue(TextBox.TextProperty, field.Text);
             }
             if (Draft?.IsPort == true)
-                PortEditFinished?.Invoke();
+                finishPortEdit?.Invoke();
             else if (Draft?.TargetId.HasValue == true && !Draft.IsTransform && !Draft.UsesDeferredEdits)
                 PrimitiveEditFinished?.Invoke();
+            return true;
         }
 
         private void FieldChanged(object sender, TextChangedEventArgs args)

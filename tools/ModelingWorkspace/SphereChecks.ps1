@@ -15,9 +15,9 @@
     try {
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not open the sphere fixture.'
-        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Сфера') 'Sphere tool unavailable.'
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Сфера (Ctrl+Shift+S)') 'Sphere tool unavailable.'
         Assert-ActionIcon $button 'SphereActionIcon' 22
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $editor.FindName('Constructions') S "Control, Shift"
         $radius = Get-ModelingField $editor $card 0
         Assert ($radius.DataContext.Label -ceq 'Радиус' -and $radius.Text -ceq '100' -and
             $card.FindName('Fields').Items.Count -eq 1) "Sphere default fields: label=$($radius.DataContext.Label), text=$($radius.Text), count=$($card.FindName('Fields').Items.Count)."

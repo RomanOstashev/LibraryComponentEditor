@@ -43,7 +43,7 @@ Style.SetDetailedGeometry(geometry)
         Select-ConstructionRow $tree $b $ctrl
         Assert ($button.IsEnabled) 'Two valid operands did not enable intersection.'
         Assert-ActionIcon $button 'IntersectActionIcon' 22
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $tree I Alt
         Assert ($card.FindName('BodyTab').Header -ceq 'Пересечение' -and
             (Get-BooleanOperandChoice $editor $card 0).DataContext.Label -ceq 'Операнд 1' -and
             (Get-BooleanOperandChoice $editor $card 1).DataContext.Label -ceq 'Операнд 2') 'Intersection card labels changed.'

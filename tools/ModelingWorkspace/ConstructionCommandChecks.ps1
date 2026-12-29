@@ -16,7 +16,6 @@
     $parameters = $sources.FindName('ParametersSource').FindName('Code')
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $sync = $sources.GetType().GetMethod('SynchronizeLua', $flags)
-    $historyFrom = $editor.GetType().GetMethod('CanMoveHistoryFrom', $flags)
     $original = $code.Text
     $jsonText = $parameters.Text
     $jsonHash = (Get-FileHash -LiteralPath $json).Hash
@@ -62,8 +61,8 @@
 
     $sources.SelectedIndex = 1
     Update-SourceLayout $sources
-    Assert (-not $historyFrom.Invoke($editor, @($code.TextArea, $false)) -and
-        $historyFrom.Invoke($editor, @($tree, $false))) 'Ctrl+Z did not distinguish Lua input from the modeling tree.'
+    Invoke-LceShortcut $editor $code.TextArea Z Control $false
+    Assert ($code.Text -ceq $edited -and $undo.IsEnabled) 'Ctrl+Z captured Lua input.'
     $code.Document.Insert($code.Document.TextLength, '-- локальный ввод')
     Assert (-not $undo.IsEnabled -and $code.Document.UndoStack.CanUndo) 'Modeling undo can overwrite manual Lua.'
     $code.Document.UndoStack.Undo()
@@ -73,21 +72,23 @@
     Update-SourceLayout $sources
     $parameters.Document.Insert($parameters.Document.TextLength, ' ')
     $pending = $parameters.Text
-    Assert (-not $historyFrom.Invoke($editor, @($parameters.TextArea, $false))) 'Ctrl+Z captured the parameters editor.'
+    Invoke-LceShortcut $editor $parameters.TextArea Z Control $false
     [IO.File]::WriteAllText($lua, $edited + '-- внешняя правка')
     Click-ModelingButton $undo
     Assert ($undo.IsEnabled -and $code.Text -ceq $edited -and $status.Text -match 'Не удалось сохранить') 'A failed undo consumed the history or changed the buffer.'
     [IO.File]::WriteAllText($lua, $edited)
-    Click-ModelingButton $undo
+    Invoke-LceShortcut $editor $tree Z Control
     Assert ($code.Text -ceq $created -and [IO.File]::ReadAllText($lua) -ceq $created -and
         $geometry.Content.Bounds.SizeX -eq 100 -and $parameters.Text -ceq $pending -and
         (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Undo did not restore the accepted width while preserving unsaved JSON.'
     $parameters.Document.UndoStack.Undo()
     Assert ($parameters.Text -ceq $jsonText) 'Modeling undo corrupted the local JSON undo stack.'
 
-    Assert ($redo.IsEnabled -and $historyFrom.Invoke($editor, @($tree, $true)) -and
-        -not $historyFrom.Invoke($editor, @($parameters.TextArea, $true))) 'Ctrl+Y did not distinguish the source editor from the modeling tree.'
-    Click-ModelingButton $redo
+    Invoke-LceShortcut $editor $parameters.TextArea Z 'Control, Shift' $false
+    Assert ($redo.IsEnabled -and $code.Text -ceq $created) 'Ctrl+Shift+Z captured the parameters editor.'
+    Invoke-LceShortcut $editor $tree Y Control $false
+    Assert ($code.Text -ceq $created -and $redo.IsEnabled) 'The retired Ctrl+Y still repeats a template action.'
+    Invoke-LceShortcut $editor $tree Z "Control, Shift"
     Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -ceq $edited -and
         $geometry.Content.Bounds.SizeX -eq 260 -and $tree.SelectedItem.Node.Name -ceq 'block_1') 'Redo did not restore the accepted size and selected body.'
     Click-ModelingButton $undo
@@ -136,7 +137,7 @@
     foreach ($name in @('width', 'left')) {
         Select-ModelingNode $editor $tree $name
         Assert ($canRemove.GetValue($editor)) 'The selected node cannot be removed.'
-        Invoke-ConfirmationDialog $editor { Invoke-ModelingKey $tree Delete } 'Удаление построения' 'CancelButton' 'Удалить'
+        Invoke-ConfirmationDialog $editor { Invoke-ModelingKey $tree Delete } 'Удаление построения' 'CancelButton' 'Удалить' -cancelWithEnter:($name -eq 'left')
         Assert ($code.Text -ceq $boolean -and [IO.File]::ReadAllText($lua) -ceq $boolean -and
             -not $undo.IsEnabled) 'Cancelling cascade deletion changed Lua or history.'
     }

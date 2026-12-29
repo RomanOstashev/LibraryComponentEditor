@@ -10,6 +10,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
     public partial class DraftCard
     {
         internal event Action PortEditFinished;
+        internal event Action PortNavigationEditFinished;
         internal event Action InitialPortApplyRequested;
         internal Func<string, string> ReassignPort { get; set; }
 

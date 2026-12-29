@@ -74,7 +74,7 @@ Style.SetDetailedGeometry(geometry)
         Assert ($button.IsVisible -and $button.IsEnabled -and -not $button.Focusable -and -not $legend.IsVisible -and
             $button.Parent -eq $undo.Parent -and $null -eq $editor.FindName('ModelingTools').FindName('BodyBoundsButton')) 'Body bounds must be a non-focusable main toolbar command, enabled for visible geometry without selection.'
         Assert-ActionIcon $button 'BodyBoundsActionIcon'
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $tree D "Control, Shift"
         Click-ModelingButton $scene.FindName('FitModelButton')
         # Published bodies only. The 500 mm deep consumed cutter must not contribute.
         Assert-MeasuredBounds 570 300 100

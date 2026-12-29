@@ -67,6 +67,9 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal string Formula { get; private set; }
         public bool HasParameter => DisplayedParameter != null;
         public string ParameterPath => DisplayedParameter?.Path;
+        public string InputToolTip => CanEditExpression && ParameterChoices.Count != 0
+            ? (ParameterPath == null ? "" : ParameterPath + Environment.NewLine) + "Выбрать параметр (Ctrl+Пробел)"
+            : ParameterPath;
         internal StyleParameterOption Parameter { get; private set; }
         internal IReadOnlyList<StyleParameterOption> ParameterChoices { get; private set; } = Array.Empty<StyleParameterOption>();
         public event PropertyChangedEventHandler PropertyChanged;
@@ -151,6 +154,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             Notify(nameof(HasFormula));
             Notify(nameof(HasParameter));
             Notify(nameof(ParameterPath));
+            Notify(nameof(InputToolTip));
             ShowReadOnlyText();
         }
 
@@ -170,6 +174,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private void RefreshReadOnlyText(bool refreshDisplay)
         {
+            Notify(nameof(InputToolTip));
             if (refreshDisplay && IsReadOnly)
                 ShowReadOnlyText();
             else

@@ -53,7 +53,7 @@ Style.SetDetailedGeometry(detailedGeometry)
         $state = Get-RenderedTangentState $scene
         Assert ($state.Hidden.Count -gt 0 -and $state.Visible.Count -eq 0 -and $edges.Points.Count -eq $state.Sharp) 'The parameterized cylinder/sphere/box scenario restored the hidden tangent join.'
         Select-ModelingNode $editor $tree 'unite_2'
-        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Показать касательные рёбра' -and
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Показать касательные рёбра (Shift+E)' -and
             $selected.Points.Count -eq $state.Sharp) 'Inherited hidden seam is incorrectly shown/labelled for selected result.'
         Click-ModelingButton $button
         Clear-ConstructionSelection $tree
@@ -91,14 +91,14 @@ local mixed = Unite(combined, sphere_3)
             $edges.Points.Count -eq ($state.Sharp + $state.Visible.Count)) 'Mixed result lost clipped hidden provenance, inherited visible seam, or newly created visible seam.'
 
         Select-ModelingNode $editor $tree 'mixed'
-        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Скрыть касательные рёбра') 'A mixed result must offer to hide all remaining visible tangent seams.'
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Скрыть касательные рёбра (Shift+E)') 'A mixed result must offer to hide all remaining visible tangent seams.'
         Click-ModelingButton $button
         Clear-ConstructionSelection $tree
         $hiddenState = Get-RenderedTangentState $scene
         Assert ($hiddenState.Visible.Count -eq 0 -and $hiddenState.Hidden.Count -eq ($state.Visible.Count + $state.Hidden.Count) -and
             $edges.Points.Count -eq $state.Sharp -and $geometry.Content.Bounds -eq $bounds) 'Explicit false did not hide all seams while preserving sharp edges and bounds.'
         Select-ModelingNode $editor $tree 'mixed'
-        Assert ($button.ToolTip -ceq 'Показать касательные рёбра') 'Completely hidden mixed result has the wrong command label.'
+        Assert ($button.ToolTip -ceq 'Показать касательные рёбра (Shift+E)') 'Completely hidden mixed result has the wrong command label.'
         Click-ModelingButton $button
         Clear-ConstructionSelection $tree
         $shownState = Get-RenderedTangentState $scene

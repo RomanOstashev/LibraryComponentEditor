@@ -19,9 +19,9 @@
     try {
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not open cone fixture.'
-        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Конус') 'Cone tool unavailable.'
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Конус (Ctrl+Shift+N)') 'Cone tool unavailable.'
         Assert-ActionIcon $button 'ConeActionIcon' 22
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $editor.FindName('Constructions') N "Control, Shift"
         $radius = Get-ModelingField $editor $card 0
         $height = Get-ModelingField $editor $card 1
         Assert ($radius.DataContext.Label -ceq 'Радиус' -and $height.DataContext.Label -ceq 'Высота' -and

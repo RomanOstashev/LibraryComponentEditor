@@ -65,10 +65,17 @@ namespace LibraryComponentEditor
             if (args.Key == Key.LeftShift || args.Key == Key.RightShift)
                 Scene.UpdateSnapModifier(true);
 
-            var modifiers = Keyboard.Modifiers;
+            var modifiers = args.KeyboardDevice.Modifiers;
+            var key = args.Key == Key.System ? args.SystemKey : args.Key;
             if (!args.Handled && args.Key == Key.Tab
                 && (modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
                 && TrySwitchWorkspaceTab(args.OriginalSource, modifiers.HasFlag(ModifierKeys.Shift)))
+            {
+                args.Handled = true;
+                return;
+            }
+
+            if (!args.Handled && TryHandleShortcut(args.OriginalSource, key, modifiers, args.IsRepeat))
             {
                 args.Handled = true;
                 return;
@@ -81,19 +88,10 @@ namespace LibraryComponentEditor
                 return;
             }
 
-            if (!args.Handled && args.Key == Key.A && modifiers == ModifierKeys.Control
+            if (!args.Handled && key == Key.A && modifiers == ModifierKeys.Control
                 && TrySelectAllConstructions(args.OriginalSource))
             {
                 args.Handled = true;
-                return;
-            }
-
-            bool redo = args.Key == Key.Y;
-            if (!args.Handled && (args.Key == Key.Z || redo) && Keyboard.Modifiers == ModifierKeys.Control
-                && CanMoveHistoryFrom(args.OriginalSource, redo))
-            {
-                args.Handled = true;
-                MoveHistory(redo);
                 return;
             }
 
@@ -234,8 +232,5 @@ namespace LibraryComponentEditor
                 Scene.UpdateSnapModifier(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
         }
 
-        private bool CanMoveHistoryFrom(object origin, bool redo) =>
-            CanMoveHistory(redo) && !(origin is TextBoxBase)
-            && !SourcesPane.ContainsTextInput(origin);
     }
 }

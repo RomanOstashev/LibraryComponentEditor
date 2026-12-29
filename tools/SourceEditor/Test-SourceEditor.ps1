@@ -40,7 +40,7 @@ function Test-SourceToolbar($tabs, [string]$json) {
     $save = $tabs.FindName('SourceSaveButton')
     $discard = $tabs.FindName('SourceDiscardButton')
     Assert ($save.IsVisible -and -not $save.IsEnabled -and -not $discard.IsVisible) 'The clean source shows an active edit command.'
-    Assert ($save.ToolTip -ceq 'Сохранить' -and $discard.ToolTip -ceq 'Удалить все изменения') 'Missing source toolbar tooltips.'
+    Assert ($save.ToolTip -ceq 'Сохранить (Ctrl+S)' -and $discard.ToolTip -ceq 'Удалить все изменения') 'Missing source toolbar tooltips.'
     Assert-ActionIcon $save 'SaveActionIcon' 16
     Assert-ActionIcon $discard 'DeleteActionIcon'
 

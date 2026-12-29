@@ -21,7 +21,7 @@ function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
     $pending = $written + "`r`n-- остался в редакторе"
     $code.Text = $pending
     $open = $editor.FindName('OpenStyleButton')
-    Invoke-ConfirmationDialog $editor { Click-ModelingButton $open } 'Несохранённые изменения' 'CancelButton' 'Отбросить'
+    Invoke-ConfirmationDialog $editor { Invoke-LceShortcut $editor $tree O Control } 'Несохранённые изменения' 'CancelButton' 'Отбросить'
     Assert ($code.Text -ceq $pending -and $root.Items.Count -eq 5 -and
         [IO.File]::ReadAllText($lua) -ceq $written) 'Canceling template change lost unsaved Lua.'
     $code.Text = $written
@@ -118,7 +118,7 @@ function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
     Assert ($root.Items.Count -eq 0 -and $null -eq $root.SelectedItem -and $null -eq $root.FindName('TemplateRoot')) 'The construction tree must be empty without a template root.'
     Assert $button.IsVisible 'Missing new template action.'
     Assert-ActionIcon $button 'AddActionIcon'
-    Assert ($button.ToolTip -eq 'Создать новый шаблон стиля') 'Unexpected command tooltip.'
+    Assert ($button.ToolTip -eq 'Создать новый шаблон стиля (Ctrl+N)') 'Unexpected command tooltip.'
     $tabs = $editor.FindName('InspectorTabs')
     Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Метаданные|Параметры|Порты|Проверка типоразмера' -and
         $editor.FindName('SizeTrialTab').Visibility -eq 'Collapsed') 'Unexpected inspector tabs.'

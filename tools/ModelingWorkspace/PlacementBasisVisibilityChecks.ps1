@@ -29,7 +29,7 @@ Style.SetDetailedGeometry(result)
             @($axes.Points | Where-Object X -eq 150).Count -eq 2) 'All saved basis guides were not shown independently by default.'
         $editor.UpdateLayout()
         $eye = Find-ConstructionEye ($tree.ItemContainerGenerator.ContainerFromItem($first))
-        Assert ($eye.IsVisible -and $eye.ToolTip -ceq 'Скрыть') 'Coordinate system has no eye.'
+        Assert ($eye.IsVisible -and $eye.ToolTip -ceq 'Скрыть (Ctrl+H для выделения)') 'Coordinate system has no eye.'
         Click-ModelingButton $eye
         Assert ($first.VisibilityState -ceq 'Hidden' -and $copy.VisibilityState -ceq 'Visible' -and
             $axes.Points.Count -eq 2 -and $axes.Points[0].X -eq 150 -and $body.VisibilityState -ceq 'Visible') 'Hiding a basis hid the dependent body or independent copy.'

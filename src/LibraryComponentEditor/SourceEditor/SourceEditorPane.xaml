@@ -28,7 +28,7 @@
                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />
                 </Button>
                 <Button x:Name="SourceSaveButton" Style="{StaticResource EntryActionButton}"
-                        Command="ApplicationCommands.Save" CommandTarget="{Binding}" ToolTip="Сохранить">
+                        Command="ApplicationCommands.Save" CommandTarget="{Binding}" ToolTip="Сохранить (Ctrl+S)">
                     <Image Width="16" Height="16" Source="{StaticResource SaveActionIcon}" />
                 </Button>
             </StackPanel>

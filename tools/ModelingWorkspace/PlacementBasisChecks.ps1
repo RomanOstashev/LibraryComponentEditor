@@ -20,9 +20,9 @@
     try {
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not open placement fixture.'
-        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Система координат') 'Basis tool unavailable.'
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Система координат (Ctrl+Shift+M)') 'Basis tool unavailable.'
         Assert-ActionIcon $button 'ConstructionPlacementIcon' 22
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $editor.FindName('Constructions') M "Control, Shift"
         # Escape leaves the immediate picking mode for explicit manual input.
         Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
         Assert ($card.FindName('Fields').Items.Count -eq 9 -and $axisX.Points.Count -eq 2 -and

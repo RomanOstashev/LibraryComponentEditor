@@ -178,7 +178,7 @@ namespace LibraryComponentEditor.SourceEditor
         {
             args.Handled = true;
             if (HasChanges && ConfirmationWindow.Confirm(this, Path.GetFileName(_path),
-                "Удалить все несохраненные изменения?", "Удалить"))
+                "Удалить все несохраненные изменения?", "Удалить", confirmOnEnter: true))
             {
                 Reload();
             }

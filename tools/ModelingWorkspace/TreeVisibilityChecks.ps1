@@ -39,7 +39,7 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(width/2,0,50),Vector3D
 
         $branchItem = $tree.ItemContainerGenerator.ContainerFromItem($branch)
         $eye = Find-ConstructionEye $branchItem
-        Assert ($eye.IsVisible -and $eye.ToolTip -ceq 'Скрыть') 'The branch has no visible eye.'
+        Assert ($eye.IsVisible -and $eye.ToolTip -ceq 'Скрыть (Ctrl+H для выделения)') 'The branch has no visible eye.'
         $branchItem.SetCurrentValue([Windows.Controls.TreeViewItem]::IsExpandedProperty, $true)
         $editor.UpdateLayout()
         $copyItem = $branchItem.ItemContainerGenerator.ContainerFromItem($copy)
