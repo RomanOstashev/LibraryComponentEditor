@@ -20,7 +20,9 @@ function Test-GuideMeshInDepth($axis, $view) {
         $view.Viewport.ActualWidth / $view.Viewport.ActualHeight)
     foreach ($point in $positions) {
         $clip = $matrix.Transform([Windows.Media.Media3D.Point4D]::new($point.X, $point.Y, $point.Z, 1))
-        if ([double]::IsNaN($clip.Z) -or $clip.W -le 0 -or $clip.Z -lt 0 -or $clip.Z -gt $clip.W) { return $false }
+        if ([double]::IsNaN($clip.Z) -or [double]::IsInfinity($clip.Z) -or
+            [double]::IsNaN($clip.W) -or [double]::IsInfinity($clip.W) -or
+            $clip.W -le 0 -or $clip.Z -lt 0 -or $clip.Z -gt $clip.W) { return $false }
     }
     return $true
 }
@@ -68,6 +70,7 @@ Style.SetDetailedGeometry(result)
         $port = $portGuides['OrthoPort']
         $marker = $port.GetType().GetField('_marker', $flags).GetValue($port)
         $portScreenField = $port.GetType().GetField('_origin', $flags)
+        $portArrowField = $port.GetType().GetField('_arrow', $flags)
         $basisGuide = $basisGuides[$basisRow.Node.Id]
         $basisScreenField = $basisGuide.GetType().GetField('_origin', $flags)
 
@@ -108,6 +111,7 @@ Style.SetDetailedGeometry(result)
             $expectedBasis = [HelixToolkit.Wpf.Viewport3DHelper]::Point3DtoPoint2D($view.Viewport,
                 [Windows.Media.Media3D.Point3D]::new(-150,0,0))
             Assert ($null -ne $portPoint -and $marker.Visibility -eq 'Visible' -and
+                $portArrowField.GetValue($port).Visibility -eq 'Visible' -and
                 ($portPoint - $expectedPort).Length -lt 0.1 -and
                 $null -ne $basisPoint -and ($basisPoint - $expectedBasis).Length -lt 0.1) "$mode left the port or basis projection stale."
             Assert ($hit.Invoke($scene, @($portPoint)).Item2 -ceq 'OrthoPort' -and
@@ -123,6 +127,10 @@ Style.SetDetailedGeometry(result)
             Assert ($basisGuides.Count -eq 0 -and $scene.FindName('LocalBasisX').Points.Count -eq 0) "$mode showed a hidden basis."
             Toggle-ConstructionVisibility $editor $portRow
             Assert ($portGuides.Count -eq 0) "$mode showed a hidden port."
+            Switch-GuideProjection $view
+            Assert ($basisGuides.Count -eq 0 -and $portGuides.Count -eq 0 -and
+                $scene.FindName('LocalBasisX').Points.Count -eq 0) 'Projection switch resurrected a hidden guide.'
+            Switch-GuideProjection $view
             Toggle-ConstructionVisibility $editor $basisRow
             Toggle-ConstructionVisibility $editor $portRow
             $basisGuide = $basisGuides[$basisRow.Node.Id]
