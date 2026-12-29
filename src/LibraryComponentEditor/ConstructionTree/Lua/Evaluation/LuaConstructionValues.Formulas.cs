@@ -54,7 +54,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                         resultUnit = Unit.Number;
                     double quotient = left / right;
                     result = number.Operation == "/" ? quotient
-                        : number.Operation == "//" ? Math.Floor(quotient) : left - Math.Floor(quotient) * right;
+                        : number.Operation == "//" ? Math.Floor(quotient) : LuaFloatRemainder(left, right);
                     break;
                 case "^": result = Math.Pow(left, right); break;
                 default: return new Argument("Операция формулы недоступна.");
@@ -63,6 +63,14 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return !NumericValue.IsFinite(result)
                 ? new Argument("Результат формулы должен быть конечным числом.")
                 : new Argument(result, resultUnit);
+        }
+
+        // Lua 5.4 uses fmod then adjusts the sign to match the divisor.
+        // Reconstructing the remainder from a rounded quotient loses precision.
+        private static double LuaFloatRemainder(double left, double right)
+        {
+            double remainder = left % right;
+            return remainder != 0 && (remainder < 0) != (right < 0) ? remainder + right : remainder;
         }
 
         // Lua 5.4 integer operations wrap at 64 bits. A result which cannot
