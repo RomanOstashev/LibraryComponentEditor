@@ -27,10 +27,12 @@ permissions:
 
 jobs:
   build:
-    # Preserve the independent logic result and withhold the package if it failed.
-    needs: logic
-    if: ${{ !cancelled() }}
+    # Logic and Windows Preview run concurrently. Only the final publish step
+    # requires the independent logic result of this same workflow run.
     runs-on: windows-2022
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 15
     defaults:
       run:
@@ -90,11 +92,11 @@ jobs:
           name: WindowsPreviewDiagnostics
           path: ${{ runner.temp }}/LcePreviewReports/
           if-no-files-found: warn
-      - name: Report withheld package
-        if: ${{ success() && needs.logic.result != 'success' }}
-        run: "'Package withheld: Headless logic checks failed.' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding UTF8"
+      - name: Verify the independent Headless logic checks result
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .\tools\WindowsPreview\Wait-LogicChecks.ps1
       - name: Upload preview files
-        if: ${{ success() && needs.logic.result == 'success' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: LibraryComponentEditor

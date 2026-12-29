@@ -1,6 +1,7 @@
 #requires -Version 5.1
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/IsolatedCheck.ps1"
+. "$PSScriptRoot/LogicCheckGate.ps1"
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ("LCE-report-test-" + [guid]::NewGuid().ToString('N'))
 $plugin = Join-Path $work 'plugin'
@@ -30,7 +31,26 @@ exit 7
     if ($result.Status -ne 'Passed' -or (Test-Path -LiteralPath (Join-Path $reports 'SyntheticSuccess.txt'))) {
         throw 'A passing isolated check was reported as a failure.'
     }
-    Write-Output 'Isolated Windows check reporting passed.'
+    # Verify the publication gate ignores other runs and never treats failure,
+    # cancellation, missing status or an unfinished logic job as success.
+    $logic = [pscustomobject]@{ name = 'Headless logic checks'; run_id = 123; status = 'completed'; conclusion = 'success' }
+    if ((Get-LogicCheckGateState @($logic) 123) -ne 'Passed' -or
+        (Get-LogicCheckGateState @($logic) 124) -ne 'Waiting' -or
+        (Get-LogicCheckGateState @() 123) -ne 'Waiting') {
+        throw 'Logic publication gate accepted the wrong workflow run or rejected successful checks.'
+    }
+    foreach ($conclusion in 'failure', 'cancelled', 'skipped', 'timed_out') {
+        $logic.conclusion = $conclusion
+        if ((Get-LogicCheckGateState @($logic) 123) -ne 'Failed') {
+            throw "Logic publication gate accepted $conclusion."
+        }
+    }
+    $logic.status = 'in_progress'
+    $logic.conclusion = $null
+    if ((Get-LogicCheckGateState @($logic) 123) -ne 'Waiting') {
+        throw 'Logic publication gate accepted unfinished checks.'
+    }
+    Write-Output 'Isolated Windows check reporting and publication gate passed.'
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force
 }
