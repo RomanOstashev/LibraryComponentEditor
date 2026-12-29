@@ -44,7 +44,9 @@ function Get-TestRstBuilder([string]$folder, [ValidateSet('4.3','4.4')][string]$
     # Recheck the archive immediately before extraction, including the fallback path.
     if (-not (Test-StdlTestSdkArchive $archive $version)) { throw "Unexpected Renga STDL SDK $version archive." }
     $sdk = Join-Path $folder "STDL SDK $version"
-    $ProgressPreference = 'SilentlyContinue'
-    Expand-Archive -LiteralPath $archive -DestinationPath $sdk
+    # Extract the entire pinned SDK, without Expand-Archive's per-entry
+    # PowerShell overhead. No overwrite of an existing extracted SDK.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $sdk)
     return [IO.Path]::GetFullPath((Join-Path $sdk 'RstBuilder/RstBuilder.exe'))
 }
