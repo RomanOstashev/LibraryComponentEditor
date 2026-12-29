@@ -77,6 +77,7 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $scene.FindName('FitModelButton')
         # Published bodies only. The 500 mm deep consumed cutter must not contribute.
         Assert-MeasuredBounds 570 300 100
+        Assert ($outline.Data.GetFlattenedPathGeometry().Figures.Count -eq 12) 'A fitted world-aligned box must project all twelve edges.'
         Select-ModelingNode $editor $tree 'body'
         Assert ($button.IsEnabled -and $button.IsVisible) 'Body bounds action unavailable.'
         Assert-MeasuredBounds 100 300 50

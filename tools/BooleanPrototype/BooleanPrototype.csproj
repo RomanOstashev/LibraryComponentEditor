@@ -11,6 +11,7 @@
   <ItemGroup>
     <!-- Link the real LCE primitive mesh and transform implementation, not a second approximation. -->
     <Compile Include="$(EditorSource)/ModelingWorkspace/Preview/PrimitivePreview.cs;
+                      $(EditorSource)/ModelingWorkspace/Preview/AxisAlignedBoxEdges.cs;
                       $(EditorSource)/ModelingWorkspace/Preview/PrimitivePreview.Transforms.cs;
                       $(EditorSource)/ModelingWorkspace/Preview/PrimitivePreview.TransformMatrices.cs;
                       $(EditorSource)/ModelingWorkspace/Preview/PrimitivePreview.Sphere.cs;
