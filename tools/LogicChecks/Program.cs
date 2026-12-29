@@ -11,6 +11,7 @@ namespace LibraryComponentEditor.LogicChecks
             var checks = new (string Name, Action Run)[]
             {
                 ("formulas and rejected trials", FormulasAndRejectedTrials),
+                ("Lua integer formula precision", LuaIntegerFormulaPrecision),
                 ("declaration and evaluation order", DeclarationAndEvaluationOrder),
                 ("Lua and JSON save/reopen", SaveAndReopen),
                 ("object type in Lua header", ObjectTypeInLuaHeader),

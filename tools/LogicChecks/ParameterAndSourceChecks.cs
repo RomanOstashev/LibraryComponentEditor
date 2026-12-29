@@ -40,6 +40,38 @@ namespace LibraryComponentEditor.LogicChecks
             }
         }
 
+        private static void LuaIntegerFormulaPrecision()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                var document = fixture.Open();
+                const string publish = "\nlocal body=CreateBlock(width,100,100)\nlocal g=ModelGeometry()\ng:AddSolid(body)\nStyle.SetDetailedGeometry(g)";
+                foreach (string expression in new[] {
+                    "100 + ((9007199254740992 + 1) - 9007199254740992)",
+                    "100 + (9007199254740993 - 9007199254740992)",
+                    "100 + ((math.max(9007199254740992, 1e20) - 1e20) + (math.min(9007199254740992, 1e20) + 1))"
+                })
+                {
+                    string source = "local width = " + expression + publish;
+                    document.Refresh(source, fixture.Parser.Analyze(source));
+                    Check(!document.IsCurrent(source) && document.Status.Contains("точно представить"),
+                        "A nonrepresentable Lua integer silently rounded: " + expression + " (" + document.Status + ")");
+                }
+                foreach (var (expression, width) in new[] {
+                    ("100 + (-7 // 3)", 97d),
+                    ("100 + (-7 % 3)", 102d),
+                    ("100 + (0x8000000000000000 + 0x8000000000000000)", 100d),
+                    ("100 + ((9007199254740992.0 + 1) - 9007199254740992.0)", 100d)
+                })
+                {
+                    string source = "local width = " + expression + publish;
+                    document.Refresh(source, fixture.Parser.Analyze(source));
+                    Check(document.IsCurrent(source), "A correctly evaluable formula was rejected: " + document.Status);
+                    Number(width, Shape(document, "body").Values[0], expression);
+                }
+            }
+        }
+
         private static void TrialsRevalidateOnModelChange()
         {
             using (var fixture = new Fixture("formulas.lua"))
