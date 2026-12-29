@@ -63,7 +63,7 @@
                     <Border x:Name="ConstructionPane" Style="{StaticResource PaneSurface}" BorderThickness="0">
                         <DockPanel>
                             <TextBlock x:Name="ConstructionSourceStatus" DockPanel.Dock="Bottom" Margin="6"
-                                       TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                                       Style="{StaticResource StatusFeedback}" />
                             <construction:ConstructionTreeView x:Name="Constructions" />
                         </DockPanel>
                     </Border>

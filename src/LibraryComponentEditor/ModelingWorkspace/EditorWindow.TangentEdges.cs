@@ -47,13 +47,7 @@ namespace LibraryComponentEditor
             var request = new ConstructionEditRequest(SourcesPane.LuaText, operation, target,
                 new[] { TangentEdgesVisible(input) ? 0d : 1d }, new StyleParameterOption[1],
                 inputId: target.HasValue ? null : (Guid?)input, parameterSnapshot: SourcesPane.SavedParameterSnapshot);
-            if (!SourcesPane.TryApplyConstructionEdit(request, out var id, out string error))
-            {
-                ShowConstructionStatus(error);
-                return;
-            }
-            ShowModelingDraft(null);
-            RestoreConstructionSelection(id);
+            TryCommitImmediateSolidAction(request, out _);
         }
     }
 }

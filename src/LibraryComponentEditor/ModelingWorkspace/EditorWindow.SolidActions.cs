@@ -103,15 +103,20 @@ namespace LibraryComponentEditor
 
             var request = new ConstructionEditRequest(SourcesPane.LuaText, operation, null, Array.Empty<double>(),
                 Array.Empty<StyleParameterOption>(), inputId: selected.Value, parameterSnapshot: SourcesPane.SavedParameterSnapshot);
-            if (!SourcesPane.TryApplyConstructionEdit(request, out var id, out string error))
+            if (TryCommitImmediateSolidAction(request, out var id) && id.HasValue)
+                EditPrimitive(id.Value);
+        }
+
+        private bool TryCommitImmediateSolidAction(ConstructionEditRequest request, out Guid? id)
+        {
+            if (!SourcesPane.TryApplyConstructionEdit(request, out id, out string error))
             {
                 ShowConstructionStatus(error);
-                return;
+                return false;
             }
             ShowModelingDraft(null);
             RestoreConstructionSelection(id);
-            if (id.HasValue)
-                EditPrimitive(id.Value);
+            return true;
         }
     }
 }
