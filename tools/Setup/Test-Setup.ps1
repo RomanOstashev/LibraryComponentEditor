@@ -199,8 +199,48 @@ try {
         }
         Assert-Unchanged $root $before
 
+        # An existing unlocked file is not ours to delete, even when selected as the SDK.
+        Copy-Item -LiteralPath $localSdk -Destination $lockPath
+        try {
+            Run-Setup $root (OfflineMode $lockPath) $false 'preserve existing SDK at installation lock path'
+            if ((Snapshot $root) -cne $before) { throw 'Existing plugin changed while lock path was occupied.' }
+            if ((Get-FileHash -LiteralPath $lockPath).Hash -cne $sdkFingerprint) {
+                throw 'Installer changed the existing file at its lock path.'
+            }
+        } finally {
+            Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue
+        }
+        Assert-Unchanged $root $before
+
         [IO.File]::SetAttributes($sentinel, [IO.FileAttributes]::ReadOnly)
-        Run-Setup $root (OfflineMode $localSdk) $true 'offline update with obsolete read-only file and no outbound traffic'
+        $packageFile = Join-Path $package 'LibraryComponentEditor.dll'
+        $originalAttributes = [IO.File]::GetAttributes($packageFile)
+        $packageHash = (Get-FileHash -LiteralPath $packageFile).Hash
+        $installTemp = Join-Path $probe 'readonly package temp'
+        [IO.Directory]::CreateDirectory($installTemp) | Out-Null
+        $savedTemp = $env:TEMP
+        $savedTmp = $env:TMP
+        try {
+            $env:TEMP = $installTemp
+            $env:TMP = $installTemp
+            [IO.File]::SetAttributes($packageFile, ($originalAttributes -bor [IO.FileAttributes]::ReadOnly))
+            Run-Setup $root (OfflineMode $localSdk) $true 'offline update with read-only package and obsolete file'
+            $installedFile = Join-Path (Target $root) 'LibraryComponentEditor.dll'
+            if (([IO.File]::GetAttributes($installedFile) -band [IO.FileAttributes]::ReadOnly) -ne 0) {
+                throw 'Installed copy retained the source package read-only attribute.'
+            }
+            if (([IO.File]::GetAttributes($packageFile) -band [IO.FileAttributes]::ReadOnly) -eq 0 -or
+                (Get-FileHash -LiteralPath $packageFile).Hash -cne $packageHash) {
+                throw 'Installer modified the source package file.'
+            }
+            if (@(Get-ChildItem -LiteralPath $installTemp -Force -Directory).Count -ne 0) {
+                throw 'Setup left a temporary directory after copying a read-only package.'
+            }
+        } finally {
+            [IO.File]::SetAttributes($packageFile, $originalAttributes)
+            $env:TEMP = $savedTemp
+            $env:TMP = $savedTmp
+        }
         Assert-Installed $root
         if (Test-Path -LiteralPath $sentinel) { throw 'Offline update did not replace obsolete installation.' }
         if ((Get-FileHash -LiteralPath $localSdk).Hash -cne $sdkFingerprint) { throw 'Offline installer modified the local SDK archive.' }

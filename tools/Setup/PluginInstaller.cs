@@ -81,7 +81,7 @@ namespace LibraryComponentEditor.Setup
             try
             {
                 return new FileStream(lockPath,
-                    FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+                    FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
             }
             catch (UnauthorizedAccessException error)
             {
@@ -89,7 +89,8 @@ namespace LibraryComponentEditor.Setup
             }
             catch (IOException error)
             {
-                throw new InvalidOperationException("Не удалось заблокировать установку. Закройте другую копию Setup.exe и повторите.", error);
+                throw new InvalidOperationException("Не удалось создать файл блокировки установки. Закройте другую копию Setup.exe. " +
+                    "Если она не запущена, проверьте существующий файл: " + lockPath, error);
             }
         }
 
@@ -164,7 +165,15 @@ namespace LibraryComponentEditor.Setup
         {
             if (requireLocal)
                 OfflinePaths.RequireLocalPath(source);
-            File.Copy(source, Path.Combine(destination, Path.GetFileName(source)));
+            var copy = Path.Combine(destination, Path.GetFileName(source));
+            File.Copy(source, copy);
+            // The new copy belongs to Setup; never alter attributes on the source package.
+            var attributes = File.GetAttributes(copy);
+            if ((attributes & FileAttributes.ReadOnly) != 0)
+            {
+                attributes &= ~FileAttributes.ReadOnly;
+                File.SetAttributes(copy, attributes == 0 ? FileAttributes.Normal : attributes);
+            }
         }
 
         private static void Clean(string directory)
