@@ -85,9 +85,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
             {
                 if (string.IsNullOrWhiteSpace(row.Text))
                     continue;
-                if (!NumberInput.TryReadReal(row.Text, out double value))
+                bool integer = row.Option.Type == "Integer";
+                bool valid = integer ? NumberInput.TryReadExactInteger(row.Text, out double value)
+                    : NumberInput.TryReadReal(row.Text, out value);
+                if (!valid)
                 {
-                    ShowError($"Введите число для «{row.Option.Path}».");
+                    ShowError(integer ? $"Введите целое число, точно представимое в 3D-предпросмотре, для «{row.Option.Path}»."
+                        : $"Введите число для «{row.Option.Path}».");
                     return;
                 }
                 proposed.Add((row.Option.Group, row.Option.Name), value);

@@ -146,8 +146,9 @@ namespace LibraryComponentEditor.ParametersJson
             if (!NumericValue.IsFinite(value)
                 || !TryGetValidatedParameter(option.Group, option.Name, out var parameter, out _, out string type, out _))
                 return false;
-            return (type != "Integer" || value >= long.MinValue && value < 9223372036854775808d && Math.Truncate(value) == value)
-                && InDoubleRange(parameter.Element("min"), parameter.Element("max"), type, value);
+            return type == "Integer"
+                ? NumericValue.TryGetExactInteger(value, out long integer) && InIntegerRange(parameter.Element("min"), parameter.Element("max"), integer)
+                : InDoubleRange(parameter.Element("min"), parameter.Element("max"), type, value);
         }
 
         private static bool InRange(XElement parameter, string type, double value)
@@ -158,12 +159,15 @@ namespace LibraryComponentEditor.ParametersJson
             {
                 // Keep comparisons exact for JSON integers beyond the precision of double.
                 var integer = long.Parse(parameter.Element("default").Value, CultureInfo.InvariantCulture);
-                return (min == null || TryReadInteger(min, out long lower) && integer >= lower)
-                    && (max == null || TryReadInteger(max, out long upper) && integer <= upper);
+                return InIntegerRange(min, max, integer);
             }
 
             return InDoubleRange(min, max, type, value);
         }
+
+        private static bool InIntegerRange(XElement min, XElement max, long integer) =>
+            (min == null || TryReadInteger(min, out long lower) && integer >= lower)
+            && (max == null || TryReadInteger(max, out long upper) && integer <= upper);
 
         private static bool InDoubleRange(XElement min, XElement max, string type, double value) =>
             (min == null || TryReadNumber(min, type, out double lower) && value >= lower)

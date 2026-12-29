@@ -42,6 +42,7 @@ namespace LibraryComponentEditor.LogicChecks
                 ("paired sources at publication boundary", PairedSourcesAtCommit),
                 ("trial revalidation after source changes", TrialsRevalidateOnModelChange),
                 ("ambiguous imported parameter groups", AmbiguousParameterGroups),
+                ("exact integer trial ranges and input", ExactIntegerTrials),
                 ("unresolved Lua parameter references", UnresolvedParameterReferences),
                 ("template history storage", HistoryStorage)
             };

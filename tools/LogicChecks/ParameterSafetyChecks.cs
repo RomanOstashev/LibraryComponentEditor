@@ -62,6 +62,25 @@ namespace LibraryComponentEditor.LogicChecks
             }
         }
 
+        private static void ExactIntegerTrials()
+        {
+            const string json = @"{""styleParameters"":[{""name"":""IntegerGroup"",""params"":["
+                + @"{""name"":""Upper"",""type"":""Integer"",""default"":9007199254740994,""max"":9007199254740995},"
+                + @"{""name"":""Lower"",""type"":""Integer"",""default"":9007199254740994,""min"":9007199254740993}]}]}";
+            var values = StyleParameterValues.Read(json);
+            var upper = values.FindOption("IntegerGroup", "Upper", true);
+            var lower = values.FindOption("IntegerGroup", "Lower", true);
+            Check(upper != null && lower != null, "Exact integer fixture did not load.");
+            Check(values.IsTrialValueValid(upper, 9007199254740994d) && !values.IsTrialValueValid(upper, 9007199254740996d),
+                "A rounded upper bound accepted a trial beyond its exact maximum.");
+            Check(values.IsTrialValueValid(lower, 9007199254740994d) && !values.IsTrialValueValid(lower, 9007199254740992d),
+                "An integer lower bound or valid endpoint failed.");
+            foreach (string input in new[] { "9007199254740993", "9223372036854775807", "1.5", "1e-1" })
+                Check(!NumberInput.TryReadExactInteger(input, out _), "Integer trial silently rounded: " + input);
+            foreach (string input in new[] { "9007199254740994", "-9223372036854775808", "1.0", "1e3" })
+                Check(NumberInput.TryReadExactInteger(input, out _), "A representable integer trial was rejected: " + input);
+        }
+
         private static void AmbiguousParameterGroups()
         {
             using (var fixture = new Fixture("formulas.lua"))
