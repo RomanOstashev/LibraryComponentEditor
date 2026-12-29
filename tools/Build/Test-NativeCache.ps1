@@ -46,6 +46,9 @@ try {
     Save-NativeCache $cache $key $dll
     Set-Content -LiteralPath (Join-Path $cache 'manifest.json') 'not-json'
     Assert (-not (Test-NativeCache $cache $key)) 'Corrupt manifest was accepted.'
+    @{ key = @($key, 'unexpected'); sha256 = (Get-FileHash -LiteralPath (Join-Path $cache 'LceBooleanNative.dll')).Hash } |
+        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $cache 'manifest.json') -Encoding UTF8
+    Assert (-not (Test-NativeCache $cache $key)) 'Invalid array-valued manifest key was accepted.'
     Assert ((Get-ChildItem -LiteralPath $cache -File).Count -eq 2) 'The cache must contain only native DLL and manifest.'
     Write-Output 'Native cache checks: key, source pin, compiler, C# hit, corrupt DLL/manifest passed.'
 } finally {

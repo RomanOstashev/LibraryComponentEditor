@@ -29,14 +29,18 @@ try {
     & "$repository/build.ps1" -SdkDirectory $SdkDirectory -NativeCacheDirectory $NativeCacheDirectory
     $built = $true
 } finally {
-    if ($built -and $jobs.Count -gt 0) {
-        # The optimization must not stall unrelated tests. If the downloads do
-        # not finish in time, Get-TestRstBuilder performs its usual pinned fetch.
-        $jobs | Wait-Job -Timeout 5 | Out-Null
-        foreach ($job in $jobs) {
-            if ($job.State -eq 'Completed') { Receive-Job $job }
-            else { Write-Warning "$($job.Name) prefetch not completed; regression will download it normally." }
+    try {
+        if ($built -and $jobs.Count -gt 0) {
+            # If optional downloads fail or do not finish, regression uses its pinned fetch.
+            $jobs | Wait-Job -Timeout 5 | Out-Null
+            foreach ($job in $jobs) {
+                try {
+                    if ($job.State -ne 'Completed') { throw 'Prefetch not completed.' }
+                    Receive-Job $job -ErrorAction Stop
+                } catch { Write-Warning "$($job.Name) prefetch unavailable; regression will download it normally." }
+            }
         }
+    } finally {
+        foreach ($job in $jobs) { Remove-Job $job -Force }
     }
-    foreach ($job in $jobs) { Remove-Job $job -Force }
 }

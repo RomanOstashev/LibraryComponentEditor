@@ -34,5 +34,8 @@
 | [Кеш и параллельный build](https://github.com/RomanOstashev/LibraryComponentEditor/actions/runs/52518922200) | 3:00 | 52,1 с | не измерялась отдельно |
 | [Предварительная загрузка STDL](https://github.com/RomanOstashev/LibraryComponentEditor/actions/runs/52520957056) | 2:53 | 42,7 с | 13,44 с |
 | [Распаковка .NET ZipFile](https://github.com/RomanOstashev/LibraryComponentEditor/actions/runs/52521654896) | 3:00 | 34,4 с | 0,91 с |
+| [Прямое ожидание Setup](https://github.com/RomanOstashev/LibraryComponentEditor/actions/runs/52523595515) | 2:40 | 36,2 с | 0,76 с |
+| [Профилирование WPF](https://github.com/RomanOstashev/LibraryComponentEditor/actions/runs/52526240968) | 2:30 | 34,0 с | 0,98 с |
+| [Синхронизация проверки RstBuilder](https://github.com/RomanOstashev/LibraryComponentEditor/actions/runs/52526769573) | 2:38 | 29,2 с | 0,85 с |
 
-Все три прогона зелёные. Время других групп и раннера варьируется; ускорение конкретных этапов не следует автоматически считать равным ускорению всего workflow.
+Все приведённые прогоны зелёные. Setup 27,1 → 8,7 с; проверка совместимости RstBuilder 7,67 → 2,96 с. Время других групп и раннера варьируется; ускорение конкретных этапов не следует автоматически считать равным ускорению всего workflow.

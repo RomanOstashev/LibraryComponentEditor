@@ -2,6 +2,8 @@
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/IsolatedCheck.ps1"
 . "$PSScriptRoot/LogicCheckGate.ps1"
+. "$PSScriptRoot/../Build/ProcessCapture.ps1"
+. "$PSScriptRoot/../Stdl/Test-StdlSdk.ps1"
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ("LCE-report-test-" + [guid]::NewGuid().ToString('N'))
 $plugin = Join-Path $work 'plugin'
@@ -39,6 +41,52 @@ exit 0
         $result.Timings.Count -ne 1 -or $result.Timings[0].Name -ne 'Passing step' -or $result.Timings[0].Seconds -ne 0.125) {
         throw 'A passing isolated check was reported as a failure.'
     }
+    # Shared raw process capture: both pipes exceed typical pipe capacity, and
+    # non-UTF8 bytes and the real exit code survive unchanged.
+    @'
+$outBytes = [Text.Encoding]::ASCII.GetBytes(('a' * 70000))
+$errBytes = [Text.Encoding]::ASCII.GetBytes(('b' * 70000))
+$outBytes[0] = 200
+$errBytes[0] = 201
+[Console]::OpenStandardOutput().Write($outBytes, 0, $outBytes.Length)
+[Console]::OpenStandardError().Write($errBytes, 0, $errBytes.Length)
+exit 7
+'@ | Set-Content -LiteralPath $script -Encoding UTF8
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = Join-Path $PSHOME 'powershell.exe'
+    $start.Arguments = '-NoProfile -File "{0}"' -f $script
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $outPath = Join-Path $work 'raw.stdout'
+    $errPath = Join-Path $work 'raw.stderr'
+    $code = Invoke-CapturedProcess $start $outPath $errPath 30000 5000 'Synthetic capture'
+    $expectedOut = [Text.Encoding]::ASCII.GetBytes(('a' * 70000))
+    $expectedErr = [Text.Encoding]::ASCII.GetBytes(('b' * 70000))
+    $expectedOut[0] = 200
+    $expectedErr[0] = 201
+    if ($code -ne 7 -or
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($outPath)) -cne [Convert]::ToBase64String($expectedOut) -or
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($errPath)) -cne [Convert]::ToBase64String($expectedErr)) {
+        throw 'Raw process capture lost output or the real exit code.'
+    }
+
+    'Start-Sleep -Seconds 30' | Set-Content -LiteralPath $script -Encoding UTF8
+    $timeout = $false
+    try { $null = Invoke-CapturedProcess $start $outPath $errPath 1000 5000 'Synthetic capture' }
+    catch { $timeout = $_.Exception.Message -like '*timed out*' }
+    if (-not $timeout) { throw 'A timed-out process returned a normal exit code.' }
+
+    # Unreadable/invalid prefetch must not be used as an official SDK archive.
+    $archive = Join-Path $work 'RengaSTDLSDK-4.4.zip'
+    if (Test-StdlTestSdkArchive $archive '4.4') { throw 'Missing SDK archive was accepted.' }
+    [IO.File]::WriteAllBytes($archive, [byte[]]@(1, 2, 3))
+    if (Test-StdlTestSdkArchive $archive '4.4') { throw 'Invalid SDK archive was accepted.' }
+    $locked = [IO.File]::Open($archive, 'Open', 'ReadWrite', 'None')
+    try {
+        if (Test-StdlTestSdkArchive $archive '4.4') { throw 'Unreadable SDK archive was accepted.' }
+    } finally { $locked.Dispose() }
+
     # Verify the publication gate ignores other runs and never treats failure,
     # cancellation, missing status or an unfinished logic job as success.
     $logic = [pscustomobject]@{ name = 'Headless logic checks'; run_id = 123; status = 'completed'; conclusion = 'success' }

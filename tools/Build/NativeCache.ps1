@@ -57,7 +57,8 @@ function Test-NativeCache([string]$Directory, [string]$Key) {
         -not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { return $false }
     try {
         $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-        return $manifest.key -ceq $Key -and
+        return $manifest.key -is [string] -and $manifest.sha256 -is [string] -and
+            $manifest.key -ceq $Key -and
             $manifest.sha256 -ceq (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash
     } catch { return $false }
 }

@@ -7,8 +7,10 @@ function Get-StdlTestSdkPin([ValidateSet('4.3','4.4')][string]$Version) {
 }
 
 function Test-StdlTestSdkArchive([string]$Path, [ValidateSet('4.3','4.4')][string]$Version) {
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -eq (Get-StdlTestSdkPin $Version)
+    try {
+        if (-not (Test-Path -LiteralPath $Path -PathType Leaf -ErrorAction Stop)) { return $false }
+        return (Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash -eq (Get-StdlTestSdkPin $Version)
+    } catch { return $false }
 }
 
 function Save-StdlTestSdkArchive([string]$Directory, [ValidateSet('4.3','4.4')][string]$Version) {
