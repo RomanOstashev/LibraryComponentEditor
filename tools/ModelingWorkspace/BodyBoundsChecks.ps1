@@ -100,8 +100,19 @@ Style.SetDetailedGeometry(geometry)
             $camera.Position = [Windows.Media.Media3D.Point3D]::Add($center, $offset)
             if ($orthographic) { $camera.Width = 8000 } else { $camera.FieldOfView = 45 }
             $editor.UpdateLayout()
-            $figures = $outline.Data.GetFlattenedPathGeometry().Figures
-            Assert ($figures.Count -eq 12) "A diagonal view must project all twelve edges, got $($figures.Count)."
+            # Read back the original stroked figures. WPF's flattening operation
+            # can discard unfilled figures (all twelve here use isFilled:false).
+            $figures = [Windows.Media.PathGeometry]::CreateFromGeometry($outline.Data).Figures
+            Assert ($figures.Count -eq 12) "A diagonal view must project all twelve edges, got $($figures.Count); bounds=$($outline.Data.Bounds)."
+            foreach ($figure in $figures) {
+                Assert (-not $figure.IsClosed -and -not $figure.IsFilled -and $figure.Segments.Count -eq 1 -and
+                    $figure.Segments[0].IsStroked) 'A projected bounding edge is not an open stroked segment.'
+                $segment = $figure.Segments[0]
+                Assert ($segment -is [Windows.Media.LineSegment] -or
+                    ($segment -is [Windows.Media.PolyLineSegment] -and $segment.Points.Count -eq 1)) 'A projected box edge is not straight.'
+                $end = if ($segment -is [Windows.Media.LineSegment]) { $segment.Point } else { $segment.Points[0] }
+                Assert ($figure.StartPoint -ne $end) 'A projected edge collapsed into a point in the diagonal view.'
+            }
         } finally {
             $camera.FarPlaneDistance = $oldFar
             $camera.NearPlaneDistance = $oldNear
