@@ -60,7 +60,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
             return new PrimitivePreview(mesh, edges, topology, surfaceIds: new[] { 0, 0, 2, 4, 6, 8 });
         }
 
-
         // One face definition for both rendering and hit classification.
         // Ordering matches the counterclockwise base corners.
         private static (Vector3D Direction, double HalfSpan) PyramidSide(int face, double halfX, double halfY)

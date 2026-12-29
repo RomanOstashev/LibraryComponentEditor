@@ -85,6 +85,5 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
         private static Point3D ConeApex(Point3D origin, double height) =>
             origin + new Vector3D(0, 0, height);
-
     }
 }

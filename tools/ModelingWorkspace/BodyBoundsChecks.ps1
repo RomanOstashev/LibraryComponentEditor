@@ -77,7 +77,39 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $scene.FindName('FitModelButton')
         # Published bodies only. The 500 mm deep consumed cutter must not contribute.
         Assert-MeasuredBounds 570 300 100
-        Assert ($outline.Data.GetFlattenedPathGeometry().Figures.Count -eq 12) 'A fitted world-aligned box must project all twelve edges.'
+        # Fit preserves the incoming view direction, and earlier scenarios may leave
+        # a camera looking along one axis. Test all edges in a controlled diagonal view.
+        $view = $scene.FindName('Viewport')
+        $camera = $view.Camera
+        $oldPosition = $camera.Position
+        $oldDirection = $camera.LookDirection
+        $oldUp = $camera.UpDirection
+        $orthographic = $camera -is [Windows.Media.Media3D.OrthographicCamera]
+        $oldWidth = if ($orthographic) { $camera.Width } else { $camera.FieldOfView }
+        $oldNear = $camera.NearPlaneDistance
+        $oldFar = $camera.FarPlaneDistance
+        try {
+            $bounds = $boundsField.GetValue($scene)
+            $center = [Windows.Media.Media3D.Point3D]::new(
+                $bounds.X + $bounds.SizeX / 2, $bounds.Y + $bounds.SizeY / 2, $bounds.Z + $bounds.SizeZ / 2)
+            $offset = [Windows.Media.Media3D.Vector3D]::new(3000, -4000, 3000)
+            $camera.FarPlaneDistance = 100000
+            $camera.NearPlaneDistance = 1
+            $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-3000, 4000, -3000)
+            $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
+            $camera.Position = [Windows.Media.Media3D.Point3D]::Add($center, $offset)
+            if ($orthographic) { $camera.Width = 8000 } else { $camera.FieldOfView = 45 }
+            $editor.UpdateLayout()
+            $figures = $outline.Data.GetFlattenedPathGeometry().Figures
+            Assert ($figures.Count -eq 12) "A diagonal view must project all twelve edges, got $($figures.Count)."
+        } finally {
+            $camera.FarPlaneDistance = $oldFar
+            $camera.NearPlaneDistance = $oldNear
+            if ($orthographic) { $camera.Width = $oldWidth } else { $camera.FieldOfView = $oldWidth }
+            $camera.Position = $oldPosition
+            $camera.LookDirection = $oldDirection
+            $camera.UpDirection = $oldUp
+        }
         Select-ModelingNode $editor $tree 'body'
         Assert ($button.IsEnabled -and $button.IsVisible) 'Body bounds action unavailable.'
         Assert-MeasuredBounds 100 300 50
