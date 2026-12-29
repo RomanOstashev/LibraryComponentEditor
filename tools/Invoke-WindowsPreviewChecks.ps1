@@ -41,16 +41,15 @@ $table = @(
         if ($diagnostic.Length -gt 300) { $diagnostic = $diagnostic.Substring(0, 297) + '...' }
         '| {0} | {1} | {2:N1} s | {3} |' -f $result.Name, $result.Status, $result.Seconds, (ConvertTo-SummaryCell $diagnostic)
     }
-    $regression = $results | Where-Object Name -eq 'Regression'
-    if ($regression.Timings.Count -gt 0) {
+    foreach ($group in $results | Where-Object { $_.Timings.Count -gt 0 }) {
         ''
-        '### Regression details'
+        ('### {0} details' -f $group.Name)
         ''
         'Nested timings are included in their parent scenario; do not sum them.'
         ''
         '| Scenario | Status | Duration |'
         '| --- | --- | ---: |'
-        foreach ($timing in $regression.Timings) {
+        foreach ($timing in $group.Timings) {
             '| {0} | {1} | {2:N2} s |' -f (ConvertTo-SummaryCell $timing.Name), $timing.Status, $timing.Seconds
         }
     }
