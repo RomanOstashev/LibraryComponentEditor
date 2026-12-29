@@ -41,7 +41,11 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
 
         $card = $editor.FindName('ModelingDraft')
         Test-PlacedPortFieldNavigation $editor $card $lua $json $script $parameters
+        # History restores the selected port but closes its edit card. Re-select
+        # it explicitly before testing point picking, just as a user would.
+        Clear-ConstructionSelection $root
         Select-AxisCheckPort $editor
+        Assert ($card.IsVisible -and $card.FindName('PickPointButton').IsEnabled) 'Reopened port card is unavailable after navigation/undo.'
         Click-ModelingButton ($card.FindName('PickPointButton'))
         Assert ($button.IsVisible -and -not $button.IsEnabled) 'Reversal must remain visible but disabled while picking a point.'
         Invoke-LceShortcut $editor $root I Shift
