@@ -44,7 +44,7 @@ function Test-RstBuilderCompatibility($editor, [string]$root, [string]$settingsP
     $sources = $editor.FindName('SourcesPane')
     $check = $sources.FindName('CheckStdlButton')
     $view = $sources.FindName('Validation')
-    $oldBuilder = Get-TestRstBuilder $root '4.3'
+    $oldBuilder = Measure-LceTestStep 'STDL SDK 4.3 preparation' { Get-TestRstBuilder $root '4.3' }
     $newBuilder = New-CompatTestBuilder $root
     Write-Output 'STDL compatibility: reject actual older SDK and preserve settings.'
     Invoke-EditorDialog $editor $settings 'LibraryComponentEditor.Stdl.RstBuilderSettingsWindow' {

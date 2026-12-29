@@ -6,6 +6,7 @@ on:
       - 'tools/BooleanPrototype/**'
       - 'src/LibraryComponentEditor.Native/**'
       - 'tools/Stdl/Test-StdlValidation.ps1'
+      - 'tools/Stdl/Test-StdlSdk.ps1'
       - 'tools/Prepare-RengaRuntime.ps1'
       - 'tools/Build/**'
       - 'third-party/HelixToolkit.Wpf.LICENSE.txt'

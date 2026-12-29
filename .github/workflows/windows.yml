@@ -43,6 +43,7 @@ jobs:
         run: |
           "NUGET_PACKAGES=$(Join-Path $env:RUNNER_TEMP 'LceNuGetPackages')" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
           "LCE_NATIVE_CACHE=$(Join-Path $env:RUNNER_TEMP 'LceNativeCache')" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
+          "LCE_STDL_TEST_SDK_DIRECTORY=$(Join-Path $env:RUNNER_TEMP 'LceStdlTestArchives')" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
       - name: Native cache key and contract checks
         id: native-key
         run: |
@@ -66,7 +67,7 @@ jobs:
           .\tools\Build\Prepare-WindowsPreview.ps1 -SdkZip (Join-Path $env:RUNNER_TEMP 'RengaSDK.zip') -SdkDirectory (Join-Path $env:RUNNER_TEMP 'RengaSDK') -NativeCacheDirectory $env:LCE_NATIVE_CACHE
       - name: Build the .NET Framework 4.8 plugin
         id: build-plugin
-        run: .\build.ps1 -SdkDirectory $env:LCE_SDK_DIRECTORY -NativeCacheDirectory $env:LCE_NATIVE_CACHE
+        run: .\tools\Build\Build-WindowsPreview.ps1 -SdkDirectory $env:LCE_SDK_DIRECTORY -NativeCacheDirectory $env:LCE_NATIVE_CACHE -StdlArchiveDirectory $env:LCE_STDL_TEST_SDK_DIRECTORY
       - name: Install and verify online/offline Setup
         id: install-plugin
         run: |

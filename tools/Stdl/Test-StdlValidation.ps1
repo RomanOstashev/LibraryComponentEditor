@@ -1,18 +1,5 @@
 ﻿# The official SDK is a test dependency, never installed or included in the plugin artifacts.
-function Get-TestRstBuilder([string]$folder, [ValidateSet('4.3','4.4')][string]$version = '4.4') {
-    $pins = @{
-        '4.3' = '139c1bc1dd15923c0052ed1adf6777e7dfdf4051befc22d8ef7d682a29737726'
-        '4.4' = '8841a312e713a006f17a09a379f9768bd20a88d9d44740ed3ed971aa5ca7faef'
-    }
-    $archive = Join-Path $folder "RengaSTDLSDK-$version.zip"
-    $sdk = Join-Path $folder "STDL SDK $version"
-    Invoke-WebRequest "https://dl.rengabim.com/previous_versions/sdk/RengaSTDLSDK-$version.zip" -UseBasicParsing -OutFile $archive
-    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $pins[$version]) {
-        throw "Unexpected Renga STDL SDK $version archive."
-    }
-    Expand-Archive -LiteralPath $archive -DestinationPath $sdk
-    return [IO.Path]::GetFullPath((Join-Path $sdk 'RstBuilder/RstBuilder.exe'))
-}
+. "$PSScriptRoot/Test-StdlSdk.ps1"
 
 function New-TestRstBuilderSettings($editor, [string]$path) {
     $type = $editor.GetType().Assembly.GetType('LibraryComponentEditor.Stdl.RstBuilderSettings', $true)
@@ -281,7 +268,7 @@ function Test-StdlValidation($editor) {
     $original = $field.GetValue($editor)
     try {
         Write-Output 'STDL validation: preparing official SDK.'
-        $builder = Get-TestRstBuilder $root
+        $builder = Measure-LceTestStep 'STDL SDK 4.4 preparation' { Get-TestRstBuilder $root }
         $settingsPath = Join-Path $root 'preferences/rstbuilder.path'
         $field.SetValue($editor, (New-TestRstBuilderSettings $editor $settingsPath))
         Test-StdlToolbar $editor
@@ -300,11 +287,11 @@ function Test-StdlValidation($editor) {
         $editor.UpdateLayout()
         Assert ($check.IsVisible -and $check.IsEnabled) 'Validation stays disabled after opening a template.'
 
-        Test-StdlSettings $editor $root $settingsPath $builder $field $lua
-        Test-StdlSavedInputs $editor $root $folder $json $lua $parameters $script
-        Test-StdlLifecycle $editor $folder $json $parameters
-        Test-StdlExport $editor $root $json $lua $parameters $script
-        Test-OutdoorUnit $editor $root
+        Measure-LceTestStep 'STDL settings and compatibility' { Test-StdlSettings $editor $root $settingsPath $builder $field $lua }
+        Measure-LceTestStep 'STDL saved inputs' { Test-StdlSavedInputs $editor $root $folder $json $lua $parameters $script }
+        Measure-LceTestStep 'STDL lifecycle and cancellation' { Test-StdlLifecycle $editor $folder $json $parameters }
+        Measure-LceTestStep 'RST export' { Test-StdlExport $editor $root $json $lua $parameters $script }
+        Measure-LceTestStep 'Outdoor unit RST' { Test-OutdoorUnit $editor $root }
         Write-Output 'RstBuilder 4.4: validation tab, settings, valid and invalid saved files, drafts, cancellation and reset verified.'
     } finally {
         $field.SetValue($editor, $original)

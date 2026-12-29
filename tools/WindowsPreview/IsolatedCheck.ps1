@@ -1,4 +1,5 @@
 # Runs each Windows preview group in its own process and sanitizes failed-check diagnostics.
+. "$PSScriptRoot/TestTiming.ps1"
 function Protect-Diagnostic([string]$Line, [string]$Work, [string]$Plugin, [string]$Tools) {
     $labels = [ordered]@{
         '<fixture>' = $Work
@@ -26,7 +27,7 @@ function Invoke-IsolatedCheck($Check, [string]$Plugin, [string]$Tools, [string]$
     $powershell = Join-Path $PSHOME 'powershell.exe'
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $work = Join-Path ([IO.Path]::GetTempPath()) ("LCE-preview-" + [guid]::NewGuid().ToString('N'))
-    $result = [pscustomobject]@{ Name = $Check.Name; Status = 'Failed'; Seconds = 0.0; Diagnostic = '' }
+    $result = [pscustomobject]@{ Name = $Check.Name; Status = 'Failed'; Seconds = 0.0; Diagnostic = ''; Timings = @() }
     $lines = @()
     try {
         $temp = Join-Path $work 'fixture'
@@ -55,6 +56,10 @@ function Invoke-IsolatedCheck($Check, [string]$Plugin, [string]$Tools, [string]$
                 $result.Status = 'Passed'
             } else {
                 $result.Diagnostic = "PowerShell exited with code $($process.ExitCode)."
+            }
+
+            if ($stdout.Wait(1000)) {
+                $result.Timings = @(Read-LceTestTimings $stdout.Result | Select-Object -First 100)
             }
 
             if ($result.Status -eq 'Failed') {

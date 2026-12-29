@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$ReportDirectory)
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot/../Stdl/Test-StdlValidation.ps1"
+. "$PSScriptRoot/../Stdl/Test-StdlSdk.ps1"
 
 function Invoke-ComparisonBuilder([string]$Builder, [string]$CaseDirectory, [string]$RstPath) {
     $json = Join-Path $CaseDirectory 'parameters.json'
