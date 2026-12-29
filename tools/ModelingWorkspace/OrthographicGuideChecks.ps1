@@ -63,7 +63,7 @@ Style.SetDetailedGeometry(result)
         Assert ($open.Invoke($editor, $folder)) 'Could not open orthographic guide fixture.'
         Clear-ConstructionSelection $tree
         $basisRow = $tree.Items | Where-Object { $_.Node.Name -ceq 'basis' }
-        $portRow = $tree.Items | Where-Object { $_.PortName -ceq 'OrthoPort' }
+        $portRow = $tree.Items | Where-Object { $_.Icon -ceq 'Port' -and $_.Hint -ceq 'OrthoPort' }
         Assert ($basisRow -and $portRow -and $basisGuides.Count -eq 1 -and $portGuides.Count -eq 1) 'Fixture did not expose both guides.'
         $port = $portGuides['OrthoPort']
         $marker = $port.GetType().GetField('_marker', $flags).GetValue($port)
