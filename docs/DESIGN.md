@@ -16,7 +16,7 @@ WPF, Renga.WPF.Styles, язык ru-RU. Размеры интерфейса — D
 | Выделение и наведение | `SelectedItemBackground` |
 | Неактивный текст | `DisabledForeground` |
 
-Иконки: `#697C8B`. Рамка полосы прокрутки: `#D7DDE0`. Единицы измерения и подсказки формул: Gray.
+Иконки: ![#697C8B](assets/colors/697c8b.svg) `#697C8B`. Рамка полосы прокрутки: ![#D7DDE0](assets/colors/d7dde0.svg) `#D7DDE0`. Единицы измерения и подсказки формул: ![Gray](assets/colors/808080.svg) Gray.
 
 ## Рабочая область
 
@@ -53,7 +53,7 @@ WPF, Renga.WPF.Styles, язык ru-RU. Размеры интерфейса — D
 
 - [DraftCard.xaml](../src/LibraryComponentEditor/ModelingWorkspace/DraftCard.xaml): «Параметр / Значение», минимумы колонок 72 / 64; строка от 24; формулы через `FormulaInput`.
 - Выбор параметра Ctrl+Пробел: ширина 170–320, высота до 235; отступ 3; строка от 24, Padding 9,4.
-- [FormulaInput.cs](../src/LibraryComponentEditor/ModelingWorkspace/FormulaInput.cs): палитра по первому появлению ссылки в формуле, циклически: `#A61C00`, `#CC0000`, `#E69138`, `#F1C232`, `#6AA84F`, `#45818E`, `#3C78D8`, `#3D85C6`, `#674EA7`, `#A64D79`. Одинаковая ссылка — одинаковый цвет в пределах формулы. Высокий контраст отключает цветовые эффекты.
+- [FormulaInput.cs](../src/LibraryComponentEditor/ModelingWorkspace/FormulaInput.cs): палитра по первому появлению ссылки в формуле, циклически: ![#A61C00](assets/colors/a61c00.svg) `#A61C00`, ![#CC0000](assets/colors/cc0000.svg) `#CC0000`, ![#E69138](assets/colors/e69138.svg) `#E69138`, ![#F1C232](assets/colors/f1c232.svg) `#F1C232`, ![#6AA84F](assets/colors/6aa84f.svg) `#6AA84F`, ![#45818E](assets/colors/45818e.svg) `#45818E`, ![#3C78D8](assets/colors/3c78d8.svg) `#3C78D8`, ![#3D85C6](assets/colors/3d85c6.svg) `#3D85C6`, ![#674EA7](assets/colors/674ea7.svg) `#674EA7`, ![#A64D79](assets/colors/a64d79.svg) `#A64D79`. Одинаковая ссылка — одинаковый цвет в пределах формулы. Высокий контраст отключает цветовые эффекты.
 - [SizeTrialView.xaml](../src/LibraryComponentEditor/ModelingWorkspace/SizeTrialView.xaml): три колонки «Параметр / Значение по умолчанию / Пробное», строка 24, заголовок 26, отступ 8; пробные значения только в текущем шаблоне, без записи в исходники.
 
 ## Команды и иконки
@@ -86,17 +86,17 @@ WPF, Renga.WPF.Styles, язык ru-RU. Размеры интерфейса — D
 
 | Слой / маркер | Цвет | Размеры |
 | --- | --- | --- |
-| Сетка | `#A9B4BE` | Линии 0,6 / 1,1 |
-| Оси XYZ | `#FA6660` / `#3A9900` / `#3F82FF` | Глобальные 1,5, длина 1000 мм; локальные 3, контур выбора 6 |
-| Тело / ребро | `#F5F5F5` / `#303030` | Ребро 1,25 |
-| Черновик / выделение | `#FF36FF` (ребро) | Прозрачность чернового тела 0,5; ребро 1,25 |
-| Освещение Ambient/Key/Fill | `#777777` / `#C0C0C0` / `#626262` | — |
-| Габариты | `#697C8B` | 1,5, пунктир 5,3 |
-| Выбор операндов | `#FF36FF` | 1,5, пунктир 4,2 |
-| Направляющая поворота | Gold | 2, пунктир 5,4 |
-| Привязка | Black | Диаметр 8 |
-| Порт | DeepSkyBlue; выбор/черновик `#FF36FF` | Диаметр 8, линия стрелки 2, длина 140 мм; фантом 0,55 |
-| Точки Scale | Активная `#FF36FF`, остальные Gold | Диаметр 10, обводка Black 1 |
+| Сетка | ![#A9B4BE](assets/colors/a9b4be.svg) `#A9B4BE` | Линии 0,6 / 1,1 |
+| Оси XYZ | ![#FA6660](assets/colors/fa6660.svg) `#FA6660` / ![#3A9900](assets/colors/3a9900.svg) `#3A9900` / ![#3F82FF](assets/colors/3f82ff.svg) `#3F82FF` | Глобальные 1,5, длина 1000 мм; локальные 3, контур выбора 6 |
+| Тело / ребро | ![#F5F5F5](assets/colors/f5f5f5.svg) `#F5F5F5` / ![#303030](assets/colors/303030.svg) `#303030` | Ребро 1,25 |
+| Черновик / выделение | ![#FF36FF](assets/colors/ff36ff.svg) `#FF36FF` (ребро) | Прозрачность чернового тела 0,5; ребро 1,25 |
+| Освещение Ambient/Key/Fill | ![#777777](assets/colors/777777.svg) `#777777` / ![#C0C0C0](assets/colors/c0c0c0.svg) `#C0C0C0` / ![#626262](assets/colors/626262.svg) `#626262` | — |
+| Габариты | ![#697C8B](assets/colors/697c8b.svg) `#697C8B` | 1,5, пунктир 5,3 |
+| Выбор операндов | ![#FF36FF](assets/colors/ff36ff.svg) `#FF36FF` | 1,5, пунктир 4,2 |
+| Направляющая поворота | ![Gold](assets/colors/ffd700.svg) Gold | 2, пунктир 5,4 |
+| Привязка | ![Black](assets/colors/000000.svg) Black | Диаметр 8 |
+| Порт | ![DeepSkyBlue](assets/colors/00bfff.svg) DeepSkyBlue; выбор/черновик ![#FF36FF](assets/colors/ff36ff.svg) `#FF36FF` | Диаметр 8, линия стрелки 2, длина 140 мм; фантом 0,55 |
+| Точки Scale | Активная ![#FF36FF](assets/colors/ff36ff.svg) `#FF36FF`, остальные ![Gold](assets/colors/ffd700.svg) Gold | Диаметр 10, обводка ![Black](assets/colors/000000.svg) Black 1 |
 
 - [Сетка XY](../src/LibraryComponentEditor/Scene3D/WorkPlaneGrid.cs): Z=0, 6000 × 6000 мм, шаг 100 / 1000 мм.
 - Камера: перспективная FOV 45°, +Z вверх, Turntable, без инерции; ПКМ вращение, СКМ панорама, колесо масштаб, двойной СКМ сброс. Встроенные Helix ViewCube, CoordinateSystem, CameraTarget отключены.
@@ -112,8 +112,8 @@ WPF, Renga.WPF.Styles, язык ru-RU. Размеры интерфейса — D
 
 | Элемент | [Lua](../src/LibraryComponentEditor/SourceEditor/Lua.xshd) | [JSON](../src/LibraryComponentEditor/SourceEditor/Json.xshd) |
 | --- | --- | --- |
-| Строки | `#A31515` | `#A31515` |
-| Ключевые слова / литералы | `#0000AA` | `#0000AA` |
-| Числа | `#007755` | `#007755` |
-| Комментарии | `#007000` | — |
-| Ключи свойств | — | `#005A9C` |
+| Строки | ![#A31515](assets/colors/a31515.svg) `#A31515` | ![#A31515](assets/colors/a31515.svg) `#A31515` |
+| Ключевые слова / литералы | ![#0000AA](assets/colors/0000aa.svg) `#0000AA` | ![#0000AA](assets/colors/0000aa.svg) `#0000AA` |
+| Числа | ![#007755](assets/colors/007755.svg) `#007755` | ![#007755](assets/colors/007755.svg) `#007755` |
+| Комментарии | ![#007000](assets/colors/007000.svg) `#007000` | — |
+| Ключи свойств | — | ![#005A9C](assets/colors/005a9c.svg) `#005A9C` |
