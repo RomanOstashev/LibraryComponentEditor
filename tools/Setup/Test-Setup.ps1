@@ -37,14 +37,56 @@ function Run-Setup([string]$Directory, [string[]]$Mode, [bool]$Success, [string]
     $out = Join-Path $probe 'stdout.txt'
     $err = Join-Path $probe 'stderr.txt'
     $arguments = @('--install', ('"{0}"' -f $Directory)) + $Mode
-    $process = Start-Process -FilePath $setup -ArgumentList $arguments -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    # Keep a process handle and drain both pipes concurrently. Start-Process
+    # -Wait introduces roughly a second of overhead even for immediate failures.
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $setup
+    $start.Arguments = $arguments -join ' '
+    $start.WorkingDirectory = (Get-Location).ProviderPath
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $outputFile = $null
+    $errorFile = $null
+    $process = $null
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     try {
-        $exit = $process.ExitCode
-        if (($exit -eq 0) -ne $Success) {
-            throw "$Scenario failed, unexpected exit code $exit. $(Get-Content -LiteralPath $err -Raw)"
+        # Capture the original bytes: subsequent scenarios inspect stderr for
+        # the exact inactive backup warning, not just the exit code.
+        $outputFile = [IO.File]::Create($out)
+        $errorFile = [IO.File]::Create($err)
+        $process = [Diagnostics.Process]::Start($start)
+        $stdout = $process.StandardOutput.BaseStream.CopyToAsync($outputFile)
+        $stderr = $process.StandardError.BaseStream.CopyToAsync($errorFile)
+        $timedOut = -not $process.WaitForExit(120000)
+        if ($timedOut) {
+            if (-not $process.HasExited) { $process.Kill() }
+            if (-not $process.WaitForExit(5000)) { throw "$Scenario timed out and Setup did not stop." }
         }
-        Write-Output ("Setup: {0}; exit {1}; PASS" -f $Scenario, $exit)
-    } finally { $process.Dispose() }
+        if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($stdout, $stderr), 5000)) {
+            throw "$Scenario did not finish writing its output."
+        }
+        $exit = $process.ExitCode
+    } finally {
+        try {
+            if ($process) {
+                try {
+                    if (-not $process.HasExited) { $process.Kill(); [void]$process.WaitForExit(5000) }
+                } finally { $process.Dispose() }
+            }
+        } finally {
+            if ($outputFile) { $outputFile.Dispose() }
+            if ($errorFile) { $errorFile.Dispose() }
+        }
+    }
+
+    if ($timedOut) { throw "$Scenario timed out. $(Get-Content -LiteralPath $err -Raw)" }
+    # Program.Main returns 1 on a handled installation error, never a crash or timeout.
+    $expected = if ($Success) { 0 } else { 1 }
+    if ($exit -ne $expected) {
+        throw "$Scenario failed, unexpected exit code $exit (expected $expected). $(Get-Content -LiteralPath $err -Raw)"
+    }
+    Write-Output ("Setup: {0}; exit {1}; PASS; {2:N2}s" -f $Scenario, $exit, $clock.Elapsed.TotalSeconds)
 }
 
 function OfflineMode([string]$Path) { @('--sdk-zip', ('"{0}"' -f $Path)) }
