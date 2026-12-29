@@ -22,6 +22,11 @@ on:
       - 'src/LibraryComponentEditor/ConstructionTree/Lua/Evaluation/SolidRecipe.cs'
       - 'src/LibraryComponentEditor/Numerics/NumericValue.cs'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
@@ -34,8 +39,29 @@ jobs:
         shell: powershell
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Select public dependency cache directories
+        run: |
+          "NUGET_PACKAGES=$(Join-Path $env:RUNNER_TEMP 'LceNuGetPackages')" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
+          "LCE_NATIVE_CACHE=$(Join-Path $env:RUNNER_TEMP 'LceNativeCache')" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding UTF8
+      - name: Native cache key
+        id: native-key
+        run: |
+          $key = & .\tools\Build\Get-NativeBuildKey.ps1
+          "key=$key" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding UTF8
+      - name: Cache public NuGet packages
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          path: ${{ runner.temp }}/LceNuGetPackages
+          key: lce-probe-nuget-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', '**/packages.lock.json', '**/NuGet.config', '**/nuget.config') }}
+      - name: Cache public native binary
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          path: ${{ runner.temp }}/LceNativeCache
+          key: lce-native-v1-${{ steps.native-key.outputs.key }}
       - name: Build pinned experimental DLL and probe
-        run: .\tools\BooleanPrototype\Build-Probe.ps1
+        run: .\tools\BooleanPrototype\Build-Probe.ps1 -NativeCacheDirectory $env:LCE_NATIVE_CACHE
       - name: Check real Helix meshes with native library outside Renga
         run: |
           $package = Resolve-Path artifacts/BooleanPrototype
