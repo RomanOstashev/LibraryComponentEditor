@@ -103,9 +103,26 @@ local function readWidth() return Dimensions_Width end
         Assert ($luaCode.Text -ceq $renamed -and [IO.File]::ReadAllText($lua) -ceq $renamed -and
             $parameters.SelectedItem.Name -ceq 'end' -and $geometry.Content.Bounds.SizeX -eq 150) 'The linked rename touched shadowed code or broke geometry.'
 
+        function Test-LinkedHistoryWhileDraft($historyButton, [string]$keyModifiers, [string]$expectedLua, [string]$expectedJson) {
+            Clear-ConstructionSelection $tree
+            Select-ModelingNode $editor $tree 'shape'
+            Close-ModelingCard $editor $card
+            $scale = $editor.FindName('ModelingTools').FindName('ScaleButton')
+            Assert $scale.IsEnabled 'The deferred Scale draft is unavailable for the linked history test.'
+            Click-ModelingButton $scale
+            Set-ModelingInput (Get-ModelingField $editor $card 3) '2'
+            Assert (-not $historyButton.IsEnabled -and $card.IsVisible) 'Linked Lua/JSON history remained enabled during a dirty draft.'
+            Invoke-LceShortcut $editor $scene Z $keyModifiers
+            Assert ($card.IsVisible -and (Get-ModelingField $editor $card 3).Text -ceq '2' -and
+                [IO.File]::ReadAllText($lua) -ceq $expectedLua -and [IO.File]::ReadAllText($json) -ceq $expectedJson) 'Linked history changed source or lost the dirty draft.'
+            Invoke-ModelingKey $scene Escape
+            if ($card.IsVisible) { Close-ModelingCard $editor $card }
+        }
+        Test-LinkedHistoryWhileDraft $undo 'Control' $renamed $renamedJson
         Click-ModelingButton $undo
         Assert ($luaCode.Text -ceq $source -and [IO.File]::ReadAllText($json) -ceq $beforeRename -and
             $parameters.SelectedItem.Name -ceq 'Width') 'Undo did not restore and select the linked parameter in one step.'
+        Test-LinkedHistoryWhileDraft $redo 'Control, Shift' $source $beforeRename
         Click-ModelingButton $redo
         Assert ($luaCode.Text -ceq $renamed -and [IO.File]::ReadAllText($json) -ceq $renamedJson -and
             $parameters.SelectedItem.Name -ceq 'end') 'Redo did not replay both files.'

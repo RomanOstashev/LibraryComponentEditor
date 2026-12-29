@@ -37,6 +37,9 @@ namespace LibraryComponentEditor.LogicChecks
                 ("atomic multi-construction and port deletion", BatchRemoval),
                 ("STDL tangent edge flag and saved source", TangentEdgesRoundTrip),
                 ("inline Boolean method chains and safe editing", BooleanInlineChains),
+                ("global constructors and publication shadowing", GlobalConstructorsAndPublications),
+                ("ambiguous imported parameter groups", AmbiguousParameterGroups),
+                ("unresolved Lua parameter references", UnresolvedParameterReferences),
                 ("template history storage", HistoryStorage)
             };
             int failures = 0;

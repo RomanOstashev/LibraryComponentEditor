@@ -1,0 +1,85 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
+using LibraryComponentEditor.ConstructionTree.Lua;
+using LibraryComponentEditor.ParametersJson;
+
+namespace LibraryComponentEditor.LogicChecks
+{
+    internal static partial class Program
+    {
+        private static void AmbiguousParameterGroups()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                fixture.Open();
+                string path = fixture.Template.ParametersPath;
+                string original = File.ReadAllText(path);
+                ParametersDocument.Update(path, root =>
+                {
+                    var groups = root.Element("styleParameters");
+                    var a = groups.Elements("item").First();
+                    var b = new XElement(a);
+                    ParametersDocument.SetField(a, "text", "First");
+                    ParametersDocument.SetField(b, "text", "Second");
+                    groups.Add(b);
+                    return root;
+                }, null);
+                string before = File.ReadAllText(path);
+                var catalog = StyleEntryCatalog.Load(path, StyleEntryKind.ParameterGroups);
+                var parent = catalog.RootEntries.Single(entry => entry.Text == "Second");
+                var parameter = StyleEntryCatalog.Parameters(parent).First();
+                var draft = StyleEntry.CreateDraft(parameter, parameter.Name, "Changed");
+                foreach (Func<StyleEntryCatalog, StyleEntry> change in new Func<StyleEntryCatalog, StyleEntry>[] {
+                    current => current.Save(parent, parameter, new XElement(draft)),
+                    current => current.Duplicate(parent, parameter),
+                    current => { current.Delete(parent, parameter); return null; }
+                })
+                {
+                    bool rejected = false;
+                    try { StyleEntryCatalog.Update(path, StyleEntryKind.ParameterGroups, change, null); }
+                    catch (IOException) { rejected = true; }
+                    Check(rejected && File.ReadAllText(path) == before,
+                        "A command addressed the wrong group among duplicate technical names.");
+                }
+            }
+        }
+
+        private static void UnresolvedParameterReferences()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                const string valid = "\nlocal body=CreateBlock(100, 100, 100)\nlocal g=ModelGeometry()\ng:AddSolid(body)\nStyle.SetDetailedGeometry(g)";
+                foreach (string access in new[] {
+                    "local key='Width'; local w=Style.GetParameterValues()['Dimensions'][key]",
+                    "local p=Style.GetParameterValues(); local key='Width'; local w=p.Dimensions[key]",
+                    "local p=Style.GetParameterValues(); local key='Width'; local dims=p.Dimensions; local w=dims[key]",
+                    "local get=Style.GetParameter; local w=get('Dimensions','Width')",
+                    "local p=Style.GetParameterValues(); local function readAll(x) return x.Dimensions.Width end; local w=readAll(p)",
+                    "local dims=Style.GetParameterValues().Dimensions; local w=Style.GetParameter('Dimensions', key)"
+                })
+                {
+                    var source = access + valid;
+                    var analysis = fixture.Parser.Analyze(source);
+                    Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic == null,
+                        "The opaque reference fixture must remain saveable and preview independent geometry: " + access);
+                    foreach (string replacement in new[] { "NewWidth", null })
+                    {
+                        bool blocked = false;
+                        try { LuaParameterEdit.Apply(source, analysis, "Dimensions", "Width", replacement); }
+                        catch (IOException) { blocked = true; }
+                        Check(blocked, "A dynamic or escaped parameter reference was not protected: " + access);
+                    }
+                }
+                string knownGroup = "local key='Width'; local w=Style.GetParameterValues()['Dimensions'][key]\nlocal d=Style.GetParameter('Other','Depth'):GetValue()" + valid;
+                var knownAnalysis = fixture.Parser.Analyze(knownGroup);
+                Check(LuaParameterEdit.Apply(knownGroup, knownAnalysis, "Other", "Depth", "NewDepth").Contains("NewDepth"),
+                    "A dynamic reference in a known separate group blocked an unrelated static edit.");
+                string harmless = "local Style={GetParameter=function() end}; local x=Style.GetParameter('Dimensions','Width')";
+                Check(LuaParameterEdit.Apply(harmless, fixture.Parser.Analyze(harmless), "Dimensions", "Width", null) == harmless,
+                    "An unrelated local Style table was mistaken for a STDL parameter reference.");
+            }
+        }
+    }
+}
