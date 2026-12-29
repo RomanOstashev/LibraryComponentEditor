@@ -33,20 +33,14 @@ namespace LibraryComponentEditor.Scene3D
             FillLight.Direction = -KeyLight.Direction;
 
             GridLines.SetLineColor((Color)FindResource("SceneGridColor"));
-            GridLines.Refresh(Viewport.Camera);
-            Viewport.CameraChanged += (sender, args) =>
-            {
-                GridLines.Refresh(Viewport.Camera);
-                RefreshGuides();
-                RefreshEdgeDepthOffset();
-            };
+            InitializeCameraProjection();
             SizeChanged += (sender, args) => RefreshGuides();
             Viewport.Viewport.SizeChanged += (sender, args) =>
             {
                 // A splitter or opening a card can arrange the inner viewport after the control.
                 // Project the outlines using the final viewport size, not the previous layout.
                 RefreshGuides();
-                RefreshEdgeDepthOffset();
+                RefreshLineDepthOffsets();
             };
         }
 
@@ -64,34 +58,6 @@ namespace LibraryComponentEditor.Scene3D
             return modifiers == ModifierKeys.None &&
                 (key == Key.W || key == Key.A || key == Key.S || key == Key.D || key == Key.Q || key == Key.Z)
                 || modifiers == ModifierKeys.Control && (key == Key.C || key == Key.Insert);
-        }
-
-        private void RefreshEdgeDepthOffset()
-        {
-            double width = Viewport.Viewport.ActualWidth;
-            if (width <= 0)
-                return;
-            // Helix constructs screen-space quads at the line's center depth. On a concave edge
-            // both adjoining faces can cover the quad. Bias by approximately one stroke width in
-            // world depth, not a constant scene-unit displacement or an always-visible overlay.
-            // Helix 2.27.3 subtracts DepthOffset from homogeneous screen Z before unprojection.
-            double bias;
-            if (Viewport.Camera is PerspectiveCamera perspective)
-            {
-                bias = 2 * perspective.NearPlaneDistance * Math.Tan(perspective.FieldOfView * Math.PI / 360)
-                    * AcceptedEdges.Thickness / width;
-            }
-            else if (Viewport.Camera is OrthographicCamera orthographic)
-            {
-                bias = orthographic.Width * AcceptedEdges.Thickness / width /
-                    (orthographic.FarPlaneDistance - orthographic.NearPlaneDistance);
-            }
-            else return;
-            if (!NumericValue.IsFinite(bias) || bias <= 0)
-                return;
-            AcceptedEdges.DepthOffset = bias;
-            SelectedEdges.DepthOffset = bias;
-            DraftEdges.DepthOffset = bias;
         }
 
         private void UpdateFitModelAvailability() => FitModelButton.IsEnabled = HasVisibleGeometry;

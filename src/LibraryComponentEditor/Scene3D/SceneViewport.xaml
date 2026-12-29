@@ -11,7 +11,6 @@
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/ViewportTools.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <system:Double x:Key="AxisThickness">1.5</system:Double>
-            <system:Double x:Key="AxisDepthOffset">0.01</system:Double>
             <system:Double x:Key="SolidEdgeThickness">1.25</system:Double>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -44,19 +43,19 @@
                 </ModelVisual3D.Content>
             </ModelVisual3D>
             <helix:LinesVisual3D x:Name="AxisX" Points="0,0,0 1000,0,0" Color="{StaticResource SceneAxisXColor}"
-                                 Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
+                                 Thickness="{StaticResource AxisThickness}" />
             <helix:LinesVisual3D x:Name="AxisY" Points="0,0,0 0,1000,0" Color="{StaticResource SceneAxisYColor}"
-                                 Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
+                                 Thickness="{StaticResource AxisThickness}" />
             <helix:LinesVisual3D x:Name="AxisZ" Points="0,0,0 0,0,1000" Color="{StaticResource SceneAxisZColor}"
-                                 Thickness="{StaticResource AxisThickness}" DepthOffset="{StaticResource AxisDepthOffset}" />
+                                 Thickness="{StaticResource AxisThickness}" />
             <!-- Slightly behind the colored axes so the outline does not replace their direction colors. -->
-            <helix:LinesVisual3D x:Name="LocalBasisOutline" Color="{StaticResource SceneDraftEdgeColor}" Thickness="6" DepthOffset="0.009" />
-            <helix:LinesVisual3D x:Name="LocalBasisX" Color="{StaticResource SceneAxisXColor}" Thickness="3" DepthOffset="{StaticResource AxisDepthOffset}" />
-            <helix:LinesVisual3D x:Name="LocalBasisY" Color="{StaticResource SceneAxisYColor}" Thickness="3" DepthOffset="{StaticResource AxisDepthOffset}" />
-            <helix:LinesVisual3D x:Name="LocalBasisZ" Color="{StaticResource SceneAxisZColor}" Thickness="3" DepthOffset="{StaticResource AxisDepthOffset}" />
-            <helix:LinesVisual3D x:Name="BasisGhostX" Color="{StaticResource SceneAxisXColor}" Thickness="3" DepthOffset="{StaticResource AxisDepthOffset}" />
-            <helix:LinesVisual3D x:Name="BasisGhostY" Color="{StaticResource SceneAxisYColor}" Thickness="3" DepthOffset="{StaticResource AxisDepthOffset}" />
-            <helix:LinesVisual3D x:Name="BasisGhostZ" Color="{StaticResource SceneAxisZColor}" Thickness="3" DepthOffset="{StaticResource AxisDepthOffset}" />
+            <helix:LinesVisual3D x:Name="LocalBasisOutline" Color="{StaticResource SceneDraftEdgeColor}" Thickness="6" />
+            <helix:LinesVisual3D x:Name="LocalBasisX" Color="{StaticResource SceneAxisXColor}" Thickness="3" />
+            <helix:LinesVisual3D x:Name="LocalBasisY" Color="{StaticResource SceneAxisYColor}" Thickness="3" />
+            <helix:LinesVisual3D x:Name="LocalBasisZ" Color="{StaticResource SceneAxisZColor}" Thickness="3" />
+            <helix:LinesVisual3D x:Name="BasisGhostX" Color="{StaticResource SceneAxisXColor}" Thickness="3" />
+            <helix:LinesVisual3D x:Name="BasisGhostY" Color="{StaticResource SceneAxisYColor}" Thickness="3" />
+            <helix:LinesVisual3D x:Name="BasisGhostZ" Color="{StaticResource SceneAxisZColor}" Thickness="3" />
             <ModelVisual3D x:Name="AcceptedGeometry" />
             <helix:LinesVisual3D x:Name="AcceptedEdges" Color="{StaticResource SceneSolidEdgeColor}"
                                  Thickness="{StaticResource SolidEdgeThickness}" />

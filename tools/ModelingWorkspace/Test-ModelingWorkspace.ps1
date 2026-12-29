@@ -39,6 +39,7 @@
 . (Join-Path $PSScriptRoot 'BooleanOperandSelectionChecks.ps1')
 . (Join-Path $PSScriptRoot 'PortPlacementChecks.ps1')
 . (Join-Path $PSScriptRoot 'PortAxisChecks.ps1')
+. (Join-Path $PSScriptRoot 'OrthographicGuideChecks.ps1')
 
 function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]$scenario = 'All') {
     $all = $scenario -eq 'All'
@@ -76,6 +77,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
         Measure-LceTestStep 'Test-PlacementBasisPrecision' { Test-PlacementBasisPrecision $editor $json $lua }
         Measure-LceTestStep 'Test-PlacementBasisVisibility' { Test-PlacementBasisVisibility $editor $json $lua }
         Measure-LceTestStep 'Test-PlacementBasisSelection' { Test-PlacementBasisSelection $editor $json $lua }
+        Measure-LceTestStep 'Test-OrthographicGuides' { Test-OrthographicGuides $editor $json $lua }
         Measure-LceTestStep 'Test-PlacementBasisActions' { Test-PlacementBasisActions $editor $json $lua }
         Measure-LceTestStep 'Test-PlacementBasisExpressions' { Test-PlacementBasisExpressions $editor $json $lua }
         Measure-LceTestStep 'Test-PlacementBasisPointPicking' { Test-PlacementBasisPointPicking $editor $json $lua }
