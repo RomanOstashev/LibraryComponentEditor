@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.ComponentModel;
 using System.Linq;
 using System.Windows;
@@ -110,7 +109,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
             internal StyleParameterOption Option { get; }
             public string Caption => $"{Option.GroupLabel} / {Option.Label}";
-            public string Working => Option.Value.ToString("G10", CultureInfo.CurrentCulture);
+            public string Working => Option.FormatValue("G10");
             public event PropertyChangedEventHandler PropertyChanged;
 
             public string Text

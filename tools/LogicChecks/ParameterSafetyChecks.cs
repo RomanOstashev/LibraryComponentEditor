@@ -66,11 +66,17 @@ namespace LibraryComponentEditor.LogicChecks
         {
             const string json = @"{""styleParameters"":[{""name"":""IntegerGroup"",""params"":["
                 + @"{""name"":""Upper"",""type"":""Integer"",""default"":9007199254740994,""max"":9007199254740995},"
-                + @"{""name"":""Lower"",""type"":""Integer"",""default"":9007199254740994,""min"":9007199254740993}]}]}";
+                + @"{""name"":""Lower"",""type"":""Integer"",""default"":9007199254740994,""min"":9007199254740993},"
+                + @"{""name"":""Unrepresentable"",""type"":""Integer"",""default"":9007199254740993,""min"":9007199254740993,""max"":9007199254740993}]}]}";
             var values = StyleParameterValues.Read(json);
             var upper = values.FindOption("IntegerGroup", "Upper", true);
             var lower = values.FindOption("IntegerGroup", "Lower", true);
             Check(upper != null && lower != null, "Exact integer fixture did not load.");
+            Check(!values.TryGet("IntegerGroup", "Unrepresentable", out _, out _, out var diagnostic)
+                && diagnostic.Contains("точно представить") && values.FindOption("IntegerGroup", "Unrepresentable", true) == null,
+                "An integer default was silently rounded outside its exact domain.");
+            Check(upper.FormatValue("G10") == "9007199254740994" && upper.ChoiceValue.StartsWith("9007199254740994"),
+                "A representable integer default was rounded by display formatting.");
             Check(values.IsTrialValueValid(upper, 9007199254740994d) && !values.IsTrialValueValid(upper, 9007199254740996d),
                 "A rounded upper bound accepted a trial beyond its exact maximum.");
             Check(values.IsTrialValueValid(lower, 9007199254740994d) && !values.IsTrialValueValid(lower, 9007199254740992d),

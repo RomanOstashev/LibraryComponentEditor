@@ -126,6 +126,13 @@ namespace LibraryComponentEditor.ParametersJson
                 return false;
             }
 
+            if (type == "Integer" && TryReadInteger(parameter.Element("default"), out long integer)
+                && (!NumericValue.TryGetExactInteger(integer, out long roundTrip) || roundTrip != integer))
+            {
+                error = $"Целое значение параметра {path} нельзя точно представить в 3D-предпросмотре.";
+                return false;
+            }
+
             if (!TryReadNumber(parameter.Element("default"), type, out value))
             {
                 error = $"У параметра {path} нет корректного числового значения по умолчанию.";
