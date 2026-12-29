@@ -23,6 +23,11 @@ on:
       - 'src/LibraryComponentEditor/ConstructionTree/Lua/Evaluation/SolidRecipe.cs'
       - 'src/LibraryComponentEditor/Numerics/NumericValue.cs'
   workflow_dispatch:
+    inputs:
+      benchmark_native_cache:
+        description: Compare actual native cache hit and rebuild in a temporary source copy
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -63,6 +68,9 @@ jobs:
           key: lce-native-v1-${{ steps.native-key.outputs.key }}
       - name: Build pinned experimental DLL and probe
         run: .\tools\BooleanPrototype\Build-Probe.ps1 -NativeCacheDirectory $env:LCE_NATIVE_CACHE
+      - name: Benchmark native cache with actual input changes
+        if: ${{ inputs.benchmark_native_cache || github.event.pull_request.number == 137 }}
+        run: .\tools\Build\Measure-NativeCache.ps1 -NativeCacheDirectory $env:LCE_NATIVE_CACHE
       - name: Check real Helix meshes with native library outside Renga
         run: |
           $package = Resolve-Path artifacts/BooleanPrototype

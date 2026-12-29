@@ -24,30 +24,51 @@ function Get-NativeRecipeHash([string]$Repository, [string]$Toolchain) {
     } finally { $sha.Dispose() }
 }
 
-function Get-NativeToolchainId {
+function Get-NativeToolchain {
+    # The cache must describe the very same instance/toolset that CMake will use,
+    # including on a machine with side-by-side Visual Studio installations.
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-    $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json
-    if ($LASTEXITCODE -ne 0) { throw 'Cannot identify the Visual Studio C++ toolchain.' }
+    $vs = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot identify the Visual Studio 2022 C++ toolchain.' }
     $installations = ConvertFrom-Json -InputObject ($vs -join "`n")
     $installation = @($installations)[0]
-    if (-not $installation.installationPath) { throw 'Visual Studio C++ tools were not found.' }
+    if (-not $installation.installationPath) { throw 'Visual Studio 2022 C++ tools were not found.' }
     $vc = (Get-Content -LiteralPath (Join-Path $installation.installationPath 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
-    $cl = Join-Path $installation.installationPath "VC/Tools/MSVC/$vc/bin/Hostx64/x64/cl.exe"
-    $compiler = (Get-Item -LiteralPath $cl).VersionInfo.FileVersion
+    $compilerRoot = Join-Path $installation.installationPath "VC/Tools/MSVC/$vc/bin/Hostx64/x64"
+    $compiler = (Get-Item -LiteralPath (Join-Path $compilerRoot 'cl.exe')).VersionInfo.FileVersion
+    $linker = (Get-Item -LiteralPath (Join-Path $compilerRoot 'link.exe')).VersionInfo.FileVersion
     $cmake = & cmake --version
     if ($LASTEXITCODE -ne 0 -or -not $cmake) { throw 'Cannot identify CMake.' }
-    $sdkRoots = Get-ChildItem -LiteralPath (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/Include') -Directory |
-        Select-Object -ExpandProperty Name | Sort-Object
-    return (@(
+    $sdkRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10'
+    $sdk = Get-ChildItem -LiteralPath (Join-Path $sdkRoot 'Include') -Directory |
+        Where-Object { $_.Name -match '^10\.0\.\d+\.\d+$' -and
+            (Test-Path -LiteralPath (Join-Path $sdkRoot "Lib/$($_.Name)/um/x64/kernel32.lib")) -and
+            (Test-Path -LiteralPath (Join-Path $sdkRoot "Lib/$($_.Name)/ucrt/x64/ucrt.lib")) } |
+        Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1 -ExpandProperty Name
+    if (-not $sdk) { throw 'Complete Windows SDK x64 was not found.' }
+    if ($env:CMAKE_TOOLCHAIN_FILE) { throw 'A custom CMake toolchain cannot use the verified native cache.' }
+    $identity = (@(
         'Windows-x64-Release-VisualStudio17'
         $env:ImageOS
         $env:ImageVersion
+        $installation.installationPath
         $installation.installationVersion
         $vc
         $compiler
+        $linker
         $cmake[0]
-        ($sdkRoots -join ',')
+        $sdk
+        # Compiler/linker flags from the environment can change the binary.
+        foreach ($name in 'CL', '_CL_', 'LINK', '_LINK_', 'CXXFLAGS', 'LDFLAGS') {
+            "$name=$([Environment]::GetEnvironmentVariable($name))"
+        }
     ) -join '|')
+    return [pscustomobject]@{
+        Identity = $identity
+        GeneratorArguments = @('-G', 'Visual Studio 17 2022',
+            '-A', "x64,version=$sdk", '-T', "v143,host=x64,version=$vc",
+            "-DCMAKE_GENERATOR_INSTANCE=$($installation.installationPath)")
+    }
 }
 
 function Test-NativeCache([string]$Directory, [string]$Key) {

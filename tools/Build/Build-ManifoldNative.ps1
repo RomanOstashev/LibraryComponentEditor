@@ -41,9 +41,12 @@ if (((Get-Content -LiteralPath "$source/LICENSE" -Raw) -replace "`r`n", "`n") -c
 [IO.Directory]::CreateDirectory($Output) | Out-Null
 $outputDll = Join-Path $Output 'LceBooleanNative.dll'
 $key = $null
+$generatorArguments = @('-G', 'Visual Studio 17 2022', '-A', 'x64')
 if ($CacheDirectory) {
     . "$PSScriptRoot/NativeCache.ps1"
-    $key = & "$PSScriptRoot/Get-NativeBuildKey.ps1"
+    $toolchain = Get-NativeToolchain
+    $key = Get-NativeRecipeHash $repo $toolchain.Identity
+    $generatorArguments = $toolchain.GeneratorArguments
     if (Test-NativeCache $CacheDirectory $key) {
         Copy-Item -LiteralPath (Join-Path $CacheDirectory 'LceBooleanNative.dll') -Destination $outputDll -Force
         Write-Output "Manifold cache: verified hit ($key)."
@@ -54,7 +57,7 @@ if ($CacheDirectory) {
     if (Test-Path -LiteralPath $build) { Remove-Item -LiteralPath $build -Recurse -Force }
 }
 
-Invoke-Checked cmake @('-S', "$repo/src/LibraryComponentEditor.Native", '-B', $build, '-G', 'Visual Studio 17 2022', '-A', 'x64', "-DMANIFOLD_SOURCE_DIR=$source")
+Invoke-Checked cmake (@('-S', "$repo/src/LibraryComponentEditor.Native", '-B', $build) + $generatorArguments + @("-DMANIFOLD_SOURCE_DIR=$source"))
 Invoke-Checked cmake @('--build', $build, '--config', 'Release', '--parallel', '2', '--target', 'LceBooleanNative')
 Copy-Item -LiteralPath "$build/Release/LceBooleanNative.dll" -Destination $outputDll -Force
 if ($CacheDirectory) { Save-NativeCache $CacheDirectory $key $outputDll }
