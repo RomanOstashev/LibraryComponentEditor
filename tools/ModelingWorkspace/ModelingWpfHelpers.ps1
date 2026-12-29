@@ -71,6 +71,15 @@ function Invoke-ModelingKey($control, [Windows.Input.Key]$key, [bool]$handled = 
     Assert ($event.Handled -eq $handled) "Unexpected handling for $key."
 }
 
+function Invoke-LceShortcut($editor, $source, [string]$key, [string]$modifiers, [bool]$handled = $true, [bool]$repeat = $false) {
+    $method = $editor.GetType().GetMethod('TryHandleShortcut', [Reflection.BindingFlags]'Instance, NonPublic')
+    $gesture = [Windows.Input.Key]$key
+    $modifierKeys = [Windows.Input.ModifierKeys]$modifiers
+    $result = $method.Invoke($editor, @($source, $gesture, $modifierKeys, $repeat))
+    Assert ($result -eq $handled) "Unexpected shortcut handling: $modifiers+$key."
+    $editor.UpdateLayout()
+}
+
 function Get-ModelingField($editor, $card, [int]$index, [string]$name = 'ValueInput') {
     $editor.UpdateLayout()
     $table = $card.FindName('Fields')

@@ -86,8 +86,10 @@
     Assert ($parameters.Text -ceq $jsonText) 'Modeling undo corrupted the local JSON undo stack.'
 
     Assert ($redo.IsEnabled -and $historyFrom.Invoke($editor, @($tree, $true)) -and
-        -not $historyFrom.Invoke($editor, @($parameters.TextArea, $true))) 'Ctrl+Y did not distinguish the source editor from the modeling tree.'
-    Click-ModelingButton $redo
+        -not $historyFrom.Invoke($editor, @($parameters.TextArea, $true))) 'Ctrl+Shift+Z did not distinguish the source editor from the modeling tree.'
+    Invoke-LceShortcut $editor $tree Y Control $false
+    Assert ($code.Text -ceq $created -and $redo.IsEnabled) 'The retired Ctrl+Y still repeats a template action.'
+    Invoke-LceShortcut $editor $tree Z "Control, Shift"
     Assert ($code.Text -ceq $edited -and [IO.File]::ReadAllText($lua) -ceq $edited -and
         $geometry.Content.Bounds.SizeX -eq 260 -and $tree.SelectedItem.Node.Name -ceq 'block_1') 'Redo did not restore the accepted size and selected body.'
     Click-ModelingButton $undo

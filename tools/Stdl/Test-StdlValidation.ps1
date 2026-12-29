@@ -37,7 +37,7 @@ function Invoke-StdlExportChoice($editor, [scriptblock]$choose, [switch]$confirm
                 [void]$confirm.GetType().GetMethod('OnClick', [Reflection.BindingFlags]'Instance, NonPublic').Invoke($confirm, $null)
             }
         } else {
-            Click-ModelingButton $button
+            Invoke-LceShortcut $editor $editor.FindName('Constructions') E Control
         }
     } finally {
         $field.SetValue($editor, $original)

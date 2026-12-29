@@ -1,6 +1,8 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using LibraryComponentEditor.UI;
 
 namespace LibraryComponentEditor.ModelingWorkspace
 {
@@ -11,10 +13,35 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal event Action PortRequested;
         internal event Action ReversePortAxisRequested;
 
+        private readonly ButtonShortcuts _shortcuts = new ButtonShortcuts();
+
         public ModelingPalette()
         {
             InitializeComponent();
+            const ModifierKeys create = ModifierKeys.Control | ModifierKeys.Shift;
+            _shortcuts.Register(CreateBlockButton, Key.B, create);
+            _shortcuts.Register(CreateCylinderButton, Key.C, create);
+            _shortcuts.Register(CreateSphereButton, Key.S, create);
+            _shortcuts.Register(CreateConeButton, Key.N, create);
+            _shortcuts.Register(CreatePyramidButton, Key.P, create);
+            _shortcuts.Register(CreatePrismButton, Key.R, create);
+            _shortcuts.Register(PlacePortButton, Key.T, create);
+            _shortcuts.Register(CreatePlacementButton, Key.M, create);
+
+            _shortcuts.Register(ShiftButton, Key.M, ModifierKeys.Shift);
+            _shortcuts.Register(RotateButton, Key.R, ModifierKeys.Shift);
+            _shortcuts.Register(CloneButton, Key.C, ModifierKeys.Shift);
+            _shortcuts.Register(ScaleButton, Key.S, ModifierKeys.Shift);
+            _shortcuts.Register(TransformButton, Key.T, ModifierKeys.Shift);
+            _shortcuts.Register(TangentEdgesButton, Key.E, ModifierKeys.Shift);
+
+            _shortcuts.Register(SubtractButton, Key.S, ModifierKeys.Alt);
+            _shortcuts.Register(UniteButton, Key.U, ModifierKeys.Alt);
+            _shortcuts.Register(IntersectButton, Key.I, ModifierKeys.Alt);
         }
+
+        internal bool TryHandleShortcut(Key key, ModifierKeys modifiers, bool repeat) =>
+            _shortcuts.TryExecute(key, modifiers, repeat);
 
         internal void SetContextActions(bool solid, bool port, bool shift, bool rotate, bool clone, bool reverse,
             (bool Visible, bool Enabled) scale,
@@ -39,7 +66,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             SetAction(TangentEdgesButton, visible, enabled);
             string caption = show ? "Скрыть касательные рёбра" : "Показать касательные рёбра";
-            TangentEdgesButton.ToolTip = caption;
+            _shortcuts.SetCaption(TangentEdgesButton, caption);
             System.Windows.Automation.AutomationProperties.SetName(TangentEdgesButton, caption);
         }
 

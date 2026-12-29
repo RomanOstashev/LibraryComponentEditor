@@ -92,7 +92,7 @@ namespace LibraryComponentEditor
             StyleEntryList.TryAction(StatusText, () =>
             {
                 var script = PrepareEdit(parent, original, null);
-                if (!ConfirmationWindow.Confirm(this, groups ? "Удаление группы" : "Удаление параметра", message, "Удалить"))
+                if (!ConfirmationWindow.Confirm(this, groups ? "Удаление группы" : "Удаление параметра", message, "Удалить", confirmOnEnter: true))
                     return;
                 Change(parent, catalog =>
                 {

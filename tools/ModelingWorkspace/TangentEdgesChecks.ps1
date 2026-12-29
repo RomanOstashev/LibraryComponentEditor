@@ -27,9 +27,9 @@ Style.SetDetailedGeometry(g)
         $edgeCount = $edges.Points.Count
         Assert ($edgeCount -gt 0 -and $button.Visibility -eq 'Collapsed') 'Tangent action is available without selection or cylinder rims are missing.'
         Select-ModelingNode $editor $tree 'body'
-        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Скрыть касательные рёбра') 'Default tangent action state is wrong.'
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Скрыть касательные рёбра (Shift+E)') 'Default tangent action state is wrong.'
         Assert-ActionIcon $button 'TangentEdgesActionIcon' 22
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $editor.FindName('Constructions') E Shift
         $hidden = [IO.File]::ReadAllText($lua)
         Assert ($hidden -ceq $source.Replace('CreateRightCircularCylinder(30,100)', 'CreateRightCircularCylinder(30,100):ShowTangentEdges(false)')) 'Hidden flag did not save exactly one boolean call.'
         Assert-TangentNode 'Скрывать касательные рёбра'
@@ -37,7 +37,7 @@ Style.SetDetailedGeometry(g)
         # The command selects its action row; the scene moves the highlighted
         # cylinder's regular rims into SelectedEdges, not AcceptedEdges.
         Assert ($edges.Points.Count -eq 0 -and $selectedEdges.Points.Count -eq $edgeCount) 'Hidden flag removed or added highlighted cylinder rims.'
-        Assert ($button.ToolTip -ceq 'Показать касательные рёбра') 'Hidden flag did not update the command state.'
+        Assert ($button.ToolTip -ceq 'Показать касательные рёбра (Shift+E)') 'Hidden flag did not update the command state.'
         Click-ModelingButton $button
         $shown = [IO.File]::ReadAllText($lua)
         Assert ($shown -ceq $hidden.Replace('ShowTangentEdges(false)', 'ShowTangentEdges(true)')) 'Repeated toggle duplicated the terminal action.'
@@ -50,7 +50,7 @@ Style.SetDetailedGeometry(g)
         Assert-TangentNode 'Показывать касательные рёбра'
         Open-TestStyleTemplate $editor $folder
         Select-ModelingNode $editor $tree 'body'
-        Assert ($button.ToolTip -ceq 'Скрыть касательные рёбра' -and (Get-FileHash $json).Hash -eq $hash) 'Reopened flag or parameters changed.'
+        Assert ($button.ToolTip -ceq 'Скрыть касательные рёбра (Shift+E)' -and (Get-FileHash $json).Hash -eq $hash) 'Reopened flag or parameters changed.'
         Assert-TangentNode 'Показывать касательные рёбра'
         Clear-ConstructionSelection $tree
         Assert ($edges.Points.Count -eq $edgeCount -and $selectedEdges.Points.Count -eq 0 -and $geometry.Content.Bounds -eq $bounds) 'Reopened cylinder lost its normal unselected rims or changed geometry.'
@@ -120,7 +120,7 @@ Style.SetDetailedGeometry(detailedGeometry)
     $joinCount = @($edges.Points | Where-Object { [Math]::Abs($_.Z - 30) -lt 1e-6 -and $_.X -lt 150 }).Count
     Assert ($joinCount -eq 0) 'A hidden tangent join was restored by another Boolean or transformation.'
     Select-ModelingNode $editor $tree 'final'
-    Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Показать касательные рёбра') 'An inherited hidden seam exposes the wrong command.'
+    Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Показать касательные рёбра (Shift+E)') 'An inherited hidden seam exposes the wrong command.'
     Click-ModelingButton $button
     Clear-ConstructionSelection $tree
     Assert (@($edges.Points | Where-Object { [Math]::Abs($_.Z - 30) -lt 1e-6 -and $_.X -lt 150 }).Count -gt 0 -and
@@ -176,7 +176,7 @@ function Test-StandaloneTangentActions($editor, [string]$json, [string]$lua, [st
         [IO.File]::WriteAllText($lua, $source)
         Open-TestStyleTemplate $editor $folder
         Select-ModelingNode $editor $tree $nodeName
-        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Показать касательные рёбра') 'An existing consumed flag is not editable.'
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Показать касательные рёбра (Shift+E)') 'An existing consumed flag is not editable.'
         Click-ModelingButton $button
         Assert ([IO.File]::ReadAllText($lua) -ceq $source.Replace('ShowTangentEdges(false)', 'ShowTangentEdges(true)') -and
             (Get-FileHash $json).Hash -eq $hash) 'Toggling consumed flag rewrote neighboring source or parameters.'

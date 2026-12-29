@@ -68,7 +68,7 @@ Style.SetDetailedGeometry(detailedGeometry)
         Assert (-not $picking.GetValue($scene) -and $camera.Position -eq $firstView -and
             $basisSource.Contains('Placement3D(Point3D(125, -70, 0)') -and -not $basisSource.Contains('AddSolid(placement_1)')) 'Basis click did not save exactly one auxiliary object.'
 
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $root C "Control, Shift"
         $radius = Get-ModelingField $editor $card 0
         Assert ($card.IsVisible -and $radius.DataContext.Label -ceq 'Радиус' -and ($card.FindName('Fields').Items.Label -join '|') -ceq 'Основание|Радиус|Высота|Система координат' -and -not $pointButton.IsVisible) 'Cylinder did not open in the shared card.'
         Assert ($radius.Text -ceq '100' -and (Get-ModelingField $editor $card 1).Text -ceq '100' -and

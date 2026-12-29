@@ -137,7 +137,7 @@
                     </StackPanel>
                     <TextBlock x:Name="PrismVertexCountText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
-                <DataGrid x:Name="Fields" SelectionChanged="PrismFieldSelectionChanged" Style="{StaticResource EntryTableWithoutFiller}"
+                <DataGrid x:Name="Fields" PreviewKeyDown="NavigateFieldValues" SelectionChanged="PrismFieldSelectionChanged" Style="{StaticResource EntryTableWithoutFiller}"
                           IsReadOnly="True" MinHeight="0" RowHeight="{x:Static system:Double.NaN}" MinRowHeight="{StaticResource EntryTableRowHeight}" MaxHeight="{x:Static system:Double.PositiveInfinity}" BorderThickness="0"
                           GridLinesVisibility="Horizontal" AutomationProperties.Name="Параметры тела">
                     <DataGrid.Columns>

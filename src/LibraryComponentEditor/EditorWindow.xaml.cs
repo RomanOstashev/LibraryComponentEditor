@@ -19,6 +19,7 @@ namespace LibraryComponentEditor
         public EditorWindow()
         {
             InitializeComponent();
+            InitializeWindowShortcuts();
             SourcesPane.ConstructionsChanged += ShowConstructionModel;
             SourcesPane.ModelingAvailabilityChanged += UpdateModelingActions;
             SourcesPane.ParametersSaved += ReloadInspector;

@@ -80,17 +80,17 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding VisibilityState}" Value="Visible">
                     <Setter TargetName="VisibilityButton" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="VisibilityButton" Property="ToolTip" Value="Скрыть" />
+                    <Setter TargetName="VisibilityButton" Property="ToolTip" Value="Скрыть (Ctrl+H для выделения)" />
                     <Setter TargetName="VisibilityIcon" Property="Source" Value="{DynamicResource VisibleObjectIcon}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding VisibilityState}" Value="Hidden">
                     <Setter TargetName="VisibilityButton" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="VisibilityButton" Property="ToolTip" Value="Показать" />
+                    <Setter TargetName="VisibilityButton" Property="ToolTip" Value="Показать (Ctrl+Shift+H для выделения)" />
                     <Setter TargetName="VisibilityIcon" Property="Source" Value="{DynamicResource HiddenObjectIcon}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding VisibilityState}" Value="Mixed">
                     <Setter TargetName="VisibilityButton" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="VisibilityButton" Property="ToolTip" Value="Частично скрыто · показать всё" />
+                    <Setter TargetName="VisibilityButton" Property="ToolTip" Value="Частично скрыто · показать всё (Ctrl+Shift+H для выделения)" />
                     <Setter TargetName="VisibilityIcon" Property="Source" Value="{DynamicResource MixedObjectIcon}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsSelectedInSet}" Value="True">

@@ -13,9 +13,9 @@
     $scalePoints = $scene.GetType().GetField('_scalePoints', $flags)
     $scaleOverlay = $scene.FindName('ScalePointsOverlay')
     Assert ($scale.IsEnabled -and $scale.IsVisible) 'Body scale action is unavailable.'
-    Assert ($clone.ToolTip -ceq 'Копировать' -and [Windows.Automation.AutomationProperties]::GetName($clone) -ceq 'Копировать' -and
-        $scale.ToolTip -ceq 'Масштабировать' -and [Windows.Automation.AutomationProperties]::GetName($scale) -ceq 'Масштабировать') 'Action labels contain redundant body wording.'
-    Click-ModelingButton $scale
+    Assert ($clone.ToolTip -ceq 'Копировать (Shift+C)' -and [Windows.Automation.AutomationProperties]::GetName($clone) -ceq 'Копировать' -and
+        $scale.ToolTip -ceq 'Масштабировать (Shift+S)' -and [Windows.Automation.AutomationProperties]::GetName($scale) -ceq 'Масштабировать') 'Action labels contain redundant body wording.'
+    Invoke-LceShortcut $editor $editor.FindName("Constructions") S Shift
     Assert (-not $apply.IsVisible -and -not $card.FindName('CancelButton').IsVisible) 'Scale exposes Apply or Cancel buttons.'
     Set-ModelingInput (Get-ModelingField $editor $card 0) '40'
     Set-ModelingInput (Get-ModelingField $editor $card 3) '0'

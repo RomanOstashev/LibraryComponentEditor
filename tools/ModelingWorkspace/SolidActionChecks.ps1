@@ -51,7 +51,7 @@ Style.SetDetailedGeometry(geometry)
             $palette.FindName('ReversePortAxisButton').Visibility -eq 'Collapsed') 'Selected solid did not show only solid actions.'
         Assert-ModelingActionColumns $editor $palette @($shift, $rotate, $clone, $scale)
         Test-ScaleActions $editor $json $lua $source
-        Click-ModelingButton $shift
+        Invoke-LceShortcut $editor $root M Shift
         $field = Get-ModelingField $editor $card 0
         Set-ModelingInput $field '=Габариты.Ширина/2'
         Invoke-ModelingKey $field Enter
@@ -75,7 +75,7 @@ Style.SetDetailedGeometry(geometry)
         $updated = [IO.File]::ReadAllText($lua)
         Assert ($updated -ceq $committed.Replace('Shift((Dimensions_Width/2), 0, 0)', 'Shift((Dimensions_Width/2), 10, 0)')) 'Editing accumulated a second shift or rewrote other code.'
 
-        Click-ModelingButton $rotate
+        Invoke-LceShortcut $editor $root R Shift
         $zeroAngle = Get-ModelingField $editor $card 0
         Assert ($zeroAngle.Text -ceq '0') 'A new rotation must default to zero degrees.'
         Set-ModelingInput $zeroAngle '=180-180'
@@ -123,7 +123,7 @@ Style.SetDetailedGeometry(geometry)
         $radiusItem.ItemContainerGenerator.ContainerFromItem($radiusRow.Inputs[0]).IsSelected = $true
         Assert ($card.SelectedItem.Header -ceq 'Параметры тела') 'Selecting a parameter reference did not reopen body parameters.'
         Select-ModelingNode $editor $root 'cylinder'
-        Click-ModelingButton $clone
+        Invoke-LceShortcut $editor $root C Shift
         $editor.UpdateLayout()
         $blockRow = $root.Items | Where-Object { $_.Node.Name -ceq 'block' }
         $blockItem = $root.ItemContainerGenerator.ContainerFromItem($blockRow)

@@ -42,6 +42,24 @@ Style.SetDetailedGeometry(result)
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not open the B03-B05 template.'
         $jsonHash = (Get-FileHash $json).Hash
+        Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreateBlockButton')
+        $draftX = Get-ModelingField $editor $card 0
+        [void]$draftX.Focus()
+        Set-ModelingInput $draftX '=Габариты.Диаметр * 2'
+        $draftX.CaretIndex = $draftX.Text.IndexOf('Диаметр') + 2
+        $draftCompletion = $card.GetType().GetMethod('OpenCompletionAtCaret', $flags)
+        Assert ($draftCompletion.Invoke($card, @($draftX))) 'Could not open completion while typing the X formula.'
+        Invoke-ModelingKey $draftX Tab
+        $draftY = Get-ModelingField $editor $card 1
+        Assert ($draftY.IsKeyboardFocused -and $preview.Content.Bounds.SizeX -eq 80 -and
+            -not $card.FindName('ParameterCompletion').IsOpen) 'Tab did not finish X and focus Y in the new block.'
+        Set-ModelingInput $draftY '=Габариты.Диаметр * 3'
+        Invoke-ModelingKey $draftY Tab
+        $draftZ = Get-ModelingField $editor $card 2
+        Assert ($draftZ.IsKeyboardFocused -and $preview.Content.Bounds.SizeX -eq 80 -and
+            $preview.Content.Bounds.SizeY -eq 120 -and [IO.File]::ReadAllText($lua) -ceq $source -and
+            (Get-FileHash $json).Hash -eq $jsonHash) 'Tab committed the new block or lost its draft formulas.'
+        Close-ModelingCard $editor $card
         $id = ($root.Items | Where-Object { $_.Node.Name -ceq 'first' }).Node.Id
         [void]$edit.Invoke($editor, @($id))
         $inputBox = Get-ModelingField $editor $card 1
@@ -100,8 +118,14 @@ Style.SetDetailedGeometry(result)
         Assert ($inputBox.Text -ceq '=Габариты.Диаметр / 0' -and
             $card.FindName('DraftError').Text -match 'Деление на ноль' -and
             [IO.File]::ReadAllText($lua) -ceq $source) 'Invalid inline formula lost its text or changed the script.'
+        Invoke-ModelingKey $inputBox Tab
+        Assert ($inputBox.IsKeyboardFocused -and $inputBox.Text -ceq '=Габариты.Диаметр / 0' -and
+            [IO.File]::ReadAllText($lua) -ceq $source) 'Tab abandoned an invalid expression.'
         Set-ModelingInput $inputBox '=math.max(Габариты.Диаметр / 2, math.min(math.pi, 4))'
-        Invoke-ModelingKey $inputBox Enter
+        Invoke-ModelingKey $inputBox Tab
+        $nextInput = Get-ModelingField $editor $card 2
+        Assert ($nextInput.IsKeyboardFocused -and $nextInput.Text -ceq '100' -and
+            -not $completion.IsOpen) 'Tab did not navigate to the next value after refreshing the saved argument.'
         $formula = [IO.File]::ReadAllText($lua)
         Assert ($formula -ceq $source.Replace('parameter_2, 60,', 'parameter_2, (math.max(parameter_1 / 2, math.min(math.pi, 4))),') -and
             (Get-ModelingField $editor $card 1).Text -ceq '=math.max(Габариты.Диаметр / 2, math.min(math.pi, 4))' -and $preview.Content.Bounds.SizeY -eq 20) 'Applying a formula changed another argument or failed to refresh its result.'

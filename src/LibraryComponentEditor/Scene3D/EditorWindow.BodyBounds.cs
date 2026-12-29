@@ -115,7 +115,7 @@ namespace LibraryComponentEditor
 
             Scene.ShowBodyBounds(_showBodyBounds ? bounds : Rect3D.Empty);
             BodyBoundsButton.IsEnabled = !bounds.IsEmpty;
-            BodyBoundsButton.ToolTip = _showBodyBounds ? "Скрыть габариты тела" : "Показать габариты тела";
+            _toolbarShortcuts.SetCaption(BodyBoundsButton, _showBodyBounds ? "Скрыть габариты тела" : "Показать габариты тела");
         }
 
         private void ToggleBodyBounds(object sender, RoutedEventArgs args)

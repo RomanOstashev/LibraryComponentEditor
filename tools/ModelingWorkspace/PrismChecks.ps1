@@ -19,9 +19,9 @@
     try {
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not open prism fixture.'
-        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Призма') 'Prism tool unavailable.'
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Призма (Ctrl+Shift+R)') 'Prism tool unavailable.'
         Assert-ActionIcon $button 'PrismActionIcon' 22
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $editor.FindName('Constructions') R "Control, Shift"
         Assert ($card.FindName('Fields').Items.Count -eq 8 -and $edges.Points.Count -eq 18 -and
             $draft.Content.Bounds.SizeZ -eq 100 -and $add.IsEnabled -and -not $remove.IsEnabled) 'Triangle prism default geometry or fields incorrect.'
         $lastY = Get-ModelingField $editor $card 6

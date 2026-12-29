@@ -18,9 +18,9 @@
     try {
         [IO.File]::WriteAllText($lua, $source)
         Assert ($open.Invoke($editor, $folder)) 'Could not open pyramid fixture.'
-        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Пирамида') 'Pyramid tool unavailable.'
+        Assert ($button.IsEnabled -and $button.ToolTip -ceq 'Пирамида (Ctrl+Shift+P)') 'Pyramid tool unavailable.'
         Assert-ActionIcon $button 'PyramidActionIcon' 22
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $editor.FindName('Constructions') P "Control, Shift"
         Assert (($card.FindName('Fields').Items.Label -join '|') -ceq 'Ширина|Глубина|Высота|Система координат') 'Pyramid fields incorrect.'
         $width = Get-ModelingField $editor $card 0
         $depth = Get-ModelingField $editor $card 1

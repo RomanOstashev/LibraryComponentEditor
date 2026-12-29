@@ -21,7 +21,7 @@ function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
     $pending = $written + "`r`n-- остался в редакторе"
     $code.Text = $pending
     $open = $editor.FindName('OpenStyleButton')
-    Invoke-ConfirmationDialog $editor { Click-ModelingButton $open } 'Несохранённые изменения' 'CancelButton' 'Отбросить'
+    Invoke-ConfirmationDialog $editor { Invoke-LceShortcut $editor $tree O Control } 'Несохранённые изменения' 'CancelButton' 'Отбросить'
     Assert ($code.Text -ceq $pending -and $root.Items.Count -eq 5 -and
         [IO.File]::ReadAllText($lua) -ceq $written) 'Canceling template change lost unsaved Lua.'
     $code.Text = $written

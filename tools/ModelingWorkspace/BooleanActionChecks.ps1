@@ -68,7 +68,7 @@ Style.SetDetailedGeometry(geometry)
         Select-ConstructionRow $tree $b $none
         Select-ConstructionRow $tree $a $ctrl
         Assert ($button.IsEnabled -and $button.IsVisible) 'Two valid operands did not enable subtraction.'
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $editor.FindName('Constructions') S Alt
         $roles = Get-BooleanOperandChoice $editor $card 0
         Assert ($card.FindName('BodyTab').Header -ceq 'Вычитание' -and
             $roles.DataContext.Label -ceq 'Исходное тело' -and

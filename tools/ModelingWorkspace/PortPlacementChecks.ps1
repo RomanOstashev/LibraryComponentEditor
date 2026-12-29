@@ -31,7 +31,7 @@ Style.SetDetailedGeometry(geometry)
         $portOrigin = $button.TranslatePoint([Windows.Point]::new(0, 0), $palette)
         Assert ($origin.X -eq $portOrigin.X -and $portOrigin.Y -gt $origin.Y) 'The port icon is not below the block.'
 
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $list T "Control, Shift"
         $editor.UpdateLayout()
         Assert ($card.IsVisible -and [Windows.Controls.Grid]::GetRow($card) -eq 2 -and
             $card.SelectedItem.Header -ceq 'Параметры порта' -and $null -eq $card.FindName('PortCaption')) 'The port card must be under the tree without the port name.'
