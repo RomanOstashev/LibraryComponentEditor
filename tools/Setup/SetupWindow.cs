@@ -14,11 +14,11 @@ namespace LibraryComponentEditor.Setup
         private readonly TextBox archive = new TextBox { Name = "SdkArchive", Dock = DockStyle.Fill };
         private readonly RadioButton offline = new RadioButton
         {
-            Name = "OfflineMode", Text = "Офлайн — из локального ZIP-архива", AutoSize = true
+            Name = "OfflineMode", Text = "Офлайн - из локального ZIP-архива", AutoSize = true
         };
         private readonly RadioButton online = new RadioButton
         {
-            Name = "OnlineMode", Text = "Онлайн — скачать SDK", AutoSize = true, Checked = true
+            Name = "OnlineMode", Text = "Онлайн - скачать SDK", AutoSize = true, Checked = true
         };
         private readonly TextBox url = new TextBox
         {
@@ -43,7 +43,7 @@ namespace LibraryComponentEditor.Setup
 
         internal SetupWindow(Icon icon)
         {
-            Text = PluginInstaller.PluginName + " — установка";
+            Text = PluginInstaller.PluginName + " - установка";
             Icon = icon;
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
