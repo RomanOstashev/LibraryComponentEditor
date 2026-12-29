@@ -77,7 +77,7 @@ function Invoke-ConfirmationDialog(
         $accept = $dialog.FindName('ConfirmButton')
         $alternate = $dialog.FindName('AlternateButton')
         $prompt = $dialog.FindName('MessageText').Text
-        $deletion = $title -in 'Удаление построения', 'Удаление группы', 'Удаление параметра', 'Удаление порта'
+        $deletion = $label -ceq 'Удалить'
         Assert ($dialog.Title -ceq $title -and $dialog.Background.Color -eq $editor.Background.Color -and
             $cancel.Content -ceq 'Отмена' -and $cancel.IsDefault -eq (-not $deletion) -and $cancel.IsCancel -and
             $accept.IsDefault -eq $deletion -and $accept.Content -ceq $label) "Incorrect LCE confirmation for $title."

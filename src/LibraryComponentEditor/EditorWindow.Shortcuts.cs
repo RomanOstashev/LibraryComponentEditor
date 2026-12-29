@@ -40,6 +40,9 @@ namespace LibraryComponentEditor
             // including history; only history opts into keyboard auto-repeat.
             if (_toolbarShortcuts.TryExecute(key, modifiers, repeat))
                 return true;
+            // Keep the STDL result and cancellation pane separate from modeling.
+            if (IsInPane(SourcesPane.Validation, visual))
+                return false;
 
             // Creation shortcuts also work on the inspector selection (especially an
             // existing port), but Shift-only/Alt actions are limited to modeling surfaces.

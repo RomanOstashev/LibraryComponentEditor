@@ -62,6 +62,23 @@
     }
     Assert ([IO.File]::ReadAllText($lua) -ceq $before) 'Canceling Ctrl+N changed the template.'
 
+    # The validation report permits window commands outside its read-only text;
+    # neither a focused report textbox nor the validation surface can launch modeling.
+    $sources.SelectedItem = $sources.FindName('ValidationTab')
+    $editor.UpdateLayout()
+    $validation = $sources.FindName('Validation')
+    Invoke-LceShortcut $editor $validation.FindName('ResultText') N Control $false
+    Invoke-LceShortcut $editor $validation B 'Control, Shift' $false
+    Invoke-ModalEditorAction $editor { Invoke-LceShortcut $editor $validation N Control } 'LibraryComponentEditor.NewStyleTemplateWindow' {
+        param($dialog)
+        Assert ($dialog.FindName('CreateButton') -ne $null) 'Ctrl+N did not open the template dialog from validation.'
+        $dialog.Close()
+    }
+    Assert ([IO.File]::ReadAllText($lua) -ceq $before) 'Canceling Ctrl+N from validation changed Lua.'
+    $sources.SelectedIndex = 1
+    $editor.UpdateLayout()
+    [void]$tree.Focus()
+
     # Test the original scene clipboard command and the old disabled gestures on the actual viewport.
     $previousClipboard = [Windows.Clipboard]::GetDataObject()
     try {

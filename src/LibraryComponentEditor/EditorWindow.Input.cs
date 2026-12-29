@@ -75,16 +75,16 @@ namespace LibraryComponentEditor
                 return;
             }
 
+            if (!args.Handled && TryHandleShortcut(args.OriginalSource, key, modifiers, args.IsRepeat))
+            {
+                args.Handled = true;
+                return;
+            }
+
             if (args.OriginalSource is Visual validationInput && IsInPane(SourcesPane.Validation, validationInput))
             {
                 if (!args.Handled && args.Key == Key.Escape && modifiers == ModifierKeys.None)
                     args.Handled = SourcesPane.Validation.CancelRun();
-                return;
-            }
-
-            if (!args.Handled && TryHandleShortcut(args.OriginalSource, key, modifiers, args.IsRepeat))
-            {
-                args.Handled = true;
                 return;
             }
 
