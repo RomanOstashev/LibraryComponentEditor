@@ -99,11 +99,14 @@ namespace LibraryComponentEditor.Files
         // Recheck at the actual publication boundary, not before staging a potentially
         // large document. FileShare.Delete is required by File.Replace; as with Lua,
         // it cannot prevent another process atomically renaming this path.
-        internal static void CommitExpectedText(string path, string expected, string staged)
+        internal static void CommitExpectedText(string path, string expected, string staged) =>
+            PublishVerifiedText(path, staged, input => CheckJsonText(input, path, expected));
+
+        private static void PublishVerifiedText(string path, string staged, Action<FileStream> verify)
         {
             using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
             {
-                CheckJsonText(input, path, expected);
+                verify(input);
                 File.Replace(staged, path, null);
             }
         }
@@ -144,18 +147,12 @@ namespace LibraryComponentEditor.Files
         private static void WriteScriptText(string path, string expected, string text)
         {
             var encoding = CheckScriptText(path, expected);
-            WriteText(path, text, encoding, staged =>
+            WriteText(path, text, encoding, staged => PublishVerifiedText(path, staged, input =>
             {
-                // Check after staging the new version and deny in-place writes through replacement.
-                // Delete sharing is required by File.Replace; another atomic rename cannot be locked out.
-                using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
-                {
-                    var current = CheckScriptText(input, path, expected);
-                    if (current.CodePage != encoding.CodePage || !current.GetPreamble().SequenceEqual(encoding.GetPreamble()))
-                        throw new IOException($"Кодировка файла {Path.GetFileName(path)} изменилась. Перечитайте файл.");
-                    File.Replace(staged, path, null);
-                }
-            });
+                var current = CheckScriptText(input, path, expected);
+                if (current.CodePage != encoding.CodePage || !current.GetPreamble().SequenceEqual(encoding.GetPreamble()))
+                    throw new IOException($"Кодировка файла {Path.GetFileName(path)} изменилась. Перечитайте файл.");
+            }));
         }
 
         private static void CheckExpectedText(string path, string actual, string expected)

@@ -126,14 +126,22 @@ namespace LibraryComponentEditor.ParametersJson
                 return false;
             }
 
-            if (type == "Integer" && TryReadInteger(parameter.Element("default"), out long integer)
-                && (!NumericValue.TryGetExactInteger(integer, out long roundTrip) || roundTrip != integer))
+            var defaultValue = parameter.Element("default");
+            if (type == "Integer")
             {
-                error = $"Целое значение параметра {path} нельзя точно представить в 3D-предпросмотре.";
-                return false;
+                if (!TryReadInteger(defaultValue, out long integer))
+                {
+                    error = $"У параметра {path} нет корректного числового значения по умолчанию.";
+                    return false;
+                }
+                if (!NumericValue.TryConvertExactInteger(integer, out double exact))
+                {
+                    error = $"Целое значение параметра {path} нельзя точно представить в 3D-предпросмотре.";
+                    return false;
+                }
+                value = exact;
             }
-
-            if (!TryReadNumber(parameter.Element("default"), type, out value))
+            else if (!TryReadFloatingNumber(defaultValue, out value))
             {
                 error = $"У параметра {path} нет корректного числового значения по умолчанию.";
                 return false;
@@ -153,32 +161,26 @@ namespace LibraryComponentEditor.ParametersJson
             if (!NumericValue.IsFinite(value)
                 || !TryGetValidatedParameter(option.Group, option.Name, out var parameter, out _, out string type, out _))
                 return false;
-            return type == "Integer"
-                ? NumericValue.TryGetExactInteger(value, out long integer) && InIntegerRange(parameter.Element("min"), parameter.Element("max"), integer)
-                : InDoubleRange(parameter.Element("min"), parameter.Element("max"), type, value);
+            return InRange(parameter, type, value);
         }
 
         private static bool InRange(XElement parameter, string type, double value)
         {
             var min = parameter.Element("min");
             var max = parameter.Element("max");
-            if (type == "Integer")
-            {
-                // Keep comparisons exact for JSON integers beyond the precision of double.
-                var integer = long.Parse(parameter.Element("default").Value, CultureInfo.InvariantCulture);
-                return InIntegerRange(min, max, integer);
-            }
-
-            return InDoubleRange(min, max, type, value);
+            // Compare integer bounds before loss of precision in floating point.
+            return type == "Integer"
+                ? NumericValue.TryGetExactInteger(value, out long integer) && InIntegerRange(min, max, integer)
+                : InDoubleRange(min, max, value);
         }
 
         private static bool InIntegerRange(XElement min, XElement max, long integer) =>
             (min == null || TryReadInteger(min, out long lower) && integer >= lower)
             && (max == null || TryReadInteger(max, out long upper) && integer <= upper);
 
-        private static bool InDoubleRange(XElement min, XElement max, string type, double value) =>
-            (min == null || TryReadNumber(min, type, out double lower) && value >= lower)
-                && (max == null || TryReadNumber(max, type, out double upper) && value <= upper);
+        private static bool InDoubleRange(XElement min, XElement max, double value) =>
+            (min == null || TryReadFloatingNumber(min, out double lower) && value >= lower)
+                && (max == null || TryReadFloatingNumber(max, out double upper) && value <= upper);
 
         private static bool TryReadInteger(XElement element, out long value)
         {
@@ -187,16 +189,9 @@ namespace LibraryComponentEditor.ParametersJson
                 && long.TryParse(element.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
         }
 
-        private static bool TryReadNumber(XElement element, string type, out double value)
+        private static bool TryReadFloatingNumber(XElement element, out double value)
         {
             value = 0;
-            if (type == "Integer")
-            {
-                bool valid = TryReadInteger(element, out long integer);
-                value = integer;
-                return valid;
-            }
-
             return (string)element?.Attribute("type") == "number"
                 && double.TryParse(element.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
                 && NumericValue.IsFinite(value);

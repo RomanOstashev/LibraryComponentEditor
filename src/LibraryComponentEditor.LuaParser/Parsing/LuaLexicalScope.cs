@@ -30,6 +30,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return StaticMemberName(expression) == table && IsGlobalEnvironmentObject(ReceiverOf(expression));
         }
 
+        internal static bool IsReceiverOfStaticMember(ExpressionSyntax receiver) =>
+            receiver.Parent is ExpressionSyntax access && ReceiverOf(access) == receiver
+            && StaticMemberName(access) != null;
+
         internal static ExpressionSyntax OutermostParentheses(ExpressionSyntax expression)
         {
             while (expression.Parent is ParenthesizedExpressionSyntax parentheses)

@@ -12,8 +12,7 @@ namespace LibraryComponentEditor
             value = 0;
             if (!long.TryParse(NormalizeDecimalSeparator(text), NumberStyles.Float, CultureInfo.InvariantCulture, out long integer))
                 return false;
-            value = integer;
-            return NumericValue.TryGetExactInteger(value, out long roundTrip) && roundTrip == integer;
+            return NumericValue.TryConvertExactInteger(integer, out value);
         }
 
         internal static bool TryReadReal(string text, out double value)

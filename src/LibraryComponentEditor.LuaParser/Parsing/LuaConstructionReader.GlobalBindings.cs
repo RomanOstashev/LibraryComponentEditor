@@ -122,9 +122,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (!IsGlobalEnvironmentBinding(name, name.Identifier.ValueText))
                 return;
-            ExpressionSyntax receiver = name;
-            while (receiver.Parent is ParenthesizedExpressionSyntax parentheses)
-                receiver = parentheses;
+            var receiver = LuaLexicalScope.OutermostParentheses(name);
             if (receiver.Parent is ExpressionSyntax access && LuaLexicalScope.ReceiverOf(access) == receiver)
                 return; // A member access is handled at the assignment, if any.
             if (receiver.Parent is ExpressionListFunctionArgumentSyntax args &&
@@ -142,8 +140,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (table == null)
                 return;
             var receiver = LuaLexicalScope.OutermostParentheses(expression);
-            if (receiver.Parent is ExpressionSyntax access && LuaLexicalScope.ReceiverOf(access) == receiver
-                && LuaLexicalScope.StaticMemberName(access) != null)
+            if (LuaLexicalScope.IsReceiverOfStaticMember(receiver))
                 return;
             if (receiver.Parent is ExpressionListFunctionArgumentSyntax args && args.Parent is FunctionCallExpressionSyntax call
                 && TryRawSetTrackedTable(call, out _, out _) && args.Expressions[0] == receiver)

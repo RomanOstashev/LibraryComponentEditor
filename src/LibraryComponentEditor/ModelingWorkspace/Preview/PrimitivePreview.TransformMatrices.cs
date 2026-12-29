@@ -112,7 +112,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             NumericValue.IsFinite(matrix.M31) && NumericValue.IsFinite(matrix.M32) && NumericValue.IsFinite(matrix.M33);
 
         private static bool FinitePoint(Point3D point) =>
-            NumericValue.IsFinite(point.X) && NumericValue.IsFinite(point.Y) && NumericValue.IsFinite(point.Z);
+            NumericValue.AreFinite(point.X, point.Y, point.Z);
 
         // Normals are covectors: inverse-transpose the linear part (WPF uses row vectors).
         private static Vector3D TransformNormal(Vector3D normal, Matrix3D inverse)
