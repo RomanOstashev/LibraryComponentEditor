@@ -1,224 +1,41 @@
 # LCE · Дорожная карта моделирования
 
-Актуализировано по итогам блоков A–D · STDL 4.4 · Renga 9.4
-
-Действующие правила интерфейса и визуализации: [DESIGN.md](DESIGN.md).
-
-
-117 задач в плане: 110 в блоках A–H (93 команды, 6 задач интерфейса, 7 технических задач и 4 сценария приёмки) и 7 в блоке I.
-
-**Первый результат** — корпус с патрубком и портами, который можно открыть заново, изменить через Lua, собрать в RST и проверить в Renga. Изменения этапов A и B вошли в `main` в [PR №40](https://github.com/RomanOstashev/LibraryComponentEditor/pull/40) и [PR №56](https://github.com/RomanOstashev/LibraryComponentEditor/pull/56). Размещение портов, выбор и видимость объектов, проверка STDL и экспорт RST вошли в `main` на этапе C. Контрольный образец и автоматические проверки готовы; сквозная ручная приёмка C09 в Renga остаётся отдельной.
-
-## Первый проход · 21 задача
-
-### 01 · Первый корпус
-
-Получить первое видимое тело. Убрать временную геометрию по Esc.
-
-[A01](#a01) → [A02](#a02) → [A03](#a03) → [A04](#a04) → [A05](#a05) → [A06](#a06)
-
-### 02 · Правка и повторное открытие
-
-Изменить ширину в Lua и проверить второй размер без записи в исходники.
-
-[A07](#a07) → [A08](#a08) → [B01](#b01) → [B02](#b02) → [B03](#b03) → [B05](#b05)
-
-### 03 · Цилиндр и подключения
-
-Добавить повёрнутый патрубок, порт управления и трубопроводное подключение.
-
-[B07](#b07) → [B08](#b08) → [B09](#b09) → [C01](#c01) → [C02](#c02) → [C06](#c06)
-
-### 04 · Проверка в Renga
-
-Собрать RST. Импортировать вручную в чистый проект и проверить два типоразмера.
-
-[C07](#c07) → [C08](#c08) → [C09](#c09)
-
-## Этапы
-
-| Блок | Задач | Проверяемый результат |
-|---|---:|---|
-| [A · Первый корпус](#stage-a) | 12 | **Выполнено.** Построить корпус 800 × 300 × 500 мм. Изменить размер через дерево и через Lua, затем заново открыть шаблон. |
-| [B · Параметры и патрубок](#stage-b) | 12 | **Выполнено.** Задать радиус как D / 2. Повернуть цилиндр и переместить его относительно корпуса. Проверить два типоразмера. |
-| [C · Порты и сборка](#stage-c) | 9 | **Реализация выполнена.** Порты, видимость, проверка STDL и экспорт RST в `main`; ручная проверка двух размеров и подключения трубы по C09 отдельно. |
-| [D · Тела и операции](#stage-d) | 14 | **Реализация выполнена.** Предпросмотр булевых операций, новые примитивы, локальные СК, преобразования, касательные рёбра и габариты тела в `main`. |
-| [E · Эскиз и чертёж](#stage-e) | 17 | Воссоздать настенный блок VRF из руководства. Проверить форму по профилю, условный знак и шесть подключений. |
-| [F · Профили и кривые](#stage-f) | 20 | Получить втулку вращением и переход с прямоугольника на круг по сечениям. Сверить стыки, радиусы и порядок контуров. |
-| [G · Траектории в 3D](#stage-g) | 18 | Построить отвод по дуге, провести профиль по составному пути и проверить переход с направляющей. |
-| [H · Инженерные категории](#stage-h) | 8 | Проверить канальный нагреватель с двумя видами представления. Отдельно испытать смещённое подключение и остов изоляции. |
-| [I · Собственная библиотека компонентов WPF](#stage-i) | 7 | Интерфейс использует общие компоненты LCE. Плагин устанавливается и работает без Renga WPF Styles. |
-
-## Быстрый указатель 3D-инструментов
-
-Каждая строка ведёт к записи задачи или её подробной карточке. Два последних инструмента используют комбинации операций. Обозначение в квадратных скобках указывает на необязательный аргумент в справочной записи.
-
-| Группа | Команда | Вызов STDL |
-|---|---|---|
-| Базовые тела | [A06 · Параллелепипед](#a06) | `CreateBlock` |
-| Базовые тела | [B07 · Цилиндр](#b07) | `CreateRightCircularCylinder` |
-| Базовые тела | [D05 · Сфера](#d05) | `CreateSphere` |
-| Базовые тела | [D06 · Конус](#d06) | `CreateRightCircularCone` |
-| Базовые тела | [D07 · Эллиптический цилиндр](#d07) | `CreateRightEllipticalCylinder` |
-| Базовые тела | [D08 · Прямоугольная пирамида](#d08) | `CreateRectangularPyramid` |
-| Базовые тела | [D09 · Прямая призма](#d09) | `CreateRightPrism` |
-| По профилю или пути | [E10 · Выдавливание](#e10) | `Extrude` |
-| По профилю или пути | [F04 · Вращение профиля](#f04) | `Revolve` |
-| По профилю или пути | [F05 · Тело по сечениям](#f05) | `Loft` |
-| По профилю или пути | [G07 · Диск по траектории](#g07) | `CreateSweptDiskSolid` |
-| По профилю или пути | [G08 · Заметание профиля](#g08) | `Evolve` |
-| Булевы операции | [D02 · Вычитание](#d02) | `Subtract` |
-| Булевы операции | [D03 · Объединение](#d03) | `Unite` |
-| Булевы операции | [D04 · Пересечение тел](#d04) | `Intersect` |
-| Составные команды LCE | [G16 · Труба](#g16) | `CreateLineSegment3D + CreateSweptDiskSolid` |
-| Составные команды LCE | [G17 · Тор](#g17) | `CreateCircle2D + Revolve` |
-
-## Принципы работы
-
-### Что уже есть
-
-В LCE уже есть создание шаблона, параметры, объявления портов, исходники Lua и JSON, камера и сетка. Этап A добавил дерево, создание и редактирование параллелепипеда, синхронизацию с Lua и 3D-видом, повторное открытие шаблона и общую историю. На этапе B добавили связи с параметрами, формулы, пробные типоразмеры, цилиндр, преобразования и выбор точки на XY. На этапе C добавили контекст типа объекта, размещение и разворот портов, параметры трубопроводного подключения, множественный выбор и видимость 3D-объектов, проверку STDL и экспорт RST с совместимым RstBuilder. Этап D расширил набор тел и операций, добавил предпросмотр булевых результатов, именованные системы координат, касательные рёбра и измерение габаритов. Дерево показывает объявления в порядке Lua, независимо от порядка вычисления зависимостей. Сочетания клавиш собраны в разделе [Горячие клавиши](HOTKEY.md).
-
-### Как читать план
-
-Коды A01–I07 связывают записи задач и зависимости внутри плана. Выполненные задачи сведены в списки по блокам со ссылками на GitHub Issues; подробные критерии и проверки находятся в задачах. Полные исходные карточки с прежними формулировками доступны в [версии дорожной карты до сокращения](https://github.com/RomanOstashev/LibraryComponentEditor/blob/b7a97bcb7a8a2b9f16206d44ad8075eb054998ea/docs/ROADMAP.md). Для оставшихся задач карточка описывает сценарий приёмки и подсказывает, с какой автоматической проверки начать. Очередь 1 даёт первый работающий компонент, 2 расширяет возможности, 3 остаётся на выбор. Порядок работ определяют указанные зависимости. Цифры рядом с этапами показывают число задач, а не трудоёмкость.
-
-### Что считать командой
-
-Отдельная кнопка, режим или пункт меню получает собственную карточку. Одинаковая команда в разных представлениях описана один раз. Поля операции, например обратная глубина, уклон и толщина стенки, остаются в её карточке. Служебные классы не требуют отдельных кнопок.
-
-### Размещение команд
-
-Команда создания тела находится на панели 3D-вида. Вкладка «Параметры тела» открывается под деревом, а вкладки шаблона («Метаданные», «Параметры», «Порты») остаются справа. Удаление выполняется клавишей Del при одиночном выборе; у заголовка дерева находятся команды сворачивания и разворачивания. Управление видимостью выполняется глазиками, через ПКМ в 3D и горячие клавиши. Вписывание модели — в левом нижнем углу 3D-вида, отмена и повтор — на верхней панели команд. `Esc` отменяет черновик тела; отмена и повтор сохранённых правок описаны в A11 и A12.
-
-Для следующих команд используем общую карточку и предпросмотр. Сохраняет подтверждённое действие, а не сам предпросмотр: способ подтверждения зависит от команды (например, Enter для размеров, «Применить» для преобразования или щелчок при выборе точки на XY). `Esc` закрывает черновик тела без записи. Пробные значения типоразмера не сохраняются и не добавляют шаг истории. Новые команды не создают собственные стеки отмены. Если Lua изменился с момента открытия карточки, не перезаписываем его из устаревшего черновика. Метки «Инструменты» и «Действия» в карточках плана обозначают группы команд, а не заголовки в интерфейсе.
-
-### Работа с исходниками
-
-Источники модели — script.lua и parameters.json. Изменение из дерева правит только связанный фрагмент. При ручной правке распознаются поддержанные выражения. Прочий код сохраняется, а неполный или устаревший предпросмотр явно помечается.
-
-### Единицы и положение
-
-Размеры вводятся в миллиметрах, углы в интерфейсе и JSON — в градусах. Для операций с углом в радианах проверяем преобразование на 90°. В Placement3D задаются начало, направление Z, затем X. Начало блока — центр его нижней грани.
-
-### Что можно делать параллельно
-
-Реализация этапов A–D вошла в `main`; ручные проверки в Renga учитываются отдельно. H01–H03 не требуют завершения всех траекторий.
-
-### Граница первой версии
-
-Ориентир — инженерное оборудование в Renga Professional 9.4.34553, STDL 4.4 и Lua 5.4.6. Импорт RST в контрольный проект выполняется вручную. Автоматический импорт, армирование и выполнение произвольного Lua оставлены для отдельного планирования.
-
-### Что сверить с Renga
-
-RstBuilder проверяет входные файлы и компиляцию Lua. Поведение API, форму, порты и представления проверяем после импорта. Для 3D-дуги в G05 сверяем два значения clockwise из-за расхождения с руководством 3.0. Для скруглений проверяем крайние индексы.
-
-### Границы возможностей STDL
-
-STDL поддерживает семь базовых тел, пять способов построения тела по профилю или пути и три булевы операции. «Труба» и «Тор» — предлагаемые комбинации этих функций. Скругление угла кривой не является универсальной обработкой ребра тела.
-
-## Представления по типу объекта
-
-Детальная модель доступна во всех перечисленных случаях. [Инженерные объекты](https://help.rengabim.com/stdl/ru/engineering_system_object.html)
-
-| Тип объекта | Условное | Символьное | Остов изоляции |
-|---|:---:|:---:|:---:|
-| Оборудование, вентиляционное оборудование | Да | — | — |
-| Санитарно-техническое оборудование, осветительный прибор, электроустановочное изделие, электрический распределительный щит | — | Да | — |
-| Деталь или аксессуар трубопровода либо воздуховода | Да | Да | Да |
-
-## Общая проверка
-
-### Тело или операция
-
-Узел, карточка и 3D-вид согласованы. Размер можно связать с параметром или формулой. Поддерживаемая ручная правка Lua переживает сохранение и открытие. В итоговую геометрию не попадают скрытые операнды.
-
-### Кривая или контур
-
-Проверить положение концов, направление, замкнутость и вырожденный случай. Вспомогательный профиль выводится как графика только по отдельному действию.
-
-### Команда интерфейса
-
-Проверить доступность по выбору и типу объекта, подсказку, клавиатурный фокус и отмену. Камера, вспомогательные слои и пробные значения не меняют исходники.
-
-### Проверка перед выпуском
-
-Для каждого изменения добавить соответствующий автоматический тест. Для геометрии сравнить LCE и Renga на эталоне в двух размерах. При известных расхождениях пометить ограничения предпросмотра.
-
-### Как выбирать автопроверку
-
-В строке «Проверки через `lce-checks`» указан первый подходящий набор для карточки. Обозначение «логика» означает запуск без окна. `Formulas`, `Modeling`, `Placement` и `Transforms` означают точечные проверки окна, а `Regression` — группу полного Windows Preview. Команды и порядок запуска описаны в [навыке `lce-checks`](../.agents/skills/lce-checks/SKILL.md).
-
-«Расширить покрытие» означает, что для новой функции надо добавить проверку под критерии карточки: зелёные существующие тесты не доказывают, что новая функция работает. [PR №64](https://github.com/RomanOstashev/LibraryComponentEditor/pull/64) добавил проверки логики, быстрый запуск сценария на свежей DLL без Setup и отдельные результаты групп в Windows Preview. Перед передачей установщика нужен полный Windows Preview на итоговом коммите. Сборку RST и ручную проверку в установленной Renga, где они указаны, отмечаем отдельно от CI.
-
-## Как перенести карточку в GitHub
-
-Используйте заголовок после локального кода. Скопируйте описание вместе с критериями и строкой «Проверки через `lce-checks`». Замените локальные ссылки зависимостей номерами созданных задач и добавьте ссылку на навык из репозитория. Внешние ссылки ведут к соответствующим разделам справки и примерам.
-
-<a id="stage-a"></a>
-
-## A · Первый корпус
-
-Построить корпус 800 × 300 × 500 мм. Изменить размер через дерево и через Lua, затем заново открыть шаблон.
-
-**Статус** · Выполнено: A01–A12 вошли в `main` через PR №40. [Windows Preview](https://github.com/RomanOstashev/LibraryComponentEditor/actions/runs/48535139703) для `68fcb39` прошла; автопроверки не заменяют импорт RST в Renga.
-
-### Выполненные задачи блока A
-
-- <a id="a01"></a> **A01** · Дерево зависимостей, операнды и результаты; корень «Шаблон стиля» позднее убран по [#86](https://github.com/RomanOstashev/LibraryComponentEditor/issues/86). [#27](https://github.com/RomanOstashev/LibraryComponentEditor/issues/27)
-- <a id="a02"></a> **A02** · Двусторонняя синхронизация Lua и дерева с сохранением неизвестного кода. [#28](https://github.com/RomanOstashev/LibraryComponentEditor/issues/28)
-- <a id="a03"></a> **A03** · Общая карточка построения и временная геометрия в 3D. [#29](https://github.com/RomanOstashev/LibraryComponentEditor/issues/29)
-- <a id="a04"></a> **A04** · Применение черновика и сохранение Lua. [#30](https://github.com/RomanOstashev/LibraryComponentEditor/issues/30)
-- <a id="a05"></a> **A05** · Отмена черновика без изменения исходников. [#31](https://github.com/RomanOstashev/LibraryComponentEditor/issues/31)
-- <a id="a06"></a> **A06** · Параллелепипед, размеры и положение. [#32](https://github.com/RomanOstashev/LibraryComponentEditor/issues/32)
-- <a id="a07"></a> **A07** · Связанный выбор в дереве и 3D. [#33](https://github.com/RomanOstashev/LibraryComponentEditor/issues/33)
-- <a id="a08"></a> **A08** · Открытие папки шаблона и восстановление построений. [#34](https://github.com/RomanOstashev/LibraryComponentEditor/issues/34)
-- <a id="a09"></a> **A09** · Удаление построения с проверкой зависимостей. [#35](https://github.com/RomanOstashev/LibraryComponentEditor/issues/35)
-- <a id="a10"></a> **A10** · Вписывание модели без смены направления взгляда. [#36](https://github.com/RomanOstashev/LibraryComponentEditor/issues/36)
-- <a id="a11"></a> **A11** · Общая история: отмена сохранённых изменений Lua и JSON. [#37](https://github.com/RomanOstashev/LibraryComponentEditor/issues/37)
-- <a id="a12"></a> **A12** · Повтор сохранённых изменений Lua и JSON. [#38](https://github.com/RomanOstashev/LibraryComponentEditor/issues/38)
-
-<a id="stage-b"></a>
-
-## B · Параметры и патрубок
-
-Задать радиус как D / 2. Повернуть цилиндр и переместить его относительно корпуса. Проверить два типоразмера.
-
-**Статус** · Выполнено: B01–B12 вошли в `main` через [PR №56](https://github.com/RomanOstashev/LibraryComponentEditor/pull/56). Проверка STDL и сборка RST реализованы в C07–C08; ручная приёмка первого компонента (C09) остаётся отдельной от автопроверок.
-
-### Выполненные задачи блока B
-
-- <a id="b01"></a> **B01** · Связи с параметрами, типы и единицы измерения. [#43](https://github.com/RomanOstashev/LibraryComponentEditor/issues/43)
-- <a id="b02"></a> **B02** · Связь свойства с параметром. [#44](https://github.com/RomanOstashev/LibraryComponentEditor/issues/44)
-- <a id="b03"></a> **B03** · Формулы свойств с диагностикой ошибок. [#45](https://github.com/RomanOstashev/LibraryComponentEditor/issues/45)
-- <a id="b04"></a> **B04** · Замена связи числовым значением. [#46](https://github.com/RomanOstashev/LibraryComponentEditor/issues/46)
-- <a id="b05"></a> **B05** · Проверка типоразмера без записи пробных значений. [#47](https://github.com/RomanOstashev/LibraryComponentEditor/issues/47)
-- <a id="b06"></a> **B06** · Сброс пробных значений. [#48](https://github.com/RomanOstashev/LibraryComponentEditor/issues/48)
-- <a id="b07"></a> **B07** · Цилиндр с параметрами и положением. [#49](https://github.com/RomanOstashev/LibraryComponentEditor/issues/49)
-- <a id="b08"></a> **B08** · Перемещение тела. [#50](https://github.com/RomanOstashev/LibraryComponentEditor/issues/50)
-- <a id="b09"></a> **B09** · Поворот тела. [#51](https://github.com/RomanOstashev/LibraryComponentEditor/issues/51)
-- <a id="b10"></a> **B10** · Копирование тела. [#52](https://github.com/RomanOstashev/LibraryComponentEditor/issues/52)
-- <a id="b11"></a> **B11** · Выбор точки на рабочей плоскости. [#53](https://github.com/RomanOstashev/LibraryComponentEditor/issues/53)
-- <a id="b12"></a> **B12** · Привязка к узлам сетки. [#54](https://github.com/RomanOstashev/LibraryComponentEditor/issues/54)
-
-<a id="stage-c"></a>
-
-## C · Порты и сборка
-
-**Статус** · Реализация C01–C09 вошла в `main` через [PR №79](https://github.com/RomanOstashev/LibraryComponentEditor/pull/79), [PR №84](https://github.com/RomanOstashev/LibraryComponentEditor/pull/84), [PR №89](https://github.com/RomanOstashev/LibraryComponentEditor/pull/89), [PR №93](https://github.com/RomanOstashev/LibraryComponentEditor/pull/93), [PR №96](https://github.com/RomanOstashev/LibraryComponentEditor/pull/96). Issues закрыты, включая замену [#74](https://github.com/RomanOstashev/LibraryComponentEditor/issues/74) на [#92](https://github.com/RomanOstashev/LibraryComponentEditor/issues/92). C09: контрольный образец и автопроверки готовы; сквозная ручная проверка в Renga отдельно, без отметки о неподтверждённом результате.
-
-Поставить порт на боковую грань по формуле, собрать RST и проверить в Renga два размера и подключение трубы.
-
-### Выполненные задачи блока C
-
-- <a id="c01"></a> **C01** · Выбор типа объекта Renga в шаблоне. [#70](https://github.com/RomanOstashev/LibraryComponentEditor/issues/70)
-- <a id="c02"></a> **C02** · Размещение существующего порта в 3D. [#71](https://github.com/RomanOstashev/LibraryComponentEditor/issues/71)
-- <a id="c03"></a> **C03** · Разовый выбор точки и нормали грани, без постоянной привязки к телу. [#72](https://github.com/RomanOstashev/LibraryComponentEditor/issues/72)
-- <a id="c04"></a> **C04** · Разворот оси порта. [#73](https://github.com/RomanOstashev/LibraryComponentEditor/issues/73)
-- <a id="c05"></a> **C05** · Управление видимостью и множественным выбором; заменяет [#74](https://github.com/RomanOstashev/LibraryComponentEditor/issues/74), совместно с [#63](https://github.com/RomanOstashev/LibraryComponentEditor/issues/63). [#92](https://github.com/RomanOstashev/LibraryComponentEditor/issues/92)
-- <a id="c06"></a> **C06** · Трубопроводное подключение. [#75](https://github.com/RomanOstashev/LibraryComponentEditor/issues/75)
-- <a id="c07"></a> **C07** · Проверка исходников сохранённого STDL и совместимости RstBuilder ([#94](https://github.com/RomanOstashev/LibraryComponentEditor/issues/94)). [#76](https://github.com/RomanOstashev/LibraryComponentEditor/issues/76)
-- <a id="c08"></a> **C08** · Экспорт RST через RstBuilder. [#77](https://github.com/RomanOstashev/LibraryComponentEditor/issues/77)
+## Выполненные задачи A–C
+
+| Блок | Код | Задача | Issue |
+| --- | --- | --- | --- |
+| <a id="stage-a"></a>A · Первый корпус | <a id="a01"></a>A01 | Дерево зависимостей, операнды и результаты; корень «Шаблон стиля» позднее убран по [#86](https://github.com/RomanOstashev/LibraryComponentEditor/issues/86) | [#27](https://github.com/RomanOstashev/LibraryComponentEditor/issues/27) |
+|  | <a id="a02"></a>A02 | Двусторонняя синхронизация Lua и дерева с сохранением неизвестного кода | [#28](https://github.com/RomanOstashev/LibraryComponentEditor/issues/28) |
+|  | <a id="a03"></a>A03 | Общая карточка построения и временная геометрия в 3D | [#29](https://github.com/RomanOstashev/LibraryComponentEditor/issues/29) |
+|  | <a id="a04"></a>A04 | Применение черновика и сохранение Lua | [#30](https://github.com/RomanOstashev/LibraryComponentEditor/issues/30) |
+|  | <a id="a05"></a>A05 | Отмена черновика без изменения исходников | [#31](https://github.com/RomanOstashev/LibraryComponentEditor/issues/31) |
+|  | <a id="a06"></a>A06 | Параллелепипед, размеры и положение | [#32](https://github.com/RomanOstashev/LibraryComponentEditor/issues/32) |
+|  | <a id="a07"></a>A07 | Связанный выбор в дереве и 3D | [#33](https://github.com/RomanOstashev/LibraryComponentEditor/issues/33) |
+|  | <a id="a08"></a>A08 | Открытие папки шаблона и восстановление построений | [#34](https://github.com/RomanOstashev/LibraryComponentEditor/issues/34) |
+|  | <a id="a09"></a>A09 | Удаление построения с проверкой зависимостей | [#35](https://github.com/RomanOstashev/LibraryComponentEditor/issues/35) |
+|  | <a id="a10"></a>A10 | Вписывание модели без смены направления взгляда | [#36](https://github.com/RomanOstashev/LibraryComponentEditor/issues/36) |
+|  | <a id="a11"></a>A11 | Общая история: отмена сохранённых изменений Lua и JSON | [#37](https://github.com/RomanOstashev/LibraryComponentEditor/issues/37) |
+|  | <a id="a12"></a>A12 | Повтор сохранённых изменений Lua и JSON | [#38](https://github.com/RomanOstashev/LibraryComponentEditor/issues/38) |
+| <a id="stage-b"></a>B · Параметры и патрубок | <a id="b01"></a>B01 | Связи с параметрами, типы и единицы измерения | [#43](https://github.com/RomanOstashev/LibraryComponentEditor/issues/43) |
+|  | <a id="b02"></a>B02 | Связь свойства с параметром | [#44](https://github.com/RomanOstashev/LibraryComponentEditor/issues/44) |
+|  | <a id="b03"></a>B03 | Формулы свойств с диагностикой ошибок | [#45](https://github.com/RomanOstashev/LibraryComponentEditor/issues/45) |
+|  | <a id="b04"></a>B04 | Замена связи числовым значением | [#46](https://github.com/RomanOstashev/LibraryComponentEditor/issues/46) |
+|  | <a id="b05"></a>B05 | Проверка типоразмера без записи пробных значений | [#47](https://github.com/RomanOstashev/LibraryComponentEditor/issues/47) |
+|  | <a id="b06"></a>B06 | Сброс пробных значений | [#48](https://github.com/RomanOstashev/LibraryComponentEditor/issues/48) |
+|  | <a id="b07"></a>B07 | Цилиндр с параметрами и положением | [#49](https://github.com/RomanOstashev/LibraryComponentEditor/issues/49) |
+|  | <a id="b08"></a>B08 | Перемещение тела | [#50](https://github.com/RomanOstashev/LibraryComponentEditor/issues/50) |
+|  | <a id="b09"></a>B09 | Поворот тела | [#51](https://github.com/RomanOstashev/LibraryComponentEditor/issues/51) |
+|  | <a id="b10"></a>B10 | Копирование тела | [#52](https://github.com/RomanOstashev/LibraryComponentEditor/issues/52) |
+|  | <a id="b11"></a>B11 | Выбор точки на рабочей плоскости | [#53](https://github.com/RomanOstashev/LibraryComponentEditor/issues/53) |
+|  | <a id="b12"></a>B12 | Привязка к узлам сетки | [#54](https://github.com/RomanOstashev/LibraryComponentEditor/issues/54) |
+| <a id="stage-c"></a>C · Порты и сборка | <a id="c01"></a>C01 | Выбор типа объекта Renga в шаблоне | [#70](https://github.com/RomanOstashev/LibraryComponentEditor/issues/70) |
+|  | <a id="c02"></a>C02 | Размещение существующего порта в 3D | [#71](https://github.com/RomanOstashev/LibraryComponentEditor/issues/71) |
+|  | <a id="c03"></a>C03 | Разовый выбор точки и нормали грани, без постоянной привязки к телу | [#72](https://github.com/RomanOstashev/LibraryComponentEditor/issues/72) |
+|  | <a id="c04"></a>C04 | Разворот оси порта | [#73](https://github.com/RomanOstashev/LibraryComponentEditor/issues/73) |
+|  | <a id="c05"></a>C05 | Управление видимостью и множественным выбором; заменяет [#74](https://github.com/RomanOstashev/LibraryComponentEditor/issues/74), совместно с [#63](https://github.com/RomanOstashev/LibraryComponentEditor/issues/63) | [#92](https://github.com/RomanOstashev/LibraryComponentEditor/issues/92) |
+|  | <a id="c06"></a>C06 | Трубопроводное подключение | [#75](https://github.com/RomanOstashev/LibraryComponentEditor/issues/75) |
+|  | <a id="c07"></a>C07 | Проверка исходников сохранённого STDL и совместимости RstBuilder ([#94](https://github.com/RomanOstashev/LibraryComponentEditor/issues/94)) | [#76](https://github.com/RomanOstashev/LibraryComponentEditor/issues/76) |
+|  | <a id="c08"></a>C08 | Экспорт RST через RstBuilder | [#77](https://github.com/RomanOstashev/LibraryComponentEditor/issues/77) |
 
 <a id="c09"></a>
 
@@ -2314,3 +2131,5 @@ STDL поддерживает семь базовых тел, пять спос�
 - [Renga Software · наружный блок, Lua](https://github.com/RengaSoftware/StyleTemplateSamples/blob/master/OutdoorAirConditionerUnit/OutdoorAirConditionerUnit.lua)
 - [Renga Software · наружный блок, JSON](https://github.com/RengaSoftware/StyleTemplateSamples/blob/master/OutdoorAirConditionerUnit/OutdoorAirConditionerUnit.json)
 - [Renga Software · канальный нагреватель](https://github.com/RengaSoftware/StyleTemplateSamples/blob/master/WaterDuctHeater/WaterDuctHeater.lua)
+- [Дизайн LCE](DESIGN.md)
+- [Дорожная карта до сокращения](https://github.com/RomanOstashev/LibraryComponentEditor/blob/b7a97bcb7a8a2b9f16206d44ad8075eb054998ea/docs/ROADMAP.md)
