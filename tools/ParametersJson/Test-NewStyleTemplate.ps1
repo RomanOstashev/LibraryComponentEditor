@@ -118,7 +118,7 @@ function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
     Assert ($root.Items.Count -eq 0 -and $null -eq $root.SelectedItem -and $null -eq $root.FindName('TemplateRoot')) 'The construction tree must be empty without a template root.'
     Assert $button.IsVisible 'Missing new template action.'
     Assert-ActionIcon $button 'AddActionIcon'
-    Assert ($button.ToolTip -eq 'Создать новый шаблон стиля') 'Unexpected command tooltip.'
+    Assert ($button.ToolTip -eq 'Создать новый шаблон стиля (Ctrl+N)') 'Unexpected command tooltip.'
     $tabs = $editor.FindName('InspectorTabs')
     Assert ((($tabs.Items | ForEach-Object Header) -join '|') -ceq 'Метаданные|Параметры|Порты|Проверка типоразмера' -and
         $editor.FindName('SizeTrialTab').Visibility -eq 'Collapsed') 'Unexpected inspector tabs.'

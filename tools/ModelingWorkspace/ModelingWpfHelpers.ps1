@@ -74,7 +74,11 @@ function Invoke-ModelingKey($control, [Windows.Input.Key]$key, [bool]$handled = 
 function Invoke-LceShortcut($editor, $source, [string]$key, [string]$modifiers, [bool]$handled = $true, [bool]$repeat = $false) {
     $method = $editor.GetType().GetMethod('TryHandleShortcut', [Reflection.BindingFlags]'Instance, NonPublic')
     $gesture = [Windows.Input.Key]$key
-    $modifierKeys = [Windows.Input.ModifierKeys]$modifiers
+    $modifierKeys = [Windows.Input.ModifierKeys]::None
+    foreach ($modifier in ($modifiers -split '[, ]+')) {
+        if ($modifier) { $modifierKeys = $modifierKeys -bor [Windows.Input.ModifierKeys]$modifier }
+    }
+    $modifierKeys = [Windows.Input.ModifierKeys]$modifierKeys
     $result = $method.Invoke($editor, @($source, $gesture, $modifierKeys, $repeat))
     Assert ($result -eq $handled) "Unexpected shortcut handling: $modifiers+$key."
     $editor.UpdateLayout()
