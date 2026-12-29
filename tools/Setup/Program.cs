@@ -15,7 +15,11 @@ internal static class Program
                 if (args.Length == 1 && args[0] == "--help")
                     Console.WriteLine(InstallRequest.Usage);
                 else
-                    PluginInstaller.Install(InstallRequest.Parse(args));
+                {
+                    var warning = PluginInstaller.Install(InstallRequest.Parse(args));
+                    if (!string.IsNullOrEmpty(warning))
+                        Console.Error.WriteLine(warning);
+                }
                 return 0;
             }
 

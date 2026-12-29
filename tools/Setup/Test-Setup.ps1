@@ -151,7 +151,41 @@ try {
         $withArchive = Snapshot $root
         Run-Setup $root (OfflineMode $inside) $false 'reject archive inside the installed plugin'
         Assert-Unchanged $root $withArchive
+        $alias = Join-Path $probe 'archive alias'
+        New-Item -ItemType Junction -Path $alias -Target (Target $root) | Out-Null
+        try {
+            Run-Setup $root (OfflineMode (Join-Path $alias 'selected SDK.zip')) $false 'reject archive through junction'
+            Assert-Unchanged $root $withArchive
+        } finally {
+            [IO.Directory]::Delete($alias)
+        }
         Remove-Item -LiteralPath $inside
+
+        $targetAlias = Join-Path $probe 'Renga target alias'
+        New-Item -ItemType Junction -Path $targetAlias -Target $root | Out-Null
+        try {
+            Run-Setup $targetAlias (OfflineMode $localSdk) $false 'reject installation target through junction'
+            Assert-Unchanged $root $before
+        } finally {
+            [IO.Directory]::Delete($targetAlias)
+        }
+
+        $tempTarget = Join-Path $probe 'real temp'
+        $tempAlias = Join-Path $probe 'temp alias'
+        [IO.Directory]::CreateDirectory($tempTarget) | Out-Null
+        New-Item -ItemType Junction -Path $tempAlias -Target $tempTarget | Out-Null
+        $savedTemp = $env:TEMP
+        $savedTmp = $env:TMP
+        try {
+            $env:TEMP = $tempAlias
+            $env:TMP = $tempAlias
+            Run-Setup $root (OfflineMode $localSdk) $false 'reject redirected temporary directory'
+            Assert-Unchanged $root $before
+        } finally {
+            $env:TEMP = $savedTemp
+            $env:TMP = $savedTmp
+            [IO.Directory]::Delete($tempAlias)
+        }
 
         # A concurrent installer holding the exclusive publication lock must not be overwritten.
         $lockPath = Join-Path (Join-Path $root 'Plugins') ($pluginName + '.install.lock')
@@ -165,7 +199,8 @@ try {
         }
         Assert-Unchanged $root $before
 
-        Run-Setup $root (OfflineMode $localSdk) $true 'offline update with outbound traffic blocked'
+        [IO.File]::SetAttributes($sentinel, [IO.FileAttributes]::ReadOnly)
+        Run-Setup $root (OfflineMode $localSdk) $true 'offline update with obsolete read-only file and no outbound traffic'
         Assert-Installed $root
         if (Test-Path -LiteralPath $sentinel) { throw 'Offline update did not replace obsolete installation.' }
         if ((Get-FileHash -LiteralPath $localSdk).Hash -cne $sdkFingerprint) { throw 'Offline installer modified the local SDK archive.' }
@@ -175,13 +210,87 @@ try {
             $second = (Get-FileHash -LiteralPath (Join-Path (Target $offlineRoot) $name)).Hash
             if ($first -cne $second) { throw "Offline installations differ in $name." }
         }
+        # Refuse to traverse an obsolete backup's reparse point. Report the inactive GUID backup,
+        # preserve the new installation and leave the directory outside Plugins unchanged.
+        $external = Join-Path $probe 'external'
+        [IO.Directory]::CreateDirectory($external) | Out-Null
+        $externalFile = Join-Path $external 'outside.txt'
+        [IO.File]::WriteAllText($externalFile, 'outside plugin')
+        $externalHash = (Get-FileHash -LiteralPath $externalFile).Hash
+        $junctionName = 'linked external'
+        New-Item -ItemType Junction -Path (Join-Path (Target $root) $junctionName) -Target $external | Out-Null
+        $plugins = Join-Path $root 'Plugins'
+        try {
+            Run-Setup $root (OfflineMode $localSdk) $true 'warn about backup that cannot be safely removed'
+            if (-not (Test-Path -LiteralPath (Join-Path (Target $root) 'LibraryComponentEditor.dll'))) { throw 'New plugin not published.' }
+            $leftovers = @(Get-ChildItem -LiteralPath $plugins -Force | Where-Object { $_.Name -ne $pluginName })
+            if ($leftovers.Count -ne 1 -or $leftovers[0].Name -notmatch '^[a-f0-9]{32}$') { throw 'Expected an inactive GUID backup.' }
+            $warning = Get-Content -LiteralPath (Join-Path $probe 'stderr.txt') -Raw
+            if (-not $warning -or -not $warning.Contains($leftovers[0].FullName)) { throw 'Backup path missing from warning.' }
+            if ((Get-FileHash -LiteralPath $externalFile).Hash -cne $externalHash) { throw 'Backup cleanup followed the junction.' }
+        } finally {
+            # Remove only the test link itself, in whichever directory it ended up.
+            foreach ($directory in @(Get-ChildItem -LiteralPath $plugins -Directory)) {
+                $link = Join-Path $directory.FullName $junctionName
+                if ([IO.Directory]::Exists($link)) { [IO.Directory]::Delete($link) }
+            }
+            foreach ($backup in @(Get-ChildItem -LiteralPath $plugins -Directory | Where-Object { $_.Name -match '^[a-f0-9]{32}$' })) {
+                Remove-Item -LiteralPath $backup.FullName -Recurse -Force
+            }
+        }
+        Assert-Installed $root
+
+        # Clearing ReadOnly through a hardlink would alter the same file outside the backup.
+        # This fixture is in the fake Renga root (same volume as Plugins).
+        $linkedOutside = Join-Path $root 'outside-hardlink.txt'
+        [IO.File]::WriteAllText($linkedOutside, 'outside hardlink')
+        $linkedHash = (Get-FileHash -LiteralPath $linkedOutside).Hash
+        $linkedName = 'linked-readonly.txt'
+        New-Item -ItemType HardLink -Path (Join-Path (Target $root) $linkedName) -Target $linkedOutside | Out-Null
+        [IO.File]::SetAttributes($linkedOutside, [IO.FileAttributes]::ReadOnly)
+        try {
+            Run-Setup $root (OfflineMode $localSdk) $true 'warn without clearing read-only on an external hardlink'
+            $leftovers = @(Get-ChildItem -LiteralPath $plugins -Force | Where-Object { $_.Name -ne $pluginName })
+            if ($leftovers.Count -ne 1 -or $leftovers[0].Name -notmatch '^[a-f0-9]{32}$' -or
+                -not ((Get-Content -LiteralPath (Join-Path $probe 'stderr.txt') -Raw).Contains($leftovers[0].FullName))) {
+                throw 'Expected an inactive backup and actionable warning for a read-only hardlink.'
+            }
+            if (([IO.File]::GetAttributes($linkedOutside) -band [IO.FileAttributes]::ReadOnly) -eq 0 -or
+                (Get-FileHash -LiteralPath $linkedOutside).Hash -cne $linkedHash) {
+                throw 'Backup cleanup altered the external hardlink.'
+            }
+        } finally {
+            # These are our two fixture links; changing the attribute here is intentional.
+            [IO.File]::SetAttributes($linkedOutside, [IO.FileAttributes]::Normal)
+            foreach ($backup in @(Get-ChildItem -LiteralPath $plugins -Directory | Where-Object { $_.Name -match '^[a-f0-9]{32}$' })) {
+                Remove-Item -LiteralPath $backup.FullName -Recurse -Force
+            }
+            $leftLink = Join-Path (Target $root) $linkedName
+            if (Test-Path -LiteralPath $leftLink) { Remove-Item -LiteralPath $leftLink -Force }
+            Remove-Item -LiteralPath $linkedOutside -Force
+        }
+        Assert-Installed $root
     } finally {
         Remove-NetFirewallRule -DisplayName $ruleName
     }
 
     $uiScript = Join-Path $PSScriptRoot 'Test-SetupWindow.ps1'
-    & "$PSHOME/powershell.exe" -NoProfile -STA -File $uiScript -SetupPath $setup -TestDirectory (Join-Path $probe 'cancel Renga')
-    if ($LASTEXITCODE -ne 0) { throw 'Setup window checks failed.' }
+    $uiRenga = Join-Path $probe 'GUI Renga'
+    $uiOutput = Join-Path $probe 'gui-stdout.txt'
+    $uiErrors = Join-Path $probe 'gui-stderr.txt'
+    $uiArguments = @('-NoProfile', '-STA', '-File', ('"{0}"' -f $uiScript), '-SetupPath', ('"{0}"' -f $setup),
+        '-SdkZip', ('"{0}"' -f $localSdk), '-TestDirectory', ('"{0}"' -f $uiRenga))
+    $ui = Start-Process -FilePath "$PSHOME/powershell.exe" -ArgumentList $uiArguments -PassThru -RedirectStandardOutput $uiOutput -RedirectStandardError $uiErrors
+    try {
+        if (-not $ui.WaitForExit(90000)) {
+            $ui.Kill()
+            $ui.WaitForExit()
+            throw 'Setup window check timed out.'
+        }
+        Get-Content -LiteralPath $uiOutput
+        if ($ui.ExitCode -ne 0) { throw "Setup window checks failed. $(Get-Content -LiteralPath $uiErrors -Raw)" }
+    } finally { $ui.Dispose() }
+    Assert-Installed $uiRenga
 } finally {
     Remove-Item -LiteralPath $probe -Recurse -Force -ErrorAction SilentlyContinue
 }

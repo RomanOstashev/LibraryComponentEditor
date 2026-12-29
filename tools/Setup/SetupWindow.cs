@@ -219,11 +219,13 @@ namespace LibraryComponentEditor.Setup
                     : InstallRequest.FromArchive(location.Text.Trim(), archive.Text.Trim());
                 status.Text = request.Online ? "Загрузка и проверка SDK, установка…" : "Проверка локального SDK, установка…";
                 // Keep the COM importer on its own STA thread; never block the UI.
-                await InstallOnStaThread(request);
+                var warning = await InstallOnStaThread(request);
                 ExitCode = 0;
                 status.Text = "Установка завершена.";
-                SetupNotice.Show(this, Icon, "Установка завершена",
-                    "Плагин установлен. Перезапустите Renga, откройте проект и запустите LCE.");
+                var message = "Плагин установлен. Перезапустите Renga, откройте проект и запустите LCE.";
+                if (!string.IsNullOrEmpty(warning))
+                    message += Environment.NewLine + warning;
+                SetupNotice.Show(this, Icon, "Установка завершена", message);
             }
             catch (Exception error)
             {
@@ -240,12 +242,12 @@ namespace LibraryComponentEditor.Setup
             Close();
         }
 
-        private static Task InstallOnStaThread(InstallRequest request)
+        private static Task<string> InstallOnStaThread(InstallRequest request)
         {
-            var completion = new TaskCompletionSource<bool>();
+            var completion = new TaskCompletionSource<string>();
             var worker = new Thread(() =>
             {
-                try { PluginInstaller.Install(request); completion.SetResult(true); }
+                try { completion.SetResult(PluginInstaller.Install(request)); }
                 catch (Exception error) { completion.SetException(error); }
             }) { IsBackground = true };
             worker.SetApartmentState(ApartmentState.STA);

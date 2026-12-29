@@ -8,30 +8,33 @@ namespace LibraryComponentEditor.Setup
     {
         internal const string PluginName = "LibraryComponentEditor";
 
-        internal static void Install(InstallRequest request)
+        internal static string Install(InstallRequest request)
         {
-            var location = Path.GetFullPath(request.Location);
+            var location = request.Online ? Path.GetFullPath(request.Location) : request.Location;
+            var plugins = Path.Combine(location, "Plugins");
+            var target = Path.Combine(plugins, PluginName);
+            if (!request.Online)
+                OfflinePaths.Validate(request.SdkArchive, location, target);
             if (!File.Exists(Path.Combine(location, "Renga.exe")))
                 throw new DirectoryNotFoundException("В выбранной папке отсутствует Renga.exe.");
             EnsureRengaClosed();
-
-            var plugins = Path.Combine(location, "Plugins");
-            var target = Path.Combine(plugins, PluginName);
-            if (!request.Online && request.SdkArchive.StartsWith(target + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Скопируйте ZIP-архив за пределы папки обновляемого плагина.");
             var staging = Path.Combine(plugins, Guid.NewGuid().ToString("N"));
             var backup = Path.Combine(plugins, Guid.NewGuid().ToString("N"));
-            var scratch = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            var packageDirectory = PackageDirectory(request.Online);
+            var temp = request.Online ? Path.GetTempPath() : OfflinePaths.TempDirectory();
+            var scratch = Path.Combine(temp, Guid.NewGuid().ToString("N"));
             var prepared = Path.Combine(scratch, "Prepared");
             Directory.CreateDirectory(prepared);
             try
             {
                 // Validate and prepare everything before touching the installation directory.
                 RengaSdkArchive.Prepare(request, prepared, scratch);
-                CopyPackageFiles(prepared);
-                CopyComponentFiles("SourceEditor", prepared);
-                CopyComponentFiles("LuaParser", Path.Combine(prepared, "LuaParser"));
+                CopyPackageFiles(packageDirectory, prepared, !request.Online);
+                CopyFiles(Path.Combine(packageDirectory, "SourceEditor"), prepared, !request.Online);
+                CopyFiles(Path.Combine(packageDirectory, "LuaParser"), Path.Combine(prepared, "LuaParser"), !request.Online);
 
+                if (!request.Online)
+                    OfflinePaths.Validate(request.SdkArchive, location, target);
                 try { Directory.CreateDirectory(plugins); }
                 catch (UnauthorizedAccessException error)
                 {
@@ -39,11 +42,16 @@ namespace LibraryComponentEditor.Setup
                         "Нет доступа к папке Plugins. Если у вас есть права администратора, запустите Setup.exe от имени администратора.", error);
                 }
 
-                using (AcquireInstallLock(plugins))
+                string lockPath = Path.Combine(plugins, PluginName + ".install.lock");
+                if (!request.Online)
+                    OfflinePaths.RequireLocalPath(lockPath, allowMissing: true);
+                using (AcquireInstallLock(lockPath))
                 {
                     CopyPrepared(prepared, staging);
                     EnsureRengaClosed();
-                    Publish(staging, target, backup);
+                    if (!request.Online)
+                        OfflinePaths.Validate(request.SdkArchive, location, target);
+                    return Publish(staging, target, backup);
                 }
             }
             finally
@@ -68,11 +76,11 @@ namespace LibraryComponentEditor.Setup
             }
         }
 
-        private static FileStream AcquireInstallLock(string plugins)
+        private static FileStream AcquireInstallLock(string lockPath)
         {
             try
             {
-                return new FileStream(Path.Combine(plugins, PluginName + ".install.lock"),
+                return new FileStream(lockPath,
                     FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
             }
             catch (UnauthorizedAccessException error)
@@ -85,7 +93,7 @@ namespace LibraryComponentEditor.Setup
             }
         }
 
-        private static void Publish(string staging, string target, string backup)
+        private static string Publish(string staging, string target, string backup)
         {
             bool hadPrevious = Directory.Exists(target);
             if (hadPrevious)
@@ -109,8 +117,7 @@ namespace LibraryComponentEditor.Setup
                 }
                 throw;
             }
-            if (hadPrevious)
-                Clean(backup);
+            return hadPrevious ? ObsoleteBackup.Remove(backup) : null;
         }
 
         private static void CopyPrepared(string source, string destination)
@@ -120,7 +127,18 @@ namespace LibraryComponentEditor.Setup
                 CopyPrepared(directory, Path.Combine(destination, Path.GetFileName(directory)));
         }
 
-        private static void CopyPackageFiles(string destination)
+        private static string PackageDirectory(bool online)
+        {
+            var executable = typeof(PluginInstaller).Assembly.Location;
+            if (!online)
+            {
+                executable = OfflinePaths.Normalize(executable);
+                OfflinePaths.RequireLocalPath(executable);
+            }
+            return Path.GetDirectoryName(executable);
+        }
+
+        private static void CopyPackageFiles(string packageDirectory, string destination, bool requireLocal)
         {
             using (var files = typeof(PluginInstaller).Assembly.GetManifestResourceStream("PackageFiles.txt"))
             using (var reader = new StreamReader(files))
@@ -128,22 +146,25 @@ namespace LibraryComponentEditor.Setup
                 string entry;
                 while ((entry = reader.ReadLine()) != null)
                 {
-                    var name = Path.GetFileName(entry);
-                    File.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name), Path.Combine(destination, name));
+                    CopyFile(Path.Combine(packageDirectory, Path.GetFileName(entry)), destination, requireLocal);
                 }
             }
         }
 
-        private static void CopyComponentFiles(string component, string destination)
+        private static void CopyFiles(string source, string destination, bool requireLocal = false)
         {
-            CopyFiles(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, component), destination);
-        }
-
-        private static void CopyFiles(string source, string destination)
-        {
+            if (requireLocal)
+                OfflinePaths.RequireLocalPath(source);
             Directory.CreateDirectory(destination);
             foreach (var file in Directory.GetFiles(source))
-                File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
+                CopyFile(file, destination, requireLocal);
+        }
+
+        private static void CopyFile(string source, string destination, bool requireLocal)
+        {
+            if (requireLocal)
+                OfflinePaths.RequireLocalPath(source);
+            File.Copy(source, Path.Combine(destination, Path.GetFileName(source)));
         }
 
         private static void Clean(string directory)

@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 
 namespace LibraryComponentEditor.Setup
 {
@@ -11,15 +10,10 @@ namespace LibraryComponentEditor.Setup
                 throw new ArgumentException("Укажите папку установки Renga.");
             if (!online && string.IsNullOrWhiteSpace(sdkArchive))
                 throw new ArgumentException("Укажите локальный ZIP-архив Renga SDK.");
-            Location = location;
+            Location = online ? location : OfflinePaths.Normalize(location);
             Online = online;
             if (!online)
-            {
-                sdkArchive = Path.GetFullPath(sdkArchive);
-                if (sdkArchive.StartsWith(@"\\", StringComparison.Ordinal) ||
-                    new DriveInfo(Path.GetPathRoot(sdkArchive)).DriveType == DriveType.Network)
-                    throw new ArgumentException("Для офлайн-установки выберите ZIP-архив на локальном диске, а не в сетевой папке.");
-            }
+                sdkArchive = OfflinePaths.Normalize(sdkArchive);
             SdkArchive = sdkArchive;
         }
 
