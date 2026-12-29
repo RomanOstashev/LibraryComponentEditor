@@ -40,6 +40,8 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         Assert-ModelingActionColumns $editor $palette @($button)
 
         $card = $editor.FindName('ModelingDraft')
+        Test-PlacedPortFieldNavigation $editor $card $lua $json $script $parameters
+        Select-AxisCheckPort $editor
         Click-ModelingButton ($card.FindName('PickPointButton'))
         Assert ($button.IsVisible -and -not $button.IsEnabled) 'Reversal must remain visible but disabled while picking a point.'
         Invoke-LceShortcut $editor $root I Shift
@@ -115,4 +117,27 @@ function Test-PortAxisSourceConflicts($editor, [string]$folder, [string]$paramet
         Click-ModelingButton $button
         Assert ([IO.File]::ReadAllText($lua) -ceq $script -and [IO.File]::ReadAllText($json) -ceq $invalidText) 'Invalid port definition was edited.'
     }
+}
+
+
+function Test-PlacedPortFieldNavigation($editor, $card, [string]$lua, [string]$json, [string]$script, [string]$parameters) {
+    $x = Get-ModelingField $editor $card 0
+    [void]$x.Focus()
+    Set-ModelingInput $x '=20 + 5'
+    Invoke-ModelingKey $x Tab
+    [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    $y = Get-ModelingField $editor $card 1
+    $first = [IO.File]::ReadAllText($lua)
+    Assert ($y.IsKeyboardFocused -and $first -ceq $script.Replace('Point3D(20, 30, 40)', 'Point3D((20 + 5), 30, 40)')) 'Tab lost the next port field after formula autosave/reload.'
+    Set-ModelingInput $y '31'
+    Invoke-ModelingKey $y Tab
+    [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+    $z = Get-ModelingField $editor $card 2
+    Assert ($z.IsKeyboardFocused -and [IO.File]::ReadAllText($lua) -ceq $first.Replace('), 30, 40)', '), 31, 40)') -and
+        [IO.File]::ReadAllText($json) -ceq $parameters) 'Tab lost focus or changed unrelated port data after literal autosave.'
+    $undo = $editor.FindName('UndoModelingButton')
+    Click-ModelingButton $undo
+    Assert ([IO.File]::ReadAllText($lua) -ceq $first) 'Tab did not create one undo step per saved port edit.'
+    Click-ModelingButton $undo
+    Assert ([IO.File]::ReadAllText($lua) -ceq $script) 'Undo did not restore the original port placement.'
 }

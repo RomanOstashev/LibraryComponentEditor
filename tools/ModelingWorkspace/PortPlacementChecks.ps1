@@ -89,8 +89,11 @@ Style.SetDetailedGeometry(geometry)
         Assert ($commit.Invoke($card, $null)) 'Port Z formula was not accepted by the field.'
         Set-ModelingInput (Get-ModelingField $editor $card 3) '1'
         Set-ModelingInput (Get-ModelingField $editor $card 5) '0'
-        Finish-ModelingInput (Get-ModelingField $editor $card 5)
+        $axisZ = Get-ModelingField $editor $card 5
+        [void]$axisZ.Focus()
+        Invoke-ModelingKey $axisZ Tab
         [void]$editor.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{})
+        Assert ((Get-ModelingField $editor $card 6).IsKeyboardFocused) 'Tab must let the user repair the other port axis after an invalid combination.'
         Assert ($card.IsVisible -and $card.FindName('DraftError').Text -and
             [IO.File]::ReadAllText($lua) -ceq $snapSaved) 'Invalid axes changed the script.'
         Set-ModelingInput (Get-ModelingField $editor $card 6) '0'

@@ -102,6 +102,7 @@ namespace LibraryComponentEditor
             _closed = true;
             try
             {
+                CancelPendingPortEdit();
                 SourcesPane.Close();
             }
             finally

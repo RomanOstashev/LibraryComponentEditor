@@ -28,17 +28,18 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 // Leave normal focus traversal intact at the ends, but do not abandon
                 // an invalid expression merely because there is no adjacent input.
                 return input == _editingInput && TryGetActiveField(_editingInput, out var endField)
-                    && !FinishFieldInput(_editingInput, endField);
+                    && !FinishFieldInput(_editingInput, endField, PortEditFinished);
             }
 
             // A saved argument may reload all the rows when its formula is committed.
+            // Commit a placed port now, not via a callback after focus has moved.
             // Re-find the next value after committing, not from stale row containers.
             bool guarded = DraftInputGuard.IsActive(this);
             DraftInputGuard.SetActive(this, true);
             try
             {
                 if (input is FormulaInput formula && TryGetActiveField(formula, out var field)
-                    && !FinishFieldInput(formula, field))
+                    && !FinishFieldInput(formula, field, PortNavigationEditFinished))
                     return true;
 
                 if (Fields.IsVisible && next < Fields.Items.Count)
