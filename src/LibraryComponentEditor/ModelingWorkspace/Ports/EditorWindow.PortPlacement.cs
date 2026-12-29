@@ -21,6 +21,7 @@ namespace LibraryComponentEditor
                 ConfigurePipeTab(ModelingDraft.Draft);
             };
             Ports.PrepareScriptEdit = SourcesPane.PreparePortScriptEdit;
+            Ports.PrepareStructureGuard = SourcesPane.CaptureStructuralHistoryGuard;
             Ports.RequireCleanPortDraft = () =>
             {
                 if (ModelingDraft.Draft?.IsPort == true && HasDraftChanges)
@@ -28,6 +29,12 @@ namespace LibraryComponentEditor
             };
             Ports.LinkedChangeSaved += (before, after, undo, redo, script) =>
             {
+                if (!script.HasChanges)
+                {
+                    SourcesPane.RecordLinkedParameterChange(before, after, undo, redo, script);
+                    ConfigurePipeTab(ModelingDraft.Draft);
+                    return;
+                }
                 if (ModelingDraft.Draft?.IsPort == true)
                     ShowModelingDraft(null);
                 SourcesPane.RecordLinkedParameterChange(before, after, undo, redo, script);
@@ -35,7 +42,7 @@ namespace LibraryComponentEditor
                 RefreshPortMarker();
                 UpdateModelingActions();
             };
-            Ports.RequireUnplacedPort = SourcesPane.RequirePortWithoutLuaReferences;
+            Ports.PreparePortRemoval = SourcesPane.PreparePortRemovalGuard;
             Ports.PortSelectionChanged += () =>
             {
                 RefreshPortMarker();

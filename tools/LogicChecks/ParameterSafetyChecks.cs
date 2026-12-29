@@ -32,6 +32,36 @@ namespace LibraryComponentEditor.LogicChecks
             }
         }
 
+        private static void PairedSourcesAtCommit()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                fixture.Open();
+                string json = fixture.Template.ParametersPath, lua = fixture.Template.ScriptPath;
+                string parameters = File.ReadAllText(json), source = File.ReadAllText(lua);
+                string updatedLua = source + "\n-- linked";
+                string externalLua = source + "\n-- external";
+                File.WriteAllText(lua, externalLua);
+                var script = new TemplateScriptEdit(lua, source, updatedLua);
+                bool rejected = false;
+                try { AtomicFile.CommitLinkedParameters(json, parameters, parameters + " ", script); }
+                catch (IOException) { rejected = true; }
+                Check(rejected && File.ReadAllText(lua) == externalLua && File.ReadAllText(json) == parameters,
+                    "The JSON publication ignored a change to the linked Lua after its first commit.");
+
+                File.WriteAllText(lua, source);
+                File.WriteAllText(json, parameters + " ");
+                rejected = false;
+                try { AtomicFile.ReplaceScriptWithParametersSnapshot(lua, source, updatedLua, json, parameters); }
+                catch (IOException) { rejected = true; }
+                Check(rejected && File.ReadAllText(lua) == source && File.ReadAllText(json) == parameters + " ",
+                    "A Lua-only modeling commit accepted a changed parameter snapshot.");
+                AtomicFile.ReplaceScriptWithParametersSnapshot(lua, source, updatedLua, json, parameters + " ");
+                Check(File.ReadAllText(lua) == updatedLua && File.ReadAllText(json) == parameters + " ",
+                    "A valid paired snapshot was not accepted.");
+            }
+        }
+
         private static void AmbiguousParameterGroups()
         {
             using (var fixture = new Fixture("formulas.lua"))
@@ -78,11 +108,13 @@ namespace LibraryComponentEditor.LogicChecks
                     "local p=Style.GetParameterValues(); local key='Width'; local w=p.Dimensions[key]",
                     "local p=Style.GetParameterValues(); local key='Width'; local dims=p.Dimensions; local w=dims[key]",
                     "local get=Style.GetParameter; local w=get('Dimensions','Width')",
+                    "local S=_G.Style; local w=S.GetParameter('Dimensions','Width'):GetValue()",
+                    "local S=_ENV.Style; local w=S.GetParameter('Dimensions','Width'):GetValue()",
                     "local p=Style.GetParameterValues(); local function readAll(x) return x.Dimensions.Width end; local w=readAll(p)",
                     "local dims=Style.GetParameterValues().Dimensions; local w=Style.GetParameter('Dimensions', key)"
                 })
                 {
-                    var source = access + valid;
+                    var source = access.StartsWith("local S=", StringComparison.Ordinal) ? access : access + valid;
                     var analysis = fixture.Parser.Analyze(source);
                     Check(analysis.Diagnostic == null && analysis.VisualizationDiagnostic == null,
                         "The opaque reference fixture must remain saveable and preview independent geometry: " + access);

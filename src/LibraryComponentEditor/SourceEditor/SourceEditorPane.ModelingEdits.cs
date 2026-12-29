@@ -60,7 +60,8 @@ namespace LibraryComponentEditor.SourceEditor
             TemplateSelection? previous = request.TargetId.HasValue ? selection : request.InputId.HasValue
                 ? new TemplateSelection(TemplateSelectionKind.Construction, _luaDocument.Model.GetNode(request.InputId.Value).Name)
                 : (TemplateSelection?)null;
-            if (!TryCommitModelingChange(source, change, previous, selection, out error))
+            if (!TryCommitModelingChange(source, change, previous, selection, out error,
+                requiresParameterSnapshot ? request.ParameterSnapshot : SavedParameterSnapshot))
                 return false;
 
             resultId = FindConstruction(change.Name);
@@ -135,16 +136,17 @@ namespace LibraryComponentEditor.SourceEditor
                 return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
             if (!CheckSavedParametersSnapshot(parameterSnapshot, out error) ||
-                !TryCommitModelingChange(expected, change, selection, selection, out error))
+                !TryCommitModelingChange(expected, change, selection, selection, out error, parameterSnapshot))
                 return false;
             resultId = FindConstruction(change.Name);
             return resultId.HasValue;
         }
 
         private bool TryCommitModelingChange(string source, LuaConstructionDocument.Change change,
-            TemplateSelection? undoSelection, TemplateSelection? redoSelection, out string error)
+            TemplateSelection? undoSelection, TemplateSelection? redoSelection, out string error, string parameterSnapshot = null)
         {
-            if (!TrySaveScriptChange(source, change.Text, undoSelection, redoSelection, out error))
+            if (!TrySaveScriptChange(source, change.Text, undoSelection, redoSelection, out error,
+                parameterSnapshot ?? SavedParameterSnapshot))
                 return false;
             _luaDocument.Accept(change);
             PublishLuaModel();
@@ -186,7 +188,7 @@ namespace LibraryComponentEditor.SourceEditor
             if (expectedParameterSnapshot != null && !CheckSavedParametersSnapshot(expectedParameterSnapshot, out error))
                 return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
-            return TryCommitModelingChange(source, change, selection, selection, out error);
+            return TryCommitModelingChange(source, change, selection, selection, out error, expectedParameterSnapshot);
         }
     }
 }

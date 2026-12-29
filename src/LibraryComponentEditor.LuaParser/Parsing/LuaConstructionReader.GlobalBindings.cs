@@ -16,7 +16,35 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             LuaPrimitiveSignatures.IsBoolean(operation) || GuardsPrimitiveGlobal(operation) || operation == "rawset"
             || operation == "Point2D" || operation == "Point3D" || operation == "Vector3D"
             || operation == "Axis3D" || operation == LuaPrimitiveSignatures.PlacementOperation
-            || operation == "ModelGeometry" || operation == "Style" || operation == "Style.SetDetailedGeometry";
+            || operation == "ModelGeometry" || operation == "Style" || operation == "math";
+
+        private static bool IsTrackedTableMember(string table, string member) =>
+            table == "Style" ? member == "SetDetailedGeometry" || member == "GetParameter"
+                || member == "GetParameterValues" || member == "GetParameterGroup" || member == "GetPort"
+            : table == "math" && (member == "min" || member == "max" || member == "rad" || member == "pi");
+
+        private static void RecordTableMemberWrite(string table, string member, HashSet<string> writes)
+        {
+            if (member == null)
+                writes.Add(table);
+            else if (IsTrackedTableMember(table, member))
+                writes.Add(table + "." + member);
+        }
+
+        private string GlobalTrackedTable(ExpressionSyntax expression) =>
+            _scope.Value.IsGlobalTableObject(expression, "Style") ? "Style"
+            : _scope.Value.IsGlobalTableObject(expression, "math") ? "math" : null;
+
+        private bool IsShadowedTableMember(string table, string member) =>
+            IsShadowedStdlGlobal(table) || IsShadowedStdlGlobal(table + "." + member);
+
+        private bool CheckKnownTableCall(string table, string member)
+        {
+            if (!IsShadowedTableMember(table, member))
+                return true;
+            WarnUnsupportedSolid($"Вызов {table}.{member} может ссылаться на переопределённую функцию или значение Lua.");
+            return false;
+        }
 
         private static bool GuardsPrimitiveGlobal(string operation) =>
             LuaPrimitiveSignatures.HasEditablePlacement(operation);
@@ -69,17 +97,25 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 RecordEnvironmentMemberWrite(LuaLexicalScope.StaticStringValue(arguments.Expressions[1]), writes);
                 return true;
             }
-            if (LuaLexicalScope.WithoutParentheses(call.Expression) is IdentifierNameSyntax name
-                && name.Identifier.ValueText == "rawset" && _scope.Value.IsGlobalBinding(name)
-                && !_locals.Contains("rawset") && !IsShadowedStdlGlobal("rawset")
-                && arguments?.Expressions.Count == 3 && IsGlobalStyleTable(arguments.Expressions[0]))
+            if (TryRawSetTrackedTable(call, out string table, out arguments))
             {
-                string member = LuaLexicalScope.StaticStringValue(arguments.Expressions[1]);
-                if (member == null || member == "SetDetailedGeometry")
-                    writes.Add("Style.SetDetailedGeometry");
+                RecordTableMemberWrite(table, LuaLexicalScope.StaticStringValue(arguments.Expressions[1]), writes);
                 return true;
             }
             return false;
+        }
+
+        private bool TryRawSetTrackedTable(FunctionCallExpressionSyntax call, out string table, out ExpressionListFunctionArgumentSyntax arguments)
+        {
+            table = null;
+            arguments = call.Argument as ExpressionListFunctionArgumentSyntax;
+            if (!(LuaLexicalScope.WithoutParentheses(call.Expression) is IdentifierNameSyntax name)
+                || name.Identifier.ValueText != "rawset" || !_scope.Value.IsGlobalBinding(name)
+                || _locals.Contains("rawset") || IsShadowedStdlGlobal("rawset")
+                || arguments?.Expressions.Count != 3)
+                return false;
+            table = GlobalTrackedTable(arguments.Expressions[0]);
+            return table != null;
         }
 
         private void RecordEnvironmentEscape(IdentifierNameSyntax name, HashSet<string> writes)
@@ -100,13 +136,19 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             writes.Add("_ENV");
         }
 
-        private bool IsGlobalStyleTable(ExpressionSyntax expression)
+        private void RecordTrackedTableEscape(ExpressionSyntax expression, HashSet<string> writes)
         {
-            expression = LuaLexicalScope.WithoutParentheses(expression);
-            return expression is IdentifierNameSyntax name && name.Identifier.ValueText == "Style"
-                && _scope.Value.IsGlobalBinding(name) && !_locals.Contains("Style")
-                || LuaLexicalScope.StaticMemberName(expression) == "Style"
-                && IsGlobalEnvironmentReceiver(LuaLexicalScope.ReceiverOf(expression));
+            string table = GlobalTrackedTable(expression);
+            if (table == null)
+                return;
+            var receiver = LuaLexicalScope.OutermostParentheses(expression);
+            if (receiver.Parent is ExpressionSyntax access && LuaLexicalScope.ReceiverOf(access) == receiver
+                && LuaLexicalScope.StaticMemberName(access) != null)
+                return;
+            if (receiver.Parent is ExpressionListFunctionArgumentSyntax args && args.Parent is FunctionCallExpressionSyntax call
+                && TryRawSetTrackedTable(call, out _, out _) && args.Expressions[0] == receiver)
+                return;
+            writes.Add(table);
         }
 
         private void RecordStdlAssignment(AssignmentStatementSyntax assignment, HashSet<string> writes)
@@ -118,12 +160,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 else
                 {
                     var receiver = LuaLexicalScope.ReceiverOf(target);
-                    if (IsGlobalStyleTable(receiver))
-                    {
-                        string member = LuaLexicalScope.StaticMemberName(target);
-                        if (member == null || member == "SetDetailedGeometry")
-                            writes.Add("Style.SetDetailedGeometry");
-                    }
+                    string tracked = GlobalTrackedTable(receiver);
+                    if (tracked != null)
+                        RecordTableMemberWrite(tracked, LuaLexicalScope.StaticMemberName(target), writes);
                     else if (LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax table)
                         RecordGlobalStdlMemberWrite(table, table.Identifier.ValueText, LuaLexicalScope.StaticMemberName(target), writes);
                 }
@@ -144,16 +183,15 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (owner is SimpleFunctionNameSyntax table)
             {
-                if (table.Name.ValueText == "Style" && _scope.Value.IsGlobalBinding(table)
-                    && !_locals.Contains("Style") && member == "SetDetailedGeometry")
-                    writes.Add("Style.SetDetailedGeometry");
+                if ((table.Name.ValueText == "Style" || table.Name.ValueText == "math") && _scope.Value.IsGlobalBinding(table))
+                    RecordTableMemberWrite(table.Name.ValueText, member, writes);
                 else
                     RecordGlobalStdlMemberWrite(table, table.Name.ValueText, member, writes);
             }
-            else if (owner is MemberFunctionNameSyntax access && access.Name.ValueText == "Style"
+            else if (owner is MemberFunctionNameSyntax access && (access.Name.ValueText == "Style" || access.Name.ValueText == "math")
                 && access.BaseName is SimpleFunctionNameSyntax environment
-                && IsGlobalEnvironmentBinding(environment, environment.Name.ValueText) && member == "SetDetailedGeometry")
-                writes.Add("Style.SetDetailedGeometry");
+                && IsGlobalEnvironmentBinding(environment, environment.Name.ValueText))
+                RecordTableMemberWrite(access.Name.ValueText, member, writes);
         }
 
         // Shared write classification for executed and potentially executed code.
@@ -168,8 +206,12 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return !RecordRawSet(call, writes);
             else if (node is MethodCallExpressionSyntax)
                 return true;
-            else if (node is IdentifierNameSyntax name)
-                RecordEnvironmentEscape(name, writes);
+            else if (node is ExpressionSyntax expression)
+            {
+                RecordTrackedTableEscape(expression, writes);
+                if (expression is IdentifierNameSyntax name)
+                    RecordEnvironmentEscape(name, writes);
+            }
             return false;
         }
 

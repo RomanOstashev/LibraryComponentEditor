@@ -59,10 +59,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && preview.GetPlacement(_snapshot.IndexOf(node.Id)) == null))
                 error = "Пробные значения дают недопустимую систему координат.";
 
-            if (error == null && Model.ResultSolids.Any(node =>
-                _snapshot.Values.GetSolid(_snapshot.IndexOf(node.Id)) != null
-                && preview.GetSolid(_snapshot.IndexOf(node.Id)) == null))
-                error = "Пробные значения дают недопустимые размеры тела.";
+            if (error == null)
+                foreach (var node in Model.ResultSolids)
+                {
+                    int index = _snapshot.IndexOf(node.Id);
+                    var working = _snapshot.Values.GetSolid(index);
+                    var proposed = preview.GetSolid(index);
+                    if (working != null && (proposed == null || _preservesMesh?.Invoke(working, proposed) == false))
+                    {
+                        error = $"Пробные значения дают недопустимую геометрию тела «{node.Name}».";
+                        break;
+                    }
+                }
 
             if (error == null)
                 foreach (var port in PortPlacements)

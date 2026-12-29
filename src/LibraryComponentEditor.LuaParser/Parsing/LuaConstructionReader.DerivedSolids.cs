@@ -187,7 +187,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && TryReadCall(args.Expressions[0], "Axis3D", 2, out var axis)
                 && TryReadTriple(axis.Expressions[0], "Point3D", out var point)
                 && TryReadTriple(axis.Expressions[1], "Vector3D", out var direction)
-                && _style.TryRadians(args.Expressions[1], out var degrees) && TryReadNumber(degrees, out var angle))
+                && _style.TryRadians(args.Expressions[1], out var degrees) && CheckKnownTableCall("math", "rad") && TryReadNumber(degrees, out var angle))
             {
                 numbers = point.Concat(direction).Concat(new[] { angle }).ToArray();
                 return true;

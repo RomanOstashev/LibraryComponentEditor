@@ -334,6 +334,26 @@ Style.SetDetailedGeometry(g)
             (Get-TrialInput $editor $trials 'Габариты / Ширина').Text -ceq '850') 'A stale trial hid the valid default body after formula changes.'
         Assert ([IO.File]::ReadAllText($lua) -ceq $revised -and [IO.File]::ReadAllText($json) -ceq $savedJson -and
             -not $editor.FindName('UndoModelingButton').IsEnabled) 'Revalidating trials changed source or added history.'
+        $parameters.styleParameters[0].params[0].max = 1e20
+        $jsonEditor.FindName('Code').Text = $parameters | ConvertTo-Json -Depth 8
+        Save-Source $jsonEditor
+        $shifted = $source.Replace('CreateBlock(width, 80, 100)', 'CreateBlock(100, 80, 100):Shift(width,0,0)')
+        $luaEditor.FindName('Code').Text = $shifted
+        Save-Source $luaEditor
+        [void]$sync.Invoke($sources, $null)
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Ширина') '1000'
+        $bounds = $accepted.Content.Bounds
+        Assert ($bounds.SizeX -eq 100 -and $bounds.X + $bounds.SizeX / 2 -eq 1000) 'Valid Shift trial was rejected.'
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Ширина') '1e20'
+        Assert ($accepted.Content.Bounds -eq $bounds -and $status.Text) 'A degenerate Shift trial replaced the valid rendered mesh.'
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Ширина') '1000'
+        $changedShift = $shifted.Replace('Shift(width,0,0)', 'Shift((width - 800) * 5e17,0,0)')
+        $luaEditor.FindName('Code').Text = $changedShift
+        Save-Source $luaEditor
+        [void]$sync.Invoke($sources, $null)
+        Assert ($accepted.Content.Bounds.SizeX -eq 100 -and $accepted.Content.Bounds.X -eq -50 -and
+            $status.Text -match 'умолчанию') 'A stale degenerate Shift trial survived a source change.'
+
     } finally {
         $enabled.IsChecked = $false
         [IO.File]::WriteAllText($json, $originalJson)

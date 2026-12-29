@@ -22,30 +22,33 @@ namespace LibraryComponentEditor.Files
                 WriteScriptText(path, expected, text);
         }
 
+        internal static void ReplaceScriptWithParametersSnapshot(string path, string expected, string text,
+            string parametersPath, string expectedParameters)
+        {
+            lock (TextLock)
+            using (var input = File.OpenRead(parametersPath))
+            {
+                CheckJsonText(input, parametersPath, expectedParameters);
+                // Prevent a write/rename to the verified JSON while the Lua
+                // edit is staged and published.
+                WriteScriptText(path, expected, text);
+            }
+        }
+
         internal static void ReplaceWithScript(string path, string before, string after, TemplateScriptEdit script)
         {
             lock (TextLock)
             {
                 CheckText(path, before);
-                if (!script.HasChanges)
-                {
-                    // The linked Lua reference check must still hold during
-                    // publication of the staged JSON even when Lua is unchanged.
-                    using (var input = File.OpenRead(script.Path))
-                    {
-                        CheckScriptText(input, script.Path, script.Before);
-                        ReplaceExpectedText(path, before, after);
-                    }
-                    return;
-                }
-
-                WriteScriptText(script.Path, script.Before, script.After);
+                if (script.HasChanges)
+                    WriteScriptText(script.Path, script.Before, script.After);
                 try
                 {
-                    // Recheck before committing to preserve any edit made by another process.
-                    ReplaceExpectedText(path, before, after);
+                    // Hold the verified Lua version through JSON publication,
+                    // whether the linked operation changed Lua or only read it.
+                    CommitLinkedParameters(path, before, after, script);
                 }
-                catch (Exception failure) when (FileErrors.IsExpected(failure))
+                catch (Exception failure) when (script.HasChanges && FileErrors.IsExpected(failure))
                 {
                     try
                     {
@@ -58,6 +61,16 @@ namespace LibraryComponentEditor.Files
                     }
                     throw;
                 }
+            }
+        }
+
+        internal static void CommitLinkedParameters(string path, string before, string after, TemplateScriptEdit script)
+        {
+            lock (TextLock)
+            using (var input = File.OpenRead(script.Path))
+            {
+                CheckScriptText(input, script.Path, script.After);
+                ReplaceExpectedText(path, before, after);
             }
         }
 
@@ -89,11 +102,16 @@ namespace LibraryComponentEditor.Files
         internal static void CommitExpectedText(string path, string expected, string staged)
         {
             using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
-            using (var reader = new StreamReader(input, Encoding.UTF8, true, 1024, leaveOpen: true))
             {
-                CheckExpectedText(path, reader.ReadToEnd(), expected);
+                CheckJsonText(input, path, expected);
                 File.Replace(staged, path, null);
             }
+        }
+
+        private static void CheckJsonText(Stream input, string path, string expected)
+        {
+            using (var reader = new StreamReader(input, Encoding.UTF8, true, 1024, leaveOpen: true))
+                CheckExpectedText(path, reader.ReadToEnd(), expected);
         }
 
         private static void CheckText(string path, string expected) =>

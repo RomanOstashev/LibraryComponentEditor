@@ -57,7 +57,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         }
 
         private int PipeParameter(ExpressionSyntax expression) =>
-            _style.TryRead(LuaLexicalScope.WithoutParentheses(expression), out int reference) ? reference : -1;
+            _style.TryRead(LuaLexicalScope.WithoutParentheses(expression), out int reference, out string method)
+            && CheckKnownTableCall("Style", method) ? reference : -1;
 
         private bool SamePipeParameter(int first, int second)
         {

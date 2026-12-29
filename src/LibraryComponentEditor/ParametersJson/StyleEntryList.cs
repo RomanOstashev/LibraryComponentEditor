@@ -52,7 +52,7 @@ namespace LibraryComponentEditor.ParametersJson
             status.Text = "";
             if (texts.Before == null)
                 return;
-            if (script?.HasChanges == true)
+            if (script != null)
                 linkedChangeSaved?.Invoke(texts.Before, texts.After, previousSelection, currentSelection(), script);
             else
                 changeSaved?.Invoke(texts.Before, texts.After, previousSelection, currentSelection());

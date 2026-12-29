@@ -131,13 +131,14 @@ namespace LibraryComponentEditor.SourceEditor
             return true;
         }
 
-        internal bool TrySaveText(string text, out string message, bool resetTextUndo = false)
+        internal bool TrySaveText(string text, out string message, bool resetTextUndo = false,
+            Action<string, string, string> writeOverride = null)
         {
             string diagnostic;
             try
             {
                 diagnostic = _diagnostic?.Invoke(text);
-                _write(_path, _savedText, text);
+                (writeOverride ?? _write)(_path, _savedText, text);
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {

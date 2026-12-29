@@ -12,7 +12,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         private readonly LuaLexicalScope _scope;
         private readonly List<LuaParameterReference> _references = new List<LuaParameterReference>();
-        private readonly Dictionary<TextSpan, int> _valueAccesses = new Dictionary<TextSpan, int>();
+        private readonly Dictionary<TextSpan, (int Reference, string Method)> _valueAccesses = new Dictionary<TextSpan, (int, string)>();
         private readonly Dictionary<IVariable, bool> _tables = new Dictionary<IVariable, bool>();
         private readonly HashSet<string> _unresolvedGroups = new HashSet<string>(StringComparer.Ordinal);
 
@@ -35,7 +35,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     if (expression.Parent is MethodCallExpressionSyntax call && call.Expression == expression
                         && call.Identifier.ValueText == "GetValue"
                         && call.Argument is ExpressionListFunctionArgumentSyntax args && args.Expressions.Count == 0)
-                        _valueAccesses.Add(call.Span, index);
+                        _valueAccesses.Add(call.Span, (index, "GetParameter"));
                 }
                 else if (TryGlobalCall(expression, "Style", "GetParameterGroup", 1, out arguments)
                     && TryString(arguments.Expressions[0], out group))
@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     if (IsParameterTable(table))
                         Add(key);
                     else if (TryGroup(table, out group))
-                        _valueAccesses.Add(expression.Span, Add(group, key));
+                        _valueAccesses.Add(expression.Span, (Add(group, key), "GetParameterValues"));
                 }
             }
             if (hasStyle)
@@ -61,30 +61,42 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             foreach (var expression in root.DescendantNodes().OfType<ExpressionSyntax>())
             {
-                if (expression is IdentifierNameSyntax name && name.Identifier.ValueText == "Style"
-                    && _scope.IsGlobalBinding(name))
+                if (_scope.IsGlobalTableObject(expression, "Style"))
                 {
-                    var receiver = OutermostParentheses(name);
+                    var receiver = LuaLexicalScope.OutermostParentheses(expression);
                     if (!(receiver.Parent is ExpressionSyntax access) || LuaLexicalScope.ReceiverOf(access) != receiver
                         || LuaLexicalScope.StaticMemberName(access) == null)
                         _unresolvedGroups.Add(null); // The Style object or a dynamic member escaped.
                 }
 
+                if (_scope.IsGlobalEnvironmentObject(expression) && !(expression is ParenthesizedExpressionSyntax))
+                {
+                    var receiver = LuaLexicalScope.OutermostParentheses(expression);
+                    if (!(receiver.Parent is ExpressionSyntax access) || LuaLexicalScope.ReceiverOf(access) != receiver
+                        || LuaLexicalScope.StaticMemberName(access) == null)
+                    {
+                        bool directOtherWrite = receiver.Parent is ExpressionListFunctionArgumentSyntax arguments
+                            && arguments.Expressions.Count == 3 && arguments.Expressions[0] == receiver
+                            && arguments.Parent is FunctionCallExpressionSyntax write
+                            && LuaLexicalScope.WithoutParentheses(write.Expression) is IdentifierNameSyntax rawset
+                            && rawset.Identifier.ValueText == "rawset" && _scope.IsUnmodifiedGlobal(rawset)
+                            && LuaLexicalScope.StaticStringValue(arguments.Expressions[1]) is string key
+                            && key != "Style" && key != "_ENV";
+                        if (!directOtherWrite)
+                            _unresolvedGroups.Add(null);
+                    }
+                }
                 var owner = LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(expression));
-                bool directStyle = owner is IdentifierNameSyntax style && style.Identifier.ValueText == "Style"
-                    && _scope.IsGlobalBinding(style);
-                bool environmentStyle = LuaLexicalScope.StaticMemberName(owner) == "Style"
-                    && LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(owner)) is IdentifierNameSyntax env
-                    && (env.Identifier.ValueText == "_G" || env.Identifier.ValueText == "_ENV") && _scope.IsGlobalBinding(env);
-                if (!directStyle && !environmentStyle)
+                if (!_scope.IsGlobalTableObject(owner, "Style"))
                     continue;
+                bool directStyle = owner is IdentifierNameSyntax;
                 string method = LuaLexicalScope.StaticMemberName(expression);
                 if (method != "GetParameter" && method != "GetParameterGroup" && method != "GetParameterValues")
                     continue;
                 if (LuaLexicalScope.IsAssignmentTarget(expression))
                     continue;
 
-                var callee = OutermostParentheses(expression);
+                var callee = LuaLexicalScope.OutermostParentheses(expression);
                 if (!(callee.Parent is FunctionCallExpressionSyntax call) || call.Expression != callee
                     || !(call.Argument is ExpressionListFunctionArgumentSyntax args))
                 {
@@ -106,7 +118,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     && group != null && TryString(args.Expressions[1], out _))
                     continue; // Existing literal reference is fully editable.
                 if (method == "GetParameterGroup" && directStyle && TryGlobalCall(call, "Style", method, 1, out _)
-                    && group != null && OutermostParentheses(call).Parent is ExpressionStatementSyntax)
+                    && group != null && LuaLexicalScope.OutermostParentheses(call).Parent is ExpressionStatementSyntax)
                     continue; // Standalone literal group reference, already represented.
                 _unresolvedGroups.Add(group);
             }
@@ -114,7 +126,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private void InspectTableUsage(ExpressionSyntax expression, string group, bool table)
         {
-            var receiver = OutermostParentheses(expression);
+            var receiver = LuaLexicalScope.OutermostParentheses(expression);
             if (receiver.Parent is ExpressionSyntax access && LuaLexicalScope.ReceiverOf(access) == receiver
                 && !LuaLexicalScope.IsAssignmentTarget(access))
             {
@@ -144,15 +156,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 _unresolvedGroups.Add(group);
         }
 
-        private static ExpressionSyntax OutermostParentheses(ExpressionSyntax expression)
+        internal bool TryRead(ExpressionSyntax expression, out int reference, out string method)
         {
-            while (expression.Parent is ParenthesizedExpressionSyntax parentheses)
-                expression = parentheses;
-            return expression;
+            bool found = _valueAccesses.TryGetValue(expression.Span, out var value);
+            reference = value.Reference;
+            method = value.Method;
+            return found;
         }
-
-        internal bool TryRead(ExpressionSyntax expression, out int reference) =>
-            _valueAccesses.TryGetValue(expression.Span, out reference);
 
         internal bool IsTableDeclaration(ExpressionSyntax expression) =>
             TryGlobalCall(expression, "Style", "GetParameterValues", 0, out _);

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
 
@@ -7,6 +8,13 @@ namespace LibraryComponentEditor.SourceEditor
     public partial class SourceEditorPane
     {
         private readonly TemplateHistory _history = new TemplateHistory();
+
+        internal TemplateScriptEdit CaptureStructuralHistoryGuard()
+        {
+            if (_template == null || !LuaSource.IsEditing || LuaSource.SavedText == null)
+                throw new IOException("Недоступен сохранённый script.lua для проверки истории.");
+            return new TemplateScriptEdit(_template.ScriptPath, LuaSource.SavedText, LuaSource.SavedText);
+        }
 
         internal void RecordParametersChange(string before, string after, TemplateSelection? undoSelection,
             TemplateSelection? redoSelection)
@@ -26,9 +34,13 @@ namespace LibraryComponentEditor.SourceEditor
         }
 
         private bool TrySaveScriptChange(string before, string after, TemplateSelection? undoSelection,
-            TemplateSelection? redoSelection, out string error)
+            TemplateSelection? redoSelection, out string error, string parameterSnapshot = null)
         {
-            if (!LuaSource.TrySaveText(after, out error, resetTextUndo: true))
+            Action<string, string, string> writer = null;
+            if (parameterSnapshot != null)
+                writer = (path, expected, updated) => AtomicFile.ReplaceScriptWithParametersSnapshot(path, expected, updated,
+                    _template.ParametersPath, parameterSnapshot);
+            if (!LuaSource.TrySaveText(after, out error, resetTextUndo: true, writeOverride: writer))
                 return false;
             _history.Record(TemplateFile.Script, before, after, undoSelection, redoSelection);
             return true;

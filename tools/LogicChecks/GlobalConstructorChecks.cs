@@ -45,10 +45,25 @@ namespace LibraryComponentEditor.LogicChecks
                     "Style.SetDetailedGeometry = function(g) end",
                     "_G.Style.SetDetailedGeometry = function(g) end",
                     "function _G.Style.SetDetailedGeometry(g) end",
-                    "rawset(Style, 'SetDetailedGeometry', function(g) end)"
+                    "rawset(Style, 'SetDetailedGeometry', function(g) end)",
+                    "local S=Style; S.SetDetailedGeometry=function(g) end",
+                    "local S=_G.Style; S.SetDetailedGeometry=function(g) end",
+                    "local S=_ENV.Style; S.SetDetailedGeometry=function(g) end"
                 })
                     Check(fixture.Parser.Analyze(shadow + geometry).VisualizationDiagnostic != null,
                         "A replaced publication API produced a misleading preview: " + shadow);
+                string formulaBody = "\nlocal body=CreateBlock(w, 100, 100)" + publish;
+                foreach (var (shadow, expression) in new[] {
+                    ("local m=math; m.max=function(...) return 7 end", "math.max(100, 200)"),
+                    ("rawset(math, 'max', function(...) return 7 end)", "math.max(100, 200)"),
+                    ("local m=_G.math; m.pi=7", "math.pi * 100"),
+                    ("math.rad=function(x) return 7 end", "math.rad(90)"),
+                    ("rawset(Style, 'GetParameter', function(...) return {} end)", "Style.GetParameter('Dimensions','Width'):GetValue()"),
+                    ("local S=_ENV.Style; S.GetParameterValues=function() return {} end", "Style.GetParameterValues().Dimensions.Width")
+                })
+                    Check(fixture.Parser.Analyze(shadow + "\nlocal w=" + expression + formulaBody).VisualizationDiagnostic != null,
+                        "A replaced formula API produced a misleading preview: " + shadow);
+
                 string safe = "local function unused() Style.SetDetailedGeometry = function(g) end end" + geometry;
                 var safeDocument = fixture.Open();
                 safeDocument.Refresh(safe, fixture.Parser.Analyze(safe));

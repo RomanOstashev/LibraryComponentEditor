@@ -9,13 +9,18 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     internal sealed partial class LuaConstructionDocument
     {
         private readonly LuaDiagnostics _parser;
+        private readonly Func<SolidRecipe, SolidRecipe, bool> _preservesMesh;
         private string _parsedText;
         private string _visualizationSource;
         private StyleParameterValues _parameters;
         private LuaConstructionSnapshot _snapshot =
             new LuaConstructionSnapshot(new LuaAnalysis(null, Array.Empty<LuaConstruction>()));
 
-        internal LuaConstructionDocument(LuaDiagnostics parser) => _parser = parser;
+        internal LuaConstructionDocument(LuaDiagnostics parser, Func<SolidRecipe, SolidRecipe, bool> preservesMesh = null)
+        {
+            _parser = parser;
+            _preservesMesh = preservesMesh;
+        }
 
         internal StyleParameterValues ParameterValues => _parameters;
         internal ConstructionModel Model => _snapshot.Model;

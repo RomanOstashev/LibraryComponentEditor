@@ -82,12 +82,16 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
-            if (_style.TryRead(expression, out int reference))
+            if (_style.TryRead(expression, out int reference, out string method))
             {
+                if (!CheckKnownTableCall("Style", method))
+                    return false;
                 number = DescribeNumber(expression, 0, parameterReference: reference);
                 return true;
             }
-            if (_style.TryRadians(expression, out var operandInDegrees)
+            if (_style.TryRadians(expression, out var operandInDegrees) && !CheckKnownTableCall("math", "rad"))
+                return false;
+            if (operandInDegrees != null
                 && TryReadNumber(operandInDegrees, out var degrees, depth + 1)
                 && !degrees.ToRadians
                 && (degrees.ParameterReference >= 0 || degrees.Dependency >= 0))

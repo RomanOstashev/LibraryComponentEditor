@@ -151,6 +151,25 @@ local function readWidth() return Dimensions_Width end
         Save-Source $jsonSource
         Assert ($editor.FindName('ConstructionSourceStatus').Text -match 'диапазон' -and $luaCode.Text -ceq $renamedGroup -and
             $geometry.Content.Children.Count -eq 0) 'An out-of-range parameter generated a preview or rewrote Lua.'
+
+        # Rename an unused technical name, then introduce a manual reference
+        # to it: a JSON-only undo must not break the newly saved Lua.
+        $unbound = "local body = CreateBlock(100, 100, 100)`nlocal g = ModelGeometry()`ng:AddSolid(body)`nStyle.SetDetailedGeometry(g)"
+        [IO.File]::WriteAllText($json, ($template | ConvertTo-Json -Depth 8))
+        [IO.File]::WriteAllText($lua, $unbound)
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open the unbound history fixture.'
+        $groups.SelectedItem = $groups.Items | Where-Object Name -ceq 'Dimensions'
+        $parameters.SelectedItem = $parameters.Items | Where-Object Name -ceq 'Width'
+        Invoke-EntryDialog $editor $parameterButtons[2] {
+            param($dialog)
+            $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'Renamed'
+            Invoke-ParameterButton $dialog.FindName('SaveButton')
+        }
+        $guardedJson = [IO.File]::ReadAllText($json)
+        Assert ($undo.IsEnabled -and $parameters.SelectedItem.Name -ceq 'Renamed' -and [IO.File]::ReadAllText($lua) -ceq $unbound) 'JSON-only rename was not recorded.'
+        $luaCode.Text = $unbound.Replace('CreateBlock(100,', 'CreateBlock(Style.GetParameter("Dimensions", "Renamed"):GetValue(),')
+        Save-Source ($pane.FindName('LuaSource'))
+        Assert (-not $undo.IsEnabled -and [IO.File]::ReadAllText($json) -ceq $guardedJson) 'Undo would remove a parameter referenced by newly saved Lua.'
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)
         [IO.File]::WriteAllText($lua, $beforeLua)
