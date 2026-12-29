@@ -316,19 +316,31 @@ try {
 
     $uiScript = Join-Path $PSScriptRoot 'Test-SetupWindow.ps1'
     $uiRenga = Join-Path $probe 'GUI Renga'
-    $uiOutput = Join-Path $probe 'gui-stdout.txt'
-    $uiErrors = Join-Path $probe 'gui-stderr.txt'
     $uiArguments = @('-NoProfile', '-STA', '-File', ('"{0}"' -f $uiScript), '-SetupPath', ('"{0}"' -f $setup),
         '-SdkZip', ('"{0}"' -f $localSdk), '-TestDirectory', ('"{0}"' -f $uiRenga))
-    $ui = Start-Process -FilePath "$PSHOME/powershell.exe" -ArgumentList $uiArguments -PassThru -RedirectStandardOutput $uiOutput -RedirectStandardError $uiErrors
+    # Keep the actual process handle until exit and drain both redirected pipes concurrently.
+    # Start-Process -PassThru without -Wait may lose the handle needed for ExitCode.
+    $startInfo = [Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = Join-Path $PSHOME 'powershell.exe'
+    $startInfo.Arguments = $uiArguments -join ' '
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $ui = [Diagnostics.Process]::Start($startInfo)
     try {
-        if (-not $ui.WaitForExit(90000)) {
+        $stdout = $ui.StandardOutput.ReadToEndAsync()
+        $stderr = $ui.StandardError.ReadToEndAsync()
+        $timedOut = -not $ui.WaitForExit(90000)
+        if ($timedOut) {
             $ui.Kill()
             $ui.WaitForExit()
-            throw 'Setup window check timed out.'
         }
-        Get-Content -LiteralPath $uiOutput
-        if ($ui.ExitCode -ne 0) { throw "Setup window checks failed. $(Get-Content -LiteralPath $uiErrors -Raw)" }
+        $output = $stdout.GetAwaiter().GetResult()
+        $errors = $stderr.GetAwaiter().GetResult()
+        if ($output) { Write-Output $output.TrimEnd() }
+        if ($timedOut) { throw "Setup window check timed out. $errors" }
+        $exit = $ui.ExitCode
+        if ($exit -ne 0) { throw "Setup window checks failed (exit $exit). $errors" }
     } finally { $ui.Dispose() }
     Assert-Installed $uiRenga
 } finally {
