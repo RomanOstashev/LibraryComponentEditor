@@ -65,7 +65,7 @@ namespace LibraryComponentEditor.ParametersJson
 
         internal HashSet<string> UsedNames(StyleEntry parent, StyleEntry except = null)
         {
-            var entries = parent == null ? RootEntries : Parameters(RootEntries.FirstOrDefault(group => group.Name == parent.Name));
+            var entries = parent == null ? RootEntries : RootEntries.Where(group => group.Name == parent.Name).SelectMany(Parameters);
             return new HashSet<string>(entries.Where(entry => entry.Json != except?.Json)
                 .Select(entry => entry.Name), StringComparer.Ordinal);
         }
@@ -108,7 +108,7 @@ namespace LibraryComponentEditor.ParametersJson
         {
             if (parent == null)
                 return _root;
-            var group = RootEntries.FirstOrDefault(entry => entry.Name == parent.Name);
+            var group = FindUnique(RootEntries, parent.Name);
             if (group == null)
                 throw new IOException("Выбранная группа была переименована или удалена.");
             return GetArray(group.Json, "params");
@@ -135,10 +135,18 @@ namespace LibraryComponentEditor.ParametersJson
 
         private static StyleEntry FindUnchanged(XElement array, StyleEntry original)
         {
-            var current = Entries(array).FirstOrDefault(entry => entry.Name == original.Name);
+            var current = FindUnique(Entries(array), original.Name);
             if (current == null || !SameJson(current.Json, original.Json))
                 throw new IOException("Запись в parameters.json изменилась. Выберите её заново.");
             return current;
+        }
+
+        private static StyleEntry FindUnique(IEnumerable<StyleEntry> entries, string name)
+        {
+            var matches = entries.Where(entry => entry.Name == name).Take(2).ToArray();
+            if (matches.Length > 1)
+                throw new IOException($"В parameters.json найдено несколько записей с именем «{name}». Исправьте повторяющиеся имена в исходнике.");
+            return matches.FirstOrDefault();
         }
 
         private static bool SameJson(XElement first, XElement second)

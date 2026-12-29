@@ -192,6 +192,21 @@ function Test-ConstructionSelectionAndFit($editor, [string]$json, [string]$lua) 
     Test-FitAcceptedBodies $fit $viewport $geometry
     Move-PaneSplitter $editor 'ConstructionSplitter' ($paneWidth - $pane.ActualWidth) 0
     Test-FitAcceptedBodies $fit $viewport $geometry
+    # Fit is also available in orthographic mode. Force zoom and pan away
+    # from the visible bodies before invoking the same toolbar command.
+    Switch-GuideProjection $viewport
+    try {
+        $viewport.Camera.Width = 10
+        $viewport.Camera.Position = [Windows.Media.Media3D.Point3D]::Add($viewport.Camera.Position,
+            [Windows.Media.Media3D.Vector3D]::new(5000, 0, 0))
+        Test-FitAcceptedBodies $fit $viewport $geometry
+        Assert $viewport.Orthographic 'Fit unexpectedly changed the projection.'
+        Move-PaneSplitter $editor 'ConstructionSplitter' 1000 0
+        Test-FitAcceptedBodies $fit $viewport $geometry
+        Move-PaneSplitter $editor 'ConstructionSplitter' ($paneWidth - $pane.ActualWidth) 0
+    } finally {
+        if ($viewport.Orthographic) { Switch-GuideProjection $viewport }
+    }
     Assert ($null -eq $tree.SelectedItem -and $code.Text -ceq $pending -and
         [IO.File]::ReadAllText($lua) -ceq $saved -and (Get-FileHash -LiteralPath $json).Hash -eq $jsonHash) 'Fit changed selection, source text or template files.'
 
@@ -264,8 +279,10 @@ function Test-FitAcceptedBodies($fit, $viewport, $geometry) {
             foreach ($z in $bounds.Z, ($bounds.Z + $bounds.SizeZ)) {
                 $corner = [Windows.Media.Media3D.Point3D]::new($x, $y, $z)
                 $point = [HelixToolkit.Wpf.Viewport3DHelper]::Point3DtoPoint2D($viewport.Viewport, $corner)
+                $depth = [Windows.Media.Media3D.Vector3D]::DotProduct(($corner - $camera.Position), $after) / $after.Length
                 Assert ($point.X -ge 0 -and $point.X -le $viewport.Viewport.ActualWidth -and
-                    $point.Y -ge 0 -and $point.Y -le $viewport.Viewport.ActualHeight) "Fit clipped the model corner $corner."
+                    $point.Y -ge 0 -and $point.Y -le $viewport.Viewport.ActualHeight -and
+                    $depth -gt $camera.NearPlaneDistance -and $depth -lt $camera.FarPlaneDistance) "Fit clipped the model corner $corner."
             }
         }
     }

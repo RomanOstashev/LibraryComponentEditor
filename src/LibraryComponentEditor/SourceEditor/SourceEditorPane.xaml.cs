@@ -66,7 +66,7 @@ namespace LibraryComponentEditor.SourceEditor
             Validation.Reset(true);
             _template = template;
             _modelParameters = null;
-            _luaDocument = new LuaConstructionDocument(_luaDiagnostics);
+            _luaDocument = new LuaConstructionDocument(_luaDiagnostics, PreservesValidMesh);
             _history.Clear();
             ParametersSource.Open(template.ParametersPath, template.Parameters, SourceLanguages.JsonHighlighting, ParametersDocument.SaveSource);
             LuaSource.Open(template.ScriptPath, template.Script, SourceLanguages.LuaHighlighting,

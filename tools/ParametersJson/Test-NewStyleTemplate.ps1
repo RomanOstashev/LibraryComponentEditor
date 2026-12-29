@@ -4,10 +4,7 @@ function Invoke-NewStyleDialog($editor, [scriptblock]$check) {
 }
 
 function Open-TestStyleTemplate($editor, [string]$folder) {
-    $method = $editor.GetType().GetMethod('TryOpenTemplate', [Reflection.BindingFlags]'Instance, NonPublic')
-    $arguments = [object[]]@($folder, '')
-    $opened = $method.Invoke($editor, $arguments)
-    Assert $opened "The template did not open: $($arguments[1])"
+    Assert (Invoke-TestStyleTemplateOpen $editor $folder) "The template did not open: $folder"
 }
 
 function Test-ReopenStyleTemplate($editor, [string]$json, [string]$lua) {
@@ -271,6 +268,29 @@ function Test-NewStyleTemplate($editor, [string]$scenario = 'All') {
         $updated = [IO.File]::ReadAllText($json) | ConvertFrom-Json
         Assert ($updated.metadata.defaultName -eq $metadataView.FindName('MetadataNameInput').Text -and
             $updated.metadata.version -eq '2.2.0' -and -not $metadataView.FindName('MetadataStatus').Text) 'A subsequent edit did not retry the pending metadata.'
+        # A concurrent editor can update another metadata field without
+        # touching the current TextBox. Never restore that stale UI value.
+        $external = [IO.File]::ReadAllText($json) | ConvertFrom-Json
+        $previousDescription = $external.metadata.description
+        $external.metadata.author = 'Внешний автор'
+        [IO.File]::WriteAllText($json, ($external | ConvertTo-Json -Depth 8))
+        $beforeExternal = [IO.File]::ReadAllText($json)
+        $metadataView.FindName('MetadataDescriptionInput').Text = 'Локальное описание'
+        $merged = [IO.File]::ReadAllText($json) | ConvertFrom-Json
+        Assert ($merged.metadata.author -ceq 'Внешний автор' -and $merged.metadata.description -ceq 'Локальное описание' -and
+            $metadataView.FindName('MetadataAuthorInput').Text -ceq 'Внешний автор') 'An unrelated metadata edit overwrote an external author or left the inspector inconsistent.'
+        Click-ModelingButton $editor.FindName('UndoModelingButton')
+        Assert ([IO.File]::ReadAllText($json) -ceq $beforeExternal -and
+            $metadataView.FindName('MetadataDescriptionInput').Text -ceq $previousDescription) 'Undo lost the external metadata value.'
+        Click-ModelingButton $editor.FindName('RedoModelingButton')
+        $external = [IO.File]::ReadAllText($json) | ConvertFrom-Json
+        $external.metadata.version = '3.0.0'
+        [IO.File]::WriteAllText($json, ($external | ConvertTo-Json -Depth 8))
+        $beforeConflict = [IO.File]::ReadAllText($json)
+        $metadataView.FindName('MetadataVersionInput').Text = '4.0.0'
+        Assert ([IO.File]::ReadAllText($json) -ceq $beforeConflict -and $metadataView.FindName('MetadataStatus').Text) 'A conflicting metadata edit overwrote the newer disk value.'
+        Open-TestStyleTemplate $editor $temp
+        Assert ($metadataView.FindName('MetadataVersionInput').Text -ceq '3.0.0') 'Reopening did not retrieve the external metadata version.'
         Assert ([IO.Directory]::GetFileSystemEntries($temp).Length -eq 2) 'A metadata save left a temporary file.'
 
         $next = [IO.Directory]::CreateDirectory((Join-Path $temp 'next')).FullName

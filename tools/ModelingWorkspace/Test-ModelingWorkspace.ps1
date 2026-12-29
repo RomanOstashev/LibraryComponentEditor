@@ -69,6 +69,7 @@ function Invoke-ModelingScenarios($editor, [string]$json, [string]$lua, [string]
         Measure-LceTestStep 'Test-LuaParameterBindings' { Test-LuaParameterBindings $editor $json $lua }
         Measure-LceTestStep 'Test-DraftParameterChoice' { Test-DraftParameterChoice $editor $json $lua }
         Measure-LceTestStep 'Test-FormulaAndSizeTrial' { Test-FormulaAndSizeTrial $editor $json $lua }
+        Measure-LceTestStep 'Test-TrialSourceRevalidation' { Test-TrialSourceRevalidation $editor $json $lua }
     }
     if ($all -or $scenario -eq 'Placement') {
         Measure-LceTestStep 'Test-CylinderAndWorkPlane' { Test-CylinderAndWorkPlane $editor $json $lua }

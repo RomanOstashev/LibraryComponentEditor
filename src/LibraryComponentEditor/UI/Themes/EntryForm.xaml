@@ -57,6 +57,7 @@
     <Style x:Key="FieldRow" TargetType="DockPanel">
         <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
+    <SolidColorBrush x:Key="EntryInvalidBrush" Color="Firebrick" />
     <Style x:Key="FieldOutline" TargetType="Border">
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="BorderBrush" Value="Transparent" />

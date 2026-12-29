@@ -25,8 +25,8 @@ namespace LibraryComponentEditor.SourceEditor
             bool boolean = LuaPrimitiveSignatures.IsBoolean(request.Operation);
             bool basisEdit = request.Operation == LuaPrimitiveSignatures.PlacementOperation ||
                 _luaDocument.IsBasisAction(request.TargetId ?? request.InputId);
-            bool solidOnlyTransform = LuaPrimitiveSignatures.IsSolidOnlyTransform(request.Operation);
-            bool requiresParameterSnapshot = boolean || solidOnlyTransform || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
+            bool solidTransform = !basisEdit && LuaPrimitiveSignatures.IsTransform(request.Operation);
+            bool requiresParameterSnapshot = boolean || solidTransform || request.Operation == LuaPrimitiveSignatures.PrismOperation ||
                 basisEdit || request.PlacementId.HasValue || request.ChangePlacementBinding;
             if (requiresParameterSnapshot)
             {
@@ -52,7 +52,7 @@ namespace LibraryComponentEditor.SourceEditor
             if (change == null || basisEdit && !PreservesPlacedMeshes(change, out error))
                 return false;
 
-            if (solidOnlyTransform && !PreservesActionMeshes(change, out error))
+            if (solidTransform && !PreservesActionMeshes(change, out error))
                 return false;
             if (requiresParameterSnapshot && !CheckSavedParametersSnapshot(request.ParameterSnapshot, out error))
                 return false;
@@ -60,7 +60,8 @@ namespace LibraryComponentEditor.SourceEditor
             TemplateSelection? previous = request.TargetId.HasValue ? selection : request.InputId.HasValue
                 ? new TemplateSelection(TemplateSelectionKind.Construction, _luaDocument.Model.GetNode(request.InputId.Value).Name)
                 : (TemplateSelection?)null;
-            if (!TryCommitModelingChange(source, change, previous, selection, out error))
+            if (!TryCommitModelingChange(source, change, previous, selection, out error,
+                requiresParameterSnapshot ? request.ParameterSnapshot : SavedParameterSnapshot))
                 return false;
 
             resultId = FindConstruction(change.Name);
@@ -131,25 +132,21 @@ namespace LibraryComponentEditor.SourceEditor
             var change = _luaDocument.PrepareCylinderBaseChange(expected, id, operation, out error);
             if (change == null)
                 return false;
-            var changedId = change.Snapshot.FindConstruction(change.Name);
-            if (!changedId.HasValue || ModelingWorkspace.PrimitivePreview.FromRecipe(
-                change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(changedId.Value))) == null)
-            {
-                error = "Габариты выходят за допустимый диапазон.";
+            if (!HasValidEditedMesh(change, out error))
                 return false;
-            }
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
             if (!CheckSavedParametersSnapshot(parameterSnapshot, out error) ||
-                !TryCommitModelingChange(expected, change, selection, selection, out error))
+                !TryCommitModelingChange(expected, change, selection, selection, out error, parameterSnapshot))
                 return false;
             resultId = FindConstruction(change.Name);
             return resultId.HasValue;
         }
 
         private bool TryCommitModelingChange(string source, LuaConstructionDocument.Change change,
-            TemplateSelection? undoSelection, TemplateSelection? redoSelection, out string error)
+            TemplateSelection? undoSelection, TemplateSelection? redoSelection, out string error, string parameterSnapshot = null)
         {
-            if (!TrySaveScriptChange(source, change.Text, undoSelection, redoSelection, out error))
+            if (!TrySaveScriptChange(source, change.Text, undoSelection, redoSelection, out error,
+                parameterSnapshot ?? SavedParameterSnapshot))
                 return false;
             _luaDocument.Accept(change);
             PublishLuaModel();
@@ -186,17 +183,12 @@ namespace LibraryComponentEditor.SourceEditor
             var change = _luaDocument.PrepareArgumentLiteral(source, id, field, value, out error);
             if (change == null)
                 return false;
-            var updated = change.Snapshot.FindConstruction(change.Name);
-            if (!updated.HasValue || ModelingWorkspace.PrimitivePreview.FromRecipe(
-                change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(updated.Value))) == null)
-            {
-                error = "Габариты выходят за допустимый диапазон.";
+            if (!HasValidEditedMesh(change, out error))
                 return false;
-            }
             if (expectedParameterSnapshot != null && !CheckSavedParametersSnapshot(expectedParameterSnapshot, out error))
                 return false;
             var selection = new TemplateSelection(TemplateSelectionKind.Construction, change.Name);
-            return TryCommitModelingChange(source, change, selection, selection, out error);
+            return TryCommitModelingChange(source, change, selection, selection, out error, expectedParameterSnapshot);
         }
     }
 }

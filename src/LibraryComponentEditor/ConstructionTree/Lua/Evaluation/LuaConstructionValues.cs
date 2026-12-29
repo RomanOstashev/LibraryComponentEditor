@@ -238,7 +238,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             else if (number.ParameterReference >= 0)
                 argument = ResolveParameter(_analysis.ParameterReferences[number.ParameterReference]);
             else
-                argument = new Argument(number.Value, Unit.Number);
+                argument = number.IntegerValue.HasValue ? ExactIntegerArgument(number.IntegerValue.Value, Unit.Number)
+                    : new Argument(number.Value, Unit.Number);
 
             if (!number.ToRadians || !argument.Value.HasValue)
                 return argument;
@@ -260,7 +261,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 value = trial;
 
             Unit unit = type == "Angle" ? Unit.Degrees : type == "Length" ? Unit.Millimeters : Unit.Number;
-            return new Argument(value, unit);
+            return type == "Integer" && NumericValue.TryGetExactInteger(value, out long integer)
+                ? ExactIntegerArgument(integer, unit) : new Argument(value, unit);
         }
 
         private enum Unit
@@ -273,9 +275,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private readonly struct Argument
         {
-            internal Argument(double value, Unit unit)
+            internal Argument(double value, Unit unit, long? integer = null)
             {
                 Value = value;
+                Integer = integer;
                 Unit = unit;
                 Error = null;
             }
@@ -283,11 +286,13 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             internal Argument(string error)
             {
                 Value = null;
+                Integer = null;
                 Unit = Unit.Number;
                 Error = error;
             }
 
             internal double? Value { get; }
+            internal long? Integer { get; }
             internal Unit Unit { get; }
             internal string Error { get; }
         }

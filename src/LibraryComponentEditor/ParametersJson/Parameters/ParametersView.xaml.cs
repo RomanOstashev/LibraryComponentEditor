@@ -13,6 +13,7 @@ namespace LibraryComponentEditor
         private StyleEntry SelectedGroup => (StyleEntry)GroupList.SelectedItem;
         private StyleEntry SelectedParameter => (StyleEntry)ParameterList.SelectedItem;
         internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
+        internal Func<TemplateScriptEdit> PrepareStructureGuard { get; set; }
         internal Func<string, string, string, TemplateScriptEdit> PrepareReferenceEdit { get; set; }
         internal event Action<string, string, TemplateSelection?, TemplateSelection?, TemplateScriptEdit> LinkedChangeSaved;
         private TemplateSelection CurrentSelection =>
@@ -67,7 +68,8 @@ namespace LibraryComponentEditor
                 draft =>
                 {
                     string name = (string)draft.Element("name");
-                    var script = original != null && original.Name != name ? PrepareEdit(parent, original, name) : null;
+                    var script = original == null ? PrepareStructureGuard?.Invoke()
+                        : original.Name != name ? PrepareEdit(parent, original, name) : null;
                     Change(parent, catalog => catalog.Save(parent, original, draft), script);
                 });
             dialog.Owner = Window.GetWindow(this);
@@ -79,7 +81,8 @@ namespace LibraryComponentEditor
             bool groups = EditsGroups(sender);
             var parent = groups ? null : SelectedGroup;
             var original = groups ? SelectedGroup : SelectedParameter;
-            StyleEntryList.TryAction(StatusText, () => Change(parent, catalog => catalog.Duplicate(parent, original)));
+            StyleEntryList.TryAction(StatusText, () => Change(parent, catalog => catalog.Duplicate(parent, original),
+                PrepareStructureGuard?.Invoke()));
         }
 
         private void DeleteEntry(object sender, RoutedEventArgs args)
@@ -107,18 +110,11 @@ namespace LibraryComponentEditor
 
         private void Change(StyleEntry parent, Func<StyleEntryCatalog, StyleEntry> action, TemplateScriptEdit script = null)
         {
-            var selection = CurrentSelection;
             StyleEntryList.CommitChange(_path, StyleEntryKind.ParameterGroups, action, StatusText,
                 () => LoadCatalog(SelectedGroup?.Name, SelectedParameter?.Name),
                 (catalog, changed) => ShowCatalog(catalog, parent == null ? changed?.Name : parent.Name,
                     parent == null ? null : changed?.Name),
-                (before, after) =>
-                {
-                    if (script?.HasChanges == true)
-                        LinkedChangeSaved?.Invoke(before, after, selection, CurrentSelection, script);
-                    else
-                        ChangeSaved?.Invoke(before, after, selection, CurrentSelection);
-                }, script);
+                () => CurrentSelection, ChangeSaved, LinkedChangeSaved, script);
         }
     }
 }

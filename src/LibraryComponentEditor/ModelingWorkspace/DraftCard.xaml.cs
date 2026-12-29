@@ -98,10 +98,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
         private void RequestApply(object sender, RoutedEventArgs args) => ApplyRequested?.Invoke();
         private void RequestCancel(object sender, RoutedEventArgs args) => CancelRequested?.Invoke();
 
-        internal void ShowError(string error)
-        {
-            DraftError.Text = error;
-            DraftError.Visibility = string.IsNullOrEmpty(error) ? Visibility.Collapsed : Visibility.Visible;
-        }
+        internal void ShowError(string error) => DraftError.Text = error ?? "";
     }
 }

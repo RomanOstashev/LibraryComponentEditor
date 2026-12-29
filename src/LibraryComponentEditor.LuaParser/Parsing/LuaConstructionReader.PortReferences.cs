@@ -42,7 +42,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 {
                     if (IsDynamicMember(access) || LuaLexicalScope.StaticMemberName(access) == "GetPort")
                     {
-                        var target = Outermost(access);
+                        var target = LuaLexicalScope.OutermostParentheses(access);
                         references.Add(target.Parent is FunctionCallExpressionSyntax call && call.Expression == target
                             ? PortName(call) : null);
                     }
@@ -51,7 +51,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 if ((environment || IsStyleTable(access)) && (environment || !trackedValues.Contains(access.Span.Start))
                     && !(access is ParenthesizedExpressionSyntax))
                 {
-                    var value = Outermost(access);
+                    var value = LuaLexicalScope.OutermostParentheses(access);
                     if ((!(value.Parent is ExpressionSyntax parent) || LuaLexicalScope.ReceiverOf(parent) != value)
                         && !LuaLexicalScope.IsAssignmentTarget(value)
                         && (!(access is IdentifierNameSyntax name)
@@ -123,11 +123,5 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             expression is ElementAccessExpressionSyntax index
             && !(LuaLexicalScope.WithoutParentheses(index.KeyExpression) is LiteralExpressionSyntax);
 
-        private static ExpressionSyntax Outermost(ExpressionSyntax expression)
-        {
-            while (expression.Parent is ParenthesizedExpressionSyntax parentheses)
-                expression = parentheses;
-            return expression;
-        }
     }
 }

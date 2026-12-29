@@ -1,7 +1,6 @@
 ﻿function Test-ScaleActions($editor, [string]$json, [string]$lua, [string]$source) {
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $root = $editor.FindName('Constructions')
     $palette = $editor.FindName('ModelingTools')
     $clone = $palette.FindName('CloneButton')
@@ -50,7 +49,7 @@
     # to its stretched tangent, rather than transformed like a displacement.
     $cylinderScaled = $source.Replace('Vector3D(1, 0, 0)))', 'Vector3D(1, 0, 0))):Scale(Point3D(0, 300, 0), 2, 1, 1)')
     [IO.File]::WriteAllText($lua, $cylinderScaled)
-    Assert ($open.Invoke($editor, $folder)) 'Could not reopen scaled cylinder.'
+    Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen scaled cylinder.'
     $cylinderRow = $root.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }
     $scaleRow = $cylinderRow.Inputs | Where-Object { $_.Node.Operation -ceq 'Scale' }
     $src = $editor.FindName('SourcesPane')
@@ -67,7 +66,7 @@
     # subsequent Shift or Rotate can carry to a different world coordinate.
     $chainSource = $source.Replace('CreateBlock(80, 80, 100)', 'CreateBlock(80, 80, 100):Scale(Point3D(radius, 0, 0), 2, 1, 1):Shift(100, 0, 0):Rotate(Axis3D(Point3D(0, 0, 0), Vector3D(0, 0, 1)), math.rad(90)):Scale(Point3D(0, 30, 0), 1, 2, 1)')
     [IO.File]::WriteAllText($lua, $chainSource)
-    Assert ($open.Invoke($editor, $folder)) 'Could not reopen chained scale fixture.'
+    Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen chained scale fixture.'
     Clear-ConstructionSelection $root
     Select-ModelingNode $editor $root 'block'
     $points = @($scalePoints.GetValue($scene) | ForEach-Object Item1)
@@ -95,7 +94,7 @@
     Test-SmallScaleGeometry $editor $json $lua
 
     [IO.File]::WriteAllText($lua, $source)
-    Assert ($open.Invoke($editor, $folder)) 'Could not restore transform fixture.'
+    Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore transform fixture.'
     Select-ModelingNode $editor $root 'block'
 }
 
@@ -137,10 +136,12 @@ function Test-SmallScaleGeometry($editor, [string]$json, [string]$lua) {
 local tiny = CreateBlock(100,100,100)
 local thin = CreateRightCircularCone(100,100,Placement3D(Point3D(300,0,0),Vector3D(0,0,1),Vector3D(1,0,0))):Scale(Point3D(300,0,0),1,1,1e-8)
 local collapsed = CreateBlock(100,100,100):Scale(Point3D(0,0,0),1e-5,1e-5,1e-5):Shift(1e20,0,0)
+local shifted = CreateBlock(10,10,10):Shift(1e20,0,0)
 local geometry = ModelGeometry()
 geometry:AddSolid(tiny)
 geometry:AddSolid(thin)
 geometry:AddSolid(collapsed)
+geometry:AddSolid(shifted)
 Style.SetDetailedGeometry(geometry)
 '@
     [IO.File]::WriteAllText($lua, $fixture)
@@ -151,6 +152,16 @@ Style.SetDetailedGeometry(geometry)
     $scene = $editor.FindName('Scene')
     $accepted = $scene.FindName('AcceptedGeometry')
     Assert ($accepted.Content.Children.Count -eq 2) "Valid thin cone or block is missing, or collapsed geometry was rendered (children=$($accepted.Content.Children.Count))."
+    Assert ($editor.FindName('ConstructionSourceStatus').Text -match 'shifted') 'A collapsed pure Shift did not report the missing mesh.'
+    Select-ModelingNode $editor $tree 'tiny'
+    Click-ModelingButton ($editor.FindName('ModelingTools').FindName('ShiftButton'))
+    Set-ModelingInput (Get-ModelingField $editor $card 0) '1e20'
+    Assert (-not $card.FindName('ApplyButton').IsEnabled -and -not $scene.FindName('DraftGeometry').Content) 'An overflowing Shift displayed a degenerate preview.'
+    Submit-ModelingBody $editor $card
+    Assert ([IO.File]::ReadAllText($lua) -ceq $fixture -and -not $editor.FindName('UndoModelingButton').IsEnabled -and $card.IsVisible) 'An invalid Shift changed the source or history.'
+    Invoke-ModelingKey $scene Escape
+    if ($card.IsVisible) { Close-ModelingCard $editor $card }
+    Clear-ConstructionSelection $tree
     Select-ModelingNode $editor $tree 'tiny'
     Click-ModelingButton ($editor.FindName('ModelingTools').FindName('ScaleButton'))
     for ($i = 3; $i -lt 6; $i++) {

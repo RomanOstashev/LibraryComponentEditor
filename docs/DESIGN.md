@@ -42,6 +42,7 @@ WPF, Renga.WPF.Styles, язык ru-RU. Размеры интерфейса — D
 | [EntryTable.xaml](../src/LibraryComponentEditor/UI/Themes/EntryTable.xaml) | Строка 24, заголовок 26; линии 1; Padding текста 4,0, заголовка 5,0; зона захвата столбца 8; базовая высота 52–268 |
 | `EntryTableEditor`, `EntryTableComboBox` | TextBox Padding 4,0; ComboBox на всю ячейку, без вложенной рамки |
 | [EntryForm.xaml](../src/LibraryComponentEditor/UI/Themes/EntryForm.xaml) | `EntryDialog` ширина 520; подпись 172, отступ 8; шаг строк 6; `UnitInput` справа 25, единицы справа с отступом 6; кнопки с промежутком 6 |
+| [EntryIdentityFields.xaml](../src/LibraryComponentEditor/UI/Controls/EntryIdentityFields.xaml) | Имя и наименование в диалогах группы, параметра и порта; общая подсветка ошибок, правила имён по типу записи |
 | [PathPicker.xaml](../src/LibraryComponentEditor/UI/Themes/PathPicker.xaml) | Поле Padding 4,0; кнопка «…» 28 × 24, рамка 1, радиус 3 |
 | [ScrollBar.xaml](../src/LibraryComponentEditor/UI/Themes/ScrollBar.xaml) | Толщина 12 |
 | [Feedback.xaml](../src/LibraryComponentEditor/UI/Themes/Feedback.xaml) | `StatusFeedback`, `FormFeedback`: перенос текста, пустое скрыто; отступ формы снизу 6 |

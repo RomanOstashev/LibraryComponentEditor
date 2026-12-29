@@ -5,7 +5,6 @@ using System.ComponentModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Xml.Linq;
 using LibraryComponentEditor.ParametersJson;
 using static LibraryComponentEditor.ParametersJson.ParametersDocument;
@@ -35,8 +34,7 @@ namespace LibraryComponentEditor
             Title = group ? "Группа параметров" : "Параметр";
             ParameterFields.Visibility = Visible(!group);
             var json = original?.Json;
-            NameInput.Text = original?.Name ?? "";
-            DisplayNameInput.Text = original?.Text ?? "";
+            IdentityFields.LoadEntry(original);
 
             CoreInput.ItemsSource = ParameterValues.CoreEnums.Keys;
             EnumItems.ItemsSource = _options;
@@ -55,7 +53,8 @@ namespace LibraryComponentEditor
             MinInput.Text = (string)json?.Element("min") ?? "";
             MaxInput.Text = (string)json?.Element("max") ?? "";
 
-            foreach (var input in new[] { NameInput, DisplayNameInput, IdInput, DefaultInput, MinInput, MaxInput })
+            IdentityFields.Changed += ValidateInputs;
+            foreach (var input in new[] { IdInput, DefaultInput, MinInput, MaxInput })
                 input.TextChanged += (sender, args) => ValidateInputs();
             TypeInput.SelectionChanged += (sender, args) => { ConfigureFields(); ValidateInputs(); };
             CoreInput.SelectionChanged += (sender, args) => { ConfigureChoices(); ValidateInputs(); };
@@ -143,16 +142,9 @@ namespace LibraryComponentEditor
 
         private void ValidateInputs()
         {
-            string name = NameInput.Text;
-            bool invalidName = name.Length != 0 && name != _original?.Name && !StyleEntryNames.IsValidIdentifier(name);
-            bool duplicate = _usedNames.Contains(name);
-            MarkInvalid(NameOutline, invalidName || duplicate);
-            string error = null;
-            if (invalidName)
-                error = StyleEntryNames.InvalidNameMessage;
-            else if (duplicate)
-                error = _group ? "Такое имя уже используется в этом шаблоне." : "Такое имя уже используется в этой группе.";
-            else if (name.Length == 0 || string.IsNullOrWhiteSpace(DisplayNameInput.Text))
+            string error = IdentityFields.ValidateName(name => name == _original?.Name || StyleEntryNames.IsValidIdentifier(name),
+                _usedNames, _group ? "Такое имя уже используется в этом шаблоне." : "Такое имя уже используется в этой группе.");
+            if (error == null && !IdentityFields.IsComplete)
                 error = "";
             if (!_group)
             {
@@ -168,10 +160,10 @@ namespace LibraryComponentEditor
         private string ParameterError()
         {
             string type = TypeId;
-            MarkInvalid(IdOutline, false);
-            MarkInvalid(DefaultOutline, false);
-            MarkInvalid(MinOutline, false);
-            MarkInvalid(MaxOutline, false);
+            FormFieldFeedback.MarkInvalid(IdOutline, false);
+            FormFieldFeedback.MarkInvalid(DefaultOutline, false);
+            FormFieldFeedback.MarkInvalid(MinOutline, false);
+            FormFieldFeedback.MarkInvalid(MaxOutline, false);
             if (type == null)
                 return "";
             if (type == "Id")
@@ -180,7 +172,7 @@ namespace LibraryComponentEditor
                     return null;
                 if (string.IsNullOrWhiteSpace(IdInput.Text))
                     return "";
-                MarkInvalid(IdOutline, true);
+                FormFieldFeedback.MarkInvalid(IdOutline, true);
                 return "Введите идентификатор типа Renga в формате GUID.";
             }
             if (type == "CoreEnum" && CoreInput.SelectedItem == null)
@@ -223,9 +215,9 @@ namespace LibraryComponentEditor
             bool reversedRange = ParameterValues.Greater(type, min, max);
             bool outsideRange = !reversedRange &&
                 (ParameterValues.Greater(type, min, value) || ParameterValues.Greater(type, value, max));
-            MarkInvalid(MinOutline, invalidMin || reversedRange);
-            MarkInvalid(MaxOutline, invalidMax || reversedRange);
-            MarkInvalid(DefaultOutline, invalidDefault || outsideRange);
+            FormFieldFeedback.MarkInvalid(MinOutline, invalidMin || reversedRange);
+            FormFieldFeedback.MarkInvalid(MaxOutline, invalidMax || reversedRange);
+            FormFieldFeedback.MarkInvalid(DefaultOutline, invalidDefault || outsideRange);
             if (invalidMin || invalidMax || invalidDefault)
                 return type == "Integer" ? "Введите целое число." : "Введите число.";
             if (reversedRange)
@@ -235,14 +227,9 @@ namespace LibraryComponentEditor
             return missingDefault ? "" : null;
         }
 
-        private static void MarkInvalid(Border outline, bool invalid)
-        {
-            outline.BorderBrush = invalid ? Brushes.Firebrick : Brushes.Transparent;
-        }
-
         private XElement CreateEntry()
         {
-            var item = StyleEntry.CreateDraft(_original, NameInput.Text, DisplayNameInput.Text);
+            var item = StyleEntry.CreateDraft(_original, IdentityFields.EntryName, IdentityFields.DisplayName);
             if (_group)
             {
                 if (item.Element("params") == null)

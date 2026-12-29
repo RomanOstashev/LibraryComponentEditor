@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using LibraryComponentEditor.ModelingWorkspace;
 
 namespace LibraryComponentEditor.Scene3D
 {
@@ -36,23 +37,14 @@ namespace LibraryComponentEditor.Scene3D
                 return;
             }
 
-            var bounds = _measuredBounds;
-            var corners = new Point3D[8];
-            for (int i = 0; i < corners.Length; i++)
-                corners[i] = new Point3D(bounds.X + ((i & 1) != 0 ? bounds.SizeX : 0),
-                    bounds.Y + ((i & 2) != 0 ? bounds.SizeY : 0),
-                    bounds.Z + ((i & 4) != 0 ? bounds.SizeZ : 0));
-
             var geometry = new StreamGeometry();
             using (var context = geometry.Open())
-                for (int corner = 0; corner < corners.Length; corner++)
-                    for (int axis = 1; axis <= 4; axis <<= 1)
-                        if ((corner & axis) == 0 &&
-                            projection.TryProjectLine(corners[corner], corners[corner | axis], out var start, out var end))
-                        {
-                            context.BeginFigure(start, false, false);
-                            context.LineTo(end, true, false);
-                        }
+                foreach (var edge in AxisAlignedBoxEdges.Enumerate(_measuredBounds))
+                    if (projection.TryProjectLine(edge.Start, edge.End, out var start, out var end))
+                    {
+                        context.BeginFigure(start, false, false);
+                        context.LineTo(end, true, false);
+                    }
             geometry.Freeze();
             BodyBoundsOutline.Data = geometry;
         }

@@ -15,7 +15,8 @@ namespace LibraryComponentEditor
         private StyleEntry SelectedPort => (StyleEntry)PortList.SelectedItem;
         internal string SelectedPortName => SelectedPort?.Name;
         internal IEnumerable<StyleEntry> Entries => _catalog?.RootEntries ?? Array.Empty<StyleEntry>();
-        internal Action<string> RequireUnplacedPort { get; set; }
+        internal Func<string, TemplateScriptEdit> PreparePortRemoval { get; set; }
+        internal Func<TemplateScriptEdit> PrepareStructureGuard { get; set; }
         internal Action RequireCleanPortDraft { get; set; }
         internal Func<string, string, bool, TemplateScriptEdit> PrepareScriptEdit { get; set; }
         internal event Action<string, string, TemplateSelection?, TemplateSelection?, TemplateScriptEdit> LinkedChangeSaved;
@@ -32,11 +33,7 @@ namespace LibraryComponentEditor
             InitializeComponent();
         }
 
-        internal void ShowPlacementStatus(string text)
-        {
-            PlacementStatus.Text = text ?? "";
-            PlacementStatus.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
-        }
+        internal void ShowPlacementStatus(string text) => PlacementStatus.Text = text ?? "";
 
         internal void SetTemplate(string path)
         {
@@ -78,7 +75,7 @@ namespace LibraryComponentEditor
                 {
                     string name = (string)draft.Element("name");
                     bool removePipe = HasPipeCategory(original?.Json) && !HasPipeCategory(draft);
-                    TemplateScriptEdit script = null;
+                    TemplateScriptEdit script = original == null ? PrepareStructureGuard?.Invoke() : null;
                     if (original != null && (original.Name != name || removePipe))
                     {
                         RequireCleanPortDraft?.Invoke();
@@ -95,7 +92,8 @@ namespace LibraryComponentEditor
         private void CopyPort(object sender, RoutedEventArgs args)
         {
             var original = SelectedPort;
-            StyleEntryList.TryAction(StatusText, () => Change(catalog => catalog.Duplicate(null, original)));
+            StyleEntryList.TryAction(StatusText, () => Change(catalog => catalog.Duplicate(null, original),
+                PrepareStructureGuard?.Invoke()));
         }
 
         private void DeletePort(object sender, RoutedEventArgs args)
@@ -103,27 +101,23 @@ namespace LibraryComponentEditor
             var original = SelectedPort;
             if (!ConfirmationWindow.Confirm(this, "Удаление порта", $"Удалить порт «{original.Text}»?", "Удалить", confirmOnEnter: true))
                 return;
-            StyleEntryList.TryAction(StatusText, () => Change(catalog =>
+            StyleEntryList.TryAction(StatusText, () =>
             {
-                RequireUnplacedPort?.Invoke(original.Name);
-                catalog.Delete(null, original);
-                return null;
-            }));
+                var script = PreparePortRemoval?.Invoke(original.Name);
+                Change(catalog =>
+                {
+                    catalog.Delete(null, original);
+                    return null;
+                }, script);
+            });
         }
 
         private void Change(Func<StyleEntryCatalog, StyleEntry> action, TemplateScriptEdit script = null)
         {
-            var selection = CurrentSelection;
             StyleEntryList.CommitChange(_path, StyleEntryKind.Ports, action, StatusText,
                 () => LoadPorts(SelectedPort?.Name),
                 (catalog, changed) => ShowPorts(catalog, changed?.Name),
-                (before, after) =>
-                {
-                    if (script?.HasChanges == true)
-                        LinkedChangeSaved?.Invoke(before, after, selection, CurrentSelection, script);
-                    else
-                        ChangeSaved?.Invoke(before, after, selection, CurrentSelection);
-                }, script);
+                () => CurrentSelection, ChangeSaved, LinkedChangeSaved, script);
         }
     }
 }

@@ -13,13 +13,15 @@ namespace LibraryComponentEditor
                 InspectorTabs.SelectedItem = MetadataTab;
             SizeTrialTab.Visibility = options.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             SizeTrials.SetOptions(options);
+            if (SourcesPane.TrialRevalidationError is string error)
+                SizeTrials.ShowError(error);
         }
 
         private void ApplyTrials(IReadOnlyDictionary<(string Group, string Name), double> values)
         {
             if (!SourcesPane.TrySetTrials(values, out string error))
             {
-                SizeTrials.ShowError(error);
+                SizeTrials.ShowError(SourcesPane.TrialRevalidationError == null ? error : error + " Показаны значения по умолчанию.");
                 return;
             }
             SizeTrials.ShowError(null);

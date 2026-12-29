@@ -29,6 +29,7 @@ namespace LibraryComponentEditor
             StyleMetadataEditor.ChangeSaved += SourcesPane.RecordParametersChange;
             ParameterLists.ChangeSaved += SourcesPane.RecordParametersChange;
             ParameterLists.PrepareReferenceEdit = SourcesPane.PrepareParameterReferenceEdit;
+            ParameterLists.PrepareStructureGuard = SourcesPane.CaptureStructuralHistoryGuard;
             ParameterLists.LinkedChangeSaved += SourcesPane.RecordLinkedParameterChange;
             InitializePortEditing();
             InitializeSceneVisibility();

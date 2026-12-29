@@ -37,6 +37,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
             }
 
+            if ((operation == "pi" || operation == "min" || operation == "max")
+                && !CheckKnownTableCall("math", operation))
+                return false;
             var values = new LuaNumber[operands.Length];
             for (int i = 0; i < values.Length; i++)
                 if (!TryReadNumber(operands[i], out values[i], depth + 1, allowUnknown: true))

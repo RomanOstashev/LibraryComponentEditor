@@ -17,8 +17,7 @@ geometry:AddSolid(cylinder)
 Style.SetDetailedGeometry(geometry)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $root = $editor.FindName('Constructions')
     $palette = $editor.FindName('ModelingTools')
     $shift = $palette.FindName('ShiftButton')
@@ -41,7 +40,7 @@ Style.SetDetailedGeometry(geometry)
     try {
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not load the transform fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not load the transform fixture.'
         $hash = (Get-FileHash $json).Hash
         Assert (-not $shift.IsEnabled -and -not $rotate.IsEnabled -and -not $clone.IsEnabled -and $snap.Visibility -eq 'Collapsed') 'Actions were enabled with no selection.'
 
@@ -212,7 +211,7 @@ Style.SetDetailedGeometry(geometry)
         $inspector.SelectedIndex = 0
         Assert ($switch.Invoke($editor, @($inspector, $true)) -and $inspector.SelectedItem.Header -ceq 'Проверка типоразмера') 'Reverse tab navigation did not wrap to the size trial.'
         Assert ($switch.Invoke($editor, @($inspector, $false)) -and $inspector.SelectedIndex -eq 0) 'Forward tab navigation did not wrap to metadata.'
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen the transformed scene.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen the transformed scene.'
         $copyRow = ($tree.Items | Where-Object { $_.Node.Name -ceq 'cylinder' }).Inputs | Where-Object Icon -eq 'Clone'
         Select-ConstructionRow $tree $copyRow ([Windows.Input.ModifierKeys]::None)
         Assert ($shift.IsEnabled -and $rotate.IsEnabled -and $clone.IsEnabled -and
@@ -237,7 +236,7 @@ Style.SetDetailedGeometry(geometry)
         $camera.UpDirection = $oldUp
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore the template after the solid action checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore the template after the solid action checks.'
     }
 }
 

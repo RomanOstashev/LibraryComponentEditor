@@ -42,7 +42,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 topology.TriangleIndices.Add(next);
                 topology.TriangleIndices.Add(4);
                 var side = PyramidSide(i, halfX, halfY);
-                var normal = PyramidSideNormal(side.Direction, side.HalfSpan, height);
+                var normal = TaperSideNormal(side.Direction, side.HalfSpan, height);
                 int start = mesh.Positions.Count;
                 foreach (var point in new[] { corners[i], corners[next], apex })
                 {
@@ -58,14 +58,6 @@ namespace LibraryComponentEditor.ModelingWorkspace
             topology.Freeze();
             mesh.Freeze();
             return new PrimitivePreview(mesh, edges, topology, surfaceIds: new[] { 0, 0, 2, 4, 6, 8 });
-        }
-
-        private static Vector3D PyramidSideNormal(Vector3D radial, double half, double height)
-        {
-            double scale = Math.Max(half, height);
-            var normal = radial * (height / scale) + new Vector3D(0, 0, half / scale);
-            normal.Normalize();
-            return normal;
         }
 
         // One face definition for both rendering and hit classification.
@@ -104,7 +96,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     continue;
                 // Triangle centroid: two base corners and the apex.
                 var center = origin + radial * (half * (2d / 3)) + new Vector3D(0, 0, height / 3);
-                return (snap ? center : hit, PyramidSideNormal(radial, half, height));
+                return (snap ? center : hit, TaperSideNormal(radial, half, height));
             }
             return null;
         }

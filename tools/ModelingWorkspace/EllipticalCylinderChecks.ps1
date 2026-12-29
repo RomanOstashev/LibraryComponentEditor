@@ -27,8 +27,7 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
     $originalJson = [IO.File]::ReadAllText($json)
     $source = '-- Elliptical cylinder fixture: keep neighbor' + [Environment]::NewLine + 'local placement_1 = Placement3D(Point3D(0, 0, 10), Vector3D(0, 0, 1), Vector3D(1, 0, 0))' + [Environment]::NewLine
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $palette = $editor.FindName('ModelingTools')
     $button = $palette.FindName('CreateCylinderButton')
     $tree = $editor.FindName('Constructions')
@@ -39,7 +38,7 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
 
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open ellipse fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open ellipse fixture.'
         $cylinderTools = @($palette.FindName('Tools').Children | Where-Object { $_.Tag -in @('CreateRightCircularCylinder', 'CreateRightEllipticalCylinder') })
         Assert ($cylinderTools.Count -eq 1 -and $cylinderTools[0] -eq $button -and $button.IsEnabled) 'A separate ellipse command was introduced.'
         Click-ModelingButton $button
@@ -94,7 +93,7 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
         Assert ([IO.File]::ReadAllText($lua) -ceq $saved) 'Undo did not restore the unequal ellipse in one step.'
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $round) 'Redo did not restore circle.'
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen circular cylinder.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen circular cylinder.'
         [void]$editor.GetType().GetMethod('SelectSceneBody', $flags).Invoke($editor, @(($tree.Items | Where-Object Caption -ceq 'Цилиндр').Node.Id))
         (Get-CylinderBaseChoice $editor $card 'reopened circle').SelectedIndex = 1
         $equalSource = [IO.File]::ReadAllText($lua)
@@ -103,7 +102,7 @@ function Test-EllipticalCylinder($editor, [string]$json, [string]$lua) {
 
         # The curved wall has the gradient of the ellipse, not a circular normal.
         [IO.File]::WriteAllText($lua, $saved)
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen unequal ellipse.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen unequal ellipse.'
         $row = ($tree.Items | Where-Object Caption -ceq 'Цилиндр')
         $src = $editor.FindName('SourcesPane')
         $shape = $src.GetType().GetMethod('GetWorkingBody', $flags).Invoke($src, @($row.Node.Id))
@@ -124,13 +123,13 @@ g:AddSolid(cut)
 Style.SetDetailedGeometry(g)
 '@
         [IO.File]::WriteAllText($lua, $boolean)
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Ellipse Boolean result missing.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Ellipse Boolean result missing.'
         $removed = 8000000 - (Get-BooleanMeshVolume $accepted.Content.Children[0])
         $expected = [Math]::PI * 40 * 20 * 120
         Assert ([Math]::Abs($removed - $expected) / $expected -lt 0.01) 'Ellipse Boolean cavity has incorrect volume.'
     } finally {
         [IO.File]::WriteAllText($lua, $originalLua)
         [IO.File]::WriteAllText($json, $originalJson)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after ellipse checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after ellipse checks.'
     }
 }

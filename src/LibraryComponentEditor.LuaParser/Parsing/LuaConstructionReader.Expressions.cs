@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Globalization;
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
@@ -82,12 +83,16 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return true;
             }
 
-            if (_style.TryRead(expression, out int reference))
+            if (_style.TryRead(expression, out int reference, out string method))
             {
+                if (!CheckKnownTableCall("Style", method))
+                    return false;
                 number = DescribeNumber(expression, 0, parameterReference: reference);
                 return true;
             }
-            if (_style.TryRadians(expression, out var operandInDegrees)
+            if (_style.TryRadians(expression, out var operandInDegrees) && !CheckKnownTableCall("math", "rad"))
+                return false;
+            if (operandInDegrees != null
                 && TryReadNumber(operandInDegrees, out var degrees, depth + 1)
                 && !degrees.ToRadians
                 && (degrees.ParameterReference >= 0 || degrees.Dependency >= 0))
@@ -106,7 +111,9 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     double numeric = Convert.ToDouble(value);
                     if (!double.IsNaN(numeric) && !double.IsInfinity(numeric))
                     {
-                        number = DescribeNumber(expression, negative ? -numeric : numeric);
+                        long? integer = ReadIntegerLiteral(literal.Token.Text, negative);
+                        number = DescribeNumber(expression, integer.HasValue ? (double)integer.Value : negative ? -numeric : numeric,
+                            integerValue: integer);
                         return true;
                     }
                 }
@@ -120,15 +127,39 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             return TryReadFormula(expression, depth, out number);
         }
 
+        // Lua decimal integer literals must fit Int64; hexadecimal integer
+        // literals use the low 64 bits. Decimal/hex floats retain their subtype.
+        private static long? ReadIntegerLiteral(string text, bool negative)
+        {
+            long value;
+            if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            {
+                ulong bits = 0;
+                foreach (char digit in text.Substring(2))
+                {
+                    int hex = digit >= '0' && digit <= '9' ? digit - '0'
+                        : digit >= 'a' && digit <= 'f' ? digit - 'a' + 10
+                        : digit >= 'A' && digit <= 'F' ? digit - 'A' + 10 : -1;
+                    if (hex < 0)
+                        return null;
+                    bits = unchecked(bits * 16 + (ulong)hex);
+                }
+                value = unchecked((long)bits);
+            }
+            else if (!long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value))
+                return null;
+            return negative ? unchecked(-value) : value;
+        }
+
         private static LuaNumber DescribeNumber(ExpressionSyntax expression, double value, int dependency = -1,
             int parameterReference = -1, bool toRadians = false, string operation = null,
-            LuaNumber[] operands = null, string unresolved = null)
+            LuaNumber[] operands = null, string unresolved = null, long? integerValue = null)
         {
             // Preserve comments inside an expression when editing arguments from the card.
             var span = expression.Span;
             bool canReplace = !GetInternalComments(expression).Any();
             return new LuaNumber(value, canReplace ? span.Start : -1, canReplace ? span.Length : 0,
-                dependency, parameterReference, toRadians, operation, operands, unresolved);
+                dependency, parameterReference, toRadians, operation, operands, unresolved, integerValue);
         }
 
         private bool TryReadBody(ExpressionSyntax expression, out int body)

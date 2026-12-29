@@ -124,12 +124,13 @@ namespace LibraryComponentEditor.SourceEditor
             return new TemplateScriptEdit(_template.ScriptPath, source, updated);
         }
 
-        internal void RequirePortWithoutLuaReferences(string name)
+        internal TemplateScriptEdit PreparePortRemovalGuard(string name)
         {
             if (!TryReadPortSources(name, out string error))
                 throw new IOException(error);
             if (_luaDocument.HasPortReference(LuaText, name))
                 throw new IOException("Сначала удалите или измените обращение к порту в script.lua. Название для отображения можно менять без правки Lua.");
+            return new TemplateScriptEdit(_template.ScriptPath, LuaText, LuaText);
         }
 
         private const string MissingPortDefinition = "В parameters.json нужен один существующий порт с этим техническим именем.";

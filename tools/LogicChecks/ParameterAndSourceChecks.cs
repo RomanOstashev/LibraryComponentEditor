@@ -40,6 +40,76 @@ namespace LibraryComponentEditor.LogicChecks
             }
         }
 
+        private static void LuaIntegerFormulaPrecision()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                var document = fixture.Open();
+                const string publish = "\nlocal body=CreateBlock(width,100,100)\nlocal g=ModelGeometry()\ng:AddSolid(body)\nStyle.SetDetailedGeometry(g)";
+                foreach (string expression in new[] {
+                    "100 + ((9007199254740992 + 1) - 9007199254740992)",
+                    "100 + (9007199254740993 - 9007199254740992)",
+                    "100 + ((math.max(9007199254740992, 1e20) - 1e20) + (math.min(9007199254740992, 1e20) + 1))"
+                })
+                {
+                    string source = "local width = " + expression + publish;
+                    document.Refresh(source, fixture.Parser.Analyze(source));
+                    Check(!document.IsCurrent(source) && document.Status.Contains("точно представить"),
+                        "A nonrepresentable Lua integer silently rounded: " + expression + " (" + document.Status + ")");
+                }
+                foreach (var (expression, width) in new[] {
+                    ("100 + (-7 // 3)", 97d),
+                    ("100 + (-7 % 3)", 102d),
+                    ("100 + (-7.0 % 3.0)", 102d),
+                    ("100 + (7.0 % -3.0)", 98d),
+                    ("100 + (1.0 % 0.1)", 100.1d),
+                    ("100 + (1e20 % 3.0)", 101d),
+                    ("100 + (0x8000000000000000 + 0x8000000000000000)", 100d),
+                    ("100 + ((9007199254740992.0 + 1) - 9007199254740992.0)", 100d)
+                })
+                {
+                    string source = "local width = " + expression + publish;
+                    document.Refresh(source, fixture.Parser.Analyze(source));
+                    Check(document.IsCurrent(source), "A correctly evaluable formula was rejected: " + document.Status);
+                    Number(width, Shape(document, "body").Values[0], expression);
+                }
+            }
+        }
+
+        private static void TrialsRevalidateOnModelChange()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                var document = fixture.Open();
+                Check(document.TrySetTrials(Trial(300), out _), "Initial trial was rejected.");
+                var parameters = ParametersDocument.ReadSource(fixture.Template.Parameters);
+                var width = parameters.Element("styleParameters").Element("item").Element("params").Element("item");
+                ParametersDocument.SetField(width, "max", "250", "number");
+                using (var output = new MemoryStream())
+                {
+                    using (var writer = ParametersDocument.CreateWriter(output))
+                        parameters.WriteTo(writer);
+                    output.Position = 0;
+                    using (var reader = new StreamReader(output))
+                        document.SetParameterValues(StyleParameterValues.Read(reader.ReadToEnd()));
+                }
+                Check(!document.TrialActive && document.TrialRevalidationError?.Contains("диапазон") == true,
+                    "A trial invalid under the new constraints was still active.");
+                Number(10, Shape(document, "body").Values[0], "Default after range change");
+
+                document.SetParameterValues(StyleParameterValues.Read(fixture.Template.Parameters));
+                Check(document.TrySetTrials(Trial(300), out _), "Restored trial was rejected.");
+                string revised = fixture.Template.Script.Replace("1000 / (width - 100)", "1000 / ((width - 300) * (width - 300))");
+                document.Refresh(revised, fixture.Parser.Analyze(revised));
+                Check(document.IsCurrent(revised) && !document.TrialActive
+                    && document.TrialRevalidationError?.Contains("Деление на ноль") == true,
+                    "A previously valid trial hid valid default geometry after a formula edit.");
+                Number(0.1, Shape(document, "body").Values[0], "Default after formula change");
+                Check(fixture.Template.Script == File.ReadAllText(fixture.Template.ScriptPath) &&
+                    fixture.Template.Parameters == File.ReadAllText(fixture.Template.ParametersPath), "Revalidating trials wrote source.");
+            }
+        }
+
         private static IReadOnlyDictionary<(string Group, string Name), double> Trial(double width) =>
             new Dictionary<(string Group, string Name), double> { [("Dimensions", "Width")] = width };
 

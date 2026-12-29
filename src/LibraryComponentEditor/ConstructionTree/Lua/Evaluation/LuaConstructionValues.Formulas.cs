@@ -20,12 +20,27 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (units.Length > 1)
                 return new Argument("В формуле смешаны несовместимые единицы измерения.");
             Unit resultUnit = units.FirstOrDefault();
+            if (number.Operation == "()")
+                return values[0];
+            if (number.Operation == "min" || number.Operation == "max")
+            {
+                // Lua min/max returns an original argument, with its numeric subtype.
+                var selected = values[0];
+                foreach (var candidate in values.Skip(1))
+                    if (number.Operation == "min" ? candidate.Value.Value < selected.Value.Value
+                        : candidate.Value.Value > selected.Value.Value)
+                        selected = candidate;
+                return new Argument(selected.Value.Value, resultUnit, selected.Integer);
+            }
+            if (values.All(value => value.Integer.HasValue) &&
+                TryResolveIntegerFormula(number.Operation, values, resultUnit, out var integer))
+                return integer;
+
             double left = values[0].Value.Value;
             double right = values.Length > 1 ? values[1].Value.Value : 0;
             double result;
             switch (number.Operation)
             {
-                case "()": result = left; break;
                 case "neg": result = -left; break;
                 case "+": result = left + right; break;
                 case "-": result = left - right; break;
@@ -39,17 +54,23 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                         resultUnit = Unit.Number;
                     double quotient = left / right;
                     result = number.Operation == "/" ? quotient
-                        : number.Operation == "//" ? Math.Floor(quotient) : left - Math.Floor(quotient) * right;
+                        : number.Operation == "//" ? Math.Floor(quotient) : LuaFloatRemainder(left, right);
                     break;
                 case "^": result = Math.Pow(left, right); break;
-                case "min": result = values.Min(value => value.Value.Value); break;
-                case "max": result = values.Max(value => value.Value.Value); break;
                 default: return new Argument("Операция формулы недоступна.");
             }
 
             return !NumericValue.IsFinite(result)
                 ? new Argument("Результат формулы должен быть конечным числом.")
                 : new Argument(result, resultUnit);
+        }
+
+        // Lua 5.4 uses fmod then adjusts the sign to match the divisor.
+        // Reconstructing the remainder from a rounded quotient loses precision.
+        private static double LuaFloatRemainder(double left, double right)
+        {
+            double remainder = left % right;
+            return remainder != 0 && (remainder < 0) != (right < 0) ? remainder + right : remainder;
         }
 
         // For diagnostics only. Forward references are never evaluated as Lua locals.

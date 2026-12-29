@@ -14,9 +14,8 @@ geometry:AddSolid(a)
 geometry:AddSolid(b)
 Style.SetDetailedGeometry(geometry)
 '@
-    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+
+    $folder = [IO.Path]::GetDirectoryName($json)
     $tree = $editor.FindName('Constructions')
     $palette = $editor.FindName('ModelingTools')
     $button = $palette.FindName('IntersectButton')
@@ -33,7 +32,7 @@ Style.SetDetailedGeometry(geometry)
     try {
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not load intersection fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not load intersection fixture.'
         Assert (-not $button.IsEnabled) 'Intersection available without selection.'
         $none = [Windows.Input.ModifierKeys]::None
         $ctrl = [Windows.Input.ModifierKeys]::Control
@@ -68,7 +67,7 @@ Style.SetDetailedGeometry(geometry)
             -not $status.Text.Contains('не содержит объёма')) 'Reset did not restore overlapping geometry or clear warning.'
         # Empty is a valid result, not a bad native input. Save it and preserve both operands.
         [IO.File]::WriteAllText($lua, $source.Replace('Point3D(offset,0,0)', 'Point3D(120,0,0)'))
-        Assert ($open.Invoke($editor, $folder)) 'Could not open separated fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open separated fixture.'
         $a = $tree.Items | Where-Object { $_.Node.Name -ceq 'a' }
         $b = $tree.Items | Where-Object { $_.Node.Name -ceq 'b' }
         Select-ConstructionRow $tree $a $none
@@ -84,7 +83,7 @@ Style.SetDetailedGeometry(geometry)
         $view.Viewport.RaiseEvent($press)
         Assert ($press.Handled -and $accepted.Content.Children.Count -eq 0 -and
             [IO.File]::ReadAllText($lua).Contains('Intersect(a, b)')) 'A click could not confirm a valid empty result.'
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 0) 'Reopening empty intersection restored false volume.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 0) 'Reopening empty intersection restored false volume.'
         $result = $tree.Items | Where-Object { $_.Node.Operation -ceq 'Intersect' }
         Assert ($result -and ($result.Inputs.Node.Name -join '|') -ceq 'a|b' -and
             -not ($tree.Items | Where-Object { $_.Node.Name -in @('a','b') })) 'Empty result lost nested editable operands.'
@@ -96,6 +95,6 @@ Style.SetDetailedGeometry(geometry)
         if ($card.IsVisible) { Invoke-ModelingKey $tree Escape }
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $original)
-        [void]$open.Invoke($editor, $folder)
+        [void](Invoke-TestStyleTemplateOpen $editor $folder)
     }
 }

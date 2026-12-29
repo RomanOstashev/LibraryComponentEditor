@@ -1,7 +1,6 @@
 ﻿function Test-BooleanUnionWorkspace($editor, [string]$json, [string]$lua) {
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $original = [IO.File]::ReadAllText($lua)
     $source = @'
 local a = CreateBlock(100, 100, 100)
@@ -25,7 +24,7 @@ Style.SetDetailedGeometry(geometry)
     $draft = $scene.FindName('DraftGeometry')
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not load union fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not load union fixture.'
         Assert (-not $union.IsEnabled) 'Union available without selected operands.'
         $none = [Windows.Input.ModifierKeys]::None
         $ctrl = [Windows.Input.ModifierKeys]::Control
@@ -73,7 +72,7 @@ Style.SetDetailedGeometry(geometry)
         Assert ([IO.File]::ReadAllText($lua) -ceq $source -and $accepted.Content.Children.Count -eq 3) 'Undo did not restore group operands.'
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $committed -and $accepted.Content.Children.Count -eq 1) 'Redo did not restore union.'
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Reopening duplicated union bodies.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Reopening duplicated union bodies.'
         # A Boolean is itself a solid: extend its declaration, retain the
         # canonical tree branch and publication, and undo only that action.
         Select-ModelingNode $editor $tree 'unite_1'
@@ -91,7 +90,7 @@ Style.SetDetailedGeometry(geometry)
         Assert ([IO.File]::ReadAllText($lua) -ceq $committed) 'Undo did not remove just the inline Boolean flag.'
         Click-ModelingButton $editor.FindName('RedoModelingButton')
         Assert ([IO.File]::ReadAllText($lua) -ceq $hidden -and $accepted.Content.Children.Count -eq 1) 'Redo did not restore the inline Boolean flag.'
-        Assert ($open.Invoke($editor, $folder) -and $accepted.Content.Children.Count -eq 1) 'Reopening the inline Boolean flag did not rebuild the mesh.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $accepted.Content.Children.Count -eq 1) 'Reopening the inline Boolean flag did not rebuild the mesh.'
         Select-ModelingNode $editor $tree 'unite_1:ShowTangentEdges:1'
         Invoke-ModelingKey $tree Delete
         Assert ([IO.File]::ReadAllText($lua) -ceq $committed -and $accepted.Content.Children.Count -eq 1) 'Deleting a flag did not retain the original Boolean.'
@@ -118,6 +117,6 @@ Style.SetDetailedGeometry(geometry)
     } finally {
         if ($card.IsVisible) { Invoke-ModelingKey $tree Escape }
         [IO.File]::WriteAllText($lua, $original)
-        [void]$open.Invoke($editor, $folder)
+        [void](Invoke-TestStyleTemplateOpen $editor $folder)
     }
 }

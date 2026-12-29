@@ -5,10 +5,11 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryTable.xaml" />
+                <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/GridSplitter.xaml" />
                 <ResourceDictionary Source="/LibraryComponentEditor;component/UI/Themes/EntryLists.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="TrialCell" TargetType="Border">
-                <Setter Property="Height" Value="24" />
+                <Setter Property="Height" Value="{StaticResource EntryTableRowHeight}" />
                 <Setter Property="BorderThickness" Value="0,0,1,1" />
                 <Setter Property="BorderBrush" Value="{DynamicResource Renga.WPF.Styles.Brush.ControlBorder}" />
             </Style>
@@ -16,26 +17,18 @@
                 <Setter Property="BorderThickness" Value="0,0,0,1" />
             </Style>
             <Style x:Key="TrialHeader" TargetType="Border" BasedOn="{StaticResource TrialCell}">
-                <Setter Property="Height" Value="26" />
+                <Setter Property="Height" Value="{StaticResource EntryTableHeaderHeight}" />
                 <Setter Property="Background" Value="{DynamicResource Renga.WPF.Styles.Brush.WindowBackground}" />
             </Style>
-            <Style x:Key="TrialColumnSplitter" TargetType="GridSplitter">
-                <Setter Property="Height" Value="26" />
+            <Style x:Key="TrialColumnSplitter" TargetType="GridSplitter" BasedOn="{StaticResource PlainGridSplitter}">
+                <Setter Property="Height" Value="{StaticResource EntryTableHeaderHeight}" />
                 <Setter Property="Width" Value="8" />
                 <Setter Property="Margin" Value="0,0,-4,0" />
                 <Setter Property="HorizontalAlignment" Value="Right" />
                 <Setter Property="VerticalAlignment" Value="Top" />
                 <Setter Property="ResizeDirection" Value="Columns" />
                 <Setter Property="ResizeBehavior" Value="CurrentAndNext" />
-                <Setter Property="Background" Value="Transparent" />
                 <Setter Property="Cursor" Value="SizeWE" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="GridSplitter">
-                            <Border Background="{TemplateBinding Background}" />
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -60,7 +53,7 @@
                         <ColumnDefinition Width="0.65*" MinWidth="60" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="26" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Border Style="{StaticResource TrialHeader}">

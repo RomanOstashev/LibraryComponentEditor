@@ -7,6 +7,17 @@ namespace LibraryComponentEditor.SourceEditor
 {
     public partial class SourceEditorPane
     {
+        private static bool HasValidEditedMesh(LuaConstructionDocument.Change change, out string error)
+        {
+            error = null;
+            var id = change.Snapshot.FindConstruction(change.Name);
+            if (id.HasValue && ModelingWorkspace.PrimitivePreview.FromRecipe(
+                change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(id.Value))) != null)
+                return true;
+            error = "Габариты выходят за допустимый диапазон.";
+            return false;
+        }
+
         private bool PreservesActionMeshes(LuaConstructionDocument.Change change, out string error)
         {
             error = null;

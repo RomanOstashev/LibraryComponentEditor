@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.ComponentModel;
 using System.Linq;
 using System.Windows;
@@ -85,9 +84,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
             {
                 if (string.IsNullOrWhiteSpace(row.Text))
                     continue;
-                if (!NumberInput.TryReadReal(row.Text, out double value))
+                bool integer = row.Option.Type == "Integer";
+                bool valid = integer ? NumberInput.TryReadExactInteger(row.Text, out double value)
+                    : NumberInput.TryReadReal(row.Text, out value);
+                if (!valid)
                 {
-                    ShowError($"Введите число для «{row.Option.Path}».");
+                    ShowError(integer ? $"Введите целое число, точно представимое в 3D-предпросмотре, для «{row.Option.Path}»."
+                        : $"Введите число для «{row.Option.Path}».");
                     return;
                 }
                 proposed.Add((row.Option.Group, row.Option.Name), value);
@@ -106,7 +109,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
 
             internal StyleParameterOption Option { get; }
             public string Caption => $"{Option.GroupLabel} / {Option.Label}";
-            public string Working => Option.Value.ToString("G10", CultureInfo.CurrentCulture);
+            public string Working => Option.FormatValue("G10");
             public event PropertyChangedEventHandler PropertyChanged;
 
             public string Text

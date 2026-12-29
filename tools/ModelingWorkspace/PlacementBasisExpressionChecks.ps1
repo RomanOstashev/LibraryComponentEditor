@@ -9,8 +9,7 @@ result:AddSolid(body)
 Style.SetDetailedGeometry(result)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $card = $editor.FindName('ModelingDraft')
     $tree = $editor.FindName('Constructions')
     $palette = $editor.FindName('ModelingTools')
@@ -24,7 +23,7 @@ Style.SetDetailedGeometry(result)
         ) })
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open basis expression fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open basis expression fixture.'
         Select-ModelingNode $editor $tree 'basis'
         Click-ModelingButton $palette.FindName('ShiftButton')
         Set-ModelingInput (Get-ModelingField $editor $card 0) '=2*10'
@@ -59,6 +58,6 @@ Style.SetDetailedGeometry(result)
     } finally {
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after basis expression checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after basis expression checks.'
     }
 }

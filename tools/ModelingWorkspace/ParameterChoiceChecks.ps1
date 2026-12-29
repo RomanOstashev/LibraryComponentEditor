@@ -70,8 +70,7 @@ result:AddSolid(shape)
 Style.SetDetailedGeometry(result)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $edit = $editor.GetType().GetMethod('EditPrimitive', $flags)
     $sources = $editor.FindName('SourcesPane')
     $jsonView = $sources.FindName('ParametersSource')
@@ -87,7 +86,7 @@ Style.SetDetailedGeometry(result)
     try {
         [IO.File]::WriteAllText($json, ($template | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) "Could not load the binding fixture: $($folder[1])"
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) "Could not load the binding fixture: $folder"
         $id = ($root.Items | Where-Object { $_.Node.Name -ceq 'shape' }).Node.Id
         $code.Text = $source + "`n-- несохранённая правка"
         $unsavedLua = $code.Text
@@ -139,7 +138,7 @@ Style.SetDetailedGeometry(result)
         Submit-ModelingBody $editor $card
         $bound = $code.Text
         Assert ($bound.Contains("300, 500, $basisName)") -and [IO.File]::ReadAllText($lua) -ceq $bound) 'Body did not bind the named parameterized basis.'
-        Assert ($open.Invoke($editor, $folder) -and $geometry.Content.Bounds.SizeX -eq 800) 'Opening the template lost a saved binding.'
+        Assert ((Invoke-TestStyleTemplateOpen $editor $folder) -and $geometry.Content.Bounds.SizeX -eq 800) 'Opening the template lost a saved binding.'
         $id = ($root.Items | Where-Object { $_.Node.Name -ceq 'shape' }).Node.Id
         [void]$edit.Invoke($editor, @($id))
 
@@ -176,6 +175,6 @@ Style.SetDetailedGeometry(result)
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)
         [IO.File]::WriteAllText($lua, $beforeLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore the template after testing parameter choice.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore the template after testing parameter choice.'
     }
 }

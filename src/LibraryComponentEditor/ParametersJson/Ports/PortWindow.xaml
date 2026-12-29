@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:LibraryComponentEditor"
         Title="Порт" Style="{DynamicResource EntryDialog}" WindowStartupLocation="CenterOwner"
-        FocusManager.FocusedElement="{Binding ElementName=NameInput}">
+        FocusManager.FocusedElement="{Binding NameEditor, ElementName=IdentityFields}">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -22,17 +22,7 @@
         </StackPanel>
         <ScrollViewer Style="{StaticResource FormScroll}">
             <StackPanel>
-                <DockPanel Style="{StaticResource FieldRow}">
-                    <Label Style="{StaticResource FieldLabel}" Content="Имя" Target="{Binding ElementName=NameInput}" />
-                    <Grid>
-                        <TextBox x:Name="NameInput" AutomationProperties.Name="Имя" />
-                        <Border x:Name="NameOutline" Style="{StaticResource FieldOutline}" />
-                    </Grid>
-                </DockPanel>
-                <DockPanel Style="{StaticResource FieldRow}">
-                    <Label Style="{StaticResource FieldLabel}" Content="Наименование" Target="{Binding ElementName=DisplayNameInput}" />
-                    <TextBox x:Name="DisplayNameInput" AutomationProperties.Name="Наименование" />
-                </DockPanel>
+                <local:EntryIdentityFields x:Name="IdentityFields" />
                 <DockPanel Style="{StaticResource FieldRow}">
                     <Label Style="{StaticResource FieldLabel}" Content="Направление потока" Target="{Binding ElementName=FlowInput}" />
                     <ComboBox x:Name="FlowInput" SelectedValuePath="Tag" AutomationProperties.Name="Направление потока">
@@ -105,7 +95,7 @@
                                                 <Style TargetType="Border" BasedOn="{StaticResource FieldOutline}">
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding Duplicate}" Value="True">
-                                                            <Setter Property="BorderBrush" Value="Firebrick" />
+                                                            <Setter Property="BorderBrush" Value="{StaticResource EntryInvalidBrush}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>

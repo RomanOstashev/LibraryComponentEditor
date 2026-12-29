@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using LibraryComponentEditor.Files;
 
 namespace LibraryComponentEditor.Stdl
@@ -20,8 +19,8 @@ namespace LibraryComponentEditor.Stdl
             using (var json = File.OpenRead(copiedParameters))
             using (var lua = File.OpenRead(copiedScript))
             {
-                _parametersHash = Hash(json);
-                _scriptHash = Hash(lua);
+                _parametersHash = ContentHash.Sha256(json);
+                _scriptHash = ContentHash.Sha256(lua);
             }
         }
 
@@ -32,18 +31,12 @@ namespace LibraryComponentEditor.Stdl
                 // Both files remain stable for the comparison, including the byte encoding.
                 using (var json = File.Open(_parametersPath, FileMode.Open, FileAccess.Read, FileShare.Read))
                 using (var lua = File.Open(_scriptPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    return _parametersHash.SequenceEqual(Hash(json)) && _scriptHash.SequenceEqual(Hash(lua));
+                    return _parametersHash.SequenceEqual(ContentHash.Sha256(json)) && _scriptHash.SequenceEqual(ContentHash.Sha256(lua));
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
                 return false;
             }
-        }
-
-        private static byte[] Hash(Stream file)
-        {
-            using (var sha = SHA256.Create())
-                return sha.ComputeHash(file);
         }
     }
 }

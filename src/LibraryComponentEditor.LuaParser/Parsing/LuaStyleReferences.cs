@@ -8,22 +8,30 @@ using Loretta.CodeAnalysis.Text;
 
 namespace LibraryComponentEditor.ConstructionTree.Lua
 {
-    internal sealed class LuaStyleReferences
+    internal sealed partial class LuaStyleReferences
     {
         private readonly LuaLexicalScope _scope;
         private readonly List<LuaParameterReference> _references = new List<LuaParameterReference>();
-        private readonly Dictionary<TextSpan, int> _valueAccesses = new Dictionary<TextSpan, int>();
+        private readonly Dictionary<TextSpan, (int Reference, string Method)> _valueAccesses = new Dictionary<TextSpan, (int, string)>();
         private readonly Dictionary<IVariable, bool> _tables = new Dictionary<IVariable, bool>();
+        private readonly HashSet<string> _unresolvedGroups = new HashSet<string>(StringComparer.Ordinal);
 
         internal LuaStyleReferences(CompilationUnitSyntax root, string text, Lazy<LuaLexicalScope> scope)
         {
             bool hasParameters = text.IndexOf("GetParameter", System.StringComparison.Ordinal) >= 0;
-            if (!hasParameters && text.IndexOf("math", System.StringComparison.Ordinal) < 0)
+            bool hasStyle = text.IndexOf("Style", StringComparison.Ordinal) >= 0;
+            if (!hasParameters && !hasStyle && text.IndexOf("math", StringComparison.Ordinal) < 0)
                 return;
 
             _scope = scope.Value;
-            if (!hasParameters)
-                return;
+            if (hasParameters)
+                ReadKnownReferences(root);
+            if (hasStyle)
+                InspectUnresolvedReferences(root);
+        }
+
+        private void ReadKnownReferences(CompilationUnitSyntax root)
+        {
             foreach (var expression in root.DescendantNodes().OfType<ExpressionSyntax>())
             {
                 if (TryGlobalCall(expression, "Style", "GetParameter", 2, out var arguments)
@@ -34,7 +42,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     if (expression.Parent is MethodCallExpressionSyntax call && call.Expression == expression
                         && call.Identifier.ValueText == "GetValue"
                         && call.Argument is ExpressionListFunctionArgumentSyntax args && args.Expressions.Count == 0)
-                        _valueAccesses.Add(call.Span, index);
+                        _valueAccesses.Add(call.Span, (index, "GetParameter"));
                 }
                 else if (TryGlobalCall(expression, "Style", "GetParameterGroup", 1, out arguments)
                     && TryString(arguments.Expressions[0], out group))
@@ -46,15 +54,21 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     if (IsParameterTable(table))
                         Add(key);
                     else if (TryGroup(table, out group))
-                        _valueAccesses.Add(expression.Span, Add(group, key));
+                        _valueAccesses.Add(expression.Span, (Add(group, key), "GetParameterValues"));
                 }
             }
         }
 
+        internal string[] UnresolvedGroups => _unresolvedGroups.ToArray();
         internal LuaParameterReference[] References => _references.ToArray();
 
-        internal bool TryRead(ExpressionSyntax expression, out int reference) =>
-            _valueAccesses.TryGetValue(expression.Span, out reference);
+        internal bool TryRead(ExpressionSyntax expression, out int reference, out string method)
+        {
+            bool found = _valueAccesses.TryGetValue(expression.Span, out var value);
+            reference = value.Reference;
+            method = value.Method;
+            return found;
+        }
 
         internal bool IsTableDeclaration(ExpressionSyntax expression) =>
             TryGlobalCall(expression, "Style", "GetParameterValues", 0, out _);

@@ -1,0 +1,15 @@
+<StackPanel x:Class="LibraryComponentEditor.EntryIdentityFields"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Style="{DynamicResource FieldRow}">
+        <Label Style="{DynamicResource FieldLabel}" Content="Имя" Target="{Binding ElementName=NameInput}" />
+        <Grid>
+            <TextBox x:Name="NameInput" AutomationProperties.Name="Имя" />
+            <Border x:Name="NameOutline" Style="{DynamicResource FieldOutline}" />
+        </Grid>
+    </DockPanel>
+    <DockPanel Style="{DynamicResource FieldRow}">
+        <Label Style="{DynamicResource FieldLabel}" Content="Наименование" Target="{Binding ElementName=DisplayNameInput}" />
+        <TextBox x:Name="DisplayNameInput" AutomationProperties.Name="Наименование" />
+    </DockPanel>
+</StackPanel>

@@ -31,7 +31,7 @@ namespace LibraryComponentEditor
                     : draft.PlacementId.HasValue ? null : PrimitivePreview.Build(draft.Operation, values);
 
         private bool _booleanPreviewActive;
-        private string _booleanGeometryDiagnostic;
+        private string _meshGeometryDiagnostic;
 
         private PrimitivePreview BuildDraftPreview(ConstructionDraft draft, out double[] values, out string error, Point3D? origin = null)
         {
@@ -184,17 +184,16 @@ namespace LibraryComponentEditor
             var rendered = bodies.Select(body =>
             {
                 var preview = PrimitivePreview.FromRecipe(body.Shape);
-                if (LuaPrimitiveSignatures.IsBoolean(body.Shape.Operation))
-                {
-                    string name = _shownConstructionModel?.GetNode(body.Id)?.Name ?? body.Id.ToString();
-                    if (preview == null)
-                        diagnostics.Add($"Не удалось вычислить сетку булева результата «{name}».");
-                    else if (preview.IsEmpty)
-                        diagnostics.Add($"Булев результат «{name}» не содержит объёма.");
-                }
+                string name = _shownConstructionModel?.GetNode(body.Id)?.Name ?? body.Id.ToString();
+                bool boolean = LuaPrimitiveSignatures.IsBoolean(body.Shape.Operation);
+                if (preview == null)
+                    diagnostics.Add(boolean ? $"Не удалось вычислить сетку булева результата «{name}»."
+                        : $"Не удалось вычислить сетку тела «{name}».");
+                else if (boolean && preview.IsEmpty)
+                    diagnostics.Add($"Булев результат «{name}» не содержит объёма.");
                 return new KeyValuePair<Guid, PrimitivePreview>(body.Id, preview);
             }).ToArray();
-            _booleanGeometryDiagnostic = string.Join(" ", diagnostics);
+            _meshGeometryDiagnostic = string.Join(" ", diagnostics);
             Scene.ShowAccepted(rendered);
             RefreshOperandSelection();
             ShowModelGeometryStatus();

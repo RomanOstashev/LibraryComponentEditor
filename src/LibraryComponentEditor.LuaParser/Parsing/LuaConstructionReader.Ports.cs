@@ -38,6 +38,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 || args.Expressions.Count != argumentCount)
                 return false;
 
+            if (!CheckKnownTableCall("Style", "GetPort"))
+                return false;
             string name = PortName(get);
             if (string.IsNullOrEmpty(name))
                 return false;

@@ -19,8 +19,7 @@ geometry:AddSolid(other)
 Style.SetDetailedGeometry(geometry)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $tree = $editor.FindName('Constructions')
     $card = $editor.FindName('ModelingDraft')
     $palette = $editor.FindName('ModelingTools')
@@ -69,7 +68,7 @@ Style.SetDetailedGeometry(geometry)
     try {
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not load bounding box fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not load bounding box fixture.'
         $expectedJson = [IO.File]::ReadAllText($json)
         Assert ($button.IsVisible -and $button.IsEnabled -and -not $button.Focusable -and -not $legend.IsVisible -and
             $button.Parent -eq $undo.Parent -and $null -eq $editor.FindName('ModelingTools').FindName('BodyBoundsButton')) 'Body bounds must be a non-focusable main toolbar command, enabled for visible geometry without selection.'
@@ -78,6 +77,50 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $scene.FindName('FitModelButton')
         # Published bodies only. The 500 mm deep consumed cutter must not contribute.
         Assert-MeasuredBounds 570 300 100
+        # Fit preserves the incoming view direction, and earlier scenarios may leave
+        # a camera looking along one axis. Test all edges in a controlled diagonal view.
+        $view = $scene.FindName('Viewport')
+        $camera = $view.Camera
+        $oldPosition = $camera.Position
+        $oldDirection = $camera.LookDirection
+        $oldUp = $camera.UpDirection
+        $orthographic = $camera -is [Windows.Media.Media3D.OrthographicCamera]
+        $oldWidth = if ($orthographic) { $camera.Width } else { $camera.FieldOfView }
+        $oldNear = $camera.NearPlaneDistance
+        $oldFar = $camera.FarPlaneDistance
+        try {
+            $bounds = $boundsField.GetValue($scene)
+            $center = [Windows.Media.Media3D.Point3D]::new(
+                $bounds.X + $bounds.SizeX / 2, $bounds.Y + $bounds.SizeY / 2, $bounds.Z + $bounds.SizeZ / 2)
+            $offset = [Windows.Media.Media3D.Vector3D]::new(3000, -4000, 3000)
+            $camera.FarPlaneDistance = 100000
+            $camera.NearPlaneDistance = 1
+            $camera.LookDirection = [Windows.Media.Media3D.Vector3D]::new(-3000, 4000, -3000)
+            $camera.UpDirection = [Windows.Media.Media3D.Vector3D]::new(0, 0, 1)
+            $camera.Position = [Windows.Media.Media3D.Point3D]::Add($center, $offset)
+            if ($orthographic) { $camera.Width = 8000 } else { $camera.FieldOfView = 45 }
+            $editor.UpdateLayout()
+            # Read back the original stroked figures. WPF's flattening operation
+            # can discard unfilled figures (all twelve here use isFilled:false).
+            $figures = [Windows.Media.PathGeometry]::CreateFromGeometry($outline.Data).Figures
+            Assert ($figures.Count -eq 12) "A diagonal view must project all twelve edges, got $($figures.Count); bounds=$($outline.Data.Bounds)."
+            foreach ($figure in $figures) {
+                Assert (-not $figure.IsClosed -and -not $figure.IsFilled -and $figure.Segments.Count -eq 1 -and
+                    $figure.Segments[0].IsStroked) 'A projected bounding edge is not an open stroked segment.'
+                $segment = $figure.Segments[0]
+                Assert ($segment -is [Windows.Media.LineSegment] -or
+                    ($segment -is [Windows.Media.PolyLineSegment] -and $segment.Points.Count -eq 1)) 'A projected box edge is not straight.'
+                $end = if ($segment -is [Windows.Media.LineSegment]) { $segment.Point } else { $segment.Points[0] }
+                Assert ($figure.StartPoint -ne $end) 'A projected edge collapsed into a point in the diagonal view.'
+            }
+        } finally {
+            $camera.FarPlaneDistance = $oldFar
+            $camera.NearPlaneDistance = $oldNear
+            if ($orthographic) { $camera.Width = $oldWidth } else { $camera.FieldOfView = $oldWidth }
+            $camera.Position = $oldPosition
+            $camera.LookDirection = $oldDirection
+            $camera.UpDirection = $oldUp
+        }
         Select-ModelingNode $editor $tree 'body'
         Assert ($button.IsEnabled -and $button.IsVisible) 'Body bounds action unavailable.'
         Assert-MeasuredBounds 100 300 50
@@ -151,7 +194,7 @@ Style.SetDetailedGeometry(geometry)
         Click-ModelingButton $button
         Assert-MeasuredBounds 60 100 100
         [IO.File]::WriteAllText($lua, $source.Replace(':Shift(40,0,0)', ':Shift(200,0,0)'))
-        Assert ($open.Invoke($editor, $folder)) 'Could not reopen empty intersection.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not reopen empty intersection.'
         Assert ($button.IsEnabled -and -not $legend.IsVisible) 'Reopening a template retained the previous measurement.'
         Select-ModelingNode $editor $tree 'result'
         Assert (-not $button.IsEnabled -and -not $legend.IsVisible) 'An empty Boolean result acquired false dimensions.'
@@ -165,7 +208,7 @@ geometry:AddSolid(block)
 Style.SetDetailedGeometry(geometry)
 '@
         [IO.File]::WriteAllText($lua, $editable)
-        Assert ($open.Invoke($editor, $folder)) 'Could not load editable measurement fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not load editable measurement fixture.'
         Select-BodyForBoundsEdit
         Assert ($button.IsEnabled -and -not $legend.IsVisible) 'The editable block cannot be measured or retained another template measurement.'
         Click-ModelingButton $button
@@ -212,6 +255,6 @@ Style.SetDetailedGeometry(geometry)
         if ($enabled.IsChecked) { $enabled.IsChecked = $false }
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $original)
-        [void]$open.Invoke($editor, $folder)
+        [void](Invoke-TestStyleTemplateOpen $editor $folder)
     }
 }

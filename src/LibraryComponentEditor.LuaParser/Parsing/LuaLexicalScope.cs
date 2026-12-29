@@ -18,6 +18,29 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         internal bool IsGlobalBinding(SyntaxNode identifier) => FindVariable(identifier)?.Kind == VariableKind.Global;
 
+        internal bool IsGlobalEnvironmentObject(ExpressionSyntax expression) =>
+            WithoutParentheses(expression) is IdentifierNameSyntax name
+            && (name.Identifier.ValueText == "_G" || name.Identifier.ValueText == "_ENV") && IsGlobalBinding(name);
+
+        internal bool IsGlobalTableObject(ExpressionSyntax expression, string table)
+        {
+            expression = WithoutParentheses(expression);
+            if (expression is IdentifierNameSyntax name)
+                return name.Identifier.ValueText == table && IsGlobalBinding(name);
+            return StaticMemberName(expression) == table && IsGlobalEnvironmentObject(ReceiverOf(expression));
+        }
+
+        internal static bool IsReceiverOfStaticMember(ExpressionSyntax receiver) =>
+            receiver.Parent is ExpressionSyntax access && ReceiverOf(access) == receiver
+            && StaticMemberName(access) != null;
+
+        internal static ExpressionSyntax OutermostParentheses(ExpressionSyntax expression)
+        {
+            while (expression.Parent is ParenthesizedExpressionSyntax parentheses)
+                expression = parentheses;
+            return expression;
+        }
+
         internal bool TryGlobalCall(ExpressionSyntax expression, string owner, string method, int count,
             out ExpressionListFunctionArgumentSyntax args)
         {

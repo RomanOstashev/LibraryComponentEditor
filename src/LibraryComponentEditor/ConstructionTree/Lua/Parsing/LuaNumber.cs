@@ -9,9 +9,10 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
     {
         internal LuaNumber(double value, int start, int length, int dependency = -1,
             int parameterReference = -1, bool toRadians = false, string operation = null,
-            LuaNumber[] operands = null, string unresolved = null)
+            LuaNumber[] operands = null, string unresolved = null, long? integerValue = null)
         {
             Value = value;
+            IntegerValue = integerValue;
             Start = start;
             Length = length;
             Dependency = dependency;
@@ -24,6 +25,8 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         [DataMember]
         public double Value { get; private set; }
+        [DataMember]
+        public long? IntegerValue { get; private set; }
         [DataMember]
         public int Start { get; private set; }
         [DataMember]

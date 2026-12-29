@@ -30,8 +30,7 @@ local function readWidth() return Dimensions_Width end
 -- dimensions.Width is part of this comment
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $arguments = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $pane = $editor.FindName('SourcesPane')
     $luaCode = $pane.FindName('LuaSource').FindName('Code')
     $jsonSource = $pane.FindName('ParametersSource')
@@ -49,7 +48,7 @@ local function readWidth() return Dimensions_Width end
     try {
         [IO.File]::WriteAllText($json, ($template | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $arguments)) "Could not load a style with parameter bindings: $($arguments[1])"
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) "Could not load a style with parameter bindings: $folder"
         Assert ($geometry.Content.Bounds.SizeX -eq 120 -and $geometry.Content.Bounds.SizeY -eq 200) 'The two STDL forms did not resolve the names behind identical labels.'
 
         Assert ($editor.FindName('ConstructionSourceStatus').Text -notmatch 'должен быть числовым') 'A text parameter outside the numeric arguments was reported as invalid.'
@@ -85,7 +84,7 @@ local function readWidth() return Dimensions_Width end
         $parameters.SelectedItem = $parameters.Items | Where-Object Name -ceq 'Width'
         Invoke-EntryDialog $editor $parameterButtons[2] {
             param($dialog)
-            $dialog.FindName('DisplayNameInput').Text = 'Ширина корпуса'
+            $dialog.FindName('IdentityFields').FindName('DisplayNameInput').Text = 'Ширина корпуса'
             $dialog.FindName('DefaultInput').Text = '150'
             Invoke-ParameterButton $dialog.FindName('SaveButton')
         }
@@ -94,7 +93,7 @@ local function readWidth() return Dimensions_Width end
         $beforeRename = [IO.File]::ReadAllText($json)
         Invoke-EntryDialog $editor $parameterButtons[2] {
             param($dialog)
-            $dialog.FindName('NameInput').Text = 'end'
+            $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'end'
             Invoke-ParameterButton $dialog.FindName('SaveButton')
         }
         $renamed = $source.Replace('local Dimensions_Width = dimensions.Width', 'local Dimensions_end = dimensions["end"]').
@@ -104,9 +103,26 @@ local function readWidth() return Dimensions_Width end
         Assert ($luaCode.Text -ceq $renamed -and [IO.File]::ReadAllText($lua) -ceq $renamed -and
             $parameters.SelectedItem.Name -ceq 'end' -and $geometry.Content.Bounds.SizeX -eq 150) 'The linked rename touched shadowed code or broke geometry.'
 
+        function Test-LinkedHistoryWhileDraft($historyButton, [string]$keyModifiers, [string]$expectedLua, [string]$expectedJson) {
+            Clear-ConstructionSelection $tree
+            Select-ModelingNode $editor $tree 'shape'
+            Close-ModelingCard $editor $card
+            $scale = $editor.FindName('ModelingTools').FindName('ScaleButton')
+            Assert $scale.IsEnabled 'The deferred Scale draft is unavailable for the linked history test.'
+            Click-ModelingButton $scale
+            Set-ModelingInput (Get-ModelingField $editor $card 3) '2'
+            Assert (-not $historyButton.IsEnabled -and $card.IsVisible) 'Linked Lua/JSON history remained enabled during a dirty draft.'
+            Invoke-LceShortcut $editor $scene Z $keyModifiers
+            Assert ($card.IsVisible -and (Get-ModelingField $editor $card 3).Text -ceq '2' -and
+                [IO.File]::ReadAllText($lua) -ceq $expectedLua -and [IO.File]::ReadAllText($json) -ceq $expectedJson) 'Linked history changed source or lost the dirty draft.'
+            Invoke-ModelingKey $scene Escape
+            if ($card.IsVisible) { Close-ModelingCard $editor $card }
+        }
+        Test-LinkedHistoryWhileDraft $undo 'Control' $renamed $renamedJson
         Click-ModelingButton $undo
         Assert ($luaCode.Text -ceq $source -and [IO.File]::ReadAllText($json) -ceq $beforeRename -and
             $parameters.SelectedItem.Name -ceq 'Width') 'Undo did not restore and select the linked parameter in one step.'
+        Test-LinkedHistoryWhileDraft $redo 'Control, Shift' $source $beforeRename
         Click-ModelingButton $redo
         Assert ($luaCode.Text -ceq $renamed -and [IO.File]::ReadAllText($json) -ceq $renamedJson -and
             $parameters.SelectedItem.Name -ceq 'end') 'Redo did not replay both files.'
@@ -116,7 +132,7 @@ local function readWidth() return Dimensions_Width end
 
         Invoke-EntryDialog $editor $groupButtons[2] {
             param($dialog)
-            $dialog.FindName('NameInput').Text = 'Body'
+            $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'Body'
             Invoke-ParameterButton $dialog.FindName('SaveButton')
         }
         $renamedGroup = $renamed.Replace('parameters.Dimensions', 'parameters.Body').Replace('Dimensions_end', 'Body_end')
@@ -135,10 +151,29 @@ local function readWidth() return Dimensions_Width end
         Save-Source $jsonSource
         Assert ($editor.FindName('ConstructionSourceStatus').Text -match 'диапазон' -and $luaCode.Text -ceq $renamedGroup -and
             $geometry.Content.Children.Count -eq 0) 'An out-of-range parameter generated a preview or rewrote Lua.'
+
+        # Rename an unused technical name, then introduce a manual reference
+        # to it: a JSON-only undo must not break the newly saved Lua.
+        $unbound = "local body = CreateBlock(100, 100, 100)`nlocal g = ModelGeometry()`ng:AddSolid(body)`nStyle.SetDetailedGeometry(g)"
+        [IO.File]::WriteAllText($json, ($template | ConvertTo-Json -Depth 8))
+        [IO.File]::WriteAllText($lua, $unbound)
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open the unbound history fixture.'
+        $groups.SelectedItem = $groups.Items | Where-Object Name -ceq 'Dimensions'
+        $parameters.SelectedItem = $parameters.Items | Where-Object Name -ceq 'Width'
+        Invoke-EntryDialog $editor $parameterButtons[2] {
+            param($dialog)
+            $dialog.FindName('IdentityFields').FindName('NameInput').Text = 'Renamed'
+            Invoke-ParameterButton $dialog.FindName('SaveButton')
+        }
+        $guardedJson = [IO.File]::ReadAllText($json)
+        Assert ($undo.IsEnabled -and $parameters.SelectedItem.Name -ceq 'Renamed' -and [IO.File]::ReadAllText($lua) -ceq $unbound) 'JSON-only rename was not recorded.'
+        $luaCode.Text = $unbound.Replace('CreateBlock(100,', 'CreateBlock(Style.GetParameter("Dimensions", "Renamed"):GetValue(),')
+        Save-Source ($pane.FindName('LuaSource'))
+        Assert (-not $undo.IsEnabled -and [IO.File]::ReadAllText($json) -ceq $guardedJson) 'Undo would remove a parameter referenced by newly saved Lua.'
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)
         [IO.File]::WriteAllText($lua, $beforeLua)
-        Assert ($open.Invoke($editor, $arguments)) 'Could not restore the test template.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore the test template.'
     }
 }
 

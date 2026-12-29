@@ -23,7 +23,11 @@ namespace LibraryComponentEditor.ParametersJson
         internal string Label { get; }
         internal string GroupCaption => GroupLabel == Group ? Group : $"{GroupLabel} ({Group})";
         public string ChoiceName => Name == Label ? Label : $"{Label} ({Name})";
-        public string ChoiceValue => Value.ToString("G", CultureInfo.CurrentCulture) + ParameterValues.UnitSuffix(Type);
+        internal string FormatValue(string realFormat) =>
+            Type == "Integer" && NumericValue.TryGetExactInteger(Value, out long integer)
+                ? integer.ToString(CultureInfo.CurrentCulture)
+                : Value.ToString(realFormat, CultureInfo.CurrentCulture);
+        public string ChoiceValue => FormatValue("G") + ParameterValues.UnitSuffix(Type);
         public string ChoiceHint => Path;
     }
 }

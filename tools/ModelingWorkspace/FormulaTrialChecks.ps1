@@ -20,8 +20,7 @@ result:AddSolid(second)
 Style.SetDetailedGeometry(result)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $edit = $editor.GetType().GetMethod('EditPrimitive', $flags)
     $sources = $editor.FindName('SourcesPane')
     $sync = $sources.GetType().GetMethod('SynchronizeLua', $flags)
@@ -40,7 +39,7 @@ Style.SetDetailedGeometry(result)
     try {
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open the B03-B05 template.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open the B03-B05 template.'
         $jsonHash = (Get-FileHash $json).Hash
         Click-ModelingButton $editor.FindName('ModelingTools').FindName('CreateBlockButton')
         $draftX = Get-ModelingField $editor $card 0
@@ -233,7 +232,7 @@ Style.SetDetailedGeometry(result)
     } finally {
         [IO.File]::WriteAllText($json, $beforeJson)
         [IO.File]::WriteAllText($lua, $beforeLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore the template after B03-B05.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore the template after B03-B05.'
     }
 }
 
@@ -284,5 +283,81 @@ function Get-TrialInput($editor, $view, [string]$caption) {
     return Find-ModelingVisual $container {
         param($element)
         $element -is [Windows.Controls.TextBox] -and $element.Name -eq 'TrialInput'
+    }
+}
+
+
+function Test-TrialSourceRevalidation($editor, [string]$json, [string]$lua) {
+    $originalJson = [IO.File]::ReadAllText($json)
+    $originalLua = [IO.File]::ReadAllText($lua)
+    $parameters = $originalJson | ConvertFrom-Json
+    $parameters.styleParameters = @(@{ name = 'Dimensions'; text = 'Габариты'; params = @(
+        @{ name = 'Width'; text = 'Ширина'; type = 'Length'; default = 800; min = 100; max = 1200 }
+    ) })
+    $source = @'
+local width = Style.GetParameterValues()["Dimensions"]["Width"]
+local body = CreateBlock(width, 80, 100)
+local g = ModelGeometry()
+g:AddSolid(body)
+Style.SetDetailedGeometry(g)
+'@
+    $folder = [IO.Path]::GetDirectoryName($json)
+    $sources = $editor.FindName('SourcesPane')
+    $trials = $editor.FindName('SizeTrials')
+    $enabled = $trials.FindName('TrialEnabled')
+    $status = $trials.FindName('TrialError')
+    $accepted = $editor.FindName('Scene').FindName('AcceptedGeometry')
+    try {
+        [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
+        [IO.File]::WriteAllText($lua, $source)
+        Open-TestStyleTemplate $editor $folder
+        $editor.FindName('InspectorTabs').SelectedItem = $editor.FindName('SizeTrialTab')
+        $enabled.IsChecked = $true
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Ширина') '1000'
+        Assert ($accepted.Content.Bounds.SizeX -eq 1000) 'Initial trial failed.'
+        $parameters.styleParameters[0].params[0].max = 900
+        $jsonEditor = $sources.FindName('ParametersSource')
+        $jsonEditor.FindName('Code').Text = $parameters | ConvertTo-Json -Depth 8
+        Save-Source $jsonEditor
+        $savedJson = [IO.File]::ReadAllText($json)
+        Assert ($accepted.Content.Bounds.SizeX -eq 800 -and $status.Text -match 'умолчанию' -and
+            (Get-TrialInput $editor $trials 'Габариты / Ширина').Text -ceq '1000') 'After a narrower range the stale trial remained active or its editable text was lost.'
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Ширина') '850'
+        Assert ($accepted.Content.Bounds.SizeX -eq 850 -and -not $status.Text) 'A corrected trial did not recover.'
+        $luaEditor = $sources.FindName('LuaSource')
+        $revised = $source.Replace('CreateBlock(width,', 'CreateBlock(width / (850 - width),')
+        $luaEditor.FindName('Code').Text = $revised
+        Save-Source $luaEditor
+        $sync = $sources.GetType().GetMethod('SynchronizeLua', [Reflection.BindingFlags]'Instance, NonPublic')
+        [void]$sync.Invoke($sources, $null)
+        Assert ($accepted.Content.Bounds.SizeX -eq 16 -and $status.Text -match 'умолчанию' -and
+            (Get-TrialInput $editor $trials 'Габариты / Ширина').Text -ceq '850') 'A stale trial hid the valid default body after formula changes.'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $revised -and [IO.File]::ReadAllText($json) -ceq $savedJson -and
+            -not $editor.FindName('UndoModelingButton').IsEnabled) 'Revalidating trials changed source or added history.'
+        $parameters.styleParameters[0].params[0].max = 1e20
+        $jsonEditor.FindName('Code').Text = $parameters | ConvertTo-Json -Depth 8
+        Save-Source $jsonEditor
+        $shifted = $source.Replace('CreateBlock(width, 80, 100)', 'CreateBlock(100, 80, 100):Shift(width,0,0)')
+        $luaEditor.FindName('Code').Text = $shifted
+        Save-Source $luaEditor
+        [void]$sync.Invoke($sources, $null)
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Ширина') '1000'
+        $bounds = $accepted.Content.Bounds
+        Assert ($bounds.SizeX -eq 100 -and $bounds.X + $bounds.SizeX / 2 -eq 1000) 'Valid Shift trial was rejected.'
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Ширина') '1e20'
+        Assert ($accepted.Content.Bounds -eq $bounds -and $status.Text) 'A degenerate Shift trial replaced the valid rendered mesh.'
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Ширина') '1000'
+        $changedShift = $shifted.Replace('Shift(width,0,0)', 'Shift((width - 800) * 5e17,0,0)')
+        $luaEditor.FindName('Code').Text = $changedShift
+        Save-Source $luaEditor
+        [void]$sync.Invoke($sources, $null)
+        Assert ($accepted.Content.Bounds.SizeX -eq 100 -and $accepted.Content.Bounds.X -eq -50 -and
+            $status.Text -match 'умолчанию') 'A stale degenerate Shift trial survived a source change.'
+
+    } finally {
+        $enabled.IsChecked = $false
+        [IO.File]::WriteAllText($json, $originalJson)
+        [IO.File]::WriteAllText($lua, $originalLua)
+        Open-TestStyleTemplate $editor $folder
     }
 }

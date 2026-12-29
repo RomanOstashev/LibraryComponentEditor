@@ -11,6 +11,7 @@ namespace LibraryComponentEditor.LogicChecks
             var checks = new (string Name, Action Run)[]
             {
                 ("formulas and rejected trials", FormulasAndRejectedTrials),
+                ("Lua integer formula precision", LuaIntegerFormulaPrecision),
                 ("declaration and evaluation order", DeclarationAndEvaluationOrder),
                 ("Lua and JSON save/reopen", SaveAndReopen),
                 ("object type in Lua header", ObjectTypeInLuaHeader),
@@ -37,6 +38,13 @@ namespace LibraryComponentEditor.LogicChecks
                 ("atomic multi-construction and port deletion", BatchRemoval),
                 ("STDL tangent edge flag and saved source", TangentEdgesRoundTrip),
                 ("inline Boolean method chains and safe editing", BooleanInlineChains),
+                ("global constructors and publication shadowing", GlobalConstructorsAndPublications),
+                ("JSON commit rechecks external edit", JsonCommitRechecksStagedVersion),
+                ("paired sources at publication boundary", PairedSourcesAtCommit),
+                ("trial revalidation after source changes", TrialsRevalidateOnModelChange),
+                ("ambiguous imported parameter groups", AmbiguousParameterGroups),
+                ("exact integer trial ranges and input", ExactIntegerTrials),
+                ("unresolved Lua parameter references", UnresolvedParameterReferences),
                 ("template history storage", HistoryStorage)
             };
             int failures = 0;

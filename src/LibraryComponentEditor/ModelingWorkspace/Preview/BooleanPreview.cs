@@ -65,7 +65,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         {
             var points = Enumerable.Range(0, result.Info.Vertices).Select(index =>
                 new Point3D(result.Points[index * 3], result.Points[index * 3 + 1], result.Points[index * 3 + 2])).ToArray();
-            if (points.Any(point => !NumericValue.IsFinite(point.X) || !NumericValue.IsFinite(point.Y) || !NumericValue.IsFinite(point.Z)))
+            if (points.Any(point => !NumericValue.AreFinite(point.X, point.Y, point.Z)))
                 throw new InvalidOperationException("Некорректные координаты сетки.");
             var mesh = new MeshGeometry3D
             {

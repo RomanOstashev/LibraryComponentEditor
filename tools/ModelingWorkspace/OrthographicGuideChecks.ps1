@@ -42,8 +42,7 @@ Style.SetDetailedGeometry(result)
     $parameters.ports = @(@{ name = 'OrthoPort'; text = 'OrthoPort'; flowDirection = 'InletAndOutlet'; systemCategories = @('PowerCircuit') })
     $fixtureJson = $parameters | ConvertTo-Json -Depth 8
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $tree = $editor.FindName('Constructions')
     $scene = $editor.FindName('Scene')
     $view = $scene.FindName('Viewport')
@@ -62,7 +61,7 @@ Style.SetDetailedGeometry(result)
         Assert (-not $view.Orthographic) 'Expected perspective at the start of the projection fixture.'
         [IO.File]::WriteAllText($json, $fixtureJson)
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open orthographic guide fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open orthographic guide fixture.'
         Clear-ConstructionSelection $tree
         $basisRow = $tree.Items | Where-Object { $_.Node.Name -ceq 'basis' }
         $portRow = $tree.Items | Where-Object { $_.Icon -ceq 'Port' -and $_.Hint -ceq 'OrthoPort' }
@@ -154,6 +153,6 @@ Style.SetDetailedGeometry(result)
         $camera.FieldOfView = $oldFov
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $originalLua)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after orthographic guide checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after orthographic guide checks.'
     }
 }

@@ -22,25 +22,33 @@ namespace LibraryComponentEditor.Files
                 WriteScriptText(path, expected, text);
         }
 
+        internal static void ReplaceScriptWithParametersSnapshot(string path, string expected, string text,
+            string parametersPath, string expectedParameters)
+        {
+            lock (TextLock)
+            using (var input = File.OpenRead(parametersPath))
+            {
+                CheckJsonText(input, parametersPath, expectedParameters);
+                // Prevent a write/rename to the verified JSON while the Lua
+                // edit is staged and published.
+                WriteScriptText(path, expected, text);
+            }
+        }
+
         internal static void ReplaceWithScript(string path, string before, string after, TemplateScriptEdit script)
         {
             lock (TextLock)
             {
                 CheckText(path, before);
-                if (!script.HasChanges)
-                {
-                    CheckScriptText(script.Path, script.Before);
-                    WriteText(path, after);
-                    return;
-                }
-
-                WriteScriptText(script.Path, script.Before, script.After);
+                if (script.HasChanges)
+                    WriteScriptText(script.Path, script.Before, script.After);
                 try
                 {
-                    // Recheck before committing to preserve any edit made by another process.
-                    ReplaceExpectedText(path, before, after);
+                    // Hold the verified Lua version through JSON publication,
+                    // whether the linked operation changed Lua or only read it.
+                    CommitLinkedParameters(path, before, after, script);
                 }
-                catch (Exception failure) when (FileErrors.IsExpected(failure))
+                catch (Exception failure) when (script.HasChanges && FileErrors.IsExpected(failure))
                 {
                     try
                     {
@@ -53,6 +61,16 @@ namespace LibraryComponentEditor.Files
                     }
                     throw;
                 }
+            }
+        }
+
+        internal static void CommitLinkedParameters(string path, string before, string after, TemplateScriptEdit script)
+        {
+            lock (TextLock)
+            using (var input = File.OpenRead(script.Path))
+            {
+                CheckScriptText(input, script.Path, script.After);
+                ReplaceExpectedText(path, before, after);
             }
         }
 
@@ -75,7 +93,28 @@ namespace LibraryComponentEditor.Files
         private static void ReplaceExpectedText(string path, string expected, string text)
         {
             CheckText(path, expected);
-            WriteText(path, text);
+            WriteText(path, text, Utf8, staged => CommitExpectedText(path, expected, staged));
+        }
+
+        // Recheck at the actual publication boundary, not before staging a potentially
+        // large document. FileShare.Delete is required by File.Replace; as with Lua,
+        // it cannot prevent another process atomically renaming this path.
+        internal static void CommitExpectedText(string path, string expected, string staged) =>
+            PublishVerifiedText(path, staged, input => CheckJsonText(input, path, expected));
+
+        private static void PublishVerifiedText(string path, string staged, Action<FileStream> verify)
+        {
+            using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            {
+                verify(input);
+                File.Replace(staged, path, null);
+            }
+        }
+
+        private static void CheckJsonText(Stream input, string path, string expected)
+        {
+            using (var reader = new StreamReader(input, Encoding.UTF8, true, 1024, leaveOpen: true))
+                CheckExpectedText(path, reader.ReadToEnd(), expected);
         }
 
         private static void CheckText(string path, string expected) =>
@@ -108,18 +147,12 @@ namespace LibraryComponentEditor.Files
         private static void WriteScriptText(string path, string expected, string text)
         {
             var encoding = CheckScriptText(path, expected);
-            WriteText(path, text, encoding, staged =>
+            WriteText(path, text, encoding, staged => PublishVerifiedText(path, staged, input =>
             {
-                // Check after staging the new version and deny in-place writes through replacement.
-                // Delete sharing is required by File.Replace; another atomic rename cannot be locked out.
-                using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
-                {
-                    var current = CheckScriptText(input, path, expected);
-                    if (current.CodePage != encoding.CodePage || !current.GetPreamble().SequenceEqual(encoding.GetPreamble()))
-                        throw new IOException($"Кодировка файла {Path.GetFileName(path)} изменилась. Перечитайте файл.");
-                    File.Replace(staged, path, null);
-                }
-            });
+                var current = CheckScriptText(input, path, expected);
+                if (current.CodePage != encoding.CodePage || !current.GetPreamble().SequenceEqual(encoding.GetPreamble()))
+                    throw new IOException($"Кодировка файла {Path.GetFileName(path)} изменилась. Перечитайте файл.");
+            }));
         }
 
         private static void CheckExpectedText(string path, string actual, string expected)
@@ -128,11 +161,11 @@ namespace LibraryComponentEditor.Files
                 throw new IOException($"Файл {Path.GetFileName(path)} изменился после загрузки. Перечитайте файл.");
         }
 
-        private static void WriteText(string path, string text, Encoding encoding = null, Action<string> commit = null)
+        private static void WriteText(string path, string text, Encoding encoding, Action<string> commit)
         {
             Replace(path, output =>
             {
-                using (var writer = new StreamWriter(output, encoding ?? Utf8, 1024, leaveOpen: true))
+                using (var writer = new StreamWriter(output, encoding, 1024, leaveOpen: true))
                     writer.Write(text);
             }, commit);
         }
@@ -146,10 +179,7 @@ namespace LibraryComponentEditor.Files
             {
                 using (output)
                     write(output);
-                if (commit == null)
-                    File.Replace(temporary, path, null);
-                else
-                    commit(temporary);
+                commit(temporary);
             }
             finally
             {

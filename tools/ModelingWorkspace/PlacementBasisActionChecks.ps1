@@ -9,8 +9,7 @@ result:AddSolid(body)
 Style.SetDetailedGeometry(result)
 '@
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+    $folder = [IO.Path]::GetDirectoryName($json)
     $palette = $editor.FindName('ModelingTools')
     $card = $editor.FindName('ModelingDraft')
     $tree = $editor.FindName('Constructions')
@@ -18,7 +17,7 @@ Style.SetDetailedGeometry(result)
     $axes = $scene.FindName('LocalBasisZ')
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open basis actions fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open basis actions fixture.'
         Select-ModelingNode $editor $tree 'basis'
         $editor.UpdateLayout()
         $shift = $palette.FindName('ShiftButton')
@@ -58,7 +57,7 @@ Style.SetDetailedGeometry(result)
         ) })
         [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open basis formula fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open basis formula fixture.'
         Select-ModelingNode $editor $tree 'basis'
         Set-ModelingInput (Get-ModelingField $editor $card 0) '=Габариты.Смещение+2'
         Assert ($card.GetType().GetMethod('FinishInlineInput', $flags).Invoke($card, $null)) 'Could not stage basis parameter formula.'
@@ -75,6 +74,6 @@ Style.SetDetailedGeometry(result)
     } finally {
         [IO.File]::WriteAllText($json, $originalJson)
         [IO.File]::WriteAllText($lua, $original)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after basis actions.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after basis actions.'
     }
 }

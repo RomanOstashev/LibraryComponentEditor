@@ -7,16 +7,15 @@ local result = ModelGeometry()
 result:AddSolid(body)
 Style.SetDetailedGeometry(result)
 '@
-    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
-    $open = $editor.GetType().GetMethod('TryOpenTemplate', $flags)
-    $folder = [object[]]@([IO.Path]::GetDirectoryName($json), '')
+
+    $folder = [IO.Path]::GetDirectoryName($json)
     $card = $editor.FindName('ModelingDraft')
     $tree = $editor.FindName('Constructions')
     $scene = $editor.FindName('Scene')
     $accepted = $scene.FindName('AcceptedGeometry')
     try {
         [IO.File]::WriteAllText($lua, $source)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open placement precision fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open placement precision fixture.'
         Select-ModelingNode $editor $tree 'basis'
         Set-ModelingInput (Get-ModelingField $editor $card 0) '1000000000000000000'
         Confirm-ModelingDraftAtEmptyPixel $editor $scene
@@ -25,16 +24,16 @@ Style.SetDetailedGeometry(result)
 
         $invalid = $source.Replace('Point3D(0,0,0)', 'Point3D(1e18,0,0)')
         [IO.File]::WriteAllText($lua, $invalid)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open collapsed body fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open collapsed body fixture.'
         Assert ($accepted.Content.Children.Count -eq 0 -and $scene.FindName('LocalBasisZ').Points.Count -eq 2) 'Collapsed placed body appeared in the scene despite a valid visible basis.'
         $valid = $invalid.Replace('CreateBlock(10,10,10,basis)', 'CreateBlock(512,10,10,basis)')
         [IO.File]::WriteAllText($lua, $valid)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open representable body fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open representable body fixture.'
         Assert ($accepted.Content.Children.Count -eq 1 -and $accepted.Content.Bounds.SizeX -eq 512) 'Representable large-origin body was hidden.'
 
         $unbound = $invalid.Replace('CreateBlock(10,10,10,basis)', 'CreateBlock(10,10,10)')
         [IO.File]::WriteAllText($lua, $unbound)
-        Assert ($open.Invoke($editor, $folder)) 'Could not open unbound body fixture.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not open unbound body fixture.'
         Select-ModelingNode $editor $tree 'body'
         Select-ModelingPlacement $editor $card 'basis'
         Confirm-ModelingDraftAtEmptyPixel $editor $scene
@@ -42,6 +41,6 @@ Style.SetDetailedGeometry(result)
             $card.FindName('DraftError').IsVisible) 'Binding a body to a collapsing basis was accepted.'
     } finally {
         [IO.File]::WriteAllText($lua, $original)
-        Assert ($open.Invoke($editor, $folder)) 'Could not restore template after placement precision checks.'
+        Assert (Invoke-TestStyleTemplateOpen $editor $folder) 'Could not restore template after placement precision checks.'
     }
 }
