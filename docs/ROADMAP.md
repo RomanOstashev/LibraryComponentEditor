@@ -1,6 +1,6 @@
 # LCE · Дорожная карта моделирования
 
-## Выполненные задачи A–C
+## Выполненные задачи A–D
 
 | Блок | Код | Задача | Issue |
 | --- | --- | --- | --- |
@@ -36,64 +36,21 @@
 |  | <a id="c06"></a>C06 | Трубопроводное подключение | [#75](https://github.com/RomanOstashev/LibraryComponentEditor/issues/75) |
 |  | <a id="c07"></a>C07 | Проверка исходников сохранённого STDL и совместимости RstBuilder ([#94](https://github.com/RomanOstashev/LibraryComponentEditor/issues/94)) | [#76](https://github.com/RomanOstashev/LibraryComponentEditor/issues/76) |
 |  | <a id="c08"></a>C08 | Экспорт RST через RstBuilder | [#77](https://github.com/RomanOstashev/LibraryComponentEditor/issues/77) |
-
-<a id="c09"></a>
-
-### C09 · Проверка Windows и Renga. Приёмка первого параметрического компонента
-
-**Статус** · Контрольный образец и автопроверки реализованы в [PR №93](https://github.com/RomanOstashev/LibraryComponentEditor/pull/93); ручная приёмка в Renga не подтверждена.
-
-**Задача GitHub** · [#78](https://github.com/RomanOstashev/LibraryComponentEditor/issues/78)
-
-*Первый проход · Приёмка*
-
-**Среда** · Проверка Windows и Renga
-
-**Перед проверкой** · Готовы корпус, цилиндр, формулы, размещение и сборка
-
-**Сценарий**
-
-Собрать упрощённый наружный блок 800 × 300 × 500 мм с одним патрубком и двумя портами. Задать координаты порта управления в середине правой грани формулами C02, чтобы порт следовал за размерами. Для трубопроводного порта выбрать центр свободного торца при размещении; если он должен следовать за патрубком при смене типоразмера, задать координаты формулами вручную. Вручную изменить выражение радиуса в Lua, сохранить, открыть, собрать RST и проверить в чистом проекте.
-
-**Реализация** · [Собственный контрольный образец LCE](../tools/LogicChecks/Fixtures/OutdoorUnit): корпус, вертикальный патрубок, два формульных порта.
-
-**Критерии приёмки**
-
-- [ ] При W = 800 и 1000 грань и порт управления дают X = 400 и 500. При D = 40 и 50 радиус равен 20 и 25. Подключить трубу к отдельному трубопроводному порту. Сравнить LCE и Renga.
-- [ ] Зафиксировать исходники, версию Renga, ожидаемые и фактические результаты. При расхождении приложить минимальный воспроизводимый пример.
-
-**Проверки через `lce-checks`** · Windows Preview + ручная проверка в Renga: годный Windows Preview для нужного SHA; в Renga два размера и подключение трубы.
-
-**Зависимости** · [A08 · Открыть шаблон](#a08) · [B05 · Проверка типоразмера](#b05) · [B07 · Цилиндр](#b07) · [B08 · Переместить](#b08) · [B09 · Повернуть](#b09) · [C06 · Трубопроводное подключение](#c06) · [C08 · Создать RST](#c08)
-
-**Материалы** · [Renga Software · наружный блок, Lua](https://github.com/RengaSoftware/StyleTemplateSamples/blob/master/OutdoorAirConditionerUnit/OutdoorAirConditionerUnit.lua) · [Renga Software · наружный блок, JSON](https://github.com/RengaSoftware/StyleTemplateSamples/blob/master/OutdoorAirConditionerUnit/OutdoorAirConditionerUnit.json) · [Тестирование в Renga](https://help.rengabim.com/stdl/ru/testing_and_debugging.html) · [Архитектура LCE](ARCHITECTURE.md)
-
----
-
-<a id="stage-d"></a>
-
-## D · Тела и операции
-
-Проверить вычисление выреза, затем добавить три булевы операции и расширить набор тел. Остальные примитивы можно делать независимо от расчёта вырезов.
-
-**Статус** · Реализация D01–D14 вошла в `main` через PR №113, №114, №116–122 и №124; перенос выбора СК завершён в PR №130. Это не отметка о прохождении всех ручных проверок в Renga.
-
-### Выполненные задачи блока D
-
-- <a id="d01"></a> **D01** · Manifold 3.3.2 для предпросмотра; итоговая геометрия — STDL. [Результаты эксперимента](../tools/BooleanPrototype/README.md#результаты-и-решение). [#97](https://github.com/RomanOstashev/LibraryComponentEditor/issues/97)
-- <a id="d02"></a> **D02** · Вычитание тел, исходное и режущее тела. [#98](https://github.com/RomanOstashev/LibraryComponentEditor/issues/98)
-- <a id="d03"></a> **D03** · Объединение тел. [#99](https://github.com/RomanOstashev/LibraryComponentEditor/issues/99)
-- <a id="d04"></a> **D04** · Пересечение тел. [#100](https://github.com/RomanOstashev/LibraryComponentEditor/issues/100)
-- <a id="d05"></a> **D05** · Сфера с радиусом и центром. [#101](https://github.com/RomanOstashev/LibraryComponentEditor/issues/101)
-- <a id="d06"></a> **D06** · Конус с радиусом, высотой и положением. [#102](https://github.com/RomanOstashev/LibraryComponentEditor/issues/102)
-- <a id="d07"></a> **D07** · Эллиптическое основание в инструменте цилиндра. [#103](https://github.com/RomanOstashev/LibraryComponentEditor/issues/103)
-- <a id="d08"></a> **D08** · Прямоугольная пирамида. [#104](https://github.com/RomanOstashev/LibraryComponentEditor/issues/104)
-- <a id="d09"></a> **D09** · Прямая призма по плоскому многоугольнику. [#105](https://github.com/RomanOstashev/LibraryComponentEditor/issues/105)
-- <a id="d10"></a> **D10** · Масштабирование тела относительно заданной точки. [#106](https://github.com/RomanOstashev/LibraryComponentEditor/issues/106)
-- <a id="d11"></a> **D11** · Именованная локальная СК, её действия и выбор в таблице параметров ([#123](https://github.com/RomanOstashev/LibraryComponentEditor/issues/123)). [#107](https://github.com/RomanOstashev/LibraryComponentEditor/issues/107)
-- <a id="d12"></a> **D12** · Преобразование тела по системе координат. [#108](https://github.com/RomanOstashev/LibraryComponentEditor/issues/108)
-- <a id="d13"></a> **D13** · Сохраняемый признак касательных рёбер STDL; приближённый предпросмотр. [#109](https://github.com/RomanOstashev/LibraryComponentEditor/issues/109)
-- <a id="d14"></a> **D14** · Габариты X/Y/Z видимых тел на верхней панели, без изменения Lua/JSON и истории. [#110](https://github.com/RomanOstashev/LibraryComponentEditor/issues/110)
+|  | <a id="c09"></a>C09 | Приёмка первого параметрического компонента в Windows и Renga; ручная приёмка подтверждена владельцем 29.12.2026 | [#78](https://github.com/RomanOstashev/LibraryComponentEditor/issues/78) |
+| <a id="stage-d"></a>D · Тела и операции | <a id="d01"></a>D01 | Manifold 3.3.2 для предпросмотра; итоговая геометрия — STDL. [Результаты эксперимента](../tools/BooleanPrototype/README.md#результаты-и-решение) | [#97](https://github.com/RomanOstashev/LibraryComponentEditor/issues/97) |
+|  | <a id="d02"></a>D02 | Вычитание тел, исходное и режущее тела | [#98](https://github.com/RomanOstashev/LibraryComponentEditor/issues/98) |
+|  | <a id="d03"></a>D03 | Объединение тел | [#99](https://github.com/RomanOstashev/LibraryComponentEditor/issues/99) |
+|  | <a id="d04"></a>D04 | Пересечение тел | [#100](https://github.com/RomanOstashev/LibraryComponentEditor/issues/100) |
+|  | <a id="d05"></a>D05 | Сфера с радиусом и центром | [#101](https://github.com/RomanOstashev/LibraryComponentEditor/issues/101) |
+|  | <a id="d06"></a>D06 | Конус с радиусом, высотой и положением | [#102](https://github.com/RomanOstashev/LibraryComponentEditor/issues/102) |
+|  | <a id="d07"></a>D07 | Эллиптическое основание в инструменте цилиндра | [#103](https://github.com/RomanOstashev/LibraryComponentEditor/issues/103) |
+|  | <a id="d08"></a>D08 | Прямоугольная пирамида | [#104](https://github.com/RomanOstashev/LibraryComponentEditor/issues/104) |
+|  | <a id="d09"></a>D09 | Прямая призма по плоскому многоугольнику | [#105](https://github.com/RomanOstashev/LibraryComponentEditor/issues/105) |
+|  | <a id="d10"></a>D10 | Масштабирование тела относительно заданной точки | [#106](https://github.com/RomanOstashev/LibraryComponentEditor/issues/106) |
+|  | <a id="d11"></a>D11 | Именованная локальная СК, её действия и выбор в таблице параметров ([#123](https://github.com/RomanOstashev/LibraryComponentEditor/issues/123)) | [#107](https://github.com/RomanOstashev/LibraryComponentEditor/issues/107) |
+|  | <a id="d12"></a>D12 | Преобразование тела по системе координат | [#108](https://github.com/RomanOstashev/LibraryComponentEditor/issues/108) |
+|  | <a id="d13"></a>D13 | Сохраняемый признак касательных рёбер STDL; приближённый предпросмотр | [#109](https://github.com/RomanOstashev/LibraryComponentEditor/issues/109) |
+|  | <a id="d14"></a>D14 | Габариты X/Y/Z видимых тел на верхней панели, без изменения Lua/JSON и истории | [#110](https://github.com/RomanOstashev/LibraryComponentEditor/issues/110) |
 
 <a id="stage-e"></a>
 
