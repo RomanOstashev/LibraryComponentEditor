@@ -106,22 +106,36 @@ namespace LibraryComponentEditor.ParametersJson
             return parametersPath;
         }
 
-        internal static void UpdateMetadata(string path, StyleMetadata metadata, Action<string, string> committed)
+        internal static StyleMetadata UpdateMetadata(string path, StyleMetadata expected, StyleMetadata proposed,
+            Action<string, string> committed)
         {
-            ParametersDocument.Update(path, document =>
+            return ParametersDocument.Update(path, document =>
             {
                 var block = GetMetadataBlock(document);
-                if (block == null)
+                var fields = new[]
                 {
-                    block = new XElement("metadata", new XAttribute("type", "object"));
-                    document.AddFirst(block);
+                    (Key: "defaultName", Expected: expected.DefaultName, Proposed: proposed.DefaultName),
+                    (Key: "description", Expected: expected.Description, Proposed: proposed.Description),
+                    (Key: "version", Expected: expected.Version, Proposed: proposed.Version),
+                    (Key: "author", Expected: expected.Author, Proposed: proposed.Author)
+                };
+                foreach (var field in fields)
+                {
+                    if (field.Expected == field.Proposed)
+                        continue;
+                    string current = (string)block?.Element(field.Key) ?? "";
+                    if (current != field.Expected && current != field.Proposed)
+                        throw new IOException($"Поле метаданных «{field.Key}» изменилось на диске. Перечитайте шаблон.");
+                    if (current == field.Proposed)
+                        continue;
+                    if (block == null)
+                    {
+                        block = new XElement("metadata", new XAttribute("type", "object"));
+                        document.AddFirst(block);
+                    }
+                    ParametersDocument.SetField(block, field.Key, field.Proposed);
                 }
-
-                ParametersDocument.SetField(block, "defaultName", metadata.DefaultName);
-                ParametersDocument.SetField(block, "description", metadata.Description);
-                ParametersDocument.SetField(block, "version", metadata.Version);
-                ParametersDocument.SetField(block, "author", metadata.Author);
-                return document;
+                return ReadMetadata(document);
             }, committed);
         }
 

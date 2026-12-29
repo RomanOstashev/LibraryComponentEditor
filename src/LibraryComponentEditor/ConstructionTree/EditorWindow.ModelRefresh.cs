@@ -95,7 +95,7 @@ namespace LibraryComponentEditor
         }
 
         private void ShowModelGeometryStatus() => ShowConstructionStatus(string.Join(" ",
-            new[] { _constructionModelStatus, _booleanGeometryDiagnostic }.Where(message => !string.IsNullOrEmpty(message))));
+            new[] { _constructionModelStatus, _meshGeometryDiagnostic }.Where(message => !string.IsNullOrEmpty(message))));
 
     }
 }

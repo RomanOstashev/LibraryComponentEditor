@@ -38,6 +38,8 @@ namespace LibraryComponentEditor.LogicChecks
                 ("STDL tangent edge flag and saved source", TangentEdgesRoundTrip),
                 ("inline Boolean method chains and safe editing", BooleanInlineChains),
                 ("global constructors and publication shadowing", GlobalConstructorsAndPublications),
+                ("JSON commit rechecks external edit", JsonCommitRechecksStagedVersion),
+                ("trial revalidation after source changes", TrialsRevalidateOnModelChange),
                 ("ambiguous imported parameter groups", AmbiguousParameterGroups),
                 ("unresolved Lua parameter references", UnresolvedParameterReferences),
                 ("template history storage", HistoryStorage)

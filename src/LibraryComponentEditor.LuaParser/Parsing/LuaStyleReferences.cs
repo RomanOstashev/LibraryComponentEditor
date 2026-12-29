@@ -14,16 +14,17 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private readonly List<LuaParameterReference> _references = new List<LuaParameterReference>();
         private readonly Dictionary<TextSpan, int> _valueAccesses = new Dictionary<TextSpan, int>();
         private readonly Dictionary<IVariable, bool> _tables = new Dictionary<IVariable, bool>();
+        private readonly HashSet<string> _unresolvedGroups = new HashSet<string>(StringComparer.Ordinal);
 
         internal LuaStyleReferences(CompilationUnitSyntax root, string text, Lazy<LuaLexicalScope> scope)
         {
             bool hasParameters = text.IndexOf("GetParameter", System.StringComparison.Ordinal) >= 0;
-            if (!hasParameters && text.IndexOf("math", System.StringComparison.Ordinal) < 0)
+            bool hasStyle = text.IndexOf("Style", StringComparison.Ordinal) >= 0;
+            if (!hasParameters && !hasStyle && text.IndexOf("math", StringComparison.Ordinal) < 0)
                 return;
 
             _scope = scope.Value;
-            if (!hasParameters)
-                return;
+            if (hasParameters)
             foreach (var expression in root.DescendantNodes().OfType<ExpressionSyntax>())
             {
                 if (TryGlobalCall(expression, "Style", "GetParameter", 2, out var arguments)
@@ -49,9 +50,106 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                         _valueAccesses.Add(expression.Span, Add(group, key));
                 }
             }
+            if (hasStyle)
+                InspectUnresolvedReferences(root);
         }
 
+        internal string[] UnresolvedGroups => _unresolvedGroups.ToArray();
         internal LuaParameterReference[] References => _references.ToArray();
+
+        private void InspectUnresolvedReferences(CompilationUnitSyntax root)
+        {
+            foreach (var expression in root.DescendantNodes().OfType<ExpressionSyntax>())
+            {
+                if (expression is IdentifierNameSyntax name && name.Identifier.ValueText == "Style"
+                    && _scope.IsGlobalBinding(name))
+                {
+                    var receiver = OutermostParentheses(name);
+                    if (!(receiver.Parent is ExpressionSyntax access) || LuaLexicalScope.ReceiverOf(access) != receiver
+                        || LuaLexicalScope.StaticMemberName(access) == null)
+                        _unresolvedGroups.Add(null); // The Style object or a dynamic member escaped.
+                }
+
+                var owner = LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(expression));
+                bool directStyle = owner is IdentifierNameSyntax style && style.Identifier.ValueText == "Style"
+                    && _scope.IsGlobalBinding(style);
+                bool environmentStyle = LuaLexicalScope.StaticMemberName(owner) == "Style"
+                    && LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(owner)) is IdentifierNameSyntax env
+                    && (env.Identifier.ValueText == "_G" || env.Identifier.ValueText == "_ENV") && _scope.IsGlobalBinding(env);
+                if (!directStyle && !environmentStyle)
+                    continue;
+                string method = LuaLexicalScope.StaticMemberName(expression);
+                if (method != "GetParameter" && method != "GetParameterGroup" && method != "GetParameterValues")
+                    continue;
+                if (LuaLexicalScope.IsAssignmentTarget(expression))
+                    continue;
+
+                var callee = OutermostParentheses(expression);
+                if (!(callee.Parent is FunctionCallExpressionSyntax call) || call.Expression != callee
+                    || !(call.Argument is ExpressionListFunctionArgumentSyntax args))
+                {
+                    _unresolvedGroups.Add(null); // Aliased API: arguments cannot be reliably associated.
+                    continue;
+                }
+
+                if (method == "GetParameterValues")
+                {
+                    if (directStyle && IsTableDeclaration(call))
+                        InspectTableUsage(call, null, table: true);
+                    else
+                        _unresolvedGroups.Add(null);
+                    continue;
+                }
+
+                var group = args.Expressions.Count > 0 ? LuaLexicalScope.StaticStringValue(args.Expressions[0]) : null;
+                if (method == "GetParameter" && directStyle && TryGlobalCall(call, "Style", method, 2, out _)
+                    && group != null && TryString(args.Expressions[1], out _))
+                    continue; // Existing literal reference is fully editable.
+                if (method == "GetParameterGroup" && directStyle && TryGlobalCall(call, "Style", method, 1, out _)
+                    && group != null && OutermostParentheses(call).Parent is ExpressionStatementSyntax)
+                    continue; // Standalone literal group reference, already represented.
+                _unresolvedGroups.Add(group);
+            }
+        }
+
+        private void InspectTableUsage(ExpressionSyntax expression, string group, bool table)
+        {
+            var receiver = OutermostParentheses(expression);
+            if (receiver.Parent is ExpressionSyntax access && LuaLexicalScope.ReceiverOf(access) == receiver
+                && !LuaLexicalScope.IsAssignmentTarget(access))
+            {
+                if (!TryKey(access, out _, out var key))
+                {
+                    _unresolvedGroups.Add(group);
+                    return;
+                }
+                if (table)
+                    InspectTableUsage(access, key.Name, table: false);
+                else if (!_valueAccesses.ContainsKey(access.Span))
+                    _unresolvedGroups.Add(group);
+                return;
+            }
+
+            // Follow only the same proven read-only local aliases used by
+            // the literal reference reader; an opaque use might read any key.
+            if (receiver.Parent?.Parent is LocalVariableDeclarationStatementSyntax local
+                && local.Names.Count == 1 && TryReadOnlyLocal(FindVariable(local.Names[0].IdentifierName), out var initial)
+                && initial.Span == receiver.Span)
+            {
+                foreach (var read in FindVariable(local.Names[0].IdentifierName).ReadLocations.OfType<ExpressionSyntax>())
+                    InspectTableUsage(read, group, table);
+                return;
+            }
+            if (!(receiver.Parent is ExpressionStatementSyntax))
+                _unresolvedGroups.Add(group);
+        }
+
+        private static ExpressionSyntax OutermostParentheses(ExpressionSyntax expression)
+        {
+            while (expression.Parent is ParenthesizedExpressionSyntax parentheses)
+                expression = parentheses;
+            return expression;
+        }
 
         internal bool TryRead(ExpressionSyntax expression, out int reference) =>
             _valueAccesses.TryGetValue(expression.Span, out reference);

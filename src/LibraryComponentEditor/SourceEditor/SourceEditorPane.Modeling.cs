@@ -160,6 +160,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal Guid? FindConstruction(string name) => _luaDocument?.FindConstruction(name);
 
         internal bool TrialActive => _luaDocument?.TrialActive == true;
+        internal string TrialRevalidationError => _luaDocument?.TrialRevalidationError;
         internal IEnumerable<StyleParameterOption> TrialOptions =>
             _luaDocument?.TrialOptions ?? Enumerable.Empty<StyleParameterOption>();
 

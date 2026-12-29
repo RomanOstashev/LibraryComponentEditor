@@ -10,7 +10,7 @@ namespace LibraryComponentEditor
     {
         private bool CanRunModelingAction => !_closing && !_closed && !HasDraftChanges;
         private bool CanMoveHistory(bool redo) => !_closing && !_closed && SourcesPane.CanMoveHistory(redo)
-            && (!(SourcesPane.IsScriptHistoryStep(redo) || ModelingDraft.Draft?.IsPort == true) || CanRunModelingAction);
+            && (!(SourcesPane.HistoryAffectsScript(redo) || ModelingDraft.Draft?.IsPort == true) || CanRunModelingAction);
 
         private void UpdateModelingActions()
         {

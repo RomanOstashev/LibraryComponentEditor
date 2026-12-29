@@ -65,8 +65,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             _snapshot = snapshot;
             _parsedText = text;
-            if (_trialInputs != null)
-                _trialValues = new LuaConstructionValues(snapshot.Analysis, _parameters, _trialInputs);
+            RevalidateTrials();
             string fragments = snapshot.Analysis.Constructions.Any(entry => entry.IsFragment) ? "В дереве есть фрагменты Lua." : "";
             Status = string.Join(" ", new[] { snapshot.ValueDiagnostic, fragments }.Where(message => !string.IsNullOrEmpty(message)));
         }

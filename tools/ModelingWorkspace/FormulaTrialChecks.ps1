@@ -285,3 +285,59 @@ function Get-TrialInput($editor, $view, [string]$caption) {
         $element -is [Windows.Controls.TextBox] -and $element.Name -eq 'TrialInput'
     }
 }
+
+
+function Test-TrialSourceRevalidation($editor, [string]$json, [string]$lua) {
+    $originalJson = [IO.File]::ReadAllText($json)
+    $originalLua = [IO.File]::ReadAllText($lua)
+    $parameters = $originalJson | ConvertFrom-Json
+    $parameters.styleParameters = @(@{ name = 'Dimensions'; text = 'Габариты'; params = @(
+        @{ name = 'Width'; text = 'Ширина'; type = 'Length'; default = 800; min = 100; max = 1200 }
+    ) })
+    $source = @'
+local width = Style.GetParameterValues()["Dimensions"]["Width"]
+local body = CreateBlock(width, 80, 100)
+local g = ModelGeometry()
+g:AddSolid(body)
+Style.SetDetailedGeometry(g)
+'@
+    $folder = [IO.Path]::GetDirectoryName($json)
+    $sources = $editor.FindName('SourcesPane')
+    $trials = $editor.FindName('SizeTrials')
+    $enabled = $trials.FindName('TrialEnabled')
+    $status = $trials.FindName('TrialError')
+    $accepted = $editor.FindName('Scene').FindName('AcceptedGeometry')
+    try {
+        [IO.File]::WriteAllText($json, ($parameters | ConvertTo-Json -Depth 8))
+        [IO.File]::WriteAllText($lua, $source)
+        Open-TestStyleTemplate $editor $folder
+        $editor.FindName('InspectorTabs').SelectedItem = $editor.FindName('SizeTrialTab')
+        $enabled.IsChecked = $true
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Ширина') '1000'
+        Assert ($accepted.Content.Bounds.SizeX -eq 1000) 'Initial trial failed.'
+        $parameters.styleParameters[0].params[0].max = 900
+        $jsonEditor = $sources.FindName('ParametersSource')
+        $jsonEditor.FindName('Code').Text = $parameters | ConvertTo-Json -Depth 8
+        Save-Source $jsonEditor
+        $savedJson = [IO.File]::ReadAllText($json)
+        Assert ($accepted.Content.Bounds.SizeX -eq 800 -and $status.Text -match 'умолчанию' -and
+            (Get-TrialInput $editor $trials 'Габариты / Ширина').Text -ceq '1000') 'After a narrower range the stale trial remained active or its editable text was lost.'
+        Set-ModelingInput (Get-TrialInput $editor $trials 'Габариты / Ширина') '850'
+        Assert ($accepted.Content.Bounds.SizeX -eq 850 -and -not $status.Text) 'A corrected trial did not recover.'
+        $luaEditor = $sources.FindName('LuaSource')
+        $revised = $source.Replace('CreateBlock(width,', 'CreateBlock(width / (850 - width),')
+        $luaEditor.FindName('Code').Text = $revised
+        Save-Source $luaEditor
+        $sync = $sources.GetType().GetMethod('SynchronizeLua', [Reflection.BindingFlags]'Instance, NonPublic')
+        [void]$sync.Invoke($sources, $null)
+        Assert ($accepted.Content.Bounds.SizeX -eq 16 -and $status.Text -match 'умолчанию' -and
+            (Get-TrialInput $editor $trials 'Габариты / Ширина').Text -ceq '850') 'A stale trial hid the valid default body after formula changes.'
+        Assert ([IO.File]::ReadAllText($lua) -ceq $revised -and [IO.File]::ReadAllText($json) -ceq $savedJson -and
+            -not $editor.FindName('UndoModelingButton').IsEnabled) 'Revalidating trials changed source or added history.'
+    } finally {
+        $enabled.IsChecked = $false
+        [IO.File]::WriteAllText($json, $originalJson)
+        [IO.File]::WriteAllText($lua, $originalLua)
+        Open-TestStyleTemplate $editor $folder
+    }
+}

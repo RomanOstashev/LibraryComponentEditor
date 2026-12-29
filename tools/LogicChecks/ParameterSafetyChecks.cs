@@ -3,19 +3,41 @@ using System.IO;
 using System.Linq;
 using System.Xml.Linq;
 using LibraryComponentEditor.ConstructionTree.Lua;
+using LibraryComponentEditor.Files;
 using LibraryComponentEditor.ParametersJson;
 
 namespace LibraryComponentEditor.LogicChecks
 {
     internal static partial class Program
     {
+        private static void JsonCommitRechecksStagedVersion()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                fixture.Open();
+                string path = fixture.Template.ParametersPath;
+                string expected = File.ReadAllText(path);
+                string staged = Path.Combine(Path.GetDirectoryName(path), "staged.json");
+                File.WriteAllText(staged, "{\"metadata\":{}}");
+                string external = expected + " ";
+                File.WriteAllText(path, external);
+                bool rejected = false;
+                try { AtomicFile.CommitExpectedText(path, expected, staged); }
+                catch (IOException) { rejected = true; }
+                Check(rejected && File.ReadAllText(path) == external && File.Exists(staged),
+                    "A staged JSON publication overwrote a newer external document.");
+                AtomicFile.CommitExpectedText(path, external, staged);
+                Check(File.ReadAllText(path) == "{\"metadata\":{}}" && !File.Exists(staged),
+                    "Publication of a current, staged document failed.");
+            }
+        }
+
         private static void AmbiguousParameterGroups()
         {
             using (var fixture = new Fixture("formulas.lua"))
             {
                 fixture.Open();
                 string path = fixture.Template.ParametersPath;
-                string original = File.ReadAllText(path);
                 ParametersDocument.Update(path, root =>
                 {
                     var groups = root.Element("styleParameters");

@@ -128,6 +128,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && args.Expressions[0] is IdentifierNameSyntax argument
                 && TryGetGeometry(argument, out var published))
             {
+                if (IsShadowedStdlGlobal("Style") || IsShadowedStdlGlobal("Style.SetDetailedGeometry"))
+                {
+                    _unresolvedPublication = "Вызов Style.SetDetailedGeometry может ссылаться на переопределённую функцию Lua.";
+                    return false;
+                }
                 _publicationCount++;
                 _unresolvedPublication = null;
                 _publishedSolids = published.Solids.Distinct().ToArray();

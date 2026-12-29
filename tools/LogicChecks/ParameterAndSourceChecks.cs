@@ -40,6 +40,40 @@ namespace LibraryComponentEditor.LogicChecks
             }
         }
 
+        private static void TrialsRevalidateOnModelChange()
+        {
+            using (var fixture = new Fixture("formulas.lua"))
+            {
+                var document = fixture.Open();
+                Check(document.TrySetTrials(Trial(300), out _), "Initial trial was rejected.");
+                var parameters = ParametersDocument.ReadSource(fixture.Template.Parameters);
+                var width = parameters.Element("styleParameters").Element("item").Element("params").Element("item");
+                ParametersDocument.SetField(width, "max", "250", "number");
+                using (var output = new MemoryStream())
+                {
+                    using (var writer = ParametersDocument.CreateWriter(output))
+                        parameters.WriteTo(writer);
+                    output.Position = 0;
+                    using (var reader = new StreamReader(output))
+                        document.SetParameterValues(StyleParameterValues.Read(reader.ReadToEnd()));
+                }
+                Check(!document.TrialActive && document.TrialRevalidationError?.Contains("диапазон") == true,
+                    "A trial invalid under the new constraints was still active.");
+                Number(10, Shape(document, "body").Values[0], "Default after range change");
+
+                document.SetParameterValues(StyleParameterValues.Read(fixture.Template.Parameters));
+                Check(document.TrySetTrials(Trial(300), out _), "Restored trial was rejected.");
+                string revised = fixture.Template.Script.Replace("1000 / (width - 100)", "1000 / ((width - 300) * (width - 300))");
+                document.Refresh(revised, fixture.Parser.Analyze(revised));
+                Check(document.IsCurrent(revised) && !document.TrialActive
+                    && document.TrialRevalidationError?.Contains("Деление на ноль") == true,
+                    "A previously valid trial hid valid default geometry after a formula edit.");
+                Number(0.1, Shape(document, "body").Values[0], "Default after formula change");
+                Check(fixture.Template.Script == File.ReadAllText(fixture.Template.ScriptPath) &&
+                    fixture.Template.Parameters == File.ReadAllText(fixture.Template.ParametersPath), "Revalidating trials wrote source.");
+            }
+        }
+
         private static IReadOnlyDictionary<(string Group, string Name), double> Trial(double width) =>
             new Dictionary<(string Group, string Name), double> { [("Dimensions", "Width")] = width };
 

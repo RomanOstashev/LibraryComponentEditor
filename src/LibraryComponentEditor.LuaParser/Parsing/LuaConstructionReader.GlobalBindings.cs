@@ -15,10 +15,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         private static bool TracksGlobal(string operation) =>
             LuaPrimitiveSignatures.IsBoolean(operation) || GuardsPrimitiveGlobal(operation) || operation == "rawset"
             || operation == "Point2D" || operation == "Point3D" || operation == "Vector3D"
-            || operation == "Axis3D" || operation == LuaPrimitiveSignatures.PlacementOperation;
+            || operation == "Axis3D" || operation == LuaPrimitiveSignatures.PlacementOperation
+            || operation == "ModelGeometry" || operation == "Style" || operation == "Style.SetDetailedGeometry";
 
         private static bool GuardsPrimitiveGlobal(string operation) =>
-            LuaPrimitiveSignatures.IsCylinder(operation) || operation == LuaPrimitiveSignatures.PyramidOperation || operation == LuaPrimitiveSignatures.PrismOperation;
+            LuaPrimitiveSignatures.HasEditablePlacement(operation);
 
         private bool IsShadowedStdlGlobal(string operation) =>
             _locals.Contains("_ENV") || _shadowedStdlGlobals.Contains("_ENV") || _shadowedStdlGlobals.Contains(operation);
@@ -63,10 +64,22 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 
         private bool RecordRawSet(FunctionCallExpressionSyntax call, HashSet<string> writes)
         {
-            if (!TryRawSetEnvironment(call, out var arguments))
-                return false;
-            RecordEnvironmentMemberWrite(LuaLexicalScope.StaticStringValue(arguments.Expressions[1]), writes);
-            return true;
+            if (TryRawSetEnvironment(call, out var arguments))
+            {
+                RecordEnvironmentMemberWrite(LuaLexicalScope.StaticStringValue(arguments.Expressions[1]), writes);
+                return true;
+            }
+            if (LuaLexicalScope.WithoutParentheses(call.Expression) is IdentifierNameSyntax name
+                && name.Identifier.ValueText == "rawset" && _scope.Value.IsGlobalBinding(name)
+                && !_locals.Contains("rawset") && !IsShadowedStdlGlobal("rawset")
+                && arguments?.Expressions.Count == 3 && IsGlobalStyleTable(arguments.Expressions[0]))
+            {
+                string member = LuaLexicalScope.StaticStringValue(arguments.Expressions[1]);
+                if (member == null || member == "SetDetailedGeometry")
+                    writes.Add("Style.SetDetailedGeometry");
+                return true;
+            }
+            return false;
         }
 
         private void RecordEnvironmentEscape(IdentifierNameSyntax name, HashSet<string> writes)
@@ -87,14 +100,33 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             writes.Add("_ENV");
         }
 
+        private bool IsGlobalStyleTable(ExpressionSyntax expression)
+        {
+            expression = LuaLexicalScope.WithoutParentheses(expression);
+            return expression is IdentifierNameSyntax name && name.Identifier.ValueText == "Style"
+                && _scope.Value.IsGlobalBinding(name) && !_locals.Contains("Style")
+                || LuaLexicalScope.StaticMemberName(expression) == "Style"
+                && IsGlobalEnvironmentReceiver(LuaLexicalScope.ReceiverOf(expression));
+        }
+
         private void RecordStdlAssignment(AssignmentStatementSyntax assignment, HashSet<string> writes)
         {
             foreach (var target in assignment.Variables)
             {
                 if (target is IdentifierNameSyntax name)
                     RecordGlobalStdlWrite(name, name.Identifier.ValueText, writes);
-                else if (LuaLexicalScope.WithoutParentheses(LuaLexicalScope.ReceiverOf(target)) is IdentifierNameSyntax table)
-                    RecordGlobalStdlMemberWrite(table, table.Identifier.ValueText, LuaLexicalScope.StaticMemberName(target), writes);
+                else
+                {
+                    var receiver = LuaLexicalScope.ReceiverOf(target);
+                    if (IsGlobalStyleTable(receiver))
+                    {
+                        string member = LuaLexicalScope.StaticMemberName(target);
+                        if (member == null || member == "SetDetailedGeometry")
+                            writes.Add("Style.SetDetailedGeometry");
+                    }
+                    else if (LuaLexicalScope.WithoutParentheses(receiver) is IdentifierNameSyntax table)
+                        RecordGlobalStdlMemberWrite(table, table.Identifier.ValueText, LuaLexicalScope.StaticMemberName(target), writes);
+                }
             }
         }
 
@@ -102,10 +134,26 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
         {
             if (declaration.Name is SimpleFunctionNameSyntax name)
                 RecordGlobalStdlWrite(name, name.Name.ValueText, writes);
-            else if (declaration.Name is MemberFunctionNameSyntax member && member.BaseName is SimpleFunctionNameSyntax table)
-                RecordGlobalStdlMemberWrite(table, table.Name.ValueText, member.Name.ValueText, writes);
-            else if (declaration.Name is MethodFunctionNameSyntax method && method.BaseName is SimpleFunctionNameSyntax receiver)
-                RecordGlobalStdlMemberWrite(receiver, receiver.Name.ValueText, method.Name.ValueText, writes);
+            else if (declaration.Name is MemberFunctionNameSyntax member)
+                RecordNamedMemberWrite(member.BaseName, member.Name.ValueText, writes);
+            else if (declaration.Name is MethodFunctionNameSyntax method)
+                RecordNamedMemberWrite(method.BaseName, method.Name.ValueText, writes);
+        }
+
+        private void RecordNamedMemberWrite(FunctionNameSyntax owner, string member, HashSet<string> writes)
+        {
+            if (owner is SimpleFunctionNameSyntax table)
+            {
+                if (table.Name.ValueText == "Style" && _scope.Value.IsGlobalBinding(table)
+                    && !_locals.Contains("Style") && member == "SetDetailedGeometry")
+                    writes.Add("Style.SetDetailedGeometry");
+                else
+                    RecordGlobalStdlMemberWrite(table, table.Name.ValueText, member, writes);
+            }
+            else if (owner is MemberFunctionNameSyntax access && access.Name.ValueText == "Style"
+                && access.BaseName is SimpleFunctionNameSyntax environment
+                && IsGlobalEnvironmentBinding(environment, environment.Name.ValueText) && member == "SetDetailedGeometry")
+                writes.Add("Style.SetDetailedGeometry");
         }
 
         // Shared write classification for executed and potentially executed code.

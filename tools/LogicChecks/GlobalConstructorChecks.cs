@@ -1,4 +1,3 @@
-using System;
 using LibraryComponentEditor.ConstructionTree.Lua;
 
 namespace LibraryComponentEditor.LogicChecks
@@ -44,10 +43,17 @@ namespace LibraryComponentEditor.LogicChecks
                     "_G.ModelGeometry = function() return {AddSolid=function(self,x) end} end",
                     "_G.Style = {SetDetailedGeometry=function(g) end}",
                     "Style.SetDetailedGeometry = function(g) end",
-                    "_G.Style.SetDetailedGeometry = function(g) end"
+                    "_G.Style.SetDetailedGeometry = function(g) end",
+                    "function _G.Style.SetDetailedGeometry(g) end",
+                    "rawset(Style, 'SetDetailedGeometry', function(g) end)"
                 })
                     Check(fixture.Parser.Analyze(shadow + geometry).VisualizationDiagnostic != null,
                         "A replaced publication API produced a misleading preview: " + shadow);
+                string safe = "local function unused() Style.SetDetailedGeometry = function(g) end end" + geometry;
+                var safeDocument = fixture.Open();
+                safeDocument.Refresh(safe, fixture.Parser.Analyze(safe));
+                Check(safeDocument.IsCurrent(safe) && Shape(safeDocument, "body").Operation == LuaPrimitiveSignatures.BlockOperation,
+                    "An unexecuted write to the publication API blocked a known STDL publication.");
             }
         }
     }

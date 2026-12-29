@@ -29,8 +29,13 @@ namespace LibraryComponentEditor.Files
                 CheckText(path, before);
                 if (!script.HasChanges)
                 {
-                    CheckScriptText(script.Path, script.Before);
-                    WriteText(path, after);
+                    // The linked Lua reference check must still hold during
+                    // publication of the staged JSON even when Lua is unchanged.
+                    using (var input = File.OpenRead(script.Path))
+                    {
+                        CheckScriptText(input, script.Path, script.Before);
+                        ReplaceExpectedText(path, before, after);
+                    }
                     return;
                 }
 
@@ -75,7 +80,20 @@ namespace LibraryComponentEditor.Files
         private static void ReplaceExpectedText(string path, string expected, string text)
         {
             CheckText(path, expected);
-            WriteText(path, text);
+            WriteText(path, text, Utf8, staged => CommitExpectedText(path, expected, staged));
+        }
+
+        // Recheck at the actual publication boundary, not before staging a potentially
+        // large document. FileShare.Delete is required by File.Replace; as with Lua,
+        // it cannot prevent another process atomically renaming this path.
+        internal static void CommitExpectedText(string path, string expected, string staged)
+        {
+            using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            using (var reader = new StreamReader(input, Encoding.UTF8, true, 1024, leaveOpen: true))
+            {
+                CheckExpectedText(path, reader.ReadToEnd(), expected);
+                File.Replace(staged, path, null);
+            }
         }
 
         private static void CheckText(string path, string expected) =>
@@ -128,11 +146,11 @@ namespace LibraryComponentEditor.Files
                 throw new IOException($"Файл {Path.GetFileName(path)} изменился после загрузки. Перечитайте файл.");
         }
 
-        private static void WriteText(string path, string text, Encoding encoding = null, Action<string> commit = null)
+        private static void WriteText(string path, string text, Encoding encoding, Action<string> commit)
         {
             Replace(path, output =>
             {
-                using (var writer = new StreamWriter(output, encoding ?? Utf8, 1024, leaveOpen: true))
+                using (var writer = new StreamWriter(output, encoding, 1024, leaveOpen: true))
                     writer.Write(text);
             }, commit);
         }
@@ -146,10 +164,7 @@ namespace LibraryComponentEditor.Files
             {
                 using (output)
                     write(output);
-                if (commit == null)
-                    File.Replace(temporary, path, null);
-                else
-                    commit(temporary);
+                commit(temporary);
             }
             finally
             {

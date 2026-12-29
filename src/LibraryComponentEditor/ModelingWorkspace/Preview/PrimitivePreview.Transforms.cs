@@ -22,9 +22,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                 return null;
             var mesh = preview.Mesh.Clone();
             mesh.Positions = new Point3DCollection(preview.Mesh.Positions.Select(point => matrix.Transform(point)));
-            if (mesh.Positions.Any(point => !FinitePoint(point))
-                || (shape.Placement != null || scaled || shape.Steps.Any(step => step.Operation == LuaPrimitiveSignatures.TransformOperation)
-                    || extraOperation == LuaPrimitiveSignatures.TransformOperation) && !HasVolume(mesh.Positions))
+            if (mesh.Positions.Any(point => !FinitePoint(point)) || !HasVolume(mesh.Positions))
                 return null;
             if (scaled)
             {
@@ -52,8 +50,8 @@ namespace LibraryComponentEditor.ModelingWorkspace
             var selection = ReferenceEquals(preview.SharpEdges, preview.BaseSelectionEdges) ? edges
                 : new Point3DCollection(preview.BaseSelectionEdges.Select(point => matrix.Transform(point)));
             var tangentSeams = preview.TangentSeams.Select(seam => seam.Transform(matrix)).ToArray();
-            if (scaled && (edges.Concat(selection).Concat(tangentSeams.SelectMany(seam => seam.Points)).Any(point => !FinitePoint(point))
-                || !NumericValue.IsFinite(mesh.Bounds.SizeX) || !NumericValue.IsFinite(mesh.Bounds.SizeY) || !NumericValue.IsFinite(mesh.Bounds.SizeZ)))
+            if (edges.Concat(selection).Concat(tangentSeams.SelectMany(seam => seam.Points)).Any(point => !FinitePoint(point))
+                || !NumericValue.IsFinite(mesh.Bounds.SizeX) || !NumericValue.IsFinite(mesh.Bounds.SizeY) || !NumericValue.IsFinite(mesh.Bounds.SizeZ))
                 return null;
             return new PrimitivePreview(mesh, edges, topology, selection, preview.SurfaceIds, tangentSeams, preview.DefaultTangentVisibility);
         }

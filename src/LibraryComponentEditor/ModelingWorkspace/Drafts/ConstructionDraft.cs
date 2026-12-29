@@ -79,7 +79,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
         internal bool IsDeferredSolidTransform => LuaPrimitiveSignatures.IsSolidOnlyTransform(Operation);
         internal bool ConfirmsBySceneClick => IsBoolean || UsesDeferredEdits && (!IsTransform || IsDeferredSolidTransform);
         internal bool UsesDeferredEdits => IsDeferredSolidTransform || IsPrism || IsPlacementBasis || IsBasisTransform || HasPlacementBindingChange;
-        internal bool UsesModelParameterSnapshot => IsDeferredSolidTransform || IsPrism || IsPlacementBasis || IsBasisTransform || SupportsNamedPlacement;
+        internal bool UsesModelParameterSnapshot => IsTransform || IsPrism || IsPlacementBasis || SupportsNamedPlacement;
         internal bool RefreshesFromModelSnapshot => UsesModelParameterSnapshot &&
             (IsDeferredSolidTransform || IsPrism || IsPlacementBasis || IsBasisTransform && TargetId.HasValue ||
                 PlacementId.HasValue || HasPlacementBindingChange);

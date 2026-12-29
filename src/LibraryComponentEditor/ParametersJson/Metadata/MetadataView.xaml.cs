@@ -8,6 +8,7 @@ namespace LibraryComponentEditor
     public partial class MetadataView : UserControl
     {
         private string _parametersPath;
+        private StyleMetadata _savedMetadata;
         internal event Action<string, string, TemplateSelection?, TemplateSelection?> ChangeSaved;
 
         public MetadataView()
@@ -18,13 +19,21 @@ namespace LibraryComponentEditor
         internal void SetTemplate(string path, StyleMetadata metadata)
         {
             _parametersPath = null;
-            MetadataNameInput.Text = metadata.DefaultName;
-            MetadataDescriptionInput.Text = metadata.Description;
-            MetadataVersionInput.Text = metadata.Version;
-            MetadataAuthorInput.Text = metadata.Author;
+            _savedMetadata = metadata;
+            SetText(MetadataNameInput, metadata.DefaultName);
+            SetText(MetadataDescriptionInput, metadata.Description);
+            SetText(MetadataVersionInput, metadata.Version);
+            SetText(MetadataAuthorInput, metadata.Author);
             _parametersPath = path;
             MetadataFields.IsEnabled = true;
             MetadataStatus.Text = "";
+        }
+
+        private static void SetText(TextBox input, string text)
+        {
+            // Do not reset the caret of a field whose text did not change.
+            if (input.Text != text)
+                input.Text = text;
         }
 
         private void MetadataChanged(object sender, TextChangedEventArgs args)
@@ -41,9 +50,9 @@ namespace LibraryComponentEditor
             };
             try
             {
-                StyleTemplateFiles.UpdateMetadata(_parametersPath, metadata,
+                var merged = StyleTemplateFiles.UpdateMetadata(_parametersPath, _savedMetadata, metadata,
                     (before, after) => ChangeSaved?.Invoke(before, after, null, null));
-                MetadataStatus.Text = "";
+                SetTemplate(_parametersPath, merged);
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {

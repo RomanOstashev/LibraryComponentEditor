@@ -43,6 +43,7 @@ namespace LibraryComponentEditor.SourceEditor
         private SourceTextEditor EditorFor(TemplateFile file) => file == TemplateFile.Script ? LuaSource : ParametersSource;
 
         internal bool IsScriptHistoryStep(bool redo) => _history.FileFor(redo) == TemplateFile.Script;
+        internal bool HistoryAffectsScript(bool redo) => IsScriptHistoryStep(redo) || _history.GetLinkedScript(redo) != null;
 
         internal bool CanMoveHistory(bool redo)
         {

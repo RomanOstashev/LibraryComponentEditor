@@ -136,10 +136,12 @@ function Test-SmallScaleGeometry($editor, [string]$json, [string]$lua) {
 local tiny = CreateBlock(100,100,100)
 local thin = CreateRightCircularCone(100,100,Placement3D(Point3D(300,0,0),Vector3D(0,0,1),Vector3D(1,0,0))):Scale(Point3D(300,0,0),1,1,1e-8)
 local collapsed = CreateBlock(100,100,100):Scale(Point3D(0,0,0),1e-5,1e-5,1e-5):Shift(1e20,0,0)
+local shifted = CreateBlock(10,10,10):Shift(1e20,0,0)
 local geometry = ModelGeometry()
 geometry:AddSolid(tiny)
 geometry:AddSolid(thin)
 geometry:AddSolid(collapsed)
+geometry:AddSolid(shifted)
 Style.SetDetailedGeometry(geometry)
 '@
     [IO.File]::WriteAllText($lua, $fixture)
@@ -150,6 +152,16 @@ Style.SetDetailedGeometry(geometry)
     $scene = $editor.FindName('Scene')
     $accepted = $scene.FindName('AcceptedGeometry')
     Assert ($accepted.Content.Children.Count -eq 2) "Valid thin cone or block is missing, or collapsed geometry was rendered (children=$($accepted.Content.Children.Count))."
+    Assert ($editor.FindName('ConstructionSourceStatus').Text -match 'shifted') 'A collapsed pure Shift did not report the missing mesh.'
+    Select-ModelingNode $editor $tree 'tiny'
+    Click-ModelingButton ($editor.FindName('ModelingTools').FindName('ShiftButton'))
+    Set-ModelingInput (Get-ModelingField $editor $card 0) '1e20'
+    Assert (-not $card.FindName('ApplyButton').IsEnabled -and -not $scene.FindName('DraftGeometry').Content) 'An overflowing Shift displayed a degenerate preview.'
+    Submit-ModelingBody $editor $card
+    Assert ([IO.File]::ReadAllText($lua) -ceq $fixture -and -not $editor.FindName('UndoModelingButton').IsEnabled -and $card.IsVisible) 'An invalid Shift changed the source or history.'
+    Invoke-ModelingKey $scene Escape
+    if ($card.IsVisible) { Close-ModelingCard $editor $card }
+    Clear-ConstructionSelection $tree
     Select-ModelingNode $editor $tree 'tiny'
     Click-ModelingButton ($editor.FindName('ModelingTools').FindName('ScaleButton'))
     for ($i = 3; $i -lt 6; $i++) {

@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 && otherUses[_nodes[i].SolidName].Any(name => name.Span.Start >= _nodes[i].Start + _nodes[i].Length));
             return new LuaAnalysis(null, _nodes.ToArray(), _publishedSolids, publication, _additions.ToArray(),
                 otherReferences.ToArray(), _style.References, identifiers, offset, ReadLocalReferences(root, parameterLocals), ReadPresentationFeatures(root, _scope),
-                _portPlacements.ToArray(), ReadOtherPortReferences(root), _pipeConnections.ToArray(), _visualizationDiagnostic ?? _opaqueMutableReadDiagnostic);
+                _portPlacements.ToArray(), ReadOtherPortReferences(root), _pipeConnections.ToArray(), _visualizationDiagnostic ?? _opaqueMutableReadDiagnostic, _style.UnresolvedGroups);
         }
 
         private int[][] ReadLocalReferences(CompilationUnitSyntax root, HashSet<int> parameterLocals)
@@ -174,6 +174,11 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 return false;
             if (operation == "ModelGeometry" && arguments.Expressions.Count == 0)
             {
+                if (IsShadowedStdlGlobal(operation))
+                {
+                    WarnUnsupportedSolid("Вызов ModelGeometry может ссылаться на переопределённую функцию Lua.");
+                    return false;
+                }
                 return BindGeometry(local.Names[0].IdentifierName, local.Span.Start);
             }
 

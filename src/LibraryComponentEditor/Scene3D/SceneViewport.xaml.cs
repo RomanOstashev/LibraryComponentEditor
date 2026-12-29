@@ -64,19 +64,36 @@ namespace LibraryComponentEditor.Scene3D
 
         private void FitView(object sender, RoutedEventArgs args)
         {
-            if (!HasVisibleGeometry || !(Viewport.Camera is PerspectiveCamera camera)
-                || Viewport.Viewport.ActualWidth <= 0 || Viewport.Viewport.ActualHeight <= 0)
+            double width = Viewport.Viewport.ActualWidth, height = Viewport.Viewport.ActualHeight;
+            if (!HasVisibleGeometry || width <= 0 || height <= 0)
                 return;
 
-            var frame = ViewportFraming.Fit(VisibleBounds(), camera.LookDirection, camera.FieldOfView,
-                camera.NearPlaneDistance, Viewport.Viewport.ActualWidth, Viewport.Viewport.ActualHeight);
-            if (!frame.HasValue)
-                return;
+            var bounds = VisibleBounds();
+            if (Viewport.Camera is PerspectiveCamera perspective)
+            {
+                var frame = ViewportFraming.Fit(bounds, perspective.LookDirection, perspective.FieldOfView,
+                    perspective.NearPlaneDistance, width, height);
+                if (frame.HasValue)
+                    ApplyFrame(perspective, frame.Value.Position, frame.Value.LookDirection, frame.Value.FarPlane);
+            }
+            else if (Viewport.Camera is OrthographicCamera orthographic)
+            {
+                var frame = ViewportFraming.FitOrthographic(bounds, orthographic.LookDirection,
+                    orthographic.NearPlaneDistance, width, height);
+                if (frame.HasValue)
+                {
+                    ApplyFrame(orthographic, frame.Value.Position, frame.Value.LookDirection, frame.Value.FarPlane);
+                    orthographic.Width = frame.Value.Width;
+                }
+            }
+        }
 
+        private void ApplyFrame(ProjectionCamera camera, Point3D position, Vector3D lookDirection, double farPlane)
+        {
             Viewport.CameraController.PushCameraSetting();
-            camera.FarPlaneDistance = Math.Max(camera.FarPlaneDistance, frame.Value.FarPlane);
-            camera.Position = frame.Value.Position;
-            camera.LookDirection = frame.Value.LookDirection;
+            camera.FarPlaneDistance = Math.Max(camera.FarPlaneDistance, farPlane);
+            camera.Position = position;
+            camera.LookDirection = lookDirection;
         }
     }
 }
