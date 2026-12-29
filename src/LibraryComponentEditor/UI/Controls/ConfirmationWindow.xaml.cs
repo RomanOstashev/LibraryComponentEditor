@@ -53,12 +53,17 @@ namespace LibraryComponentEditor
         protected override void OnPreviewKeyDown(KeyEventArgs args)
         {
             base.OnPreviewKeyDown(args);
-            if (!_confirmOnEnter || args.Handled || Keyboard.Modifiers != ModifierKeys.None)
+            if (!_confirmOnEnter || args.Handled || args.KeyboardDevice.Modifiers != ModifierKeys.None)
                 return;
             if (args.Key == Key.Enter)
             {
                 args.Handled = true;
-                Accept(this, args);
+                // Enter confirms by default, but an explicitly focused Cancel button
+                // must still cancel (including keyboard navigation to that button).
+                if (CancelButton.IsKeyboardFocusWithin || ReferenceEquals(args.OriginalSource, CancelButton))
+                    DialogResult = false;
+                else
+                    Accept(this, args);
             }
             else if (args.Key == Key.Escape)
             {

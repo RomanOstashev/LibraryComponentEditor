@@ -9,13 +9,13 @@ namespace LibraryComponentEditor.UI
     // does not support Shift-only letter gestures, so route these in PreviewKeyDown.
     internal sealed class ButtonShortcuts
     {
-        private readonly Dictionary<(Key Key, ModifierKeys Modifiers), Button> _buttons =
-            new Dictionary<(Key, ModifierKeys), Button>();
+        private readonly Dictionary<(Key Key, ModifierKeys Modifiers), (Button Button, bool AllowRepeat)> _bindings =
+            new Dictionary<(Key, ModifierKeys), (Button, bool)>();
         private readonly Dictionary<Button, string> _labels = new Dictionary<Button, string>();
 
-        internal void Register(Button button, Key key, ModifierKeys modifiers)
+        internal void Register(Button button, Key key, ModifierKeys modifiers, bool allowRepeat = false)
         {
-            _buttons.Add((key, modifiers), button);
+            _bindings.Add((key, modifiers), (button, allowRepeat));
             _labels.Add(button, Format(key, modifiers));
             SetCaption(button, (string)button.ToolTip);
             ToolTipService.SetShowOnDisabled(button, true);
@@ -29,9 +29,10 @@ namespace LibraryComponentEditor.UI
 
         internal bool TryExecute(Key key, ModifierKeys modifiers, bool repeat)
         {
-            if (!_buttons.TryGetValue((key, modifiers), out var button))
+            if (!_bindings.TryGetValue((key, modifiers), out var binding))
                 return false;
-            if (!repeat && button.IsEnabled && button.IsVisible)
+            var button = binding.Button;
+            if ((!repeat || binding.AllowRepeat) && button.IsEnabled && button.IsVisible)
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
             // Consume recognized gestures when unavailable too; they must never trigger a
             // different command in Helix or access-key handling.

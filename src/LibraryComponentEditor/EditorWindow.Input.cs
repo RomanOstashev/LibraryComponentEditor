@@ -232,7 +232,5 @@ namespace LibraryComponentEditor
                 Scene.UpdateSnapModifier(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
         }
 
-        private bool CanMoveHistoryFrom(object origin, bool redo) =>
-            CanMoveHistory(redo) && !IsTextShortcutSource(origin);
     }
 }

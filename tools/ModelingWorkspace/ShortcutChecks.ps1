@@ -15,6 +15,7 @@
         PlacePortButton = 'Ctrl+Shift+T'; CreatePlacementButton = 'Ctrl+Shift+M'
         ShiftButton = 'Shift+M'; RotateButton = 'Shift+R'; CloneButton = 'Shift+C'
         ScaleButton = 'Shift+S'; TransformButton = 'Shift+T'; TangentEdgesButton = 'Shift+E'
+        ReversePortAxisButton = 'Shift+I'
         SubtractButton = 'Alt+S'; UniteButton = 'Alt+U'; IntersectButton = 'Alt+I'
     }
     foreach ($name in $expectedPalette.Keys) {
@@ -34,6 +35,7 @@
     # Wrong context or unavailable action must not create even a draft.
     Invoke-LceShortcut $editor $tree S Alt
     Invoke-LceShortcut $editor $tree C Shift
+    Invoke-LceShortcut $editor $tree I Shift
     Invoke-LceShortcut $editor $tree B "Control, Shift" $true $true
     Assert (-not $card.IsVisible -and [IO.File]::ReadAllText($lua) -ceq $before) 'Unavailable/repeating actions created or saved a construction.'
 

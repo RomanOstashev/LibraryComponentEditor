@@ -42,13 +42,15 @@ Style.GetPort("Control"):SetPlacement(Placement3D(Point3D(20, 30, 40), Vector3D(
         $card = $editor.FindName('ModelingDraft')
         Click-ModelingButton ($card.FindName('PickPointButton'))
         Assert ($button.IsVisible -and -not $button.IsEnabled) 'Reversal must remain visible but disabled while picking a point.'
+        Invoke-LceShortcut $editor $root I Shift
+        Assert ([IO.File]::ReadAllText($lua) -ceq $script) 'Unavailable reversal changed Lua.'
         Invoke-ModelingKey (Get-ModelingField $editor $card 0) Escape
         Assert $button.IsEnabled 'Reversal did not become available after exiting point picking.'
 
         $scene = $editor.FindName('Scene')
         $flags = [Reflection.BindingFlags]'Instance, NonPublic'
         $guides = $scene.GetType().GetField('_portGuides', $flags)
-        Click-ModelingButton $button
+        Invoke-LceShortcut $editor $root I Shift
         $flipped = $script.Replace('Vector3D(0, 0, 1)', 'Vector3D(0, 0, -1)')
         Assert ([IO.File]::ReadAllText($lua) -ceq $flipped -and [IO.File]::ReadAllText($json) -ceq $parameters) 'Reversal changed origin, X axis or JSON.'
         $guide = $guides.GetValue($scene)['Control']

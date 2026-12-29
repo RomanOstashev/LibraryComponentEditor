@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -14,8 +15,8 @@ namespace LibraryComponentEditor
         {
             const ModifierKeys ctrl = ModifierKeys.Control;
             const ModifierKeys ctrlShift = ctrl | ModifierKeys.Shift;
-            _toolbarShortcuts.Register(UndoModelingButton, Key.Z, ctrl);
-            _toolbarShortcuts.Register(RedoModelingButton, Key.Z, ctrlShift);
+            _toolbarShortcuts.Register(UndoModelingButton, Key.Z, ctrl, allowRepeat: true);
+            _toolbarShortcuts.Register(RedoModelingButton, Key.Z, ctrlShift, allowRepeat: true);
             _toolbarShortcuts.Register(NewStyleButton, Key.N, ctrl);
             _toolbarShortcuts.Register(OpenStyleButton, Key.O, ctrl);
             _toolbarShortcuts.Register(ExportRstButton, Key.E, ctrl);
@@ -35,27 +36,19 @@ namespace LibraryComponentEditor
                     || modifiers == ModifierKeys.Shift && (key == Key.Delete || key == Key.Enter);
             }
 
-            // Template history retains its own saved-snapshot guard, even when the keyboard
-            // command is invoked from an inspector rather than the modeling tree.
-            bool redo = key == Key.Z && modifiers == (ModifierKeys.Control | ModifierKeys.Shift);
-            if (redo || key == Key.Z && modifiers == ModifierKeys.Control)
-            {
-                if (CanMoveHistoryFrom(source, redo))
-                    _toolbarShortcuts.TryExecute(key, modifiers, repeat: false);
-                return true;
-            }
-
+            // The same buttons and guarded command handlers own all template actions,
+            // including history; only history opts into keyboard auto-repeat.
             if (_toolbarShortcuts.TryExecute(key, modifiers, repeat))
                 return true;
+
             // Creation shortcuts also work on the inspector selection (especially an
             // existing port), but Shift-only/Alt actions are limited to modeling surfaces.
-            if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift)
+            bool modeling = IsModelingShortcutSource(source);
+            if ((modeling || modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
                 && ModelingTools.TryHandleShortcut(key, modifiers, repeat))
                 return true;
-            if (!IsModelingShortcutSource(source))
+            if (!modeling)
                 return false;
-            if (ModelingTools.TryHandleShortcut(key, modifiers, repeat))
-                return true;
             return IsInPane(Scene, visual) && Scene.TryHandleShortcut(key, modifiers, repeat);
         }
 
@@ -65,7 +58,7 @@ namespace LibraryComponentEditor
                 return true;
             if (!(source is Visual visual))
                 return false;
-            for (System.Windows.DependencyObject current = visual; current != null; current = VisualTreeHelper.GetParent(current))
+            for (DependencyObject current = visual; current != null; current = VisualTreeHelper.GetParent(current))
             {
                 if (current is TextBoxBase || current is ComboBox || current is PasswordBox)
                     return true;

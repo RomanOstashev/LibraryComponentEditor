@@ -94,7 +94,7 @@
                                 </Style>
                             </DataGridTextColumn.CellStyle>
                         </DataGridTextColumn>
-                        <DataGridTemplateColumn Header="Значение" Width="*" MinWidth="64">
+                        <DataGridTemplateColumn x:Name="ValueColumn" Header="Значение" Width="*" MinWidth="64">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <ComboBox x:Name="BooleanOperandChoice" ItemsSource="{Binding Choices}" DisplayMemberPath="Name"

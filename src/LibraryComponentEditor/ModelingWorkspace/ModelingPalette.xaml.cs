@@ -34,6 +34,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
             _shortcuts.Register(ScaleButton, Key.S, ModifierKeys.Shift);
             _shortcuts.Register(TransformButton, Key.T, ModifierKeys.Shift);
             _shortcuts.Register(TangentEdgesButton, Key.E, ModifierKeys.Shift);
+            _shortcuts.Register(ReversePortAxisButton, Key.I, ModifierKeys.Shift);
 
             _shortcuts.Register(SubtractButton, Key.S, ModifierKeys.Alt);
             _shortcuts.Register(UniteButton, Key.U, ModifierKeys.Alt);
