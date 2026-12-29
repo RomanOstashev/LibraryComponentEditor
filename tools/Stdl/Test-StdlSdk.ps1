@@ -35,9 +35,9 @@ function Get-TestRstBuilder([string]$folder, [ValidateSet('4.3','4.4')][string]$
         $prefetched = Join-Path $env:LCE_STDL_TEST_SDK_DIRECTORY "RengaSTDLSDK-$version.zip"
         if (Test-StdlTestSdkArchive $prefetched $version) {
             $archive = $prefetched
-            Write-Host "STDL SDK $version: verified prefetched archive."
+            Write-Host "STDL SDK ${version}: verified prefetched archive."
         } else {
-            Write-Host "STDL SDK $version: no valid prefetched archive; downloading from the official source."
+            Write-Host "STDL SDK ${version}: no valid prefetched archive; downloading from the official source."
         }
     }
     if (-not $archive) { $archive = Save-StdlTestSdkArchive $folder $version }
