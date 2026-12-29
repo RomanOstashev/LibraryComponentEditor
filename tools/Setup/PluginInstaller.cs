@@ -115,9 +115,7 @@ namespace LibraryComponentEditor.Setup
 
         private static void CopyPrepared(string source, string destination)
         {
-            Directory.CreateDirectory(destination);
-            foreach (var file in Directory.GetFiles(source))
-                File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
+            CopyFiles(source, destination);
             foreach (var directory in Directory.GetDirectories(source))
                 CopyPrepared(directory, Path.Combine(destination, Path.GetFileName(directory)));
         }
@@ -138,8 +136,12 @@ namespace LibraryComponentEditor.Setup
 
         private static void CopyComponentFiles(string component, string destination)
         {
+            CopyFiles(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, component), destination);
+        }
+
+        private static void CopyFiles(string source, string destination)
+        {
             Directory.CreateDirectory(destination);
-            string source = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, component);
             foreach (var file in Directory.GetFiles(source))
                 File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
         }

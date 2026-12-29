@@ -64,13 +64,15 @@ function Assert-Installed([string]$Directory) {
     foreach ($name in @('LibraryComponentEditor.dll', 'Interop.Renga.dll', 'LceBooleanNative.dll', 'LibraryComponentEditor.rndesc')) {
         if (-not (Test-Path -LiteralPath (Join-Path $target $name) -PathType Leaf)) { throw "Missing installed file $name." }
     }
+    Assert-NoTemporaryFiles $Directory
+}
+function Assert-NoTemporaryFiles([string]$Directory) {
     $entries = @(Get-ChildItem -LiteralPath (Join-Path $Directory 'Plugins') -Force)
     if ($entries.Count -ne 1 -or $entries[0].Name -ne $pluginName) { throw 'Unexpected staging, backup or lock left in Plugins.' }
 }
 function Assert-Unchanged([string]$Directory, [string]$Expected) {
     if ((Snapshot $Directory) -cne $Expected) { throw 'Existing plugin changed after rejected installation.' }
-    $entries = @(Get-ChildItem -LiteralPath (Join-Path $Directory 'Plugins') -Force)
-    if ($entries.Count -ne 1 -or $entries[0].Name -ne $pluginName) { throw 'Temporary installation files were left behind.' }
+    Assert-NoTemporaryFiles $Directory
 }
 function New-TestZip([string]$Path, [string[]]$Entries, [switch]$ValidTlb) {
     $archive = [IO.Compression.ZipFile]::Open($Path, [IO.Compression.ZipArchiveMode]::Create)
@@ -143,6 +145,26 @@ try {
             Run-Setup $root (OfflineMode $fixture) $false ('reject ' + [IO.Path]::GetFileName($fixture))
             Assert-Unchanged $root $before
         }
+        # An archive stored inside the old installation must not disappear as part of replacing it.
+        $inside = Join-Path (Target $root) 'selected SDK.zip'
+        Copy-Item -LiteralPath $localSdk -Destination $inside
+        $withArchive = Snapshot $root
+        Run-Setup $root (OfflineMode $inside) $false 'reject archive inside the installed plugin'
+        Assert-Unchanged $root $withArchive
+        Remove-Item -LiteralPath $inside
+
+        # A concurrent installer holding the exclusive publication lock must not be overwritten.
+        $lockPath = Join-Path (Join-Path $root 'Plugins') ($pluginName + '.install.lock')
+        $lock = [IO.File]::Open($lockPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+        try {
+            Run-Setup $root (OfflineMode $localSdk) $false 'reject occupied installation lock'
+            if ((Snapshot $root) -cne $before) { throw 'Existing plugin changed while publication was locked.' }
+        } finally {
+            $lock.Dispose()
+            Remove-Item -LiteralPath $lockPath -Force
+        }
+        Assert-Unchanged $root $before
+
         Run-Setup $root (OfflineMode $localSdk) $true 'offline update with outbound traffic blocked'
         Assert-Installed $root
         if (Test-Path -LiteralPath $sentinel) { throw 'Offline update did not replace obsolete installation.' }

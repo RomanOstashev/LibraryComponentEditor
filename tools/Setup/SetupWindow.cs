@@ -71,6 +71,23 @@ namespace LibraryComponentEditor.Setup
             content.Controls.Add(PathRow(location, browseLocation));
             location.Text = DefaultLocation();
 
+            content.Controls.Add(CreateInstallationModes());
+            content.Controls.Add(status);
+
+            repositoryLogo = SetupBrand.LoadRepositoryLogo(repositoryLink.BackColor);
+            repositoryLink.Image = repositoryLogo;
+            repositoryLink.FlatAppearance.BorderSize = 0;
+            linkTooltip.SetToolTip(repositoryLink, SetupBrand.RepositoryUrl);
+            content.Controls.Add(CreateFooter());
+            AcceptButton = install;
+            CancelButton = cancel;
+
+            BindEvents();
+            RefreshControls();
+        }
+
+        private GroupBox CreateInstallationModes()
+        {
             var mode = new GroupBox { Text = "Способ установки", AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(8) };
             var modes = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 1 };
             modes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
@@ -81,28 +98,27 @@ namespace LibraryComponentEditor.Setup
             modes.Controls.Add(Description("Использует заранее скачанный официальный SDK. Интернет не требуется."));
             modes.Controls.Add(PathRow(archive, browseArchive));
             mode.Controls.Add(modes);
-            content.Controls.Add(mode);
-            content.Controls.Add(status);
+            return mode;
+        }
 
+        private TableLayoutPanel CreateFooter()
+        {
             var actions = new FlowLayoutPanel
             {
                 AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, WrapContents = false
             };
             actions.Controls.Add(cancel);
             actions.Controls.Add(install);
-            repositoryLogo = SetupBrand.LoadRepositoryLogo(repositoryLink.BackColor);
-            repositoryLink.Image = repositoryLogo;
-            repositoryLink.FlatAppearance.BorderSize = 0;
-            linkTooltip.SetToolTip(repositoryLink, SetupBrand.RepositoryUrl);
             var footer = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2 };
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             footer.Controls.Add(repositoryLink, 0, 0);
             footer.Controls.Add(actions, 1, 0);
-            content.Controls.Add(footer);
-            AcceptButton = install;
-            CancelButton = cancel;
+            return footer;
+        }
 
+        private void BindEvents()
+        {
             browseLocation.Click += (_, __) => ChooseLocation();
             browseArchive.Click += (_, __) => ChooseArchive();
             location.TextChanged += (_, __) => RefreshControls();
@@ -112,7 +128,6 @@ namespace LibraryComponentEditor.Setup
             install.Click += InstallClicked;
             cancel.Click += (_, __) => Close();
             repositoryLink.Click += (_, __) => OpenRepository();
-            RefreshControls();
         }
 
         private static Button BrowseButton(string name) =>

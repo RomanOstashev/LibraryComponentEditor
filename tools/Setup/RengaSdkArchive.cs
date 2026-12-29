@@ -28,29 +28,7 @@ namespace LibraryComponentEditor.Setup
         internal static void Prepare(InstallRequest request, string staging, string scratch)
         {
             var pins = ReadPins(out string sdkUrl);
-            string zip;
-            if (request.Online)
-            {
-                zip = Path.Combine(scratch, "RengaSDK.zip");
-                try
-                {
-                    ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-                    using (var client = new WebClient())
-                        client.DownloadFile(sdkUrl, zip);
-                }
-                catch (WebException error)
-                {
-                    throw new InvalidOperationException(
-                        "Не удалось скачать SDK с " + sdkUrl +
-                        ". Проверьте подключение или выберите офлайн-установку.", error);
-                }
-            }
-            else
-            {
-                zip = request.SdkArchive;
-                if (!File.Exists(zip))
-                    throw new FileNotFoundException("Локальный архив Renga SDK не найден: " + zip);
-            }
+            string zip = ResolveArchive(request, scratch, sdkUrl);
 
             var tlb = Path.Combine(scratch, "RengaCOMAPI.tlb");
             using (var archive = OpenArchive(zip))
@@ -65,6 +43,31 @@ namespace LibraryComponentEditor.Setup
                 throw new InvalidDataException("Не удалось подготовить Interop.Renga.dll из проверенного SDK.");
             foreach (var file in assemblies)
                 File.Copy(file, Path.Combine(staging, Path.GetFileName(file)));
+        }
+
+        private static string ResolveArchive(InstallRequest request, string scratch, string sdkUrl)
+        {
+            if (!request.Online)
+            {
+                if (!File.Exists(request.SdkArchive))
+                    throw new FileNotFoundException("Локальный архив Renga SDK не найден: " + request.SdkArchive);
+                return request.SdkArchive;
+            }
+
+            var zip = Path.Combine(scratch, "RengaSDK.zip");
+            try
+            {
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                using (var client = new WebClient())
+                    client.DownloadFile(sdkUrl, zip);
+                return zip;
+            }
+            catch (WebException error)
+            {
+                throw new InvalidOperationException(
+                    "Не удалось скачать SDK с " + sdkUrl +
+                    ". Проверьте подключение или выберите офлайн-установку.", error);
+            }
         }
 
         private static ZipArchive OpenArchive(string path)

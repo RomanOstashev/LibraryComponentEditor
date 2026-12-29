@@ -35,6 +35,11 @@ try {
     if (-not $window.Icon -or $offline.Checked -or -not $online.Checked -or $archive.Enabled -or -not $install.Enabled) {
         throw 'Initial online selection or install guard is incorrect.'
     }
+    foreach ($caption in @($window.Text, $online.Text, $offline.Text)) {
+        if (-not $caption.Contains(' - ') -or $caption.Contains([string][char]0x2014)) {
+            throw 'Setup captions must use the approved ordinary hyphen.'
+        }
+    }
     $github = Control 'RepositoryLink'
     if (-not $github.Enabled -or -not $github.Image -or $github.Tag -cne 'https://github.com/RomanOstashev/LibraryComponentEditor') {
         throw 'GitHub repository link or logo is missing.'
