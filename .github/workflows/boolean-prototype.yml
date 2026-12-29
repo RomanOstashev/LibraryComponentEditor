@@ -69,7 +69,7 @@ jobs:
       - name: Build pinned experimental DLL and probe
         run: .\tools\BooleanPrototype\Build-Probe.ps1 -NativeCacheDirectory $env:LCE_NATIVE_CACHE
       - name: Benchmark native cache with actual input changes
-        if: ${{ inputs.benchmark_native_cache || github.event.pull_request.number == 137 }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.benchmark_native_cache }}
         run: .\tools\Build\Measure-NativeCache.ps1 -NativeCacheDirectory $env:LCE_NATIVE_CACHE
       - name: Check real Helix meshes with native library outside Renga
         run: |

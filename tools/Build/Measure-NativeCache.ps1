@@ -4,6 +4,7 @@ param([Parameter(Mandatory)][string]$NativeCacheDirectory)
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/NativeCache.ps1"
+. "$PSScriptRoot/NativeCacheFixture.ps1"
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $toolchain = Get-NativeToolchain
 $key = Get-NativeRecipeHash $repo $toolchain.Identity
@@ -17,16 +18,9 @@ $cache = Join-Path $work 'cache'
 $buildWork = Join-Path $work 'w'
 $output = Join-Path $work 'out'
 try {
-    foreach ($path in @('tools/Build', 'third-party', 'src/LibraryComponentEditor.Native', 'src/LibraryComponentEditor')) {
-        [IO.Directory]::CreateDirectory((Join-Path $fixture $path)) | Out-Null
-    }
-    foreach ($path in @(
-        'tools/Build/ManifoldPin.txt', 'tools/Build/Build-ManifoldNative.ps1',
-        'tools/Build/Get-NativeBuildKey.ps1', 'tools/Build/NativeCache.ps1',
-        'third-party/Manifold.LICENSE.txt', 'third-party/Manifold.THIRD-PARTY-NOTICES.txt',
-        'src/LibraryComponentEditor/Plugin.cs'
-    )) { Copy-Item -LiteralPath (Join-Path $repo $path) -Destination (Join-Path $fixture $path) }
-    Copy-Item -Path "$repo/src/LibraryComponentEditor.Native/*" -Destination "$fixture/src/LibraryComponentEditor.Native" -Recurse
+    Copy-NativeCacheFixture $repo $fixture
+    [IO.Directory]::CreateDirectory((Join-Path $fixture 'src/LibraryComponentEditor')) | Out-Null
+    Copy-Item -LiteralPath "$repo/src/LibraryComponentEditor/Plugin.cs" -Destination "$fixture/src/LibraryComponentEditor/Plugin.cs"
     [IO.Directory]::CreateDirectory($cache) | Out-Null
     [IO.Directory]::CreateDirectory($buildWork) | Out-Null
     foreach ($name in 'LceBooleanNative.dll', 'manifest.json') {

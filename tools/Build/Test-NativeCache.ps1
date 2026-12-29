@@ -1,6 +1,7 @@
 #requires -Version 5.1
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/NativeCache.ps1"
+. "$PSScriptRoot/NativeCacheFixture.ps1"
 
 function Assert($condition, [string]$message) {
     if (-not $condition) { throw $message }
@@ -11,15 +12,7 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('lce-native-cache-test-' + [guid]:
 $fixture = Join-Path $work 'repo'
 $cache = Join-Path $work 'cache'
 try {
-    foreach ($path in @('tools/Build', 'third-party', 'src/LibraryComponentEditor.Native')) {
-        [IO.Directory]::CreateDirectory((Join-Path $fixture $path)) | Out-Null
-    }
-    foreach ($path in @(
-        'tools/Build/ManifoldPin.txt', 'tools/Build/Build-ManifoldNative.ps1',
-        'tools/Build/Get-NativeBuildKey.ps1', 'tools/Build/NativeCache.ps1',
-        'third-party/Manifold.LICENSE.txt', 'third-party/Manifold.THIRD-PARTY-NOTICES.txt'
-    )) { Copy-Item -LiteralPath (Join-Path $repo $path) -Destination (Join-Path $fixture $path) }
-    Copy-Item -Path "$repo/src/LibraryComponentEditor.Native/*" -Destination "$fixture/src/LibraryComponentEditor.Native" -Recurse
+    Copy-NativeCacheFixture $repo $fixture
     $key = Get-NativeRecipeHash $fixture 'toolchain-A'
     Assert ($key -ceq (Get-NativeRecipeHash $fixture 'toolchain-A')) 'An identical recipe yielded a different cache key.'
     Assert ($key -cne (Get-NativeRecipeHash $fixture 'toolchain-B')) 'Toolchain change did not invalidate the cache key.'
