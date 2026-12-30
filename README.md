@@ -10,6 +10,7 @@
 - [CONTRIBUTING.md](CONTRIBUTING.md) — работа с задачами и PR, паттерны реализации и проверки.
 - [AGENTS.md](AGENTS.md) — правила работы ИИ-агентов и проектные навыки.
 - [HOTKEY.md](docs/HOTKEY.md) — действующие сочетания клавиш.
+- [CI.md](docs/CI.md) — задачи CI, группы проверок, условия запуска и публикация пакетов.
 - [Ресурсы иконок](src/LibraryComponentEditor/Resources/Icons/README.md) — источники, общие ресурсы и собственные значки LCE.
 
 Код плагина, отдельного процесса LuaParser и нативного модуля находится в [src/](src/), сборка, установщик и автоматические проверки — в [tools/](tools/).
@@ -43,8 +44,9 @@ powershell.exe -NoProfile -File .\tools\Invoke-QuickCheck.ps1 -Scenario Formulas
 ```
 
 - [LogicChecks](tools/LogicChecks/README.md): логика без WPF и Renga.
-- QuickCheck: точечная проверка окна. Выбор сценариев: [CONTRIBUTING.md](CONTRIBUTING.md#матрица-граничных-проверок) и [lce-checks](.agents/skills/lce-checks/SKILL.md).
-- [Windows Preview](.github/workflows/windows.yml): сборка, установка в тестовую папку, полный набор проверок. [CI.md](docs/CI.md): кеширование, порядок проверок и публикация пакета.
+- QuickCheck: четыре группы точечных проверок интерфейса. Выбор: [lce-checks](.agents/skills/lce-checks/SKILL.md#какую-проверку-выбрать) и [матрица](CONTRIBUTING.md#матрица-граничных-проверок).
+- [Windows Preview](.github/workflows/windows.yml): две задачи CI (`Headless logic checks` и `build`). В `build` входят сборка, проверки Setup и шесть групп Windows Preview.
+- [Boolean prototype (D01)](.github/workflows/boolean-prototype.yml): отдельная проверка Manifold и контрольных RST по путям изменённых файлов. [CI.md](docs/CI.md) описывает условия запуска, отчёты и публикацию пакета.
 
 ## Проверка плагина в Renga 9.4.34553
 
