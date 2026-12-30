@@ -21,7 +21,7 @@ def ensure(root, force=False):
         return output_dir(root) / "graph.json"
     require_installed(root)
     with isolated_workspace("lce-graphify-", files) as (_, home, tree):
-        result = graphify(root, ["extract", ".", "--code-only", "--max-workers", "4"], tree, home)
+        result = graphify(root, ["extract", ".", "--code-only", "--no-gitignore", "--max-workers", "4"], tree, home)
         if result.returncode:
             raise GraphError("Graphify не построил граф. Предыдущий граф не изменён.")
         data = (tree / OUTPUT / "graph.json").read_bytes()

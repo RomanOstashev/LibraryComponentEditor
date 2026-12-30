@@ -33,7 +33,17 @@ def safe_path(root, relative):
     return path
 
 
-def graphify_ignored(names, rules):
+def ignore_case(root):
+    result = subprocess.run(["git", "config", "--bool", "--get", "core.ignoreCase"],
+                            cwd=root, capture_output=True, text=True)
+    if result.returncode == 1:
+        return os.name == "nt"
+    if result.returncode != 0 or result.stdout.strip() not in {"true", "false"}:
+        raise GraphError("Не удалось определить core.ignoreCase для рабочего дерева.")
+    return result.stdout.strip() == "true"
+
+
+def graphify_ignored(names, rules, case_insensitive=False):
     """Use Git's ignore syntax without the user's Git configuration or source files."""
     if not names or not rules:
         return set()
@@ -43,7 +53,7 @@ def graphify_ignored(names, rules):
         root = Path(directory)
         subprocess.run(["git", "init", "-q", "--template="], cwd=root, env=env, check=True)
         (root / ".gitignore").write_bytes(rules)
-        result = subprocess.run(["git", "-c", f"core.excludesFile={os.devnull}", "-c", "core.ignoreCase=false",
+        result = subprocess.run(["git", "-c", f"core.excludesFile={os.devnull}", "-c", f"core.ignoreCase={'true' if case_insensitive else 'false'}",
                                  "check-ignore", "--no-index", "-z", "--stdin"],
                                 cwd=root, env=env, input=b"\0".join(os.fsencode(name) for name in names) + b"\0",
                                 capture_output=True)
@@ -71,7 +81,7 @@ def source_files(root):
         candidates.append(name)
     ignore = safe_path(root, Path(".graphifyignore"))
     rules = ignore.read_bytes() if ignore.is_file() else None
-    excluded = graphify_ignored(candidates, rules)
+    excluded = graphify_ignored(candidates, rules, ignore_case(root))
     files = {}
     for name in candidates:
         if name in excluded:
@@ -169,6 +179,9 @@ def validate_graph(data, files):
 def write_snapshot(tree, files):
     tree.mkdir()
     for name, content in files.items():
+        # The root rule file participates in the fingerprint, not a second filter.
+        if name == ".graphifyignore":
+            continue
         path = tree / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)

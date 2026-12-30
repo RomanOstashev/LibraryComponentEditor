@@ -37,10 +37,11 @@ class LocalGraphTests(unittest.TestCase):
 
     def fake_extract(self, root, args, cwd, home):
         self.assertEqual(root, self.root)
-        self.assertEqual(args, ["extract", ".", "--code-only", "--max-workers", "4"])
+        self.assertEqual(args, ["extract", ".", "--code-only", "--no-gitignore", "--max-workers", "4"])
         self.assertTrue((cwd / "src/A.cs").exists())
         self.assertFalse((cwd / ".git").exists())
         self.assertFalse((cwd / ".deps").exists())
+        self.assertFalse((cwd / ".graphifyignore").exists())
         out = cwd / workspace.OUTPUT
         out.mkdir()
         payload = {"nodes": [{"id": "a", "source_file": "src/A.cs"}], "links": []}
@@ -79,6 +80,19 @@ class LocalGraphTests(unittest.TestCase):
         self.ensure()
         self.write("src/Excluded.cs", "class Changed {}")
         self.assertTrue(self.current())
+
+    def test_graphifyignore_uses_checkout_case_policy_once(self):
+        self.write("src/Secret.cs", "class Secret {}")
+        self.write(".graphifyignore", "secret.cs\n")
+        self.git("config", "core.ignoreCase", "false")
+        self.assertIn("src/Secret.cs", workspace.source_files(self.root))
+        self.git("config", "core.ignoreCase", "true")
+        files = workspace.source_files(self.root)
+        self.assertNotIn("src/Secret.cs", files)
+        self.assertIn(".graphifyignore", files)
+        with workspace.isolated_workspace("lce-ignore-test-", files) as (_, _, tree):
+            self.assertFalse((tree / ".graphifyignore").exists())
+            self.assertFalse((tree / "src/Secret.cs").exists())
 
     def test_reuse_and_source_changes(self):
         first, calls = self.ensure()
@@ -176,6 +190,7 @@ class LocalGraphTests(unittest.TestCase):
             self.assertFalse((cwd / ".deps").exists())
             self.assertFalse((cwd / ".git").exists())
             self.assertFalse((cwd / "src/Excluded.cs").exists())
+            self.assertFalse((cwd / ".graphifyignore").exists())
             return subprocess.CompletedProcess(args, 0, stdout="A" * 9000, stderr="")
         with patch.object(store, "require_installed"), patch.object(store, "graphify", side_effect=query), redirect_stdout(StringIO()) as output:
             self.assertEqual(store.lookup(self.root, "def", ["A"]), 0)
