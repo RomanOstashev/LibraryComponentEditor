@@ -84,8 +84,8 @@ namespace LibraryComponentEditor
                 return null;
 
             var geometry = PreviewGeometry(draft, values);
-            error = geometry == null ? draft.IsRotation ? "Задайте ненулевое направление оси и допустимый угол."
-                : "Проверьте габариты и параметры построения." : null;
+            error = geometry == null ? draft.IsRotation ? "Не удалось построить сетку после поворота. Проверьте ненулевое направление оси, угол и параметры тела."
+                : "Не удалось построить сетку тела. Проверьте параметры и размещение." : null;
             return geometry;
         }
 

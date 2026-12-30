@@ -112,7 +112,7 @@
                                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ExportActionIcon}" />
                                 </Button>
                                 <Button x:Name="BodyBoundsButton" Focusable="False" Style="{StaticResource EntryActionButton}"
-                                        ToolTip="Показать габариты выделенных или видимых тел" IsEnabled="False" Click="ToggleBodyBounds">
+                                        ToolTip="Показать габариты выделенных видимых тел. Без выбора тела: все видимые результаты" IsEnabled="False" Click="ToggleBodyBounds">
                                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource BodyBoundsActionIcon}" />
                                 </Button>
                                 <Button x:Name="SettingsButton" Style="{StaticResource EntryActionButton}"
