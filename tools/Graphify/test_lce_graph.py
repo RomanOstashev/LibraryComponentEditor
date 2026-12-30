@@ -7,7 +7,10 @@ from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
-import lce_graph as graph
+import graph_workspace as workspace
+import graph_runtime as runtime
+import graph_store as store
+import graph_html as html_export
 
 
 class LocalGraphTests(unittest.TestCase):
@@ -38,19 +41,19 @@ class LocalGraphTests(unittest.TestCase):
         self.assertTrue((cwd / "src/A.cs").exists())
         self.assertFalse((cwd / ".git").exists())
         self.assertFalse((cwd / ".deps").exists())
-        out = cwd / graph.OUTPUT
+        out = cwd / workspace.OUTPUT
         out.mkdir()
         payload = {"nodes": [{"id": "a", "source_file": "src/A.cs"}], "links": []}
         (out / "graph.json").write_text(json.dumps(payload), encoding="utf-8")
         return subprocess.CompletedProcess(args, 0)
 
     def ensure(self, force=False, effect=None):
-        with patch.object(graph, "installed", return_value=True), patch.object(graph, "graphify", side_effect=effect or self.fake_extract) as extractor, redirect_stdout(StringIO()):
-            result = graph.ensure(self.root, force)
+        with patch.object(store, "require_installed"), patch.object(store, "graphify", side_effect=effect or self.fake_extract) as extractor, redirect_stdout(StringIO()):
+            result = store.ensure(self.root, force)
             return result, extractor.call_count
 
     def current(self):
-        return graph.is_current(self.root, graph.snapshot(self.root)[1])
+        return workspace.is_current(self.root, workspace.snapshot(self.root)[1])
 
     def test_only_source_inputs(self):
         self.write("src/New.cs", "class New {}")
@@ -59,7 +62,7 @@ class LocalGraphTests(unittest.TestCase):
         self.write("docs/Example.lua", "blocked")
         self.write("tools/Graphify/script.py", "blocked")
         self.write("src/notes.txt", "blocked")
-        self.assertEqual(set(graph.source_files(self.root)), {"src/A.cs", "src/New.cs", "tools/Checks.ps1", ".graphifyignore"})
+        self.assertEqual(set(workspace.source_files(self.root)), {"src/A.cs", "src/New.cs", "tools/Checks.ps1", ".graphifyignore"})
 
     def test_reuse_and_source_changes(self):
         first, calls = self.ensure()
@@ -100,36 +103,36 @@ class LocalGraphTests(unittest.TestCase):
         path, _ = self.ensure()
         original = path.read_bytes()
         self.write("src/A.cs", "class A { int X; }")
-        with self.assertRaises(graph.GraphError):
+        with self.assertRaises(workspace.GraphError):
             self.ensure(effect=lambda *_: subprocess.CompletedProcess([], 1))
         self.assertEqual(path.read_bytes(), original)
         self.assertFalse(self.current())
 
     def test_concurrent_source_change_does_not_publish(self):
         path, _ = self.ensure()
-        manifest = (path.parent / graph.MANIFEST).read_bytes()
+        manifest = (path.parent / workspace.MANIFEST).read_bytes()
         def change(*args):
             result = self.fake_extract(*args)
             self.write("src/A.cs", "class A { int Changed; }")
             return result
-        with self.assertRaises(graph.GraphError):
+        with self.assertRaises(workspace.GraphError):
             self.ensure(force=True, effect=change)
-        self.assertEqual((path.parent / graph.MANIFEST).read_bytes(), manifest)
+        self.assertEqual((path.parent / workspace.MANIFEST).read_bytes(), manifest)
         self.assertFalse(self.current())
 
     def test_graph_rejects_external_path(self):
-        with self.assertRaises(graph.GraphError):
-            graph.validate_graph(b'{"nodes":[{"source_file":"../secret.cs"}],"links":[]}', graph.source_files(self.root))
+        with self.assertRaises(workspace.GraphError):
+            workspace.validate_graph(b'{"nodes":[{"source_file":"../secret.cs"}],"links":[]}', workspace.source_files(self.root))
 
     def test_graph_rejects_external_edge_and_child_occurrence(self):
         for link in ({"source_file": "C:\\outside.cs"}, {"also_seen": [{"source_file": "../../secret.ps1"}]}):
             data = json.dumps({"nodes": [{"source_file": "src/A.cs"}], "links": [link]}).encode()
-            with self.assertRaises(graph.GraphError):
-                graph.validate_graph(data, graph.source_files(self.root))
+            with self.assertRaises(workspace.GraphError):
+                workspace.validate_graph(data, workspace.source_files(self.root))
 
     def test_graph_counts_unresolved_relative_import(self):
         data = b'{"nodes":[{"source_file":"src/A.cs"},{"source_file":"tools/$(Project)/Missing.csproj"}],"links":[]}'
-        self.assertEqual(graph.validate_graph(data, graph.source_files(self.root)), (2, 0, 1))
+        self.assertEqual(workspace.validate_graph(data, workspace.source_files(self.root)), (2, 0, 1))
 
     def test_symlink_does_not_read_external_source(self):
         with tempfile.TemporaryDirectory() as external:
@@ -139,8 +142,8 @@ class LocalGraphTests(unittest.TestCase):
                 (self.root / "src/Alias.cs").symlink_to(path)
             except OSError:
                 self.skipTest("creating symlinks requires permission on this computer")
-            with self.assertRaises(graph.GraphError):
-                graph.source_files(self.root)
+            with self.assertRaises(workspace.GraphError):
+                workspace.source_files(self.root)
 
     def test_lookup_reads_only_isolated_snapshot(self):
         self.ensure()
@@ -150,18 +153,18 @@ class LocalGraphTests(unittest.TestCase):
             self.assertEqual(args[:2], ["def", "A"])
             self.assertNotEqual(cwd, self.root)
             self.assertTrue((cwd / "src/A.cs").is_file())
-            self.assertTrue((cwd / graph.OUTPUT / "graph.json").is_file())
+            self.assertTrue((cwd / workspace.OUTPUT / "graph.json").is_file())
             self.assertFalse((cwd / ".deps").exists())
             self.assertFalse((cwd / ".git").exists())
             return subprocess.CompletedProcess(args, 0, stdout="A" * 9000, stderr="")
-        with patch.object(graph, "installed", return_value=True), patch.object(graph, "graphify", side_effect=query), redirect_stdout(StringIO()) as output:
-            self.assertEqual(graph.lookup(self.root, "def", ["A"]), 0)
+        with patch.object(store, "require_installed"), patch.object(store, "graphify", side_effect=query), redirect_stdout(StringIO()) as output:
+            self.assertEqual(store.lookup(self.root, "def", ["A"]), 0)
         self.assertNotIn("A" * 8001, output.getvalue())
         self.assertIn("Выдача ограничена", output.getvalue())
 
     def test_private_provider_environment(self):
         with patch.dict("os.environ", {"OPENAI_API_KEY": "secret", "ANTHROPIC_API_KEY": "secret", "GRAPHIFY_BACKEND": "openai"}):
-            env = graph.local_env(self.root)
+            env = runtime.local_env(self.root)
         self.assertNotIn("OPENAI_API_KEY", env)
         self.assertNotIn("ANTHROPIC_API_KEY", env)
         self.assertNotIn("GRAPHIFY_BACKEND", env)
@@ -169,29 +172,29 @@ class LocalGraphTests(unittest.TestCase):
         self.assertEqual(env["GRAPHIFY_QUERY_LOG_DISABLE"], "1")
 
     def test_lookup_rejects_flag_injection(self):
-        with self.assertRaises(graph.GraphError):
-            graph.lookup(self.root, "query", ["--graph"])
+        with self.assertRaises(workspace.GraphError):
+            store.lookup(self.root, "query", ["--graph"])
 
     def test_install_reuses_existing_version(self):
-        with patch.object(graph, "installed", return_value=True), patch.object(graph.venv.EnvBuilder, "create") as create, patch.object(subprocess, "run") as run, redirect_stdout(StringIO()):
-            graph.install(self.root)
+        with patch.object(runtime, "installed", return_value=True), patch.object(runtime.venv.EnvBuilder, "create") as create, patch.object(subprocess, "run") as run, redirect_stdout(StringIO()):
+            runtime.install(self.root)
         create.assert_not_called()
         run.assert_not_called()
 
     def test_html_requires_verified_javascript(self):
-        with self.assertRaises(graph.GraphError):
-            graph.offline_html("<html></html>", b"wrong hash")
+        with self.assertRaises(workspace.GraphError):
+            html_export.offline_html("<html></html>", b"wrong hash")
         import base64
         import hashlib
         script = b"window.vis = {};"
         digest = base64.b64encode(hashlib.sha384(script).digest()).decode("ascii")
-        html = f'<script src="{graph.VIS_URL}" integrity="sha384-{digest}" crossorigin="anonymous"></script>'
-        with patch.object(graph, "VIS_SHA384", digest):
-            result = graph.offline_html(html, script)
+        html = f'<script src="{html_export.VIS_URL}" integrity="sha384-{digest}" crossorigin="anonymous"></script>'
+        with patch.object(html_export, "VIS_SHA384", digest):
+            result = html_export.offline_html(html, script)
             self.assertIn(script.decode(), result)
             self.assertNotIn("src=", result)
-            with self.assertRaises(graph.GraphError):
-                graph.offline_html(html + '<script src="https://example.invalid/x.js"></script>', script)
+            with self.assertRaises(workspace.GraphError):
+                html_export.offline_html(html + '<script src="https://example.invalid/x.js"></script>', script)
 
 
 if __name__ == "__main__":

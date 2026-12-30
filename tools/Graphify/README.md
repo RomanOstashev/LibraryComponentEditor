@@ -10,7 +10,7 @@ Graphify 0.9.138 (`graphifyy`, Apache-2.0) — опциональный инст
 
 | Команда | Результат |
 | --- | --- |
-| `python tools/Graphify/lce_graph.py install` | Установка закреплённой версии в `.graphify-venv/`. Интернет нужен только при установке зависимостей. Повторный запуск переиспользует окружение. |
+| `python tools/Graphify/lce_graph.py install` | Установка закреплённой версии в `.graphify-venv/`. Для установки нужен интернет. Повторный запуск переиспользует окружение. |
 | `python tools/Graphify/lce_graph.py status` | Проверка актуальности; код 1 — граф отсутствует или устарел. |
 | `python tools/Graphify/lce_graph.py ensure` | Построение графа только при необходимости. `--force` — принудительное перестроение. |
 | `python tools/Graphify/lce_graph.py lookup def ShowConstructionModel` | Файл и строка определения. Перед запросом проверяет актуальность. |
