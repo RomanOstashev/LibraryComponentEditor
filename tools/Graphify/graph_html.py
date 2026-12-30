@@ -8,8 +8,8 @@ import urllib.request
 
 from graph_runtime import graphify, require_installed
 from graph_store import current_graph, ensure
-from graph_workspace import (GraphError, OUTPUT, VENV, atomic_write, isolated_workspace,
-                             read_graph, safe_path, snapshot)
+from graph_cache import atomic_write, publication_lock, publication_paths, read_graph
+from graph_workspace import GraphError, OUTPUT, VENV, isolated_workspace, safe_path, snapshot
 
 VIS_URL = "https://unpkg.com/vis-network@9.1.6/standalone/umd/vis-network.min.js"
 VIS_SHA384 = "Ux6phic9PEHJ38YtrijhkzyJ8yQlH8i/+buBR8s3mAZOJrP1gwyvAcIYl3GWtpX1"
@@ -49,7 +49,9 @@ def export_html(root):
         html = offline_html((out / "graph.html").read_text(encoding="utf-8"), javascript)
         if not library.is_file():
             atomic_write(library, javascript)
-        if snapshot(root)[1] != identity or read_graph(root, identity) != data:
-            raise GraphError("Граф устарел во время экспорта. Повтори команду.")
-        atomic_write(safe_path(root, Path(OUTPUT) / "graph.html"), html.encode("utf-8"))
+        with publication_lock(root):
+            if snapshot(root)[1] != identity or read_graph(root, identity) != data:
+                raise GraphError("Граф устарел во время экспорта. Повтори команду.")
+            _, _, html_path = publication_paths(root)
+            atomic_write(html_path, html.encode("utf-8"))
     print(f"Готово: {OUTPUT}/graph.html. Интернет для просмотра не нужен.")

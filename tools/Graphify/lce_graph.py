@@ -7,7 +7,8 @@ import sys
 from graph_html import export_html
 from graph_runtime import install
 from graph_store import LOOKUPS, ensure, lookup
-from graph_workspace import GraphError, ROOT, is_current, snapshot
+from graph_cache import is_current
+from graph_workspace import GraphError, ROOT, snapshot
 
 
 def main():

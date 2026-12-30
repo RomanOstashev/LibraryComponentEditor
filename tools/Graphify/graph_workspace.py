@@ -27,8 +27,17 @@ def git(root, *args):
 
 
 def safe_path(root, relative):
+    relative = Path(relative)
+    if relative.is_absolute() or relative.drive or ".." in relative.parts or not relative.parts:
+        raise GraphError(f"Недопустимый путь: {relative}")
     path = root / relative
-    if path.resolve() != path or any(p.is_symlink() for p in (path, *path.parents) if p != root and root in p.parents):
+    try:
+        # Inspect the directory chain before resolve(), including cyclic links.
+        unsafe = any(p.is_symlink() for p in (path, *path.parents) if p != root and root in p.parents)
+        unsafe = unsafe or path.resolve() != path
+    except (OSError, RuntimeError) as error:
+        raise GraphError(f"Не удалось проверить путь: {relative}") from error
+    if unsafe:
         raise GraphError(f"Ссылка вне обычных файлов не поддерживается: {relative}")
     return path
 
@@ -112,38 +121,6 @@ def snapshot(root):
     files = source_files(root)
     head = git(root, "rev-parse", "HEAD").decode("ascii").strip()
     return files, {"version": VERSION, "head": head, "source_sha256": fingerprint(files)}
-
-
-def output_dir(root):
-    return safe_path(root, Path(OUTPUT))
-
-
-def read_graph(root, identity):
-    """Return the validated cache bytes only when the manifest matches them."""
-    try:
-        manifest = json.loads(safe_path(root, Path(OUTPUT) / MANIFEST).read_text(encoding="utf-8"))
-        data = safe_path(root, Path(OUTPUT) / "graph.json").read_bytes()
-        if all(manifest.get(key) == value for key, value in identity.items()) and manifest.get("graph_sha256") == hashlib.sha256(data).hexdigest():
-            return data
-    except (OSError, ValueError, TypeError, AttributeError):
-        pass
-    return None
-
-
-def is_current(root, identity):
-    return read_graph(root, identity) is not None
-
-
-def atomic_write(path, content):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
-        temp = Path(handle.name)
-        try:
-            handle.write(content)
-            handle.close()
-            os.replace(temp, path)
-        finally:
-            temp.unlink(missing_ok=True)
 
 
 def validate_graph(data, files):
