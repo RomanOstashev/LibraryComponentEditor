@@ -33,10 +33,29 @@ def safe_path(root, relative):
     return path
 
 
+def graphify_ignored(names, rules):
+    """Use Git's ignore syntax without the user's Git configuration or source files."""
+    if not names or not rules:
+        return set()
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    with tempfile.TemporaryDirectory(prefix="lce-graphify-ignore-") as directory:
+        root = Path(directory)
+        subprocess.run(["git", "init", "-q", "--template="], cwd=root, env=env, check=True)
+        (root / ".gitignore").write_bytes(rules)
+        result = subprocess.run(["git", "-c", f"core.excludesFile={os.devnull}", "-c", "core.ignoreCase=false",
+                                 "check-ignore", "--no-index", "-z", "--stdin"],
+                                cwd=root, env=env, input=b"\0".join(os.fsencode(name) for name in names) + b"\0",
+                                capture_output=True)
+        if result.returncode not in (0, 1):
+            raise GraphError("Не удалось применить .graphifyignore: " + result.stderr.decode("utf-8", errors="replace").strip())
+        return {os.fsdecode(name) for name in result.stdout.split(b"\0") if name}
+
+
 def source_files(root):
     """Use current Git worktree inputs, not SDK, artifacts or unrelated files."""
     names = set(git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split(b"\0"))
-    files = {}
+    candidates = []
     for raw in sorted(names):
         if not raw:
             continue
@@ -49,12 +68,19 @@ def source_files(root):
             continue
         if name.startswith("tools/Graphify/") or (rel.suffix.lower() not in SUFFIXES and rel.name != "CMakeLists.txt"):
             continue
-        path = safe_path(root, rel)
+        candidates.append(name)
+    ignore = safe_path(root, Path(".graphifyignore"))
+    rules = ignore.read_bytes() if ignore.is_file() else None
+    excluded = graphify_ignored(candidates, rules)
+    files = {}
+    for name in candidates:
+        if name in excluded:
+            continue
+        path = safe_path(root, Path(name))
         if path.is_file():
             files[name] = path.read_bytes()
-    ignore = safe_path(root, Path(".graphifyignore"))
-    if ignore.is_file():
-        files[".graphifyignore"] = ignore.read_bytes()
+    if rules is not None:
+        files[".graphifyignore"] = rules
     return files
 
 

@@ -64,6 +64,22 @@ class LocalGraphTests(unittest.TestCase):
         self.write("src/notes.txt", "blocked")
         self.assertEqual(set(workspace.source_files(self.root)), {"src/A.cs", "src/New.cs", "tools/Checks.ps1", ".graphifyignore"})
 
+    def test_graphifyignore_filters_before_reading_and_honors_negation(self):
+        self.write("src/Excluded.cs", "class Excluded {}")
+        self.git("add", "src/Excluded.cs")
+        self.write("src/ExcludedMore.cs", "class ExcludedMore {}")
+        self.write("src/ExcludedKeep.cs", "class ExcludedKeep {}")
+        self.write("src/with spaces/No.cs", "class No {}")
+        self.write(".graphifyignore", "src/Excluded*.cs\n!src/ExcludedKeep.cs\nsrc/with spaces/\n")
+        result = workspace.source_files(self.root)
+        self.assertIn("src/ExcludedKeep.cs", result)
+        self.assertNotIn("src/Excluded.cs", result)
+        self.assertNotIn("src/ExcludedMore.cs", result)
+        self.assertNotIn("src/with spaces/No.cs", result)
+        self.ensure()
+        self.write("src/Excluded.cs", "class Changed {}")
+        self.assertTrue(self.current())
+
     def test_reuse_and_source_changes(self):
         first, calls = self.ensure()
         self.assertEqual(calls, 1)
@@ -148,6 +164,9 @@ class LocalGraphTests(unittest.TestCase):
     def test_lookup_reads_only_isolated_snapshot(self):
         self.ensure()
         self.write(".deps/Secret.dll", "not part of graph")
+        self.write("src/Excluded.cs", "class Excluded {}")
+        self.write(".graphifyignore", "docs/\nsrc/Excluded.cs\n")
+        self.ensure()
         def query(root, args, cwd, home, capture):
             self.assertTrue(capture)
             self.assertEqual(args[:2], ["def", "A"])
@@ -156,6 +175,7 @@ class LocalGraphTests(unittest.TestCase):
             self.assertTrue((cwd / workspace.OUTPUT / "graph.json").is_file())
             self.assertFalse((cwd / ".deps").exists())
             self.assertFalse((cwd / ".git").exists())
+            self.assertFalse((cwd / "src/Excluded.cs").exists())
             return subprocess.CompletedProcess(args, 0, stdout="A" * 9000, stderr="")
         with patch.object(store, "require_installed"), patch.object(store, "graphify", side_effect=query), redirect_stdout(StringIO()) as output:
             self.assertEqual(store.lookup(self.root, "def", ["A"]), 0)
