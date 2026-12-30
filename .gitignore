@@ -6,3 +6,6 @@ TestResults/
 *.suo
 .deps/
 artifacts/
+/graphify-out/
+/.graphify-venv/
+/tools/Graphify/__pycache__/

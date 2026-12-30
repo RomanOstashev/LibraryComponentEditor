@@ -1,0 +1,13 @@
+.git/
+.graphify-venv/
+graphify-out/
+.deps/
+artifacts/
+**/bin/
+**/obj/
+**/TestResults/
+**/__pycache__/
+**/.vs/
+docs/
+.agents/
+tools/Graphify/
