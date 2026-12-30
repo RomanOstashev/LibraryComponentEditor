@@ -11,7 +11,7 @@ function Invoke-SourceCloseDialog($editor, [string]$buttonName) {
 
 function Invoke-SourceDiscardDialog($editor, $discard, [string]$buttonName) {
     Invoke-ConfirmationDialog $editor { $discard.Command.Execute($discard.CommandParameter, $discard.CommandTarget) } `
-        'parameters.json' $buttonName 'Отбросить' 'Отбросить все несохранённые изменения и перечитать файл с диска?'
+        'parameters.json' $buttonName 'Отбросить' 'Отбросить все несохранённые изменения и перечитать файл с диска?' -confirmOnEnter
 }
 
 function Update-SourceLayout($tabs) {
