@@ -1,4 +1,4 @@
-function Get-BooleanEdgeLength($points, [scriptblock]$matches) {
+﻿function Get-BooleanEdgeLength($points, [scriptblock]$matches) {
     [double]$length = 0
     for ($i = 0; $i -lt $points.Count; $i += 2) {
         $a = $points[$i]
@@ -34,7 +34,27 @@ function Assert-OpenBooleanHoles($mesh) {
     }
 }
 
+# The result contract must distinguish invalid operands from a successful empty mesh.
+function Test-BooleanPreviewDiagnostics($editor) {
+    $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+    $sources = $editor.FindName('SourcesPane')
+    $preview = $sources.GetType().GetMethod('PreviewBoolean', $flags)
+    $arguments = [object[]]::new(2)
+    $arguments[0] = 'Intersect'
+    $arguments[1] = [Guid[]]@([Guid]::Empty)
+    $invalidCount = $preview.Invoke($sources, $arguments)
+    Assert ($null -eq $invalidCount.Item1 -and $invalidCount.Item2 -ceq 'Операция Intersect: недопустимое число операндов (1). Выберите два тела.') 'Invalid operand count is not diagnosed.'
+    $arguments[1] = [Guid[]]@([Guid]::Empty, [Guid]::Empty)
+    $missingMesh = $preview.Invoke($sources, $arguments)
+    Assert ($null -eq $missingMesh.Item1 -and $missingMesh.Item2 -ceq 'Не удалось построить сетку операнда. Проверьте геометрию выбранных тел.') 'Missing operand mesh is not diagnosed.'
+    $arguments[0] = 'Unite'
+    $arguments[1] = [Guid[]]@()
+    $invalidUnion = $preview.Invoke($sources, $arguments)
+    Assert ($null -eq $invalidUnion.Item1 -and $invalidUnion.Item2 -ceq 'Операция Unite: недопустимое число операндов (0). Выберите не менее двух тел.') 'Union operand count diagnostic is incorrect.'
+}
+
 function Test-BooleanVisualRegression($editor, [string]$json, [string]$lua) {
+    Test-BooleanPreviewDiagnostics $editor
     $original = [IO.File]::ReadAllText($lua)
 
     $folder = [IO.Path]::GetDirectoryName($json)

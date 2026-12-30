@@ -87,7 +87,7 @@ Style.SetDetailedGeometry(geometry)
             try {
                 Assert ($menu.Items[0].IsEnabled) 'The saved intermediate Boolean cannot be cancelled.'
                 Invoke-ConfirmationDialog $editor { Click-BooleanOperationMenu $menu } 'Отмена операции' $choice 'Отменить' `
-                    'При отмене выбранной операции будут также удалены зависимые построения (1): «cut_3». Продолжить?'
+                    'При отмене выбранной операции будут также удалены зависимые построения (1): «cut_3». Подтвердить действие?'
             } finally { Close-BooleanOperationMenu $editor $menu }
             if ($choice -eq 'CancelButton') {
                 Assert ([IO.File]::ReadAllText($lua) -ceq $beforeCascade -and $tree.Items[0].Node.Name -ceq 'cut_3') 'Declining operation cancellation changed the chain.'

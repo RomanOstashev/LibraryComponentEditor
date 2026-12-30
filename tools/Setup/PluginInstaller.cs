@@ -16,7 +16,7 @@ namespace LibraryComponentEditor.Setup
             if (!request.Online)
                 OfflinePaths.Validate(request.SdkArchive, location, target);
             if (!File.Exists(Path.Combine(location, "Renga.exe")))
-                throw new DirectoryNotFoundException("В выбранной папке отсутствует Renga.exe.");
+                throw new DirectoryNotFoundException("В выбранной папке отсутствует Renga.exe. Укажите папку установки Renga.");
             EnsureRengaClosed();
             var staging = Path.Combine(plugins, Guid.NewGuid().ToString("N"));
             var backup = Path.Combine(plugins, Guid.NewGuid().ToString("N"));
@@ -89,7 +89,7 @@ namespace LibraryComponentEditor.Setup
             }
             catch (IOException error)
             {
-                throw new InvalidOperationException("Не удалось создать файл блокировки установки. Закройте другую копию Setup.exe. " +
+                throw new InvalidOperationException("Не удалось создать файл блокировки установки. Если другая копия Setup.exe открыта, закройте её. " +
                     "Если она не запущена, проверьте существующий файл: " + lockPath, error);
             }
         }
@@ -111,7 +111,7 @@ namespace LibraryComponentEditor.Setup
                     catch (Exception rollbackError)
                     {
                         throw new InvalidOperationException(
-                            "Установка не завершена и автоматически восстановить прежнюю версию не удалось. " +
+                            "Установка не завершена. Не удалось восстановить прежнюю версию автоматически. " +
                             "Резервная копия сохранена: " + backup,
                             new AggregateException(installError, rollbackError));
                     }

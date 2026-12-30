@@ -28,7 +28,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 || !MatchesPlacementBinding(request, analysis, index)
                 || (!request.TargetId.HasValue && (analysis.PublishedSolids == null || !analysis.PublishedSolids.Contains(index))))
             {
-                error = "Построение не удалось связать с Lua. Черновик сохранён.";
+                error = "Не удалось связать построение с Lua. Черновик сохранён.";
                 return null;
             }
 

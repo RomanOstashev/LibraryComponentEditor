@@ -24,7 +24,7 @@
             <StackPanel x:Name="SourceEditorCommands" Orientation="Horizontal">
                 <Button x:Name="SourceDiscardButton" Style="{StaticResource DiscardSourceButton}"
                         Command="{x:Static local:SourceTextEditor.DiscardChangesCommand}" CommandTarget="{Binding}"
-                        ToolTip="Удалить все изменения">
+                        ToolTip="Отбросить несохранённые изменения исходника">
                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource DeleteActionIcon}" />
                 </Button>
                 <Button x:Name="SourceSaveButton" Style="{StaticResource EntryActionButton}"

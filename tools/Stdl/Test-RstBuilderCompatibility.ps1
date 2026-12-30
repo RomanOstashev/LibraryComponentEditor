@@ -176,7 +176,7 @@ function Test-RstBuilderCompatibility($editor, [string]$root, [string]$settingsP
         $sources.SelectedItem = $sources.FindName('ValidationTab')
         Click-ModelingButton $check
         Wait-StdlValidation $view
-        Assert ($view.FindName('StatusText').Text -ceq 'Проверку выполнить не удалось' -and
+        Assert ($view.FindName('StatusText').Text -ceq 'Проверка не выполнена' -and
             $view.FindName('ExitCodeText').Text -eq '—') 'Replaced RstBuilder was not rejected by validation.'
 
         $choice = { param($dialog) $dialog.FileName = $target; return $true }.GetNewClosure()

@@ -81,7 +81,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                         ? IsValidPipeParameter("PipeThreadSize", ReadPipeParameter(entry.PipeThreadReference))
                         : ValidPipeEnum("PipeThreadSize", entry.PipeThreadSize))))
             {
-                error = "Редактирование этого подключения требует ручной правки Lua.";
+                error = "Чтобы изменить это подключение, отредактируйте script.lua вручную.";
                 return false;
             }
             current = entries.SingleOrDefault();
@@ -155,7 +155,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var entries = analysis.PipeConnections.Where(entry => entry.Name == port).Take(2).ToArray();
             if (analysis.ModelingDiagnostic != null || entries.Length != 1 || HasOtherPortReference(analysis, port))
             {
-                error = analysis.ModelingDiagnostic ?? "LCE не смог распознать сохранённое подключение.";
+                error = analysis.ModelingDiagnostic ?? "LCE не распознал результирующее подключение. Проверьте выражения в script.lua.";
                 return null;
             }
             var snapshot = CreateSnapshot(analysis);

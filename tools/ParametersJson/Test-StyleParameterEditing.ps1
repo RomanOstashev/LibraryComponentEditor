@@ -34,7 +34,7 @@ function Invoke-EntryDialog($editor, $button, [scriptblock]$check) {
 
 function Invoke-DeleteConfirmation($editor, $button, [bool]$confirm, [string]$title) {
     $buttonName = if ($confirm) { 'ConfirmButton' } else { 'CancelButton' }
-    Invoke-ConfirmationDialog $editor { Invoke-ParameterButton $button } $title $buttonName 'Удалить'
+    Invoke-ConfirmationDialog $editor { Invoke-ParameterButton $button } $title $buttonName 'Удалить' -confirmOnEnter
 }
 
 function Test-StyleParameterEditing($editor, [string]$json) {

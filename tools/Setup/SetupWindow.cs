@@ -92,10 +92,10 @@ namespace LibraryComponentEditor.Setup
             var modes = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 1 };
             modes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             modes.Controls.Add(online);
-            modes.Controls.Add(Description("Загрузит официальный SDK только после нажатия «Установить». Адрес:"));
+            modes.Controls.Add(Description("Загрузка официального SDK начнётся только после нажатия «Установить». Адрес:"));
             modes.Controls.Add(url);
             modes.Controls.Add(offline);
-            modes.Controls.Add(Description("Использует заранее скачанный официальный SDK. Интернет не требуется."));
+            modes.Controls.Add(Description("Выберите заранее скачанный официальный SDK. Интернет не требуется."));
             modes.Controls.Add(PathRow(archive, browseArchive));
             mode.Controls.Add(modes);
             return mode;
@@ -217,12 +217,12 @@ namespace LibraryComponentEditor.Setup
                 InstallRequest request = online.Checked
                     ? InstallRequest.FromOnline(location.Text.Trim())
                     : InstallRequest.FromArchive(location.Text.Trim(), archive.Text.Trim());
-                status.Text = request.Online ? "Загрузка и проверка SDK, установка…" : "Проверка локального SDK, установка…";
+                status.Text = request.Online ? "Онлайн-установка: загрузка и проверка SDK…" : "Офлайн-установка: проверка SDK…";
                 // Keep the COM importer on its own STA thread; never block the UI.
                 var warning = await InstallOnStaThread(request);
                 ExitCode = 0;
                 status.Text = "Установка завершена.";
-                var message = "Плагин установлен. Перезапустите Renga, откройте проект и запустите LCE.";
+                var message = "Плагин установлен. Перезапустите Renga. Откройте проект и запустите LCE.";
                 if (!string.IsNullOrEmpty(warning))
                     message += Environment.NewLine + warning;
                 SetupNotice.Show(this, Icon, "Установка завершена", message);

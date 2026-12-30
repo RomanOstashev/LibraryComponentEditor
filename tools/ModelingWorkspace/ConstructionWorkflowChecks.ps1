@@ -86,7 +86,7 @@
     $external = "-- Внешняя правка`r`n" + $created
     [IO.File]::WriteAllText($lua, $external)
     Submit-ModelingBody $editor $card
-    Assert ($card.IsVisible -and $card.FindName('DraftError').Text -match 'Не удалось сохранить' -and
+    Assert ($card.IsVisible -and $card.FindName('DraftError').Text.Contains('Не удалось сохранить script.lua.') -and
         $code.Text -ceq $newer -and [IO.File]::ReadAllText($lua) -ceq $external -and
         $preview.Content.Bounds.SizeX -eq 640 -and ($tree.Items | Where-Object { $_.Node.Name -ceq 'block_1' }).Node.Id -eq $id) 'A failed save changed the file or lost the draft.'
     [IO.File]::WriteAllText($lua, $created)

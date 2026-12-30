@@ -82,7 +82,7 @@ namespace LibraryComponentEditor
                 if (proposed == null)
                     return problemFormula;
                 if (PreviewGeometry(draft, proposed) == null)
-                    return "Габариты выходят за допустимый диапазон.";
+                    return "Не удалось построить сетку тела. Проверьте параметры и размещение.";
             }
 
             if (!draft.TargetId.HasValue || draft.UsesDeferredEdits)
@@ -128,7 +128,7 @@ namespace LibraryComponentEditor
 
             block.Values[index] = parameter.Value;
             if (PreviewGeometry(draft, block.Values) == null)
-                return "Габариты выходят за допустимый диапазон.";
+                return "Не удалось построить сетку тела. Проверьте параметры и размещение.";
 
             var bindings = new StyleParameterOption[block.Values.Length];
             bindings[index] = parameter;

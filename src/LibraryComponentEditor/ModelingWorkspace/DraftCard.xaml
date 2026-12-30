@@ -210,7 +210,7 @@
                                         <ComboBox x:Name="CylinderBaseChoice" Style="{StaticResource EntryTableComboBox}" Visibility="Collapsed"
                                                   SelectedIndex="{Binding SelectedIndex, Mode=OneWay}" IsSynchronizedWithCurrentItem="False"
                                                   SelectionChanged="ChooseCylinderBase" AutomationProperties.Name="Основание цилиндра"
-                                                  ToolTip="При переходе на эллипс обе полуоси наследуют радиус. При переходе на круг сохраняется полуось X.">
+                                                  ToolTip="При выборе эллипса радиус станет длиной обеих полуосей. При выборе круга радиус равен полуоси X.">
                                             <ComboBoxItem Content="Круг" />
                                             <ComboBoxItem Content="Эллипс" />
                                         </ComboBox>

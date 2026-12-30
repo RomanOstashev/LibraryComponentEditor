@@ -47,7 +47,7 @@ namespace LibraryComponentEditor.Stdl
         }
 
         private static string ScopeNotice =>
-            $"STDL {RstBuilderRunner.StdlVersion}: проверяются сохранённые файлы с диска. RST не создаётся.";
+            $"STDL {RstBuilderRunner.StdlVersion}: проверка сохранённых исходников с диска. RST не создаётся.";
 
         private void UpdateNotice() => SourceNotice.Text = _notice +
             (_sourcesChanged ? " Сохранённые исходники изменились. " +
@@ -73,7 +73,7 @@ namespace LibraryComponentEditor.Stdl
                 return false;
             _run.Cancel();
             CancelButton.IsEnabled = false;
-            StatusText.Text = "Отменяется…";
+            StatusText.Text = _exporting ? "Отмена экспорта…" : "Отмена проверки…";
             return true;
         }
 
@@ -110,14 +110,14 @@ namespace LibraryComponentEditor.Stdl
             var run = _run = new StdlBackgroundRun<RstBuilderResult>();
             _sourcesChanged = false;
             _notice = (_exporting
-                ? $"STDL {RstBuilderRunner.StdlVersion}: экспортируются сохранённые файлы с диска в {target.Path}."
+                ? $"STDL {RstBuilderRunner.StdlVersion}: экспорт сохранённых исходников в {target.Path}."
                 : ScopeNotice) + $" Снимок на момент запуска ({DateTime.Now:HH:mm:ss})."
                 + (hasDraft ? " Несохранённые изменения не учитываются." : "")
                 + " Поведение стиля проверяется в Renga.";
             SourceNotice.ToolTip = builder;
             UpdateNotice();
             ExitCodeText.Text = "—";
-            StatusText.Text = _exporting ? "Экспорт выполняется…" : "Выполняется…";
+            StatusText.Text = _exporting ? "Экспорт выполняется…" : "Проверка выполняется…";
             ResultText.Text = "";
             SetBusy(true);
 
@@ -141,7 +141,7 @@ namespace LibraryComponentEditor.Stdl
 
         private void ShowFailure(Exception error)
         {
-            StatusText.Text = _exporting ? "Экспорт не выполнен" : "Проверку выполнить не удалось";
+            StatusText.Text = _exporting ? "Экспорт не выполнен" : "Проверка не выполнена";
             ResultText.Text = (_exporting ? "Новый RST не создан. " : "") +
                 (error is System.IO.IOException ? error.Message : error.GetBaseException().Message);
         }
@@ -191,7 +191,7 @@ namespace LibraryComponentEditor.Stdl
                 ? (published ? "RST создан" : "Экспорт не выполнен")
                 : (result.ExitCode == 0 ? "Ошибок не обнаружено" : "Проверка не пройдена");
             if (result.GeometryWarning != null)
-                StatusText.Text = published ? "RST создан (есть предупреждение LCE)" : "Есть предупреждение LCE";
+                StatusText.Text = published ? "RST создан. Предупреждение LCE" : "Проверка пройдена. Предупреждение LCE";
             string output = result.Output.Trim();
             string errors = result.Errors.Trim();
             ResultText.Text = output + (output.Length > 0 && errors.Length > 0 ? Environment.NewLine : "") + errors;

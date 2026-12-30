@@ -20,7 +20,8 @@ Style.SetDetailedGeometry(result)
         Set-ModelingInput (Get-ModelingField $editor $card 0) '1000000000000000000'
         Confirm-ModelingDraftAtEmptyPixel $editor $scene
         Assert ([IO.File]::ReadAllText($lua) -ceq $source -and $accepted.Content.Children.Count -eq 1 -and
-            $accepted.Content.Bounds.SizeX -eq 10 -and $card.IsVisible -and $card.FindName('DraftError').IsVisible) 'Moving a basis collapsed and saved a valid dependent body.'
+            $accepted.Content.Bounds.SizeX -eq 10 -and $card.IsVisible -and $card.FindName('DraftError').IsVisible -and
+            $card.FindName('DraftError').Text -ceq 'Система координат не изменена: геометрия тела «body» станет недопустимой. Проверьте начало и направления осей.') 'Moving a basis collapsed and saved a valid dependent body.'
 
         $invalid = $source.Replace('Point3D(0,0,0)', 'Point3D(1e18,0,0)')
         [IO.File]::WriteAllText($lua, $invalid)

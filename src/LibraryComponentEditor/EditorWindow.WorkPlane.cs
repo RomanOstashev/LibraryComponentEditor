@@ -35,10 +35,10 @@ namespace LibraryComponentEditor
 
             ModelingDraft.ShowPlacement();
             Scene.SetWorkPlanePicking(true);
-            ModelingDraft.ShowError("Щёлкните по плоскости XY. Shift — привязка к сетке 100 мм, Esc — выход из выбора точки.");
+            ModelingDraft.ShowError("Щёлкните по плоскости XY. Удерживайте Shift для привязки к сетке 100 мм. Esc — выход из выбора точки.");
         }
 
-        private const string BasisPointHint = "Щёлкните по телу или сетке. Shift — центр плоской грани или узел сетки; Esc — ручной ввод.";
+        private const string BasisPointHint = "Щёлкните по телу или сетке. Удерживайте Shift для выбора центра плоской грани или узла сетки. Esc — ручной ввод.";
 
         private bool CanPickBasisPoint(ConstructionDraft draft) => draft?.IsPlacementBasis == true && !draft.TargetId.HasValue
             && !SourcesPane.TrialActive && !SourcesPane.HasUnsavedLua
@@ -145,7 +145,7 @@ namespace LibraryComponentEditor
             ConstructionDraft.SetOrigin(current.Values, origin);
             if (PreviewGeometry(draft, current.Values) == null)
             {
-                error = "Габариты выходят за допустимый диапазон.";
+                error = "Не удалось построить сетку тела. Проверьте параметры и размещение.";
                 return false;
             }
 

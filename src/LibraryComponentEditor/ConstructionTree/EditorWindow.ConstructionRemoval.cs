@@ -76,8 +76,8 @@ namespace LibraryComponentEditor
             string parameters = SourcesPane.SavedParameterSnapshot;
             var dependents = SourcesPane.GetBatchRemovalDependents(targets.Ids);
             if (dependents.Length != 0 && !ConfirmationWindow.Confirm(this, "Удаление построения",
-                $"Будут также удалены зависимые построения ({dependents.Length}): "
-                + string.Join(", ", dependents.Select(name => $"«{name}»")) + ". Продолжить?", "Удалить", confirmOnEnter: true))
+                $"Удаление затронет зависимые построения ({dependents.Length}): "
+                + string.Join(", ", dependents.Select(name => $"«{name}»")) + ". Удалить выбранные и зависимые построения?", "Удалить", confirmOnEnter: true))
                 return;
             var current = SelectedRemovalTargets();
             if (source != SourcesPane.LuaText || !Nullable.Equals(paths, SourcesPane.SavedSourcePaths)
@@ -130,7 +130,7 @@ namespace LibraryComponentEditor
             string target = cancelOperation ? "отмене выбранной операции" : "удалении выбранного построения";
             if (cascade && !ConfirmationWindow.Confirm(this, title,
                 $"При {target} будут также удалены зависимые построения ({dependents.Length}): "
-                + string.Join(", ", dependents.Select(name => $"«{name}»")) + ". Продолжить?", action, confirmOnEnter: !cancelOperation))
+                + string.Join(", ", dependents.Select(name => $"«{name}»")) + ". Подтвердить действие?", action, confirmOnEnter: !cancelOperation))
                 return;
             // Do not extend the confirmed cascade if the model changed while the dialog was open.
             if (source != SourcesPane.LuaText || !CanRunModelingAction || !SourcesPane.CanRemoveConstruction(id))

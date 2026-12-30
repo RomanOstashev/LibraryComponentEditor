@@ -108,11 +108,11 @@
                                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource OpenActionIcon}" />
                                 </Button>
                                 <Button x:Name="ExportRstButton" Style="{StaticResource EntryActionButton}"
-                                        ToolTip="Экспорт" IsEnabled="False" Click="ExportRst">
+                                        ToolTip="Экспортировать RST" IsEnabled="False" Click="ExportRst">
                                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource ExportActionIcon}" />
                                 </Button>
                                 <Button x:Name="BodyBoundsButton" Focusable="False" Style="{StaticResource EntryActionButton}"
-                                        ToolTip="Показать габариты тела" IsEnabled="False" Click="ToggleBodyBounds">
+                                        ToolTip="Показать габариты выделенных видимых тел. Без выбора тела: все видимые результаты" IsEnabled="False" Click="ToggleBodyBounds">
                                     <Image Style="{StaticResource EntryActionIcon}" Source="{StaticResource BodyBoundsActionIcon}" />
                                 </Button>
                                 <Button x:Name="SettingsButton" Style="{StaticResource EntryActionButton}"

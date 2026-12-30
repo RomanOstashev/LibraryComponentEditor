@@ -92,7 +92,7 @@ function Invoke-ModalEditorAction($editor, [scriptblock]$action, [string]$type, 
 
 function Invoke-ConfirmationDialog(
     $editor, [scriptblock]$action, [string]$title, [string]$buttonName,
-    [string]$label, [string]$message, [string]$alternateLabel, [switch]$cancelWithEnter
+    [string]$label, [string]$message, [string]$alternateLabel, [switch]$cancelWithEnter, [switch]$confirmOnEnter
 ) {
     Invoke-ModalEditorAction $editor $action 'LibraryComponentEditor.ConfirmationWindow' {
         param($dialog)
@@ -101,17 +101,17 @@ function Invoke-ConfirmationDialog(
         $accept = $dialog.FindName('ConfirmButton')
         $alternate = $dialog.FindName('AlternateButton')
         $prompt = $dialog.FindName('MessageText').Text
-        $deletion = $label -ceq 'Удалить'
+        $keyboardConfirmation = [bool]$confirmOnEnter
         Assert ($dialog.Title -ceq $title -and $dialog.Background.Color -eq $editor.Background.Color -and
-            $cancel.Content -ceq 'Отмена' -and $cancel.IsDefault -eq (-not $deletion) -and $cancel.IsCancel -and
-            $accept.IsDefault -eq $deletion -and $accept.Content -ceq $label) "Incorrect LCE confirmation for $title."
+            $cancel.Content -ceq 'Отмена' -and $cancel.IsDefault -eq (-not $keyboardConfirmation) -and $cancel.IsCancel -and
+            $accept.IsDefault -eq $keyboardConfirmation -and $accept.Content -ceq $label) "Incorrect LCE confirmation for $title."
         Assert ($prompt -and (-not $message -or $prompt -ceq $message)) "Incorrect prompt for $title."
         Assert ($alternate.IsVisible -eq [bool]$alternateLabel) "The alternate action has the wrong visibility for $title."
         if ($alternateLabel) {
             Assert ($alternate.Content -ceq $alternateLabel) "Incorrect alternate action for $title."
         }
 
-        if ($deletion) {
+        if ($keyboardConfirmation) {
             # Exercise the modal keyboard route, including an explicit keyboard choice of Cancel.
             $target = if ($cancelWithEnter) { $cancel } else { $accept }
             [void]$target.Focus()
@@ -121,7 +121,7 @@ function Invoke-ConfirmationDialog(
                 $source, [Environment]::TickCount, $key)
             $event.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
             $target.RaiseEvent($event)
-            Assert $event.Handled "The deletion dialog did not handle $key."
+            Assert $event.Handled "The confirmation dialog did not handle $key."
         } else {
             # OnClick executes the IsCancel command as well as the button's Click handler.
             $button = $dialog.FindName($buttonName)

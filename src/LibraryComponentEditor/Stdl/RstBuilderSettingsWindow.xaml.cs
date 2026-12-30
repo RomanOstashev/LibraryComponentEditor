@@ -92,7 +92,7 @@ namespace LibraryComponentEditor.Stdl
             }
             var run = _run = new StdlBackgroundRun<RstBuilderCompatibility>();
             SetBusy(true);
-            ErrorText.Text = $"Проверяется совместимость с STDL {RstBuilderRunner.StdlVersion}…";
+            ErrorText.Text = $"Проверка совместимости с STDL {RstBuilderRunner.StdlVersion}…";
 
             run.Start(Dispatcher, token => RstBuilderCompatibility.OpenVerified(path, token),
                 (current, task) => CompleteCheck(current, task, save), verified => verified.Dispose());
@@ -114,7 +114,7 @@ namespace LibraryComponentEditor.Stdl
             }
             catch (Exception error) when (Expected(error))
             {
-                ErrorText.Text = "Совместимость не подтверждена. " + error.GetBaseException().Message;
+                ErrorText.Text = "Совместимость RstBuilder не подтверждена. " + error.GetBaseException().Message;
             }
             finally
             {

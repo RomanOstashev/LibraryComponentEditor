@@ -137,7 +137,7 @@
     foreach ($name in @('width', 'left')) {
         Select-ModelingNode $editor $tree $name
         Assert ($canRemove.GetValue($editor)) 'The selected node cannot be removed.'
-        Invoke-ConfirmationDialog $editor { Invoke-ModelingKey $tree Delete } 'Удаление построения' 'CancelButton' 'Удалить' -cancelWithEnter:($name -eq 'left')
+        Invoke-ConfirmationDialog $editor { Invoke-ModelingKey $tree Delete } 'Удаление построения' 'CancelButton' 'Удалить' -confirmOnEnter -cancelWithEnter:($name -eq 'left')
         Assert ($code.Text -ceq $boolean -and [IO.File]::ReadAllText($lua) -ceq $boolean -and
             -not $undo.IsEnabled) 'Cancelling cascade deletion changed Lua or history.'
     }
@@ -147,7 +147,7 @@
         -not $undo.IsEnabled) 'Deletion did not protect an unrecognized Lua reference.'
 
     Select-ModelingNode $editor $tree 'width'
-    Invoke-ConfirmationDialog $editor { Invoke-ModelingKey $tree Delete } 'Удаление построения' 'ConfirmButton' 'Удалить'
+    Invoke-ConfirmationDialog $editor { Invoke-ModelingKey $tree Delete } 'Удаление построения' 'ConfirmButton' 'Удалить' -confirmOnEnter
     $cascade = $code.Text
     Assert ($cascade -cnotmatch 'local width|local left|local result|AddSolid\(left\)|AddSolid\(result\)' -and
         $cascade.Contains('g:AddSolid(right)') -and $cascade.Contains('local function keep() return note end') -and
