@@ -14,7 +14,7 @@
 | Запрос владельца | Навык |
 | --- | --- |
 | Рефакторинг diff | [lce-refactor-diff](.agents/skills/lce-refactor-diff/SKILL.md) |
-| Проверка качества, ревью | [lce-review](.agents/skills/lce-review/SKILL.md): только чтение, ответ в чате |
+| Проверка качества, ревью | [lce-review](.agents/skills/lce-review/SKILL.md): рецензент только читает, отвечает в чате; ведущий ведёт статистику |
 | Явная приёмка PR | [lce-accept-pr](.agents/skills/lce-accept-pr/SKILL.md): полный рефакторинг, затем цикл ревью → исправления → полный рефакторинг; один итоговый комментарий |
 | Архитектурный анализ, сложный поиск связей | [lce-graphify](.agents/skills/lce-graphify/SKILL.md): по потребности, без обязательного использования |
 
