@@ -1,4 +1,4 @@
-function Get-BooleanEdgeLength($points, [scriptblock]$matches) {
+﻿function Get-BooleanEdgeLength($points, [scriptblock]$matches) {
     [double]$length = 0
     for ($i = 0; $i -lt $points.Count; $i += 2) {
         $a = $points[$i]
