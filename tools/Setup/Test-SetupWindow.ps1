@@ -138,7 +138,7 @@ try {
     Write-Output 'Setup: actual GUI offline installation error and owned notice; PASS'
 
     $archive.Text = $SdkZip
-    Invoke-InstallAndObserveNotice $window $install 'Установка завершена' 'Перезапустите Renga'
+    Invoke-InstallAndObserveNotice $window $install 'Установка завершена' 'Плагин установлен. Перезапустите Renga. Откройте проект и запустите LCE.'
     if ($exitCode.GetValue($window, $null) -ne 0 -or -not $window.IsDisposed -or
         -not (Test-Path -LiteralPath (Join-Path $TestDirectory 'Plugins/LibraryComponentEditor/LibraryComponentEditor.dll'))) {
         throw 'Actual GUI install did not publish the plugin and close the window.'

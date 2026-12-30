@@ -77,7 +77,7 @@ namespace LibraryComponentEditor
                 {
                     target = new RstExportTarget(dialog.FileName);
                     if (target.Exists && !ConfirmationWindow.Confirm(this, "Заменить RST?",
-                        $"Файл уже существует:\n{target.Path}\nЗаменить его после успешного экспорта?", "Заменить"))
+                        $"Файл RST уже существует:\n{target.Path}\nЗаменить файл только после успешной сборки нового RST?", "Заменить"))
                         return;
                 }
                 catch (Exception error) when (FileErrors.IsExpected(error) || error is ArgumentException || error is NotSupportedException)

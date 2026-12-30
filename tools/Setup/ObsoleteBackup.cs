@@ -19,7 +19,7 @@ namespace LibraryComponentEditor.Setup
             {
                 // Publication already succeeded. Do not report a clean-up error as a failed install.
                 // This GUID directory does not match the .rndesc name and is not an active plugin.
-                return "Новая версия установлена, но не удалось удалить старую резервную копию. " +
+                return "Новая версия установлена. Не удалось удалить старую резервную копию. " +
                     "Удалите её вручную после проверки: " + directory + Environment.NewLine + error.Message;
             }
         }

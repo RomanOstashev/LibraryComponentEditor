@@ -20,7 +20,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 throw new IOException("Невозможно безопасно обновить ссылки Lua. " + analysis.VisualizationDiagnostic);
 
             if (analysis.UnresolvedParameterGroups?.Any(candidate => candidate == null || candidate == group) == true)
-                throw new IOException("Невозможно безопасно обновить ссылки Lua: обнаружены динамические или непрозрачные обращения к параметрам. Уточните ссылки в script.lua.");
+                throw new IOException("Ссылки Lua не обновлены: есть динамические или нераспознанные обращения к параметрам. Уточните ссылки в script.lua.");
 
             var keys = analysis.ParameterReferences
                 .Where(reference => reference.Group.Name == group && (parameter == null || reference.Parameter?.Name == parameter))

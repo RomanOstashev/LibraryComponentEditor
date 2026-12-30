@@ -41,7 +41,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             var options = TrialOptions.ToDictionary(option => (option.Group, option.Name));
             if (values.Keys.Any(key => !options.ContainsKey(key)))
             {
-                error = "Пробный параметр переименован, удалён или больше не доступен.";
+                error = "Пробный параметр переименован, удалён или недоступен. Проверьте параметры шаблона.";
                 return false;
             }
             foreach (var option in options.Values)
@@ -57,7 +57,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
             if (error == null && Model.Nodes.Any(node => node.Output == ConstructionOutput.Auxiliary
                 && _snapshot.Values.GetPlacement(_snapshot.IndexOf(node.Id)) != null
                 && preview.GetPlacement(_snapshot.IndexOf(node.Id)) == null))
-                error = "Пробные значения дают недопустимую систему координат.";
+                error = "Пробные значения задают недопустимую систему координат. Проверьте начало и направления осей.";
 
             if (error == null)
                 foreach (var node in Model.ResultSolids)
@@ -67,7 +67,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     var proposed = preview.GetSolid(index);
                     if (working != null && (proposed == null || _preservesMesh?.Invoke(working, proposed) == false))
                     {
-                        error = $"Пробные значения дают недопустимую геометрию тела «{node.Name}».";
+                        error = $"Пробные значения задают недопустимую геометрию тела «{node.Name}». Проверьте пробные значения.";
                         break;
                     }
                 }

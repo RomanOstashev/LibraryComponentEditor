@@ -85,7 +85,7 @@ namespace LibraryComponentEditor.SourceEditor
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
-                _status = "Не удалось прочитать файл. " + error.Message;
+                _status = $"Не удалось прочитать {Path.GetFileName(_path)}. " + error.Message;
                 UpdateStatus();
                 return false;
             }
@@ -142,7 +142,7 @@ namespace LibraryComponentEditor.SourceEditor
             }
             catch (Exception error) when (FileErrors.IsExpected(error))
             {
-                _status = message = "Не удалось сохранить. " + error.Message;
+                _status = message = $"Не удалось сохранить {Path.GetFileName(_path)}. " + error.Message;
                 UpdateStatus();
                 return false;
             }
@@ -179,7 +179,7 @@ namespace LibraryComponentEditor.SourceEditor
         {
             args.Handled = true;
             if (HasChanges && ConfirmationWindow.Confirm(this, Path.GetFileName(_path),
-                "Удалить все несохраненные изменения?", "Удалить", confirmOnEnter: true))
+                "Отбросить все несохранённые изменения и перечитать файл с диска?", "Отбросить", confirmOnEnter: true))
             {
                 Reload();
             }

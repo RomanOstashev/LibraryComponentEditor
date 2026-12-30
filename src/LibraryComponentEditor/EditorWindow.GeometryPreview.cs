@@ -47,12 +47,16 @@ namespace LibraryComponentEditor
                 values = Array.Empty<double>();
                 if (!LuaPrimitiveSignatures.ValidBooleanCount(draft.Operation, draft.BooleanOperands.Length))
                 {
-                    error = "Укажите исходное тело; второе станет режущим.";
+                    error = draft.Operation == LuaPrimitiveSignatures.SubtractOperation
+                        ? "Выберите исходное тело, затем режущее тело."
+                        : draft.Operation == LuaPrimitiveSignatures.UniteOperation
+                            ? "Выберите не менее двух тел для объединения."
+                            : "Выберите два тела для пересечения.";
                     return null;
                 }
                 if (draft.SourceText != SourcesPane.LuaText || draft.BooleanParameterSnapshot != SourcesPane.SavedParameterSnapshot)
                 {
-                    error = "Операнды или исходники изменились. Откройте построение заново.";
+                    error = "Операнды или исходники изменились. Откройте карточку построения заново.";
                     return null;
                 }
                 if (!SourcesPane.CanBoolean(draft.Operation, draft.BooleanOperands, draft.TargetId))
@@ -168,7 +172,7 @@ namespace LibraryComponentEditor
                 RefreshScalePoints(!hidden && preview != null ? values : null);
             ModelingDraft.SetCanPickPoint(CanPickWorkPlanePoint(draft));
             ModelingDraft.SetCanApply(preview != null && (!draft.TargetId.HasValue || draft.HasChanges));
-            ModelingDraft.ShowError(draft?.IsClone == true ? "Копия создаётся на месте оригинала. Выберите «Переместить», чтобы разнести тела." : error);
+            ModelingDraft.ShowError(draft?.IsClone == true ? "Копия совпадает с исходным телом. Чтобы разнести тела, выберите «Переместить»." : error);
             UpdateModelingActions();
         }
 

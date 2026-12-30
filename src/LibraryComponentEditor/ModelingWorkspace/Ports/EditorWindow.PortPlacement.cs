@@ -59,7 +59,7 @@ namespace LibraryComponentEditor
             Scene.PortSelectionRequested += SelectScenePort;
         }
 
-        private const string PortPointHint = "Щёлкните по телу или сетке. Shift — центр плоской грани или узел сетки; Esc — выход.";
+        private const string PortPointHint = "Щёлкните по телу или сетке. Удерживайте Shift для выбора центра плоской грани или узла сетки. Esc — выход из выбора точки.";
         private const string ManualPortHint = "Введите координаты и нажмите Enter, чтобы разместить порт.";
         private const string TrialPortHint = "Завершите проверку типоразмера, чтобы выбрать точку порта в 3D.";
 

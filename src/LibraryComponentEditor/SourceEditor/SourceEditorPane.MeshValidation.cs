@@ -14,7 +14,7 @@ namespace LibraryComponentEditor.SourceEditor
             if (id.HasValue && ModelingWorkspace.PrimitivePreview.FromRecipe(
                 change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(id.Value))) != null)
                 return true;
-            error = "Габариты выходят за допустимый диапазон.";
+            error = "Не удалось построить сетку тела. Проверьте параметры и размещение.";
             return false;
         }
 
@@ -29,7 +29,7 @@ namespace LibraryComponentEditor.SourceEditor
                 var previous = existed ? _luaDocument.GetWorkingBody(node.Id) : null;
                 if (existed ? PreservesValidMesh(previous, recipe) : ModelingWorkspace.PrimitivePreview.FromRecipe(recipe) != null)
                     continue;
-                error = $"Преобразование приводит к недопустимой геометрии тела «{node.Name}».";
+                error = $"Преобразование не применено: геометрия тела «{node.Name}» станет недопустимой. Проверьте параметры преобразования.";
                 return false;
             }
             return true;
@@ -45,7 +45,7 @@ namespace LibraryComponentEditor.SourceEditor
             var after = change.Snapshot.Model.Nodes.Where(node => node.Output == ConstructionOutput.Solid).ToArray();
             if (before.Length != after.Length)
             {
-                error = "Не удалось безопасно сохранить тела при изменении системы координат.";
+                error = "Система координат не изменена: изменилось число распознанных тел. Проверьте исходники Lua.";
                 return false;
             }
             for (int i = 0; i < before.Length; i++)
@@ -54,7 +54,7 @@ namespace LibraryComponentEditor.SourceEditor
                 var updated = change.Snapshot.Values.GetSolid(change.Snapshot.IndexOf(after[i].Id));
                 if (!PreservesValidMesh(old, updated))
                 {
-                    error = $"Изменение системы координат приводит к вырождению тела «{after[i].Name}».";
+                    error = $"Система координат не изменена: геометрия тела «{after[i].Name}» станет недопустимой. Проверьте начало и направления осей.";
                     return false;
                 }
             }

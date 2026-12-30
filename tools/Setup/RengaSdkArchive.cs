@@ -75,7 +75,7 @@ namespace LibraryComponentEditor.Setup
             try { return ZipFile.OpenRead(path); }
             catch (InvalidDataException error)
             {
-                throw new InvalidDataException("Повреждённый или неподдерживаемый ZIP-архив Renga SDK: " + path, error);
+                throw new InvalidDataException("Не удалось прочитать ZIP-архив Renga SDK: архив повреждён или не поддерживается. " + path, error);
             }
             catch (IOException error)
             {
@@ -83,7 +83,7 @@ namespace LibraryComponentEditor.Setup
             }
             catch (UnauthorizedAccessException error)
             {
-                throw new IOException("Нет доступа к ZIP-архиву Renga SDK: " + path, error);
+                throw new IOException("Нет доступа к ZIP-архиву Renga SDK. Проверьте права чтения: " + path, error);
             }
         }
 
@@ -152,7 +152,7 @@ namespace LibraryComponentEditor.Setup
                 var actual = string.Concat(hash.ComputeHash(input).Select(b => b.ToString("x2")));
                 if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException(
-                        "Контрольная сумма не совпадает. Нужен официальный SDK " + SupportedApi +
+                        "Контрольная сумма не совпадает. Используйте официальный SDK " + SupportedApi +
                         " для Renga " + SupportedRenga + ": " + entry);
             }
         }

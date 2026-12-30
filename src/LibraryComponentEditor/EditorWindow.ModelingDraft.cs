@@ -23,7 +23,7 @@ namespace LibraryComponentEditor
             }
 
             if (HasDraftChanges && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
-                "Отбросить изменения и выбрать другой инструмент?", "Отбросить"))
+                "Отбросить несохранённые изменения построения и выбрать другой инструмент?", "Отбросить"))
                 return;
 
             if (Constructions.HasMultipleSelection)

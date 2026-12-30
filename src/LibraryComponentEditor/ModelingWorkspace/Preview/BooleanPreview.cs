@@ -13,8 +13,13 @@ namespace LibraryComponentEditor.ModelingWorkspace
     {
         internal static (PrimitivePreview Preview, string Error) Calculate(string operation, IReadOnlyList<PrimitivePreview> operands)
         {
-            if (!LuaPrimitiveSignatures.ValidBooleanCount(operation, operands.Count) || operands.Any(mesh => mesh == null))
-                return (null, "Не удалось построить один из операндов.");
+            if (!LuaPrimitiveSignatures.IsBoolean(operation))
+                return (null, $"Неподдерживаемая булева операция: {operation}.");
+            if (!LuaPrimitiveSignatures.ValidBooleanCount(operation, operands.Count))
+                return (null, $"Операция {operation}: недопустимое число операндов ({operands.Count}). "
+                    + (operation == LuaPrimitiveSignatures.UniteOperation ? "Выберите не менее двух тел." : "Выберите два тела."));
+            if (operands.Any(mesh => mesh == null))
+                return (null, "Не удалось построить сетку операнда. Проверьте геометрию выбранных тел.");
             try
             {
                 string directory = Path.GetDirectoryName(typeof(BooleanPreview).Assembly.Location);
@@ -36,7 +41,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                         if (result.Info.Status == 1)
                             current = PrimitivePreview.Empty;
                         else if (result.Info.Status != 0)
-                            return (null, "Не удалось вычислить булеву операцию: проверьте геометрию операндов.");
+                            return (null, "Не удалось вычислить булеву операцию. Проверьте геометрию операндов.");
                         else
                             current = FromMesh(result, current, next);
                     }
@@ -44,7 +49,7 @@ namespace LibraryComponentEditor.ModelingWorkspace
                     // new result. Only existing seam visibility is inherited, not
                     // a blanket flag that would hide newly created seams.
                     var preview = current.TangentSeams.Count == 0 ? current.WithTangentVisibility(true) : current;
-                    return (preview, current.IsEmpty ? "Булева операция не оставила объёма." : null);
+                    return (preview, current.IsEmpty ? "Результат булевой операции не содержит объёма." : null);
                 }
             }
             catch (Exception exception) when (exception is Win32Exception || exception is InvalidOperationException ||

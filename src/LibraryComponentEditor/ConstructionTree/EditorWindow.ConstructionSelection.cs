@@ -73,7 +73,7 @@ namespace LibraryComponentEditor
             if (draft != null && (Constructions.HasMultipleSelection || draft.TargetId != id || draft.PortName != port))
             {
                 if (HasDraftChanges && !TrySavePortBeforeChangingSelection(draft) && !ConfirmationWindow.Confirm(this, "Несохранённое построение",
-                    "Отбросить изменения и сменить выбор?", "Отбросить"))
+                    "Отбросить несохранённые изменения построения и сменить выбор?", "Отбросить"))
                 {
                     RestoreSelectionBeforeDraft();
                     return;

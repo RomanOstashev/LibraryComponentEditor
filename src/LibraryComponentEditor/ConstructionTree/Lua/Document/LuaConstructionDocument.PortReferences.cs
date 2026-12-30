@@ -71,7 +71,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                 {
                     if (PipeConnectionsForPort(replacement).Length != 0)
                     {
-                        error = "У выбранного порта уже есть трубопроводное подключение. Оно не было перезаписано.";
+                        error = "У выбранного порта уже есть трубопроводное подключение. Выберите порт без подключения. Существующее подключение сохранено.";
                         return null;
                     }
                     movesPipe = true;

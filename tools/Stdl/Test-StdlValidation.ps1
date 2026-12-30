@@ -175,7 +175,7 @@ function Test-StdlSavedInputs($editor, [string]$root, [string]$folder, [string]$
     $missingPublication = $script.Replace('Style.SetDetailedGeometry(geometry)', '-- Style.SetDetailedGeometry(geometry)')
     [IO.File]::WriteAllText($lua, $missingPublication)
     Assert-StdlValidationResult $editor 0
-    Assert ($view.FindName('StatusText').Text -ceq 'Есть предупреждение LCE' -and
+    Assert ($view.FindName('StatusText').Text -ceq 'Проверка пройдена. Предупреждение LCE' -and
         $view.FindName('ResultText').Text.Contains('Предупреждение LCE:') -and
         $view.FindName('ResultText').Text.Contains('Style.SetDetailedGeometry') -and
         [IO.File]::ReadAllText($lua) -ceq $missingPublication) 'A valid Lua file missing publication was not warned about, or was rewritten.'

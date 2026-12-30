@@ -74,7 +74,7 @@ Style.SetDetailedGeometry(geometry)
         Select-ConstructionRow $tree $b $ctrl
         Click-ModelingButton $button
         Assert ($apply.IsEnabled -and $null -eq $phantom.Content -and $accepted.Content.Children.Count -eq 0 -and
-            $card.FindName('DraftError').Text.Contains('не оставила объёма')) 'Empty intersection is not distinguishable from failure or left stale geometry.'
+            $card.FindName('DraftError').Text.Contains('не содержит объёма')) 'Empty intersection is not distinguishable from failure or left stale geometry.'
         # Actual routed mouse input with a valid empty draft. There is no phantom to hit anywhere.
         $view = $scene.FindName('Viewport')
         $press = [Windows.Input.MouseButtonEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice,

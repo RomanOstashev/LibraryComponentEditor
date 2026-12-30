@@ -89,7 +89,7 @@ namespace LibraryComponentEditor.SourceEditor
         internal bool ConfirmTemplateChange()
         {
             return !HasChanges || ConfirmationWindow.Confirm(this, "Несохранённые изменения",
-                "Есть несохранённые правки исходного кода. Отбросить их?", "Отбросить");
+                "При смене шаблона несохранённые изменения исходников будут потеряны. Отбросить изменения?", "Отбросить");
         }
 
         internal bool ConfirmClose()
@@ -98,7 +98,7 @@ namespace LibraryComponentEditor.SourceEditor
                 return true;
 
             var choice = ConfirmationWindow.Choose(this, "Несохранённые изменения",
-                "Вы хотите сохранить изменения исходного кода?", "Сохранить", "Не сохранять");
+                "Сохранить изменения исходников перед закрытием LCE?", "Сохранить", "Не сохранять");
             return choice == ConfirmationChoice.Alternate || (choice == ConfirmationChoice.Confirm && TrySave());
         }
 

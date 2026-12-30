@@ -40,7 +40,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
                     continue;
                 error = old.IsBasis
                     ? $"Изменение приводит к недопустимой системе координат «{old.Name}»."
-                    : $"Изменение системы координат приводит к вырождению тела «{old.Name}».";
+                    : $"Система координат не изменена: геометрия тела «{old.Name}» станет недопустимой. Проверьте начало и направления осей.";
                 return false;
             }
             return !remaining.Values.SelectMany(indices => indices)

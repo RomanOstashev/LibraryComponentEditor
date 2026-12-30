@@ -6,7 +6,7 @@ namespace LibraryComponentEditor.ConstructionTree.Lua
 {
     internal sealed partial class LuaConstructionDocument
     {
-        private const string UnsupportedPort = "В Lua есть другое обращение к порту. LCE не может безопасно заменить размещение; проверьте исходник.";
+        private const string UnsupportedPort = "Размещение порта не изменено: в Lua есть другое обращение к порту. Проверьте script.lua.";
         private LuaConstruction[] PortPlacements => _snapshot.Analysis.PortPlacements;
 
         internal string[] PlacedPortNames => PortPlacements.Select(port => port.Name).Distinct(StringComparer.Ordinal).ToArray();

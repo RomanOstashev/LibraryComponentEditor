@@ -6,12 +6,12 @@
 
 function Invoke-SourceCloseDialog($editor, [string]$buttonName) {
     Invoke-ConfirmationDialog $editor { $editor.Close() } 'Несохранённые изменения' $buttonName `
-        'Сохранить' 'Вы хотите сохранить изменения исходного кода?' 'Не сохранять'
+        'Сохранить' 'Сохранить изменения исходников перед закрытием LCE?' 'Не сохранять'
 }
 
 function Invoke-SourceDiscardDialog($editor, $discard, [string]$buttonName) {
     Invoke-ConfirmationDialog $editor { $discard.Command.Execute($discard.CommandParameter, $discard.CommandTarget) } `
-        'parameters.json' $buttonName 'Удалить' 'Удалить все несохраненные изменения?'
+        'parameters.json' $buttonName 'Отбросить' 'Отбросить все несохранённые изменения и перечитать файл с диска?'
 }
 
 function Update-SourceLayout($tabs) {
@@ -40,7 +40,7 @@ function Test-SourceToolbar($tabs, [string]$json) {
     $save = $tabs.FindName('SourceSaveButton')
     $discard = $tabs.FindName('SourceDiscardButton')
     Assert ($save.IsVisible -and -not $save.IsEnabled -and -not $discard.IsVisible) 'The clean source shows an active edit command.'
-    Assert ($save.ToolTip -ceq 'Сохранить (Ctrl+S)' -and $discard.ToolTip -ceq 'Удалить все изменения') 'Missing source toolbar tooltips.'
+    Assert ($save.ToolTip -ceq 'Сохранить (Ctrl+S)' -and $discard.ToolTip -ceq 'Отбросить несохранённые изменения исходника') 'Missing source toolbar tooltips.'
     Assert-ActionIcon $save 'SaveActionIcon' 16
     Assert-ActionIcon $discard 'DeleteActionIcon'
 
